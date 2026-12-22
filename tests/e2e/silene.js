@@ -37,16 +37,28 @@ exports.start = async ({ server = false, settings = {} } = {}) => {
     SILENE_BROWSER: process.platform === "win32" ? PROGRAM : "/bin/true",
   };
   const run = (...words) => execFileSync(PROGRAM, words, { env, encoding: "utf8" }).trim();
-  const child = spawn(PROGRAM, [server ? "serve" : "--background", "--port", "0"], { env, stdio: "ignore" });
-  for (let i = 0; ; i++) {
-    try {
-      run("status");
-      break;
-    } catch (error) {
-      if (i > 100) throw error;
-      await new Promise((done) => setTimeout(done, 100));
+  let child;
+  const launch = async () => {
+    child = spawn(PROGRAM, [server ? "serve" : "--background", "--port", "0"], { env, stdio: "ignore" });
+    for (let i = 0; ; i++) {
+      try {
+        run("status");
+        break;
+      } catch (error) {
+        if (i > 100) throw error;
+        await new Promise((done) => setTimeout(done, 100));
+      }
     }
-  }
+  };
+  const quit = async () => {
+    const gone = () => child.exitCode !== null || child.signalCode !== null;
+    const ended = gone() ? null : new Promise((done) => child.once("exit", done));
+    // On a desktop, another one may have taken its place after a backup.
+    if (server) child.kill();
+    else run("quit");
+    await ended;
+  };
+  await launch();
   return {
     home,
     data,
@@ -66,13 +78,14 @@ exports.start = async ({ server = false, settings = {} } = {}) => {
       walk(data);
       return all;
     },
+    /** Stops, lets `change` at the data, and starts again. */
+    again: async (change) => {
+      await quit();
+      change();
+      await launch();
+    },
     stop: async () => {
-      const gone = () => child.exitCode !== null || child.signalCode !== null;
-      const ended = gone() ? null : new Promise((done) => child.once("exit", done));
-      // On a desktop, another one may have taken its place after a backup.
-      if (server) child.kill();
-      else run("quit");
-      await ended;
+      await quit();
       fs.rmSync(home, { recursive: true, force: true });
     },
   };

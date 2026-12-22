@@ -8,6 +8,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 const { corners } = require("./corners.js");
 const koha = require("./koha.js");
+const { later } = require("./later.js");
 const { NAME, online } = require("./online.js");
 const silene = require("./silene.js");
 const { Person } = require("./person.js");
@@ -422,7 +423,7 @@ async function main() {
       }
     }
   }
-  for (const [what, play] of Object.entries({ corners, online })) {
+  for (const [what, play] of Object.entries({ corners, later, online })) {
     if ((names.length && !names.includes(what)) || (guide && !GUIDE[what])) continue;
     for (const lang of ["fr", "en"]) {
       try {
