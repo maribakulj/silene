@@ -2644,3 +2644,55 @@ async fn agreeing_is_about_the_hidden_records_that_were_shown() {
     assert!(!found.contains("A-4"), "{found}");
     assert!(page.contains("1990.4"), "{page}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_backup_does_not_answer_what_was_hidden() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    let elsewhere = tempfile::tempdir().unwrap();
+    let copy = elsewhere.path().join("copy.sqlite");
+    desk.admin.store().backup_to(&copy).unwrap();
+    hide(&desk, "1990.3", "").await;
+    drop((desk.public, desk.private));
+    let_go(desk.admin, &desk.data);
+    // The store was damaged: which records were hidden is lost.
+    admin::restored::compare_damaged(desk.data.path(), None, &copy, false).unwrap();
+    std::fs::copy(&copy, desk.data.path().join("silene.sqlite")).unwrap();
+    let desk = Desktop::open(desk.data);
+    let desk = put_back(desk, &copy, true);
+    let status = desk.public("/v1/search").await.status;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    let (at, page) = desk.page("/admin").await;
+    assert_eq!(at, "/admin/restored");
+    assert!(page.contains("no longer knows which records"), "{page}");
+}
+
+/// Silene does not start in between.
+fn restore_twice(data: &Path, copy: &Path, agreed: bool) {
+    let current = data.join("silene.sqlite");
+    for _ in 0..2 {
+        admin::restored::compare(data, &current, copy, agreed).unwrap();
+        std::fs::copy(copy, &current).unwrap();
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_backup_restored_twice_in_a_row_answers_no_question() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    let elsewhere = tempfile::tempdir().unwrap();
+    let copy = elsewhere.path().join("copy.sqlite");
+    desk.admin.store().backup_to(&copy).unwrap();
+    hide(&desk, "1990.3", "").await;
+    drop((desk.public, desk.private));
+    let_go(desk.admin, &desk.data);
+    restore_twice(desk.data.path(), &copy, true);
+    assert_eq!(Desktop::open(desk.data).total().await, 17);
+
+    let new = tempfile::tempdir().unwrap();
+    restore_twice(new.path(), &copy, false);
+    let desk = Desktop::open(new);
+    let status = desk.public("/v1/search").await.status;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(desk.page("/admin").await.0, "/admin/restored");
+}
