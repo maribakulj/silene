@@ -781,7 +781,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("because.within", "Se trouve dans : {theirs}", "Is in: {theirs}"),
     ("because.nearby", "Proche du point que donne votre catalogue", "Close to the point your catalogue gives"),
     ("because.other_branch", "Rangé ailleurs dans ce référentiel : {theirs}", "Kept elsewhere in this list: {theirs}"),
-    ("because.table", "Ce mot même est dans la table de Silene", "This very word is in Silene’s own table"),
+    ("because.table", "Correspondance exacte dans la table de Silene", "Exact match in Silene’s own table"),
     ("because.parts", "Le terme dit plusieurs choses à la fois, chacune dans la table de Silene", "The term says several things at once, each in Silene’s own table"),
     ("x.source.direct", "Interroger ce serveur à chaque visite, sans rien copier", "Ask this server at each visit, and copy nothing"),
     ("x.source.direct_text", "Les recherches des visiteurs sont posées à ce serveur, avec vos règles de publication. Cette source se cherche alors seule, et n’a ni moissonnage, ni téléchargement complet, ni suggestions. Revenir plus tard à une copie change l’adresse de certaines notices.", "Visitors’ searches are put to this server, with your publication rules. This source is then searched alone, and has no harvesting, no full download and no suggestions. Going back to a copy later changes the address of some records."),

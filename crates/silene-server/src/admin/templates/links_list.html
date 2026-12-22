@@ -19,7 +19,7 @@
 <nav class="tabs" aria-label="{{ t('links.show') }}">{% for s in ["undecided", "accepted", "refused", "postponed"] %}<a href="{{ here }}?with={{ with }}&amp;show={{ s }}"{% if s == show %} aria-current="page"{% endif %}>{{ t("links.show." ~ s) }}</a>{% endfor %}</nav>
 {% if items %}<ul class="terms">
 {% for i in items %}<li><div><a href="{{ here }}/{{ i.term }}?with={{ with }}"><strong>{{ i.label }}</strong></a> <span class="why">{{ t("things.general", n=i.records) }}{% if show == "undecided" %} · {{ t("links.standing." ~ (i.standing or "unasked")) }}{% endif %}</span>
-{% if i.sure %}<p class="found">→ {{ i.sure.label }}{% if i.sure.life %} <span class="why">{{ i.sure.life }}</span>{% endif %}</p>{% elif i.linked %}<p class="found">→ {{ i.linked }}</p>{% endif %}</div>
+{% if i.sure %}<p class="linked">→ {{ i.sure.label }}{% if i.sure.life %} <span class="why">{{ i.sure.life }}</span>{% endif %}</p>{% elif i.linked %}<p class="linked">→ {{ i.linked }}</p>{% endif %}</div>
 {% if i.sure or show != "undecided" %}<form method="post" action="{{ here }}/{{ i.term }}/decide">{% include "proof.html" %}<input type="hidden" name="with" value="{{ with }}"><input type="hidden" name="list" value="1"><input type="hidden" name="show" value="{{ show }}">
 {% if i.sure %}<button class="second" name="say" value="{{ i.sure.address }}" aria-label="{{ t('links.yes_to', label=i.label, found=i.sure.label) }}">{{ t("links.yes") }}</button>{% else %}<button class="plain" name="say" value="undo" aria-label="{{ t('links.undo_of', label=i.label) }}">{{ t("links.undo") }}</button>{% endif %}</form>{% endif %}</li>
 {% endfor %}</ul>
