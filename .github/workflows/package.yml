@@ -26,7 +26,8 @@ on:
 permissions: {}
 concurrency:
   group: packages-${{ github.ref }}
-  cancel-in-progress: false
+  # A Mac with an Apple chip can take hours to come: the newest program first.
+  cancel-in-progress: true
 env:
   CARGO_TERM_COLOR: always
   # The version of Cargo.toml, and one that exists only to try an update.
@@ -313,6 +314,7 @@ jobs:
           - { kind: macos, os: macos-15 }
           - { kind: macos, os: macos-15-intel }
           - { kind: macos, os: macos-26-intel }
+          - { kind: macos, os: macos-26 }
           - { kind: deb, os: ubuntu-24.04 }
           - { kind: appimage, os: ubuntu-24.04 }
     runs-on: ${{ matrix.os }}
