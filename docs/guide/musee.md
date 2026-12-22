@@ -1,0 +1,23 @@
+# Un musée, une galerie
+
+*[In English](../en/guide/museum.md)*
+
+**Il vous faut** : un export de votre inventaire. Un tableau Excel ou CSV convient, un fichier LIDO aussi. Pour CollectionSpace, CollectiveAccess ou museum-digital, l'adresse du site suffit parfois.
+
+1. Donnez le fichier dans **Un fichier** : choisissez-le, ou glissez-le sur la page.
+2. **Que contiennent ces colonnes ?** Silene propose un sens pour chacune, avec deux ou trois de vos valeurs. Vérifiez d'un coup d'œil. Pour une colonne mal comprise, ouvrez-la et corrigez. Celles qu'il ne comprend pas restent chez vous.
+3. Cochez les informations à publier.
+4. Confirmez que tout peut être vu, donnez le nom de votre établissement, regardez l'aperçu.
+5. **Publier**.
+
+![Chaque colonne du tableau, ce que Silene y a reconnu, et de vraies valeurs.](images/columns.png)
+
+## Toutes les fiches ne sont pas publiables ?
+
+Ajoutez à votre tableau une colonne « Public », avec oui ou non à chaque ligne. Silene ne publiera que les « oui ». Une ligne sans réponse n'est pas publiée. Si votre logiciel a déjà une telle colonne sous un autre nom (« Web », « Diffusion »), Silene vous demande laquelle de ses valeurs veut dire « visible de tous ».
+
+## Valeurs d'assurance, réserves, donateurs
+
+Laissez ces colonnes hors de l'export si vous le pouvez. Si elles y sont, Silene ne garde ni la valeur d'assurance, ni l'emplacement en réserve, ni les coordonnées de personnes. Les noms des anciens propriétaires ne sont publiés que si vous le demandez.
+
+Où cliquer dans votre logiciel : [Votre logiciel, pas à pas](logiciels.md#musées).

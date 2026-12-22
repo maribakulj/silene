@@ -16,6 +16,8 @@ pub enum Reach {
     Computer,
     /// The network this computer is on. The private pages stay on it alone.
     Network,
+    /// At a public address the operator gave.
+    Internet,
 }
 
 #[derive(Debug, Clone, Default)]

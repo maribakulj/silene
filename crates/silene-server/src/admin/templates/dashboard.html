@@ -4,10 +4,10 @@
 {% block content %}
 <div{% if moving %} data-refresh{% endif %}>
 <section class="state {{ state }}">
-<h1>{{ t("state." ~ state) }}</h1>
+<h1>{% if state == "open" %}{{ t("open." ~ reach) }}{% else %}{{ t("state." ~ state) }}{% endif %}</h1>
 {% if state == "open" %}<p class="lead">{{ t("things." ~ trade, n=total) }}{{ t("state.open_text") }}</p>
 <p class="address" data-copy="{{ t('copy') }}" data-copied="{{ t('copied') }}"><a href="{{ url }}/">{{ url }}/</a></p>
-{% if desktop %}<p>{% if network %}{{ t("state.network") }}{% else %}{{ t("state.computer") }}{% endif %} <a href="/admin/maintenance#reach">{{ t("review.change") }}</a></p>{% endif %}
+{% if desktop %}<p><a href="/admin/maintenance#reach">{{ t("state.reach") }}</a></p>{% endif %}
 <div class="actions"><a class="button" href="{{ url }}/">{{ t("done.see") }}</a><form method="post" action="/admin/pause">{% include "proof.html" %}<button class="second">{{ t("state.pause") }}</button></form></div>
 {% else %}<p class="lead">{{ t("state." ~ state ~ "_text") }}</p>
 {% if state == "paused" %}<form class="actions" method="post" action="/admin/open">{% include "proof.html" %}<button>{{ t("state.reopen") }}</button></form>{% endif %}{% endif %}
