@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Ours: lets a finding aid through as it is. The official schema, which
+     cannot be redistributed here, is applied by an ignored test. -->
+<schema xmlns="http://www.w3.org/2001/XMLSchema"
+    targetNamespace="urn:isbn:1-931666-22-9" elementFormDefault="qualified">
+  <element name="ead">
+    <complexType>
+      <sequence>
+        <any namespace="##any" processContents="skip" minOccurs="0" maxOccurs="unbounded"/>
+      </sequence>
+      <anyAttribute namespace="##any" processContents="skip"/>
+    </complexType>
+  </element>
+</schema>

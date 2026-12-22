@@ -329,6 +329,9 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
         out.say_all(&a.history);
         out.say_all(&a.arrangement);
         out.say_all(&a.access);
+        a.level
+            .iter()
+            .for_each(|l| out.named(&Concept::label(l.as_str())));
         for l in &a.ancestors {
             out.link(l);
         }

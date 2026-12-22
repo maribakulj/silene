@@ -70,7 +70,20 @@ async fn says_what_the_routes_do() {
         } else {
             &record
         };
-        let path = path.replace("{id}", id).replace("{format}", "json");
+        let id = if path.contains("collections") {
+            "peintures-du-xixe-siecle"
+        } else {
+            id
+        };
+        let form = if path.contains("export") {
+            "nt"
+        } else {
+            "json"
+        };
+        let path = path
+            .replace("{id}", id)
+            .replace("{format}", form)
+            .replace("{type}", "object");
         let get = &item["get"];
         let (mut needed, mut asked) = (String::new(), vec![String::new()]);
         for p in get["parameters"].as_array().unwrap() {
@@ -105,4 +118,44 @@ async fn says_what_the_routes_do() {
         let schema = &described["components"]["schemas"]["Problem"];
         check(schema, &problem.json(), &described, "problem");
     }
+}
+
+/// Every description exists in both languages, and the forms announced are
+/// those there are.
+#[tokio::test]
+async fn is_described_in_french_and_in_english() {
+    fn descriptions(value: &Value, out: &mut Vec<String>) {
+        match value {
+            Value::Object(fields) => {
+                for (name, value) in fields {
+                    match value.as_str() {
+                        Some(text) if matches!(name.as_str(), "description" | "summary") => {
+                            out.push(text.to_owned());
+                        }
+                        _ => descriptions(value, out),
+                    }
+                }
+            }
+            Value::Array(many) => many.iter().for_each(|v| descriptions(v, out)),
+            _ => {}
+        }
+    }
+    let app = App::full();
+    let (mut french, mut english) = (Vec::new(), Vec::new());
+    let document = app.get("/v1/openapi.json?lang=fr").await.json();
+    descriptions(&document, &mut french);
+    descriptions(&app.get("/v1/openapi.json").await.json(), &mut english);
+    assert_eq!(french.len(), english.len());
+    assert!(french.iter().zip(&english).all(|(f, e)| f != e));
+    assert_eq!(
+        app.get("/v1/openapi.json?lang=xx").await.status,
+        StatusCode::BAD_REQUEST
+    );
+    let forms = &document["paths"]["/v1/export/{format}"]["get"]["parameters"][0]["schema"]["enum"];
+    for form in forms.as_array().unwrap() {
+        let path = format!("/v1/export/{}", form.as_str().unwrap());
+        assert_eq!(app.get(&path).await.status, StatusCode::OK, "{path}");
+    }
+    let page = app.get("/v1/docs?lang=fr").await;
+    assert!(read(page.text()).contains("Première année, négative avant notre ère."));
 }
