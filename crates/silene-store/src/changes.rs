@@ -298,7 +298,7 @@ fn changed_docs(
     let allowed = |doc| in_set.iter().chain(&of_kind).all(|bits| bits.has(doc));
     // The deletions of the first change are all that is left of it.
     let (commit, doc) = if start.deletions {
-        (start.commit + 1, 0)
+        (start.commit.saturating_add(1), 0)
     } else {
         (start.commit, start.doc)
     };

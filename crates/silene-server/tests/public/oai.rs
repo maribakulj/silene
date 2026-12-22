@@ -343,3 +343,28 @@ async fn a_harvest_misses_nothing_while_records_change() {
     );
     assert!(copy.is_empty(), "{copy:?}");
 }
+
+#[tokio::test]
+async fn a_token_made_up_by_a_visitor_leads_nowhere() {
+    let app = App::full();
+    catalogue::incremental(&app.store, "musee", &[], &["1990.4"], 1);
+    app.wait(5);
+    let now = app.store.now();
+    for resume in [
+        "9223372036854775807.d.x",
+        "9223372036854775807.r.0",
+        "9223372036854775807.r.9223372036854775807",
+    ] {
+        for from in ["", "-9223372036854775808"] {
+            let token = format!("oai_dc!{from}!{now}!!{resume}");
+            let list = "/oai?verb=ListIdentifiers&resumptionToken=";
+            let reply = app.get(&format!("{list}{token}")).await;
+            assert_eq!(reply.status, StatusCode::OK, "{token}");
+            assert!(
+                !reply.text().contains("<header"),
+                "{token}: {}",
+                reply.text()
+            );
+        }
+    }
+}
