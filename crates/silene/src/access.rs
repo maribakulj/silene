@@ -129,7 +129,9 @@ impl Access {
         }
     }
 
+    /// Nor does a code given before open anything.
     pub fn close_all(&self) {
+        lock(&self.codes).clear();
         lock(&self.sessions).clear();
     }
 }
@@ -272,6 +274,18 @@ mod tests {
             access.new_code().unwrap();
         }
         assert_eq!(lock(&access.codes).len(), MOST_KEPT);
+    }
+
+    #[test]
+    fn nobody_comes_in_with_a_code_given_before_all_was_closed() {
+        let access = Access::new(80, tempfile::tempdir().unwrap().path());
+        let (code, ours) = (
+            access.new_code().unwrap(),
+            access.new_code_for_us().unwrap(),
+        );
+        access.close_all();
+        assert!(access.exchange(&code, || true, false).is_none());
+        assert!(access.exchange(&ours, || true, false).is_none());
     }
 
     #[test]
