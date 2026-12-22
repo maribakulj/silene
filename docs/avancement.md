@@ -13,7 +13,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) : tous les formats servis ; à 250 000 notices, recherche simple en moins de 304 ms et avec filtres en moins de 486 ms (95 % des cas) |
 | R5 Assistant | écrit ; un navigateur piloté publie dans cinq situations en 5 à 12 clics, 40 parcours sur 40 ([rapport](essais/r5-2026-12-22.md)) ; aucune personne ne l'a encore essayé |
 | R6 Connexion générique | fait ; sur 189 catalogues réels, 18 lus sans démarche et 32 avec une marche à suivre ([rapport](essais/r6-reconnaissance-2026-12-22.md)) |
-| R7 à R9 Profils par métier | treize logiciels certifiés en dix-neuf versions ([liste](certification.md)). Notices changées, cachées et supprimées dans le vrai logiciel, et aucune demande capable d'y écrire : dix-neuf versions et un serveur SRU verts sur GitHub (passage 51093719505). Phraseanet en cours d'essai, CollectionSpace en cours d'installation ; museum-digital non essayé sur un logiciel installé |
+| R7 à R9 Profils par métier | treize logiciels certifiés en dix-neuf versions ([liste](certification.md)). Notices changées, cachées et supprimées dans le vrai logiciel, et aucune demande capable d'y écrire : dix-neuf versions et un serveur SRU verts sur GitHub (passage 51093719505). Phraseanet 4.2.5 vert ensuite (passage 51103329329). CollectionSpace 9.0.1 lu une fois en entier à la main, sa construction échoue encore sur GitHub ; museum-digital non essayé sur un logiciel installé |
 | R10 Moteurs de recherche | lecture des index et recherche directe certifiées sur six versions d'Elasticsearch, OpenSearch et Solr |
 | R11 Mode expert, rapprochements | fait, mesuré sur 1 824 notices réelles ([rapport](essais/r11-rapprochements-2026-12-22.md)) ; IdRef mesuré depuis GitHub sur 385 notices françaises ; data.bnf.fr non éprouvé |
 | R12 Mise en ligne | écrans joués dans un navigateur ; sous le vrai service Linux, ports 80 et 443, certificat d'une autorité d'essai (Pebble), HTTPS, renouvellement et charge prouvés jusqu'au bout sur Ubuntu 24.04 ; une étape à rejouer sur 22.04. Jamais essayé avec un vrai nom et Let's Encrypt |
@@ -62,6 +62,8 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Quand il ne reste rien à montrer faute de lecture, la porte publique se ferme au lieu d'afficher un catalogue vide | « 0 notice » serait faux, et un moissonneur viderait sa copie |
 | 2026-12-22 | Les vingt derniers réglages sont gardés, sans mot de passe, sans clé ni réseau. Revenir à l'un d'eux montre d'abord ce qui redeviendrait public, et garde les catalogues ajoutés depuis | Une clé retirée ne doit pas revivre ; retirer un catalogue effacerait le fichier envoyé |
 | 2026-12-22 | Rien n'est lu quand il reste moins de 300 Mo ; l'accueil prévient sous 1 Go | Un disque plein arrête tout l'ordinateur, pas seulement Silene |
+| 2026-12-22 | Une notice cachée une à une le reste après un retour à d'anciens réglages, une sauvegarde remise sur cet ordinateur ou une nouvelle configuration ; seule une personne la montre à nouveau, une par une | Une famille, un ayant droit ou un juge l'a demandé : aucun automatisme ne doit défaire ce geste |
+| 2026-12-22 | Une colonne qui peut dire qui voit une fiche (« Web », « Statut », « Confidentiel ») est proposée comme telle d'après ses valeurs, et ne s'écarte que par une réponse claire | Écartée par défaut, ses lignes « non » étaient publiées |
 
 ## Ce qui dépend d'une personne
 

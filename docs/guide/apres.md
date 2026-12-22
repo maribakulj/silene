@@ -13,6 +13,7 @@ Ouvrez Silene : sa page d'accueil dit si le catalogue est visible, de qui, combi
 | publier une information de plus, ou de moins | **Modifier ce qui est publié**, **Modifier** à côté d'**Informations publiées**, cochez ou décochez, **Continuer** ; après l'aperçu, **Appliquer** |
 | fermer le catalogue un moment | **Fermer au public**. Rien n'est perdu, **Rouvrir au public** le remet |
 | le retirer pour de bon | **Retirer**. Votre propre catalogue n'est pas touché |
+| changer de logiciel, ou suivre son adresse qui a changé | ne retirez pas le catalogue : **Lecture et accès**, **Dire où il est maintenant**. Vos choix sont gardés ; l'aperçu dit si les notices gardent leur adresse publique |
 | corriger une fiche | corrigez-la dans votre logiciel, puis faites relire le catalogue, ou remplacez le fichier. Silene ne modifie pas les fiches |
 | cacher une notice tout de suite | **Cacher une notice**, collez son adresse, vérifiez son titre, **Cacher maintenant** |
 | en ajouter un second | **Ajouter un autre catalogue** |
@@ -20,12 +21,19 @@ Ouvrez Silene : sa page d'accueil dit si le catalogue est visible, de qui, combi
 | relier vos auteurs et vos termes à IdRef, VIAF ou l'AAT | [Relier les noms et les termes](referentiels.md) |
 | garder une copie de sûreté | **Entretien**, **Faire une sauvegarde**. Sur votre ordinateur, Silene n'en fait pas de lui-même, sauf avant une mise à jour : faites-en une de temps en temps |
 | revenir à cette copie | **Entretien**, **Remettre une sauvegarde**. Le catalogue reste fermé tant que vous n'avez pas regardé **Voici ce qui redeviendrait public** et cliqué sur **Ouvrir au public** |
+| passer à un nouvel ordinateur | faites une sauvegarde sur l'ancien, installez Silene sur le nouveau, puis **Remettre une sauvegarde** dès la première page. Il redemande le mot de passe du catalogue, s'il en faut un. Arrêtez alors Silene sur l'ancien |
+| annuler un changement de réglage | **Entretien**, **Historique des réglages**. Vos vingt derniers changements y sont ; avant de revenir à l'un d'eux, Silene montre ce qui redeviendrait public |
+| voir si tout va bien | **Entretien**, **État de Silene** : ce qui est publié, la place libre, la fréquentation, les dernières erreurs |
 
 **Le public ne voit rien changer tant que vous n'avez pas cliqué sur Appliquer.** Une information retirée disparaît de toutes les notices au moment de votre clic.
 
 **Une famille, un ayant droit ou un juge demande le retrait d'une notice.** Cachée dans Silene, elle quitte aussitôt les pages, la recherche, les exports et la moisson, avec ses images. Aucune lecture ne la ramène, ni un changement de réglage, ni un retour à d'anciens réglages, ni une sauvegarde remise sur cet ordinateur. Si une grande lecture s'achève à ce moment, tout le catalogue public se ferme quelques secondes plutôt que de la montrer encore. La même page dit ce qui est caché et depuis quand, et permet de le montrer à nouveau. Le motif que vous notez n'est jamais publié ; vos sauvegardes le contiennent.
 
 Deux choses restent à faire ailleurs. La notice est toujours dans votre logiciel : cachez-la aussi dans son propre catalogue public. Et un portail qui l'a déjà prise en garde une copie : Silene lui annonce le retrait, sans pouvoir l'imposer.
+
+**« Silene n'a pas pu relire ce catalogue depuis le… »** : votre logiciel ne répond plus, ou refuse l'accès. Le public voit encore la dernière version lue, jusqu'à la date affichée ; passée cette date, les notices sont mises de côté, car Silene ne sait plus ce que vous avez retiré chez vous. Elles reviennent d'elles-mêmes à la prochaine lecture réussie.
+
+**« Ces personnes ne sont pas publiées »** : votre logiciel relie des personnes aux notices par un mot que Silene ne connaît pas. **Dire leur rôle** vous laisse choisir, mot par mot ; tant que ce n'est pas fait, il se tait, car ce pourrait être un donateur ou un ancien propriétaire.
 
 **« Cette lecture ferait disparaître une grande part de ce qui est publié »** : Silene a trouvé beaucoup moins de notices qu’avant. Il garde alors l’ancien catalogue et vous pose la question, au cas où l'export serait incomplet.
 
