@@ -5,7 +5,7 @@
 
 use super::{
     actor::{default_role, role_of_label, tie_of},
-    event::{canonical_event, event_word, kind_of_word},
+    event::{canonical_event, says_kind},
     values::COMPUTED,
 };
 use crate::{Site, vocab, xml::XmlWriter};
@@ -183,6 +183,12 @@ impl Writer {
             self.0.leaf("lido:term", language);
             self.close();
         }
+        if let Some(level) = r.archival.as_ref().and_then(|a| a.level.as_deref()) {
+            self.open("lido:classification")
+                .attr("lido:type", "level of description");
+            self.0.leaf("lido:term", level);
+            self.close();
+        }
         self.close();
         self.close();
     }
@@ -300,7 +306,7 @@ impl Writer {
                     IdentifierKind::CallNumber => (lido!("lido00190"), id.source.as_deref()),
                     IdentifierKind::Isbn => ("ISBN", None),
                     IdentifierKind::Issn => ("ISSN", None),
-                    _ => (id.source.as_deref().unwrap_or(LOCAL), None),
+                    _ => (id.source.as_deref().unwrap_or("other"), None),
                 };
                 self.open("lido:workID")
                     .attr("lido:type", kind)
@@ -437,8 +443,7 @@ impl Writer {
         self.open("lido:event");
         let (code, word) = canonical_event(event.kind);
         let label = event.label.as_ref();
-        let says_kind = label
-            .is_some_and(|l| event_word(l).map_or(EventKind::Other, kind_of_word) == event.kind);
+        let says_kind = label.is_some_and(|l| says_kind(l, event.kind));
         let method = label.filter(|l| {
             matches!(event.kind, EventKind::Acquisition | EventKind::Provenance)
                 && (!says_kind || is_method(l))
@@ -576,13 +581,16 @@ impl Writer {
                 ("lido:earliestDate", lido!("lido00786"), &agent.birth),
                 ("lido:latestDate", lido!("lido00787"), &agent.death),
             ] {
-                if let Some(date) = date {
-                    let value = match (&date.display, date.begin) {
-                        (None, Some(begin)) if date.end == Some(begin) => iso(begin),
-                        _ => date.show(),
-                    };
-                    self.typed(name, kind, &value);
-                }
+                let Some(date) = date else { continue };
+                let year = date
+                    .begin
+                    .filter(|b| date.display.is_none() && date.end == Some(*b));
+                let approximate = year.is_some() && date.approximate;
+                self.open(name)
+                    .attr("lido:type", kind)
+                    .attr_opt("lido:label", approximate.then_some("approximate date"))
+                    .text(&year.map_or_else(|| date.show(), iso));
+                self.close();
             }
             self.close();
         }
@@ -669,7 +677,16 @@ impl Writer {
         }
         self.close();
         self.open("lido:relatedWorksWrap");
-        for relation in &r.relations {
+        let series = r.edition.iter().flat_map(|e| &e.series).map(|s| Link {
+            label: Some(s.clone()),
+            ..Link::default()
+        });
+        let above = r.archival.iter().flat_map(|a| a.ancestors.iter().cloned());
+        let above: Vec<_> = series
+            .chain(above)
+            .map(|link| Relation::PartOf { link })
+            .collect();
+        for relation in r.relations.iter().chain(&above) {
             let (link, code) = match relation {
                 Relation::PartOf { link } => (link, Some((lido!("lido00574"), "is part of"))),
                 Relation::HasPart { link } => (link, Some((lido!("lido00573"), "has part"))),

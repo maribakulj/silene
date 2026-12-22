@@ -24,3 +24,16 @@ LIDO records of the Städel Museum and of museum-digital
   Source: see crates/silene-formats/tests/fixtures/lido/README.md
   Licence: CC0 1.0
   Files: crates/silene-formats/tests/fixtures/lido/*.xml
+
+LIDO schemas and those they import, kept at the path of their address,
+unmodified (Silene rewrites their import addresses in memory when it runs)
+  Files: crates/silene-formats/data/schemas/lido/
+  - www.lido-schema.org/schema/v1.0: LIDO 1.0, copyright 2009-2010 ICOM-CIDOC
+    for the Data Harvesting and Interchange Working Group, CC BY-SA 3.0
+  - www.lido-schema.org/schema/v1.1: LIDO 1.1, copyright 2009-2021 ICOM-CIDOC
+    for the LIDO Working Group, CC BY 4.0
+  - schemas.opengis.net/gml/3.1.1: GML 3.1.1, copyright Open Geospatial
+    Consortium, http://www.opengeospatial.org/legal/ (its SMIL 2.0 part:
+    copyright W3C, http://www.w3.org/Consortium/Legal/)
+  - www.w3.org: XML and XLink schemas, copyright W3C, W3C Software and
+    Document License

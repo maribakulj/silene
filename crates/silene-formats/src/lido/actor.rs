@@ -164,6 +164,37 @@ pub(super) fn default_role(kind: EventKind) -> Role {
     }
 }
 
+/// "died 1576": the sentence, and the date after its first word.
+fn life_date(value: &str) -> DateSpan {
+    const WORDS: &[&str] = &[
+        "born",
+        "died",
+        "b.",
+        "d.",
+        "geboren",
+        "gestorben",
+        "geb.",
+        "gest.",
+        "né",
+        "née",
+        "mort",
+        "morte",
+    ];
+    let whole = DateSpan::parse(value);
+    match value.split_once(' ') {
+        Some((word, rest))
+            if !whole.has_bounds() && WORDS.contains(&word.to_lowercase().as_str()) =>
+        {
+            let rest = DateSpan::parse(rest);
+            DateSpan {
+                display: whole.display,
+                ..rest
+            }
+        }
+        _ => whole,
+    }
+}
+
 /// The role a concept says in an event of that kind.
 pub(super) fn role_of_label(label: &Concept, kind: EventKind) -> Role {
     let labels = label.labels.iter().map(|t| t.value.as_str());
@@ -269,14 +300,17 @@ impl Walk {
             self.attrs(e, &["type", "label"]);
             return;
         };
-        let said = [e.attr("type"), e.attr("label"), Some(value.as_str())]
+        let words = [e.attr("type"), e.attr("label"), Some(value.as_str())];
+        let said: Vec<_> = words
             .into_iter()
             .flatten()
-            .find_map(|v| vocab::meaning("date", v));
+            .filter_map(|v| vocab::meaning("date", v))
+            .collect();
+        let approximate = said.contains(&"approximate");
         let expected = if birth { "birth" } else { "death" };
-        let sure = match said {
-            Some(what) if what == expected => true,
-            Some("activity") => {
+        let sure = match said.first() {
+            Some(what) if *what == expected => true,
+            Some(&"activity") => {
                 self.refuse(e, YEARS_OF_ACTIVITY);
                 return;
             }
@@ -287,15 +321,15 @@ impl Walk {
             return;
         }
         self.attr(e, "type");
-        if said == Some("approximate") {
+        if approximate {
             self.attr(e, "label");
         }
         let date = match Point::parse_iso(&value) {
             Some(p) => DateSpan::stated(None, Some(p), Some(p)),
-            None => DateSpan::parse(value.as_str()),
+            None => life_date(&value),
         };
         *held = Some(DateSpan {
-            approximate: date.approximate || said == Some("approximate"),
+            approximate: date.approximate || approximate,
             ..date
         });
         self.done(e);

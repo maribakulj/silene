@@ -1,4 +1,6 @@
 #![allow(dead_code, clippy::unwrap_used)]
+pub mod yale;
+
 use silene_formats::{lido, xml::Element};
 use silene_model::*;
 use silene_policy::{Context, Field, Policy, Published};

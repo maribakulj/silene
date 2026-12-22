@@ -225,15 +225,25 @@ impl Walk {
     pub fn date(&self, e: &Element, lang: Lang) -> Option<DateSpan> {
         let display = self.pick(e.all("displayDate"), lang);
         let read = display.clone().map(DateSpan::parse).unwrap_or_default();
-        let raw_year = read.begin.map(|p| p.year);
+        let years = (read.begin.map(|p| p.year), read.end.map(|p| p.year));
         let (mut begin, mut end) = (None, None);
-        let (mut approximate, mut computed) = (read.approximate, false);
+        let (mut approximate, mut computed, mut wrong) = (read.approximate, false, false);
         let mut sentences = Vec::new();
         for date in e.all("date") {
             for (name, bound) in [("earliestDate", &mut begin), ("latestDate", &mut end)] {
                 for e in date.all(name) {
                     let Some(value) = e.value() else { continue };
-                    let Some(point) = point(&value, raw_year) else {
+                    // "6" for "June 6, 1870", "0" for want of a year.
+                    let short = value.len() <= 2 && value.bytes().all(|b| b.is_ascii_digit());
+                    let year = value.parse().ok();
+                    if value == "0"
+                        || short && read.has_bounds() && ![years.0, years.1].contains(&year)
+                    {
+                        self.refuse(e, NOT_A_DATE);
+                        wrong = true;
+                        continue;
+                    }
+                    let Some(point) = point(&value, years.0) else {
                         // Some write a sentence there ("ca. 1810").
                         if display.is_none() {
                             sentences.extend(self.text(e, None));
@@ -263,7 +273,7 @@ impl Walk {
                 }
             }
         }
-        if begin.is_none() && end.is_none() {
+        if (begin.is_none() && end.is_none()) || (wrong && read.has_bounds()) {
             let sentence = display.or_else(|| sentences.first().cloned())?;
             return Some(DateSpan::parse(sentence));
         }
@@ -348,6 +358,10 @@ mod tests {
             years("<displayDate>1810-1820</displayDate>"),
             (Some(1810), Some(1820), stated)
         );
+        let wrong = format!("<displayDate>1870</displayDate>{}", bounds("6", "6"));
+        assert_eq!(years(&wrong), (Some(1870), Some(1870), stated));
+        let half = format!("<displayDate>1977</displayDate>{}", bounds("0", "1977"));
+        assert_eq!(years(&half), (Some(1977), Some(1977), stated));
         let circa = format!(
             "<displayDate>um 1500</displayDate>{}",
             bounds("1490", "1510")

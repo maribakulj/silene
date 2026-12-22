@@ -17,3 +17,4 @@ serde_json.workspace = true
 silene-model.workspace = true
 silene-policy.workspace = true
 thiserror.workspace = true
+uppsala.workspace = true

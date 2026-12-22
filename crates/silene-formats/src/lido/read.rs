@@ -374,14 +374,15 @@ impl Reader<'_> {
                 Some("call_number") => IdentifierKind::CallNumber,
                 Some("isbn") => IdentifierKind::Isbn,
                 Some("issn") => IdentifierKind::Issn,
-                _ if source.is_none() => IdentifierKind::Inventory,
+                // The number a museum gives is that of its inventory.
+                _ if source.is_none_or(|s| s == lido!("lido00100")) => IdentifierKind::Inventory,
                 _ => IdentifierKind::Other,
             };
             self.walk.attr(e, "type");
             if let Some(value) = self.walk.value(e) {
                 let source = match kind {
                     IdentifierKind::Other => source
-                        .filter(|s| !s.contains("lido-schema.org"))
+                        .filter(|s| !s.contains("lido-schema.org") && *s != "other")
                         .map(str::to_owned),
                     _ => self.walk.attr(e, "label").map(str::to_owned),
                 };
