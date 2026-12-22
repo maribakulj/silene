@@ -67,6 +67,7 @@ templates!(
     "reach.html",
     "remove.html",
     "replace.html",
+    "replaced.html",
     "review.html",
     "sensitive.html",
     "step.html",

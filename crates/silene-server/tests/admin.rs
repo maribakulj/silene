@@ -40,6 +40,7 @@ use tower::ServiceExt;
 struct Desk {
     server: bool,
     online: Mutex<Online>,
+    replaced: Mutex<Option<i64>>,
 }
 
 impl Program for Desk {
@@ -78,9 +79,10 @@ impl Program for Desk {
         Ok(())
     }
     fn replaced_until(&self) -> Option<i64> {
-        None
+        *self.replaced.lock().unwrap()
     }
     fn forget_replaced(&self) -> Said<()> {
+        *self.replaced.lock().unwrap() = None;
         Ok(())
     }
     fn online(&self) -> Online {
@@ -618,6 +620,25 @@ async fn a_catalogue_without_its_file_stays_published_and_asks_for_it_when_it_ch
     assert_eq!(desk.total().await, 18);
     let (_, page) = desk.page("/admin/maintenance").await;
     assert!(page.contains("name=\"files\""), "{page}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_copy_of_what_was_replaced_is_told_and_can_be_erased() {
+    let now = std::time::SystemTime::UNIX_EPOCH.elapsed().unwrap();
+    let in_30_days = now.as_secs() as i64 + 30 * 86_400;
+    let desk = Desk {
+        server: true,
+        replaced: Mutex::new(Some(in_30_days)),
+        ..Desk::default()
+    };
+    let desk = Desktop::with(tempfile::tempdir().unwrap(), desk);
+    desk.publish(20).await;
+    for address in ["/admin", "/admin/maintenance"] {
+        let (_, page) = desk.page(address).await;
+        assert!(page.contains("erased by itself in 30 days"), "{page}");
+    }
+    let (_, page) = desk.send("/admin/replaced/erase", "").await;
+    assert!(!page.contains("Silene keeps a copy"), "{page}");
 }
 
 /// The conditions of each question asked.

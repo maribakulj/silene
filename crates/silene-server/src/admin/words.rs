@@ -850,4 +850,6 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("replace.again", "Envoyez à nouveau votre fichier", "Send your file again"),
     ("replace.again_text", "Silene n’a plus {file}. Donnez-le, ou une version plus récente. Vos choix restent les mêmes.", "Silene no longer has {file}. Give it, or a newer version. Your choices stay the same."),
     ("replace.this_file", "Votre fichier", "Your file"),
+    ("replaced.text", "Silene garde une copie de ce que vous avez remplacé. Elle peut contenir les fichiers que vous aviez envoyés. Elle s’effacera toute seule {when}.", "Silene keeps a copy of what you replaced. It may hold the files you had sent. It will be erased by itself {when}."),
+    ("replaced.erase", "Effacer cette copie maintenant", "Erase this copy now"),
 ];

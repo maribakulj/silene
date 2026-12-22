@@ -145,6 +145,7 @@ async function publish(browser, name, { lang, js, phone, guide }) {
     await checkNothingLeaks(server, new URL(page.url()).origin, context.request);
     await dailyPage(person, new URL(page.url()).origin);
     if (name === "csv") await checkBackups(page, folder);
+    if (name === "csv") await withoutFile(person, server);
     if (scenario.file) await sendAgain(person, new URL(page.url()).origin, scenario);
     if (scenario.link) await linkTerms(person, new URL(page.url()).origin, scenario);
     if (scenario.withdraw) await withdraw(person, new URL(page.url()).origin, scenario, T[lang]);
@@ -235,6 +236,16 @@ async function dailyPage(person, origin) {
 }
 
 /** Next month's export: one file, one button, and the catalogue follows. */
+/** As after a move to a server: published, but the file stayed behind. */
+async function withoutFile(person, server) {
+  const { page } = person;
+  fs.rmSync(path.join(server.data, "uploads"), { recursive: true });
+  await page.goto(new URL("/admin", page.url()).href);
+  await person.look("without-file");
+  await person.click(page.locator("form[action$='/change'] button"));
+  await person.look("file-again");
+}
+
 async function sendAgain(person, origin, scenario) {
   const { page } = person;
   await page.goto(`${origin}/admin`);

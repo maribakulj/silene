@@ -31,6 +31,7 @@ pub fn router() -> Router<AdminState> {
         .route("/admin/update/install", post(install))
         .route("/admin/update/undo", post(undo))
         .route("/admin/update/daily", post(daily))
+        .route("/admin/replaced/erase", post(erase_replaced))
         .route("/admin/quit", post(quit))
         .route("/admin/erase", post(erase))
 }
@@ -47,6 +48,7 @@ async fn show(page: Page) -> Response {
                 data => about.data.display().to_string(),
                 icon => about.icon,
                 sent,
+                replaced => page.replaced(),
                 at_login => about.at_login,
                 network => about.reach == Reach::Network,
                 url => about.public_url,
@@ -161,6 +163,15 @@ async fn daily(Posted { page, fields }: Posted) -> Response {
         let told = page.admin.0.program.set_update_daily(fields.has("on"));
         told.map_err(Trouble::Told)?;
         go(HERE)
+    })
+    .await
+}
+
+async fn erase_replaced(Posted { page, .. }: Posted) -> Response {
+    page.run(|page| {
+        let told = page.admin.0.program.forget_replaced();
+        told.map_err(Trouble::Told)?;
+        go("/admin")
     })
     .await
 }

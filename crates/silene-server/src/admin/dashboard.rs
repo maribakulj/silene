@@ -54,6 +54,12 @@ impl Page {
         self.say_with(&format!("time.{side}.{unit}"), &[("n", &n.to_string())])
     }
 
+    /// When the copy of what a backup replaced is erased.
+    pub(super) fn replaced(&self) -> Option<String> {
+        let until = self.admin.0.program.replaced_until()?;
+        Some(self.when(until))
+    }
+
     fn card(&self, kept: &Kept) -> Result<Value, Trouble> {
         let admin = &self.admin;
         let source = &kept.source;
@@ -172,6 +178,7 @@ async fn home(page: Page) -> Response {
                 trade => trade.unwrap_or_else(|| "general".to_owned()),
                 sources => cards,
                 begun,
+                replaced => page.replaced(),
                 url => about.public_url,
                 reach => name_of(about.reach),
                 // Portals ask for it; they cannot come to this computer alone.

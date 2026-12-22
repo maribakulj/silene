@@ -46,6 +46,7 @@
 </section>
 {% endfor %}
 </div>
+{% include "replaced.html" %}
 {% for d in begun %}<p class="notice row"><span>{{ t("dashboard.begun", name=d.name) }}</span> <a class="button second" href="/admin/s/{{ d.key }}">{{ t("dashboard.continue") }}</a></p>{% endfor %}
 {% if no_contact %}<form class="notice" method="post" action="/admin/contact">{% include "proof.html" %}<p class="field"><label for="contact">{{ t("contact.title") }}</label><input type="email" id="contact" name="contact" required autocomplete="email" aria-describedby="contact-help"><span class="help" id="contact-help">{{ t("contact.text") }}</span></p><p><button class="second">{{ t("save") }}</button></p></form>{% endif %}
 {% if desktop and not at_login %}{% include "at_login.html" %}{% endif %}
