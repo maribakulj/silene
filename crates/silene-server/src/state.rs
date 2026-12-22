@@ -208,7 +208,7 @@ pub(crate) struct Inner {
     /// Rises each time something is withdrawn: an answer begun before then is
     /// not given after.
     withdrawals: AtomicU64,
-    pub workers: Semaphore,
+    pub workers: Arc<Semaphore>,
     pub buckets: Mutex<Buckets>,
     /// Who takes each download under way.
     pub downloads: Mutex<Vec<Who>>,
@@ -226,7 +226,7 @@ impl AppState {
             settings: RwLock::default(),
             published: AtomicBool::new(published),
             withdrawals: AtomicU64::new(0),
-            workers: Semaphore::new(WORKERS),
+            workers: Arc::new(Semaphore::new(WORKERS)),
             buckets: Mutex::default(),
             downloads: Mutex::default(),
             counters: Mutex::default(),
