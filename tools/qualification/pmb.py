@@ -106,11 +106,11 @@ def marc(number, title):
     """One UNIMARC record."""
     fields = [
         ("001", f"q{number}"),
-        ("100", "  \x1fa20260101d2001    m  y0frey50      ba"),
+        ("100", f"  \x1fa20260101d190{number}    m  y0frey50      ba"),
         ("101", "0 \x1fafre"),
-        ("200", f"1 \x1fa{title}\x1ffAnne Martin"),
-        ("210", "  \x1faParis\x1fcQ\x1fd2001"),
-        ("700", " 1\x1faMartin\x1fbAnne\x1f4070"),
+        ("200", f"1 \x1fa{title}\x1ffAnne Martin{number}"),
+        ("210", f"  \x1faParis\x1fcQ\x1fd190{number}"),
+        ("700", f" 1\x1faMartin{number}\x1fbAnne\x1f4070"),
     ]
     listed, body = "", b""
     for tag, value in fields:

@@ -16,8 +16,10 @@ curl -fsS -o "$WORK/install.html" "$URL/pmb/tables/install_rep.php" -d Submit=OK
     -d secretpass=silene-q-secret -d charset=utf-8 -d essential=1 -d thesaurus=aucun -d indexint=aucun
 export CANARY ONE TWO THREE
 OAI="$(python3 -I "$HERE/pmb.py" "$URL/pmb/" pmb "$WORK/www/pmb/admin/import")"
-later CHANGED HERE URL <<'SH'
+later CHANGED HERE URL OAI say shows <<'SH'
 export CHANGED
 python3 -I "$HERE/pmb.py" "$URL/pmb/" pmb later
+# It gives each record from a copy, kept for one second as set up here.
+shows "$OAI&verb=ListRecords&metadataPrefix=pmb_xml_unimarc" "$CHANGED"
 SH
 tell "SILENE_Q_URL=$OAI"

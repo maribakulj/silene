@@ -7,7 +7,7 @@ use crate::failure::{Code, Failure};
 use crate::formats::{Vocabulary, records};
 use crate::http::Client;
 use crate::json::{Api, PageStyle, Size, text_at};
-use crate::oai::{Harvested, Oai, Set};
+use crate::oai::{Harvested, OVERLAP_SECONDS, Oai, Set};
 use silene_model::{Concept, Domain, Media, MediaKind, Point, SourceRecord, Text, Visibility};
 use std::collections::HashMap;
 use url::Url;
@@ -26,6 +26,9 @@ pub struct Server {
     pub page: Option<&'static str>,
     /// Its sets are collections a visitor knows.
     pub sets_are_collections: bool,
+    /// For how long, in seconds, it may go on giving the copy it made of a
+    /// record that has changed since.
+    pub copies_for: i64,
 }
 
 const PLAIN: Server = Server {
@@ -34,6 +37,7 @@ const PLAIN: Server = Server {
     public: false,
     page: None,
     sets_are_collections: false,
+    copies_for: 0,
 };
 
 pub fn server(kind: Kind) -> Option<Server> {
@@ -51,6 +55,8 @@ pub fn server(kind: Kind) -> Option<Server> {
         // sets: only they know whether it is what the catalogue shows.
         Kind::Pmb => Server {
             path: "ws/connector_out.php",
+            // "Durée du cache", a day where the setting is empty.
+            copies_for: 24 * 3600,
             ..PLAIN
         },
         Kind::Atom => Server {
@@ -145,6 +151,8 @@ impl Harvest {
         Oai {
             client: &self.client,
             base: self.endpoint.clone(),
+            // A change is asked for again until no older copy can hide it.
+            overlap: OVERLAP_SECONDS + self.server.copies_for,
         }
     }
 

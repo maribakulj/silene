@@ -198,6 +198,7 @@ fn what_is_not_the_protocol_is_said_plainly() {
         let oai = Oai {
             client: &client,
             base: server.url("/oai"),
+            overlap: 300,
         };
         assert_eq!(code(oai.identify()), expected, "{reply}");
     }
@@ -224,6 +225,7 @@ fn harvest(server: &Server) -> (usize, Result<(), Failure>) {
     let oai = Oai {
         client: &client,
         base: server.url("/oai"),
+        overlap: 300,
     };
     let mut read = 0;
     let result = oai.harvest(

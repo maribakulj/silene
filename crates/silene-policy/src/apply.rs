@@ -84,6 +84,7 @@ impl Policy {
             record,
             visibility,
             sensitive,
+            ties,
             unread: _,
         } = source;
         match visibility {
@@ -105,6 +106,9 @@ impl Policy {
         };
         if !sensitive.is_empty() {
             gate.withheld.insert("never_published".to_owned());
+        }
+        if !ties.is_empty() {
+            gate.withheld.insert("unknown_parts".to_owned());
         }
         // Every part is named: a new one does not compile until it is decided.
         let Record {

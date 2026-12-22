@@ -28,12 +28,27 @@ if (($argv[1] ?? '') === 'later') {
     made($object, (bool)$object->delete(true));
     exit;
 }
+$people = (new ca_lists())->getItemIDFromList('entity_types', 'individual');
+// A word of the institution's own, that no profile of the software has.
+$parent = ca_relationship_types::find(['table_num' => 59, 'parent_id' => null], ['returnAs' => 'firstId']);
+$word = new ca_relationship_types();
+$word->set(['type_code' => 'peintre', 'table_num' => 59, 'parent_id' => $parent, 'rank' => 1, 'is_default' => 0]);
+made($word, (bool)$word->insert());
+made($word, (bool)$word->addLabel(['typename' => 'a pour peintre', 'typename_reverse' => 'a peint'], $locale, null, true));
 $first = null;
 $n = 0;
 foreach ([getenv('ONE') => 1, getenv('TWO') => 1, getenv('THREE') => 1, $canary => 0] as $title => $access) {
     $object = new ca_objects();
     $object->set(['type_id' => 'document', 'idno' => 'Q.' . ++$n, 'access' => $access, 'status' => 0, 'locale_id' => $locale]);
     made($object, (bool)$object->insert());
+    $person = new ca_entities();
+    $person->set(['type_id' => $people, 'idno' => "P.$n", 'access' => $access, 'locale_id' => $locale]);
+    made($person, (bool)$person->insert());
+    made($person, (bool)$person->addLabel(['forename' => 'Anne', 'surname' => "Martin$n", 'displayname' => "Martin$n, Anne"],
+        $locale, null, true));
+    made($object, (bool)$object->addRelationship('ca_entities', $person->getPrimaryKey(), $n === 1 ? 'peintre' : 'author'));
+    $object->addAttribute(['dates_value' => "190$n", 'locale_id' => $locale], 'date');
+    $object->addAttribute(['credit_line' => "Droits Q.$n", 'locale_id' => $locale], 'credit_line');
     made($object, (bool)$object->addLabel(['name' => $title], $locale, null, true));
     $object->addAttribute(['internal_notes' => "$canary note", 'locale_id' => $locale], 'internal_notes');
     made($object, (bool)$object->update());

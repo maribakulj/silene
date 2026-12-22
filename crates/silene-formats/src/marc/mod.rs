@@ -269,6 +269,16 @@ struct Raw {
     lost_characters: bool,
 }
 
+/// Where a code stands, with the code itself: a person may know it.
+fn code_place(tag: &str, code: &str) -> String {
+    let short = code.len() <= 8 && code.chars().all(char::is_alphanumeric);
+    if short {
+        format!("{tag}$4 {code}")
+    } else {
+        format!("{tag}$4")
+    }
+}
+
 struct Field {
     tag: String,
     ind: [char; 2],
