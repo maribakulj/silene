@@ -16,6 +16,12 @@ Copy-Item $Package "$shared\silene.exe"
 @'
 $ErrorActionPreference = 'Stop'
 function Check($condition, $text) { if (-not $condition) { throw $text }; "ok: $text" }
+# This process inherits the environment of the account that started it.
+$env:USERNAME = [Environment]::UserName
+$env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
+$env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
+$env:USERPROFILE = [Environment]::GetFolderPath('UserProfile')
+$env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 Check (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) "$env:USERNAME is not an administrator"
 Start-Process C:\silene-visitor-test\silene.exe '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait

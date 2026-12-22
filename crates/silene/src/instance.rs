@@ -134,6 +134,8 @@ pub fn running(data: &Path) -> Result<Running> {
 fn client() -> Result<reqwest::blocking::Client> {
     Ok(reqwest::blocking::Client::builder()
         .no_proxy()
+        // Plain HTTP, on a computer that may have no certificate at all.
+        .tls_certs_only([])
         .timeout(Duration::from_secs(5))
         .build()?)
 }

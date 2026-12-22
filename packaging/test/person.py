@@ -12,6 +12,7 @@ the public key: Silene is then also updated from its page.
 Standard library only. Stops at the first thing that is not as promised.
 """
 import argparse
+import html
 import http.server
 import json
 import os
@@ -55,6 +56,17 @@ def run(*command, ok=True, **options):
     if ok and done.returncode:
         raise AssertionError(f"{command} -> {done.returncode}\n{done.stdout}")
     return done.stdout
+
+
+def start(*command):
+    """For what leaves a program behind, which would keep our pipe open."""
+    subprocess.run(
+        [str(part) for part in command],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=True,
+        timeout=60,
+    )
 
 
 def wait(text, done, limit=60):
@@ -257,7 +269,7 @@ class Linux(System):
         return re.search("^Exec=(.*)$", self.autostart.read_text(), re.M)[1]
 
     def log_in(self):
-        run("gio", "launch", self.autostart)
+        start("gio", "launch", self.autostart)
 
     def screenshot(self, path):
         run("import", "-window", "root", path)
@@ -271,7 +283,7 @@ class Deb(Linux):
         run("sudo", "apt-get", "install", "-y", "--allow-downgrades", package)
 
     def open(self):
-        run("gtk-launch", "io.github.maribakulj.silene")
+        start("gtk-launch", "io.github.maribakulj.silene")
 
     def uninstall(self, erase):
         run("sudo", "apt-get", "remove", "-y", "silene")
@@ -279,6 +291,10 @@ class Deb(Linux):
 
 class AppImage(Linux):
     program = HOME / "Applications/Silene.AppImage"
+
+    def processes(self):
+        """The program inside, not the small one that mounts the image."""
+        return len(run("pgrep", "-x", "AppRun", ok=False).split())
 
     def install(self, package):
         self.program.parent.mkdir(exist_ok=True)
@@ -333,7 +349,7 @@ class Page:
     def text(self):
         status, _, body = self.request("/")
         assert status == 200, status
-        return body.decode()
+        return html.unescape(body.decode())
 
     def post(self, path, **form):
         status, _, body = self.request(path, form)
@@ -414,7 +430,7 @@ def first_day(person, package):
     link = person.silene("open", "--print")
     page = Page(link)
     status, _, body = page.request("/")
-    check(status == 401 and str(system.data).encode() not in body, "refused without it")
+    check(status == 401 and str(system.data) not in html.unescape(body.decode()), "refused without it")
     check(page.request("/", Cookie="silene_7453=0")[0] == 401, "refused with a false cookie")
     check(page.request("/", Host="example.org")[0] == 421, "refused under another name")
     page.enter()
