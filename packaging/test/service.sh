@@ -65,6 +65,11 @@ if silene backup --files "$PWD/stolen.zip"; then
     if unzip -p stolen.zip | grep CANARY; then exit 1; fi
 fi
 sudo rm -r $data/uploads
+sudo ln -s $secret/file $data/copy.zip.part
+if silene backup $data/copy.zip; then exit 1; fi
+[ "$(sudo cat $secret/file)" = CANARY ]
+sudo rm -f $data/copy.zip.part
+silene backup $data/backups/mine.zip
 sudo mv $data/backups $data/backups-aside
 sudo ln -s $secret $data/backups
 if silene restore "$PWD/backup.zip"; then exit 1; fi
@@ -72,7 +77,7 @@ if silene restore "$PWD/backup.zip"; then exit 1; fi
 [ "$(sudo stat -c %u $secret $secret/file | sort -u)" = 0 ]
 sudo rm $data/backups
 sudo mv $data/backups-aside $data/backups
-
+silene restore $data/backups/mine.zip
 silene restore "$PWD/backup.zip"
 sudo systemctl start silene
 answers

@@ -52,9 +52,6 @@ pub const VERSION: &str = match option_env!("SILENE_BUILD_VERSION") {
     None => env!("CARGO_PKG_VERSION"),
 };
 
-/// For the file that root has opened for the service.
-const HANDED: &str = "-";
-
 fn main() -> ExitCode {
     Lang::of_system().make_current();
     let command = match read_command_line(std::env::args_os()) {
@@ -352,44 +349,31 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
         }
         Action::Quit => drop(quit_running(&data)?),
         Action::Backup { to, extras } => {
-            if to.as_deref() == Some(HANDED.as_ref()) {
+            if to.as_deref() == Some(service::HANDED.as_ref()) {
                 backup::write(&data, extras, service::handed(stdout())?)?;
                 return Ok(ExitCode::SUCCESS);
             }
             let to = to.unwrap_or_else(|| backup::file_name("").into());
             if service::must_do_it(&data)? {
-                backup::make_with(&to, |file| {
-                    let mut words = vec!["backup", HANDED];
-                    words.extend(extras.pictures.then_some("--pictures"));
-                    words.extend(extras.files.then_some("--files"));
-                    service::run(&words, None, Some(file))
-                })?;
+                service::back_up(&to, extras)?;
             } else {
                 backup::make(&data, extras, &to)?;
+                println!("{}", to.display());
             }
-            println!("{}", to.display());
         }
         Action::Restore {
             from,
             origin,
             publish,
         } => {
-            let handed = from == Path::new(HANDED);
-            let from = if handed {
+            let from = if from == Path::new(service::HANDED) {
                 service::handed(stdin())?
+            } else if service::must_do_it(&data)? {
+                service::restore(&from, origin, publish)?;
+                return Ok(ExitCode::SUCCESS);
             } else {
                 backup::open(&from)?
             };
-            if !handed && service::must_do_it(&data)? {
-                let word = match origin {
-                    Origin::Here => "restore",
-                    Origin::Elsewhere => "import",
-                };
-                let mut words = vec![word, HANDED];
-                words.extend(publish.then_some("--publish"));
-                service::run(&words, Some(from), None)?;
-                return Ok(ExitCode::SUCCESS);
-            }
             let _lock = instance::lock_alone(&data)?;
             let before = backup::restore(&data, from, origin, publish)?;
             let before = before.display();
@@ -611,6 +595,7 @@ fn start(
     let state = AppState::new(
         store,
         silene_server::Settings {
+            hosts: host::names_of_computer(),
             trusted_proxies: app.settings.proxies.clone(),
             ..Default::default()
         },

@@ -538,7 +538,7 @@ mod tests {
         use std::os::windows::fs::OpenOptionsExt;
         let data = folder_with("old");
         let backup = data.path().join("backup.zip");
-        make(data.path(), None, Extras::default(), &backup).unwrap();
+        make(data.path(), Extras::default(), &backup).unwrap();
         let hold = || {
             let store = data.path().join(STORE);
             let read = fs::OpenOptions::new().read(true).share_mode(1).open(store);
@@ -549,7 +549,7 @@ mod tests {
             })
         };
         let reader = hold();
-        restore(data.path(), &backup, Bring::Everything).unwrap();
+        put_back(data.path(), &backup, Origin::Here).unwrap();
         reader.join().unwrap();
         let reader = hold();
         erase(data.path()).unwrap();
