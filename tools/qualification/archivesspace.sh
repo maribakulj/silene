@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# archivesspace.sh VERSION [SOLR]: from its release, on Solr and the database
-# it comes with. Hidden: an unpublished finding aid, an unpublished part and
+# archivesspace.sh VERSION [SOLR]: from its release, on Solr and MariaDB (its
+# OAI-PMH service fails on the database it comes with). Hidden: an unpublished finding aid, an unpublished part and
 # an unpublished note of a published one.
 source "$(dirname "$0")/common.sh"
 VERSION="$1" SOLR="${2:-9.11.0}" PORT="${SILENE_Q_PORT:-8481}"
@@ -15,6 +15,11 @@ rm -rf "$WORK/archivesspace" "$WORK/solr" && mkdir "$WORK/solr"
 unzip -qo "$WORK/as.zip" -d "$WORK"
 tar --no-same-owner -xzf "$WORK/solr.tgz" -C "$WORK/solr" --strip-components=1
 
+# Its licence keeps this one out of the release.
+fetch https://repo1.maven.org/maven2/com/mysql/mysql-connector-j/8.4.0/mysql-connector-j-8.4.0.jar "$WORK/mysql.jar"
+cp "$WORK/mysql.jar" "$WORK/archivesspace/lib/"
+database archivesspace
+
 mkdir -p "$WORK/solr/server/solr/archivesspace/conf"
 cp "$WORK"/archivesspace/solr/* "$WORK/solr/server/solr/archivesspace/conf/"
 SOLR_MODULES=analysis-extras "$WORK/solr/bin/solr" start --force -p $((PORT + 9)) >"$WORK/solr.log" 2>&1
@@ -22,7 +27,7 @@ curl -fsS "http://127.0.0.1:$((PORT + 9))/solr/admin/cores?action=CREATE&name=ar
 
 cat >"$WORK/archivesspace/config/config.rb" <<RUBY
 AppConfig[:solr_url] = "http://127.0.0.1:$((PORT + 9))/solr/archivesspace"
-AppConfig[:allow_unsupported_database] = true
+AppConfig[:db_url] = "jdbc:mysql://$SILENE_Q_DB_HOST:3306/archivesspace?useUnicode=true&characterEncoding=UTF-8&user=silene&password=$SILENE_Q_DB_PASSWORD&useSSL=false&allowPublicKeyRetrieval=true"
 AppConfig[:backend_url] = "http://127.0.0.1:$((PORT + 1))"
 AppConfig[:public_url] = "http://127.0.0.1:$((PORT + 2))"
 AppConfig[:oai_url] = "http://127.0.0.1:$((PORT + 3))"
@@ -34,7 +39,8 @@ AppConfig[:enable_docs] = false
 AppConfig[:pui_indexing_frequency_seconds] = 5
 AppConfig[:solr_indexing_frequency_seconds] = 5
 RUBY
-chmod +x "$WORK/archivesspace/archivesspace.sh"
+chmod +x "$WORK"/archivesspace/archivesspace.sh "$WORK"/archivesspace/scripts/*.sh
+"$WORK/archivesspace/scripts/setup-database.sh" >"$WORK/database.log" 2>&1
 ASPACE_JAVA_XMX="-Xmx1500m" keep archivesspace "$WORK/archivesspace/archivesspace.sh"
 wait_for "http://127.0.0.1:$((PORT + 1))/" 400
 wait_for "http://127.0.0.1:$((PORT + 2))/" 200

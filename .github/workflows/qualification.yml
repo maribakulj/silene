@@ -45,7 +45,6 @@ jobs:
           - { test: opensearch, install: index.sh opensearch 1.3.20 }
           - { test: solr, install: index.sh solr 9.11.0 }
           - { test: solr, install: index.sh solr 10.1.0, java: 21 }
-          - { test: archivesspace, install: archivesspace.sh 4.1.1 }
           - { test: koha, install: koha.sh 25.11.11 v25.11.11-1 25.11-bookworm }
           - { test: atom, install: atom.sh 2.10.2 }
           - { test: dspace, install: dspace.sh 9.2 }
@@ -85,7 +84,7 @@ jobs:
         run: |
           docker ps -a || true
           for log in "$SILENE_Q_WORK"/*.log; do echo "== $log"; tail -n 60 "$log"; done
-  on_php:
+  on_mariadb:
     needs: build
     strategy:
       fail-fast: false
@@ -98,6 +97,7 @@ jobs:
           - { test: collectiveaccess, install: collectiveaccess.sh 2.0.12, php: "8.4" }
           - { test: collectiveaccess, install: collectiveaccess.sh 2.0.9, php: "8.3" }
           - { test: resourcespace, install: resourcespace.sh 10.6, php: "8.3" }
+          - { test: archivesspace, install: archivesspace.sh 4.1.1 }
           - test: pmb
             install: pmb.sh 8.1.1.8 5640 1ac4ce35c9b77cf437bf42a6c342d4c7494683d8d60e4c648533a33bedf017e7
             php: "8.3"

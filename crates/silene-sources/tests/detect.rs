@@ -2,8 +2,8 @@
 
 mod common;
 use common::{CANARY, Reply, Request, Server, json, ok, quietly, status};
-use silene_sources::config::{Kind, NoSecrets};
-use silene_sources::detect::{Detection, Public, State, detect};
+use silene_sources::config::{Credential, Kind, NoSecrets, Secrets};
+use silene_sources::detect::{Detection, Public, State, detect, examine};
 use silene_sources::failure::Code;
 use silene_sources::software::Account;
 
@@ -167,4 +167,55 @@ fn a_table_on_this_computer() {
     assert_eq!(found.state, State::Ready);
     assert_eq!(found.findings.rows.len(), 29);
     assert!(found.findings.mapping.unwrap().columns.len() >= 4);
+}
+
+struct Password;
+
+impl Secrets for Password {
+    fn get(&self, _: &str) -> Option<Credential> {
+        Some(Credential::Password {
+            user: "silene".to_owned(),
+            password: CANARY.to_owned(),
+        })
+    }
+}
+
+#[test]
+fn a_folder_behind_a_password_asks_for_an_account() {
+    let server = Server::start(|r| {
+        if r.header("authorization").is_none() {
+            let ask = "Basic realm=\"Archives\"".to_owned();
+            return Reply::Full(401, vec![("www-authenticate", ask)], Vec::new());
+        }
+        match r.path() {
+            "/echange" => oai(r, "One"),
+            "/export.csv" => ok("text/csv", "Cote;Titre\nA1;One\nA2;Two\n"),
+            _ => status(404),
+        }
+    });
+    for (path, kind) in [
+        ("/echange?verb=Identify", Kind::OaiPmh),
+        ("/export.csv", Kind::File),
+    ] {
+        let found = look(&server, path);
+        assert_eq!(found.state, State::NeedsAccount(Account::Password));
+        let mut connection = found.connection.unwrap();
+        assert_eq!(connection.kind, kind);
+        assert!(!connection.address.contains("verb"));
+        connection.credential = Some("password".to_owned());
+        let findings = quietly(&Password, |access| examine(&connection, None, access));
+        let findings = findings.unwrap();
+        assert_eq!(findings.mapping.is_some(), kind == Kind::File);
+    }
+}
+
+#[test]
+fn an_export_left_at_an_address() {
+    let server = Server::start(|r| match r.path() {
+        "/export.csv" => ok("text/csv", "Cote;Titre\nA1;One\nA2;Two\n"),
+        _ => status(404),
+    });
+    let found = look(&server, "/export.csv");
+    assert_eq!(found.state, State::Ready);
+    assert_eq!(found.connection.unwrap().kind, Kind::File);
 }

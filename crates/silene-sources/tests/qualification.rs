@@ -1,6 +1,7 @@
 //! Against the real software, installed and filled by the scripts of
 //! `tools/qualification`: three records anybody may see, and one that nobody
 //! may. `SILENE_Q_URL` is the address a person would type.
+#![allow(clippy::unwrap_used)]
 
 mod common;
 use common::{CANARY, quietly};
