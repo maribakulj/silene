@@ -54,7 +54,9 @@ class Desk:
     def page(self, path):
         answer, text = self.ask("GET", path)
         # Silene is looking at the source.
+        end = time.monotonic() + 120
         while answer.status == 200 and re.fullmatch("/admin/s/[^/]+", path):
+            assert time.monotonic() < end, html.unescape(text)
             time.sleep(0.5)
             answer, text = self.ask("GET", path)
         if answer.status == 303:
@@ -150,6 +152,8 @@ def main():
     out.parent.mkdir(exist_ok=True)
     data = Path(tempfile.mkdtemp(prefix="silene-elsewhere-"))
     os.environ |= {"SILENE_DATA": str(data), "SILENE_LANGUAGE": "en"}
+    # Not on a desktop, Silene reads no other folder.
+    os.environ["SILENE_FOLDERS"] = str(PHOTOGRAPHS)
 
     def silene(*words):
         done = subprocess.run([program, *words], capture_output=True, text=True, encoding="utf-8")
