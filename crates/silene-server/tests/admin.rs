@@ -1743,7 +1743,7 @@ async fn omeka(uri: Uri, _: HeaderMap) -> Response {
 /// A museum's page in a portal of museum-digital, constructed.
 async fn portal(uri: Uri, _: HeaderMap) -> Response {
     match uri.path() {
-        "/oai" => repository(&uri, 1..=3),
+        "/oai" => repository(&uri, 1..=3, ""),
         "/" => {
             Html("<a href=\"https://hessen.museum-digital.de/objects\">Objects</a>").into_response()
         }
