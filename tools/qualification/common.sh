@@ -11,10 +11,15 @@ mkdir -p "$WORK"
 
 say() { printf '[%s] %s\n' "$(basename "$0")" "$*" >&2; }
 
-# fetch URL FILE [SHA256]
+# fetch URL NAME: leaves the archive in $ARCHIVES, kept from one run to the
+# next, once it is the one archives.sha256 names.
+ARCHIVES="${SILENE_Q_ARCHIVES:-$WORK}"
+mkdir -p "$ARCHIVES"
 fetch() {
-    [ -f "$2" ] || { say "downloading $1"; curl -fsSL --retry 5 -o "$2.part" "$1"; mv "$2.part" "$2"; }
-    [ -z "${3:-}" ] || echo "$3  $2" | sha256sum --check --quiet
+    local file="$ARCHIVES/$2"
+    [ -f "$file" ] || { say "downloading $1"; curl -fsSL --retry 5 -o "$file.part" "$1"; mv "$file.part" "$file"; }
+    # No line for this name fails too.
+    (cd "$ARCHIVES" && grep -F "  $2" "$HERE/archives.sha256" | sha256sum --check --quiet)
 }
 
 # wait_for URL [SECONDS]

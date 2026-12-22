@@ -6,18 +6,18 @@ source "$(dirname "$0")/common.sh"
 VERSION="$1" SOLR="${2:-9.11.0}" PORT="${SILENE_Q_PORT:-8481}"
 URL="http://127.0.0.1:$PORT"
 export JAVA_TOOL_OPTIONS="" _JAVA_OPTIONS=""
-fetch "https://github.com/archivesspace/archivesspace/releases/download/v$VERSION/archivesspace-v$VERSION.zip" "$WORK/as.zip"
+fetch "https://github.com/archivesspace/archivesspace/releases/download/v$VERSION/archivesspace-v$VERSION.zip" "archivesspace-$VERSION.zip"
 # Whole: its order of titles needs a module that the slim archive leaves out.
 # The mirror keeps the last versions only, the archive is slow.
-fetch "https://dlcdn.apache.org/solr/solr/$SOLR/solr-$SOLR.tgz" "$WORK/solr.tgz" ||
-    fetch "https://archive.apache.org/dist/solr/solr/$SOLR/solr-$SOLR.tgz" "$WORK/solr.tgz"
+fetch "https://dlcdn.apache.org/solr/solr/$SOLR/solr-$SOLR.tgz" "solr-$SOLR.tgz" ||
+    fetch "https://archive.apache.org/dist/solr/solr/$SOLR/solr-$SOLR.tgz" "solr-$SOLR.tgz"
 rm -rf "$WORK/archivesspace" "$WORK/solr" && mkdir "$WORK/solr"
-unzip -qo "$WORK/as.zip" -d "$WORK"
-tar --no-same-owner -xzf "$WORK/solr.tgz" -C "$WORK/solr" --strip-components=1
+unzip -qo "$ARCHIVES/archivesspace-$VERSION.zip" -d "$WORK"
+tar --no-same-owner -xzf "$ARCHIVES/solr-$SOLR.tgz" -C "$WORK/solr" --strip-components=1
 
 # Its licence keeps this one out of the release.
-fetch https://repo1.maven.org/maven2/com/mysql/mysql-connector-j/8.4.0/mysql-connector-j-8.4.0.jar "$WORK/mysql.jar"
-cp "$WORK/mysql.jar" "$WORK/archivesspace/lib/"
+fetch https://repo1.maven.org/maven2/com/mysql/mysql-connector-j/8.4.0/mysql-connector-j-8.4.0.jar "mysql-connector-j-8.4.0.jar"
+cp "$ARCHIVES/mysql-connector-j-8.4.0.jar" "$WORK/archivesspace/lib/"
 database archivesspace
 
 mkdir -p "$WORK/solr/server/solr/archivesspace/conf"

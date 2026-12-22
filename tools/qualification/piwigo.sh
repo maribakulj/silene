@@ -4,9 +4,9 @@
 source "$(dirname "$0")/common.sh"
 VERSION="$1" PORT="${SILENE_Q_PORT:-8451}"
 URL="http://127.0.0.1:$PORT"
-fetch "https://piwigo.org/download/dlcounter.php?code=$VERSION" "$WORK/piwigo.zip"
+fetch "https://piwigo.org/download/dlcounter.php?code=$VERSION" "piwigo-$VERSION.zip"
 rm -rf "$WORK/piwigo"
-unzip -qo "$WORK/piwigo.zip" -d "$WORK"
+unzip -qo "$ARCHIVES/piwigo-$VERSION.zip" -d "$WORK"
 database piwigo
 serve_php "$WORK/piwigo" "$PORT"
 wait_for "$URL/install.php"

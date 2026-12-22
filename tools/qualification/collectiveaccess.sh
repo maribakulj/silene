@@ -4,8 +4,8 @@
 source "$(dirname "$0")/common.sh"
 VERSION="$1" PORT="${SILENE_Q_PORT:-8431}"
 URL="http://127.0.0.1:$PORT"
-fetch "https://github.com/collectiveaccess/providence/releases/download/$VERSION/providence-$VERSION.zip" "$WORK/ca.zip"
-rm -rf "$WORK/unzipped" && unzip -qo "$WORK/ca.zip" -d "$WORK/unzipped"
+fetch "https://github.com/collectiveaccess/providence/releases/download/$VERSION/providence-$VERSION.zip" "providence-$VERSION.zip"
+rm -rf "$WORK/unzipped" && unzip -qo "$ARCHIVES/providence-$VERSION.zip" -d "$WORK/unzipped"
 CA="$(dirname "$(find "$WORK/unzipped" -maxdepth 3 -name setup.php-dist | head -1)")"
 database ca
 cat >"$CA/setup.php" <<PHP
