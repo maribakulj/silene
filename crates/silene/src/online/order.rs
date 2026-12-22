@@ -180,16 +180,17 @@ fn explain(error: Error) -> Finding {
 }
 
 pub fn unreachable(error: anyhow::Error) -> Finding {
+    tracing::warn!("the authority did not answer: {error:#}");
     finding(
         "authority_unreachable",
         true,
         say!(
-            "L'autorité qui donne les certificats n'a pas répondu : {error:#}",
-            "The authority that gives certificates did not answer: {error:#}"
+            "L'autorité qui donne les certificats n'a pas répondu.",
+            "The authority that gives certificates did not answer."
         ),
         say!(
-            "Vérifiez que cet ordinateur peut aller sur Internet, puis recommencez.",
-            "Check that this computer can reach the Internet, then try again."
+            "Vérifiez que cet ordinateur peut aller sur Internet, puis recommencez. Le détail est dans le journal.",
+            "Check that this computer can reach the Internet, then try again. The log has the details."
         ),
     )
 }

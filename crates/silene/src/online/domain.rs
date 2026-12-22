@@ -208,8 +208,8 @@ pub fn cannot_listen(port: u16, error: &anyhow::Error) -> Finding {
             &format!("port_{port}_busy"),
             true,
             say!(
-                "Un autre programme utilise déjà le port {port} de cet ordinateur : {error:#}",
-                "Another program already uses port {port} of this computer: {error:#}"
+                "Un autre programme utilise déjà le port {port} de cet ordinateur : {error:#}.",
+                "Another program already uses port {port} of this computer: {error:#}."
             ),
             say!(
                 "C'est souvent un serveur web : arrêtez-le, ou faites-lui transmettre l'adresse à Silene.",
