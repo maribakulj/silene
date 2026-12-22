@@ -269,6 +269,7 @@ pub struct Client {
     network: Network,
     cancel: Cancel,
     auth: Option<(Origin, Auth)>,
+    accept: Option<&'static str>,
 }
 
 enum Payload<'a> {
@@ -319,6 +320,7 @@ impl Client {
             network: network.clone(),
             cancel: cancel.clone(),
             auth: None,
+            accept: None,
         })
     }
 
@@ -340,6 +342,12 @@ impl Client {
         value: String,
     ) -> Result<Self, Failure> {
         self.with_auth(address, Auth::Header(name, value))
+    }
+
+    /// For an interface that gives more to who names the form wanted.
+    pub fn accepting(mut self, form: &'static str) -> Self {
+        self.accept = Some(form);
+        self
     }
 
     pub fn cancel(&self) -> &Cancel {
@@ -464,6 +472,9 @@ impl Client {
                 .header("content-type", "application/x-www-form-urlencoded")
                 .body(body.clone()),
         };
+        if let Some(form) = self.accept {
+            request = request.header("accept", form);
+        }
         if let Some((origin, auth)) = &self.auth
             && *origin == url.origin()
         {

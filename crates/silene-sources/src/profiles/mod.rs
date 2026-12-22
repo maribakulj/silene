@@ -7,15 +7,22 @@ pub mod dspace;
 pub mod harvested;
 pub mod koha;
 pub mod omeka;
+pub mod phraseanet;
 pub mod piwigo;
+pub mod resourcespace;
 
-use crate::config::{Connection, Kind, Secrets};
+use crate::config::{Connection, Credential, Kind, Secrets};
 use crate::connector::{Connector, Cursor, Item, Plan, Sink, Start};
 use crate::failure::{Code, Failure};
 use crate::files::Files;
 use crate::formats::records;
 use crate::http::{Cancel, Client, Network};
+use crate::json::{Api, text_at};
+use crate::rows::Mapper;
+use crate::search::Index;
 use crate::sru::{Found, Reading, Sru};
+use silene_formats::mapping::Mapping;
+use silene_formats::table::{Row, row};
 use silene_model::{Identifier, IdentifierKind, Media, MediaKind, Note, NoteKind, Point, Text};
 use url::Url;
 
@@ -73,7 +80,7 @@ impl Connector for Several {
 /// The reader of a connection. Nothing is asked of the source yet.
 pub fn open(
     connection: &Connection,
-    mapping: Option<&serde_json::Value>,
+    mapping: Option<&Mapping>,
     access: &Access<'_>,
 ) -> Result<Box<dyn Connector>, Failure> {
     let options = &connection.options;
@@ -111,8 +118,22 @@ pub fn open(
             connection: connection.clone(),
             today: access.today,
         }),
-        Kind::File | Kind::Folder => Box::new(Files::new(connection, access)?),
-        kind => return Err(Failure::new(Code::BadConfiguration, format!("{kind:?}"))),
+        Kind::Resourcespace => Box::new(resourcespace::ResourceSpace::new(
+            connection, mapping, access,
+        )?),
+        Kind::Phraseanet => Box::new(phraseanet::Phraseanet::new(connection, mapping, access)?),
+        Kind::Elasticsearch | Kind::Opensearch | Kind::Solr => {
+            Box::new(Index::new(connection, mapping, access)?)
+        }
+        Kind::JsonApi => Box::new(JsonSource::new(connection, mapping, access)?),
+        Kind::File | Kind::Folder => Box::new(Files::new(connection, mapping, access)?),
+        // Harvested: they never come here.
+        Kind::Koha
+        | Kind::Pmb
+        | Kind::Atom
+        | Kind::Archivesspace
+        | Kind::MuseumDigital
+        | Kind::OaiPmh => return Err(Code::BadConfiguration.into()),
     })
 }
 
@@ -150,6 +171,62 @@ pub(crate) fn note(kind: NoteKind, text: String) -> Note {
         kind,
         text: Text::new(text),
         label: None,
+    }
+}
+
+/// An interface no profile knows, as [`crate::json::propose_api`] read it.
+struct JsonSource {
+    client: Client,
+    address: Url,
+    api: Api,
+    mapper: Mapper,
+}
+
+impl JsonSource {
+    fn new(
+        connection: &Connection,
+        mapping: Option<&Mapping>,
+        access: &Access<'_>,
+    ) -> Result<Self, Failure> {
+        let api = connection.options.api.clone();
+        let api = api.ok_or_else(|| Failure::new(Code::BadConfiguration, "api"))?;
+        let address = connection.url()?;
+        let client = access.client(connection)?;
+        let client = match connection.secret(access.secrets)? {
+            None => client,
+            Some(Credential::Password { user, password }) => {
+                client.with_basic(&address, &user, &password)?
+            }
+            Some(Credential::Key { key, .. }) => {
+                client.with_header(&address, "authorization", format!("Bearer {key}"))?
+            }
+        };
+        Ok(Self {
+            client,
+            address,
+            api,
+            mapper: Mapper::new(mapping),
+        })
+    }
+}
+
+impl Connector for JsonSource {
+    fn plan(&self, _: Option<&str>) -> Result<Plan, Failure> {
+        Ok(Plan::Full)
+    }
+
+    fn unmapped(&self) -> Vec<Row> {
+        self.mapper.unmapped()
+    }
+
+    fn read(&self, start: &Start, sink: Sink<'_>) -> Result<Cursor, Failure> {
+        let convert = |value: &serde_json::Value| {
+            let id = text_at(value, &self.api.id).unwrap_or_default();
+            Ok(vec![self.mapper.keyed(row(value), &id).into()])
+        };
+        self.api
+            .read(&self.client, &self.address, start, convert, sink)?;
+        Ok(None)
     }
 }
 

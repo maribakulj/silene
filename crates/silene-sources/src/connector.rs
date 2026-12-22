@@ -2,6 +2,7 @@
 
 use crate::failure::{Code, Failure};
 use serde::Serialize;
+use silene_formats::table::Row;
 use silene_model::SourceRecord;
 
 /// What a reading hands out, in order.
@@ -83,6 +84,12 @@ pub trait Connector {
         } else {
             Plan::Full
         })
+    }
+
+    /// The first rows met without a mapping: what to propose one from. Such
+    /// records hold nothing to publish.
+    fn unmapped(&self) -> Vec<Row> {
+        Vec::new()
     }
 
     /// Hands out the records of the source.

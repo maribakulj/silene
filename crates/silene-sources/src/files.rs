@@ -5,14 +5,17 @@
 //! wherever it leads.
 
 use crate::config::{Connection, Kind};
-use crate::connector::{Connector, Cursor, Item, Plan, Sink, Start};
+use crate::connector::{self, Connector, Item, Plan, Sink, Start};
 use crate::failure::{Code, Failure};
-use crate::http::Client;
+use crate::http::{Client, failure_of_io};
 use crate::profiles::Access;
+use crate::rows::Mapper;
 use serde::{Deserialize, Serialize};
-use silene_formats::{ReadSummary, dc, ead, lido, marc};
+use silene_formats::mapping::Mapping;
+use silene_formats::table::{self, Row};
+use silene_formats::{FileKind, ReadSummary, dc, detect, ead, lido, marc};
 use silene_model::{Point, SourceRecord};
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Cursor, Read};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -20,6 +23,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 const MAX_FILES: usize = 200_000;
 const MAX_DEPTH: usize = 12;
 const MAX_DOWNLOAD: u64 = 20 * 1024 * 1024 * 1024;
+/// A table is held in memory; the other forms are read as they come.
+const MAX_TABLE: u64 = 512 * 1024 * 1024;
+/// What tells the form of a file.
+const START: usize = 64 * 1024;
 /// A file touched more recently is looked at twice before it is read.
 const FRESH: Duration = Duration::from_secs(60);
 const SECOND_LOOK: Duration = Duration::from_secs(2);
@@ -30,6 +37,8 @@ pub struct Files {
     client: Option<Client>,
     cancel: crate::http::Cancel,
     today: Option<Point>,
+    table: table::Options,
+    mapper: Mapper,
 }
 
 /// A file as it was found; the list of them says whether anything changed.
@@ -41,75 +50,37 @@ struct Seen {
     written: u64,
 }
 
-/// What a file holds, seen from its beginning.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Content {
-    Lido,
-    Marc,
-    Ead,
-    DublinCore,
-}
-
-impl Content {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Lido => "LIDO",
-            Self::Marc => "MARC",
-            Self::Ead => "EAD",
-            Self::DublinCore => "Dublin Core",
-        }
+/// For the operator's eyes.
+fn form_name(kind: FileKind) -> &'static str {
+    match kind {
+        FileKind::Lido => "LIDO",
+        FileKind::Marc | FileKind::MarcXml => "MARC",
+        FileKind::Ead => "EAD",
+        FileKind::DublinCore => "Dublin Core",
+        FileKind::Csv => "CSV",
+        FileKind::Xlsx | FileKind::Xls => "Excel",
+        FileKind::Ods => "OpenDocument",
+        FileKind::Json => "JSON",
+        FileKind::Xml => "XML",
+        FileKind::Image | FileKind::Sidecar => "Photo",
+        FileKind::Zip => "ZIP",
     }
-}
-
-fn content(start: &[u8]) -> Option<Content> {
-    let digits = |r: std::ops::Range<usize>| {
-        start
-            .get(r)
-            .is_some_and(|s| s.iter().all(u8::is_ascii_digit))
-    };
-    // The leader of an ISO 2709 record: its length, then where data starts.
-    if digits(0..5) && digits(12..17) {
-        return Some(Content::Marc);
-    }
-    // UTF-16 becomes readable enough for names in ASCII.
-    let text: String = start
-        .iter()
-        .filter(|b| **b != 0)
-        .map(|b| char::from(*b))
-        .collect();
-    if !text
-        .trim_start_matches(['ï', '»', '¿', 'ÿ', 'þ', ' ', '\r', '\n', '\t'])
-        .starts_with('<')
-    {
-        return None;
-    }
-    let has = |marks: &[&str]| marks.iter().any(|m| text.contains(m));
-    Some(if has(&["lido-schema.org", "<lido"]) {
-        Content::Lido
-    } else if has(&["MARC21/slim", "marcxchange", "MarcXchange", "<leader>"]) {
-        Content::Marc
-    } else if has(&[
-        "1-931666-22-9",
-        "archivists.org/ns/ead",
-        "<ead",
-        "<!DOCTYPE ead",
-    ]) {
-        Content::Ead
-    } else if has(&["purl.org/dc/", "loc.gov/mods", "<dc>", "<dc:"]) {
-        Content::DublinCore
-    } else {
-        return None;
-    })
 }
 
 impl Files {
-    pub fn new(connection: &Connection, access: &Access<'_>) -> Result<Self, Failure> {
+    pub fn new(
+        connection: &Connection,
+        mapping: Option<&Mapping>,
+        access: &Access<'_>,
+    ) -> Result<Self, Failure> {
         let remote = connection.kind == Kind::File && connection.address.contains("://");
         Ok(Self {
             client: remote.then(|| access.client(connection)).transpose()?,
             connection: connection.clone(),
             cancel: access.cancel.clone(),
             today: access.today,
+            table: connection.options.table.clone().unwrap_or_default(),
+            mapper: Mapper::new(mapping),
         })
     }
 
@@ -132,19 +103,23 @@ impl Files {
         Ok(found)
     }
 
-    /// The form of the most recent file.
+    /// The form of the files: that of the most recent one Silene reads.
     pub fn form(&self) -> Result<&'static str, Failure> {
         let files = self.look()?;
-        let (path, seen) = files
-            .last()
-            .ok_or_else(|| Failure::new(Code::FileMissing, self.connection.address.clone()))?;
-        let mut start = Vec::new();
-        std::fs::File::open(path)
-            .and_then(|f| f.take(64 * 1024).read_to_end(&mut start))
-            .map_err(crate::http::failure_of_io)?;
-        content(&start)
-            .map(Content::name)
-            .ok_or_else(|| Failure::new(Code::UnknownFormat, seen.name.clone()))
+        for (path, seen) in files.iter().rev() {
+            let mut start = Vec::new();
+            std::fs::File::open(path)
+                .and_then(|f| f.take(START as u64).read_to_end(&mut start))
+                .map_err(failure_of_io)?;
+            if let Some(kind) = detect(&start, &seen.name) {
+                return Ok(form_name(kind));
+            }
+        }
+        let last = files.last().map(|(_, seen)| seen.name.clone());
+        Err(match last {
+            Some(name) => Failure::new(Code::UnknownFormat, name),
+            None => Failure::new(Code::FileMissing, self.connection.address.clone()),
+        })
     }
 
     /// The files once nobody is writing them.
@@ -165,10 +140,13 @@ impl Files {
         Ok(second)
     }
 
-    fn read_one(&self, from: impl Read, name: &str, sink: Sink<'_>) -> Result<(), Failure> {
-        let mut from = BufReader::with_capacity(64 * 1024, from);
-        let kind = content(from.fill_buf().map_err(crate::http::failure_of_io)?)
-            .ok_or_else(|| Failure::new(Code::UnknownFormat, name))?;
+    /// Reads one file, and says whether Silene knows its form.
+    fn read_one(&self, from: impl Read, name: &str, sink: Sink<'_>) -> Result<bool, Failure> {
+        let mut from = BufReader::with_capacity(START, from);
+        let start = from.fill_buf().map_err(failure_of_io)?;
+        let Some(kind) = detect(start, name) else {
+            return Ok(false);
+        };
         let mut stopped = None;
         let mut give =
             |record: SourceRecord| match self.cancel.check().and_then(|()| sink(record.into())) {
@@ -179,16 +157,39 @@ impl Files {
                 }
             };
         let read = match kind {
-            Content::Lido => lido::read(from, &mut give),
-            Content::Marc => marc::read(from, &marc::Options::default(), &mut give),
-            Content::DublinCore => dc::read(from, &mut give),
-            Content::Ead => {
+            FileKind::Lido => lido::read(from, &mut give),
+            FileKind::Marc | FileKind::MarcXml => {
+                marc::read(from, &marc::Options::default(), &mut give)
+            }
+            FileKind::DublinCore => dc::read(from, &mut give),
+            FileKind::Ead => {
                 let options = ead::Options {
                     today: self.today,
                     fallback_id: Some(name.to_owned()),
                 };
                 ead::read(from, &options, &mut give)
             }
+            FileKind::Csv
+            | FileKind::Xlsx
+            | FileKind::Xls
+            | FileKind::Ods
+            | FileKind::Json
+            | FileKind::Xml => {
+                // The columns are found by looking at the whole table first.
+                let mut bytes = Vec::new();
+                from.take(MAX_TABLE + 1)
+                    .read_to_end(&mut bytes)
+                    .map_err(failure_of_io)?;
+                if bytes.len() as u64 > MAX_TABLE {
+                    return Err(Failure::new(Code::TooLarge, name));
+                }
+                let mut table = Cursor::new(bytes);
+                let layout = table::inspect(&mut table, kind, &self.table)?;
+                table::read(&mut table, &layout, &mut |row| {
+                    give(self.mapper.record(row))
+                })
+            }
+            FileKind::Image | FileKind::Sidecar | FileKind::Zip => return Ok(false),
         };
         if let Some(failure) = stopped {
             return Err(failure);
@@ -198,12 +199,12 @@ impl Files {
             let reason = format!("{name}, record {position}: {reason}");
             sink(Item::Failed { id: None, reason })?;
         }
-        Ok(())
+        Ok(true)
     }
 }
 
 fn seen(root: &Path, path: &Path) -> Result<Seen, Failure> {
-    let about = std::fs::metadata(path).map_err(crate::http::failure_of_io)?;
+    let about = std::fs::metadata(path).map_err(failure_of_io)?;
     let written = about.modified().ok();
     let written = written.and_then(|t| t.duration_since(UNIX_EPOCH).ok());
     let within = path.strip_prefix(root).unwrap_or(path);
@@ -228,9 +229,9 @@ fn walk(
     if depth > MAX_DEPTH {
         return Err(Failure::new(Code::LimitReached, "folders too deep"));
     }
-    let list = std::fs::read_dir(folder).map_err(crate::http::failure_of_io)?;
+    let list = std::fs::read_dir(folder).map_err(failure_of_io)?;
     for entry in list {
-        let entry = entry.map_err(crate::http::failure_of_io)?;
+        let entry = entry.map_err(failure_of_io)?;
         // Hidden files, and those a program is still writing.
         let name = entry.file_name().to_string_lossy().into_owned();
         let partial = [".part", ".tmp", ".crdownload", "~"]
@@ -239,7 +240,7 @@ fn walk(
         if name.starts_with('.') || partial {
             continue;
         }
-        let kind = entry.file_type().map_err(crate::http::failure_of_io)?;
+        let kind = entry.file_type().map_err(failure_of_io)?;
         let path = entry.path();
         if kind.is_symlink() {
             return Err(Failure::new(Code::OutsideFolder, name));
@@ -265,6 +266,10 @@ fn fingerprint(files: &[(PathBuf, Seen)]) -> String {
 }
 
 impl Connector for Files {
+    fn unmapped(&self) -> Vec<Row> {
+        self.mapper.unmapped()
+    }
+
     fn plan(&self, since: Option<&str>) -> Result<Plan, Failure> {
         if self.client.is_some() {
             return Ok(Plan::Full);
@@ -277,15 +282,19 @@ impl Connector for Files {
         Ok(if same { Plan::Nothing } else { Plan::Full })
     }
 
-    fn read(&self, _: &Start, sink: Sink<'_>) -> Result<Cursor, Failure> {
+    fn read(&self, _: &Start, sink: Sink<'_>) -> Result<connector::Cursor, Failure> {
         if let Some(client) = &self.client {
             let url = self.connection.url()?;
             let name = url
                 .path_segments()
                 .and_then(|mut s| s.next_back())
                 .unwrap_or("");
-            self.read_one(client.download(&url, MAX_DOWNLOAD)?, name, sink)?;
-            return Ok(None);
+            let known = self.read_one(client.download(&url, MAX_DOWNLOAD)?, name, sink)?;
+            return if known {
+                Ok(None)
+            } else {
+                Err(Failure::new(Code::UnknownFormat, name))
+            };
         }
         let files = self.settled()?;
         if files.is_empty() {
@@ -296,45 +305,21 @@ impl Connector for Files {
                 self.connection.address.clone(),
             ));
         }
+        let mut unknown = Vec::new();
         for (path, seen) in &files {
-            let file = std::fs::File::open(path).map_err(crate::http::failure_of_io)?;
-            self.read_one(file, &seen.name, sink)?;
+            let file = std::fs::File::open(path).map_err(failure_of_io)?;
+            if !self.read_one(file, &seen.name, sink)? {
+                unknown.push(seen.name.clone());
+            }
+        }
+        if unknown.len() == files.len() {
+            return Err(Failure::new(Code::UnknownFormat, unknown.swap_remove(0)));
+        }
+        // A "read me" among the exports does not stop them.
+        for name in unknown {
+            let reason = format!("{name}: a form Silene does not read");
+            sink(Item::Failed { id: None, reason })?;
         }
         Ok(Some(fingerprint(&files)))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn files_say_what_they_hold() {
-        for (start, expected) in [
-            ("00714cam a2200205 a 4500", Some(Content::Marc)),
-            (
-                "<?xml version=\"1.0\"?><lido:lidoWrap xmlns:lido=\"http://www.lido-schema.org\">",
-                Some(Content::Lido),
-            ),
-            (
-                "\u{feff}<collection xmlns=\"http://www.loc.gov/MARC21/slim\">",
-                Some(Content::Marc),
-            ),
-            ("<!DOCTYPE ead SYSTEM \"ead.dtd\"><ead>", Some(Content::Ead)),
-            (
-                "<rdf:RDF xmlns:dc=\"http://purl.org/dc/elements/1.1/\">",
-                Some(Content::DublinCore),
-            ),
-            ("<html><body>", None),
-            ("%PDF-1.7", None),
-            ("", None),
-        ] {
-            assert_eq!(content(start.as_bytes()), expected, "{start}");
-        }
-        let wide: Vec<u8> = "<ead>".encode_utf16().flat_map(u16::to_le_bytes).collect();
-        assert_eq!(
-            content(&[&[0xFF, 0xFE], &*wide].concat()),
-            Some(Content::Ead)
-        );
     }
 }

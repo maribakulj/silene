@@ -11,8 +11,11 @@ use crate::guard::parse_address;
 use crate::http::{Answer, Client, Network, place};
 use crate::json::{propose_api, text_at};
 use crate::profiles::{Access, harvested, open, root};
+use crate::rows::SAMPLE;
 use crate::software::{Account, Software, Way, of_kind, recognise};
 use crate::{oai, sru};
+use silene_formats::mapping::{Mapping, Proposal, suggest};
+use silene_formats::table::Row;
 use silene_model::{Domain, Visibility};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -33,6 +36,9 @@ pub enum State {
     Ready,
     /// With an account the institution creates.
     NeedsAccount(Account),
+    /// Several collections, and no way to read them all: choose one among
+    /// [`Findings::collections`] for [`crate::config::Options::sets`].
+    Choose,
     /// The address is on the internal network: ask again, confirmed.
     ConfirmInternal,
     /// Recognised, without an interface Silene can read:
@@ -61,6 +67,10 @@ pub struct Findings {
     pub collections: Vec<Collection>,
     /// It says of each record whether it is public.
     pub says_public: bool,
+    /// Its fields are its own: what they may mean, for a person to confirm.
+    pub mapping: Option<Proposal>,
+    /// The rows it was proposed from.
+    pub rows: Vec<Row>,
 }
 
 #[derive(Debug, Clone)]
@@ -89,7 +99,7 @@ pub struct Detection {
 /// is where it is tried.
 pub fn examine(
     connection: &Connection,
-    mapping: Option<&serde_json::Value>,
+    mapping: Option<&Mapping>,
     access: &Access<'_>,
 ) -> Result<Findings, Failure> {
     let source = open(connection, mapping, access)?;
@@ -103,9 +113,14 @@ pub fn examine(
                 found = true;
                 findings.says_public = record.visibility != Visibility::Unknown;
                 findings.domain = Some(record.record.domain).filter(|d| *d != Domain::General);
-                return Err(Code::Cancelled.into());
+                // To propose a mapping, more rows are looked at.
+                let rows = source.unmapped().len();
+                if rows == 0 || rows >= SAMPLE {
+                    return Err(Code::Cancelled.into());
+                }
             }
             Item::Failed { reason, .. } => failed = failed.take().or(Some(reason)),
+            Item::Checkpoint(_) if found => return Err(Code::Cancelled.into()),
             // One page of deletions says nothing: the next one is asked for.
             Item::Gone(_) | Item::Checkpoint(_) => {}
         }
@@ -121,6 +136,13 @@ pub fn examine(
     }
     let software = of_kind(connection.kind);
     findings.domain = findings.domain.or(software.and_then(|s| s.domain));
+    findings.rows = source.unmapped();
+    if !findings.rows.is_empty() {
+        let proposal = suggest(&findings.rows, findings.domain);
+        findings.domain = Some(proposal.domain).filter(|d| *d != Domain::General);
+        findings.says_public = !proposal.public_values.is_empty();
+        findings.mapping = Some(proposal);
+    }
     // Useful, never decisive.
     findings.collections = source.collections().unwrap_or_default();
     findings.institution = source.institution().unwrap_or_default();
@@ -180,7 +202,7 @@ fn local(path: &Path, access: &Access<'_>, found: &mut Detection) -> Result<(), 
         Kind::File
     };
     let connection = Connection::new(kind, found.address.clone());
-    found.form = Some(Files::new(&connection, access)?.form()?);
+    found.form = Some(Files::new(&connection, None, access)?.form()?);
     found.ready(examine(&connection, None, access)?, connection);
     Ok(())
 }
@@ -202,6 +224,14 @@ impl Detection {
         match examine(&connection, None, access) {
             Ok(findings) => {
                 self.ready(findings, connection);
+                true
+            }
+            Err(failure) if failure.code == Code::ChooseCollection => {
+                let source = open(&connection, None, access);
+                let all = source.and_then(|s| s.collections());
+                self.findings.collections = all.unwrap_or_default();
+                self.connection = Some(connection);
+                self.state = State::Choose;
                 true
             }
             Err(failure) => {
