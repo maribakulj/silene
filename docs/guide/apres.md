@@ -13,6 +13,7 @@ Ouvrez Silene : sa page d'accueil dit si le catalogue est visible, de qui, combi
 | publier une information de plus, ou de moins | **Modifier ce qui est publié**, puis l'aperçu, puis **Appliquer** |
 | fermer le catalogue un moment | **Fermer au public**. Rien n'est perdu, **Rouvrir au public** le remet |
 | le retirer pour de bon | **Retirer**. Votre propre catalogue n'est pas touché |
+| cacher une notice tout de suite | **Cacher une notice**, collez son adresse, vérifiez son titre, **Cacher maintenant** |
 | en ajouter un second | **Ajouter un autre catalogue** |
 | montrer le catalogue hors de cet ordinateur | **Changer qui peut le voir** ; pour Internet, [Mettre en ligne](en-ligne.md) |
 | relier vos auteurs et vos termes à IdRef, VIAF ou l'AAT | [Relier les noms et les termes](referentiels.md) |
@@ -20,6 +21,10 @@ Ouvrez Silene : sa page d'accueil dit si le catalogue est visible, de qui, combi
 | revenir à cette copie | **Entretien**, **Remettre une sauvegarde**. Ce que vous aviez retiré depuis ne redevient pas public sans votre accord |
 
 **Le public ne voit rien changer tant que vous n'avez pas cliqué sur Appliquer.** Une information retirée disparaît de toutes les notices au moment de votre clic.
+
+**Une famille, un ayant droit ou un juge demande le retrait d'une notice.** Cachée dans Silene, elle quitte aussitôt les pages, la recherche, les exports et la moisson, avec ses images. Aucune lecture ne la ramène, ni un changement de réglage, ni un retour à d'anciens réglages, ni une sauvegarde remise sur cet ordinateur. Si une grande lecture s'achève à ce moment, tout le catalogue public se ferme quelques secondes plutôt que de la montrer encore. La même page dit ce qui est caché et depuis quand, et permet de le montrer à nouveau. Le motif que vous notez n'est jamais publié ; vos sauvegardes le contiennent.
+
+Deux choses restent à faire ailleurs. La notice est toujours dans votre logiciel : cachez-la aussi dans son propre catalogue public. Et un portail qui l'a déjà prise en garde une copie : Silene lui annonce le retrait, sans pouvoir l'imposer.
 
 **« Cette lecture ferait disparaître une grande part de ce qui est publié »** : Silene a trouvé beaucoup moins de notices qu’avant. Il garde alors l’ancien catalogue et vous pose la question, au cas où l'export serait incomplet.
 

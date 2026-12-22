@@ -9,7 +9,7 @@ use super::{
 use serde::{Deserialize, Serialize};
 use silene_policy::Field;
 use silene_sources::{config::Source, http::Network};
-use silene_store::{Result, Store};
+use silene_store::{Hidden, Result, Store};
 use std::{
     collections::BTreeMap,
     fs, io,
@@ -28,6 +28,8 @@ pub(super) struct Before {
     counts: BTreeMap<String, Count>,
     /// That of this computer: it does not come with a catalogue.
     network: Option<Network>,
+    /// Hidden here one by one: no backup shows them again.
+    hidden: Vec<Hidden>,
     /// The person who restored it agreed beforehand.
     agreed: bool,
 }
@@ -36,6 +38,8 @@ pub(super) struct Before {
 struct Count {
     all: u64,
     new: u64,
+    /// Among the new ones, those that will be hidden.
+    hidden: u64,
 }
 
 /// What the catalogue would show that was not public before it was restored.
@@ -77,6 +81,10 @@ pub fn compare(data: &Path, current: &Path, incoming: &Path, agreed: bool) -> Re
         Some(store) => store.state_get(ADMIN, PREFS)?.unwrap_or_default(),
         None => Prefs::default(),
     };
+    let ours_hidden = match &current {
+        Some(store) => store.hidden()?,
+        None => Vec::new(),
+    };
     let incoming = Store::open(incoming)?;
     let theirs: Prefs = incoming.state_get(ADMIN, PREFS)?.unwrap_or_default();
     let (ours_only, theirs_only) = (ours.site.keys_only, theirs.site.keys_only);
@@ -89,6 +97,7 @@ pub fn compare(data: &Path, current: &Path, incoming: &Path, agreed: bool) -> Re
 
     let mut before = Before {
         network: Some(ours.network),
+        hidden: ours_hidden,
         agreed,
         ..Before::default()
     };
@@ -105,7 +114,9 @@ pub fn compare(data: &Path, current: &Path, incoming: &Path, agreed: bool) -> Re
         };
         let count = before.counts.entry(item.source).or_default();
         count.all += 1;
-        count.new += u64::from(known.is_none_or(|known| known.record != item.record));
+        let new = known.is_none_or(|known| known.record != item.record);
+        count.new += u64::from(new);
+        count.hidden += u64::from(new && before.hidden.iter().any(|h| h.id == item.id));
     }
     write(data, &before)?;
     Ok(())
@@ -160,7 +171,7 @@ impl Before {
         let known = self.sources.get(&key);
         let is_new =
             |field: &&Field| known.is_none_or(|before| !before.policy.fields.contains(field));
-        let Count { all, new } = self.counts.get(&key).copied().unwrap_or_default();
+        let Count { all, new, .. } = self.counts.get(&key).copied().unwrap_or_default();
         Becomes {
             fields: source
                 .policy
@@ -220,6 +231,16 @@ impl AdminState {
             let proxy = prefs.network.proxy.take();
             prefs.network = Network { proxy, ..network };
         })?;
+        for hidden in std::mem::take(&mut before.hidden) {
+            let reason = hidden.reason.as_deref();
+            self.store().hide(&hidden.source, &hidden.record, reason)?;
+        }
+        for count in before.counts.values_mut() {
+            let hidden = std::mem::take(&mut count.hidden);
+            count.all = count.all.saturating_sub(hidden);
+            count.new = count.new.saturating_sub(hidden);
+        }
+        *self.before() = Some(before.clone());
         if before.agreed
             || self
                 .restored()?
