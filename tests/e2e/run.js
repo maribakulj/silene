@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
+const { corners } = require("./corners.js");
 const koha = require("./koha.js");
 const silene = require("./silene.js");
 const { Person } = require("./person.js");
@@ -128,6 +129,7 @@ async function publish(browser, name, { lang, js, phone }) {
     await checkPublic(page, scenario, folder);
     await checkNothingLeaks(server, new URL(page.url()).origin, context.request);
     await dailyPage(person, new URL(page.url()).origin);
+    if (scenario.file) await sendAgain(person, new URL(page.url()).origin, scenario);
     if (scenario.withdraw) await withdraw(person, new URL(page.url()).origin, scenario, T[lang]);
     assert.deepEqual(person.errors, []);
     return figures;
@@ -198,6 +200,26 @@ async function dailyPage(person, origin) {
   await person.look("maintenance");
 }
 
+/** Next month's export: one file, one button, and the catalogue follows. */
+async function sendAgain(person, origin, scenario) {
+  const { page } = person;
+  await page.goto(`${origin}/admin`);
+  await person.click(page.locator("a[href$='/replace']"));
+  await person.look("replace");
+  await page.locator("input[type=file]").setInputFiles(path.join(FIXTURES, scenario.file));
+  await page.locator("main form button").first().click();
+  await page.waitForURL((url) => !url.pathname.endsWith("/replace"));
+  const end = Date.now() + WAIT;
+  while (await page.locator("form[action$='/stop']").count()) {
+    assert(Date.now() < end, "still reading");
+    await page.waitForTimeout(500);
+    await page.goto(`${origin}/admin`);
+  }
+  await person.look("replaced");
+  const answer = await page.request.get(`${origin}/v1/search`);
+  assert.equal((await answer.json()).total, scenario.records);
+}
+
 /** Withdraws a field: what it held must be gone at the first click, before the
  * catalogue has been made again. */
 async function withdraw(person, origin, scenario, t) {
@@ -241,6 +263,30 @@ async function withdraw(person, origin, scenario, t) {
   await check();
 }
 
+/** The other screens, once on a small dark telephone, once on a desktop. */
+async function lookInCorners(browser, lang, small) {
+  const label = `corners-${lang}`;
+  const folder = path.join(OUT, label);
+  fs.rmSync(folder, { recursive: true, force: true });
+  const server = await silene.start();
+  try {
+    const context = () =>
+      browser.newContext({
+        locale: lang === "fr" ? "fr-FR" : "en-GB",
+        viewport: small ? { width: 320, height: 640 } : { width: 1280, height: 800 },
+        colorScheme: small ? "dark" : "light",
+      });
+    const screens = [];
+    await corners({ server, context, language: lang, person: (page) => Object.assign(new Person(page, { folder }), { screens }) });
+    console.log(`ok ${label}: ${screens.length} screens`);
+  } catch (error) {
+    error.message = `${label}: ${error.message}`;
+    throw error;
+  } finally {
+    await server.stop();
+  }
+}
+
 async function main() {
   const words = process.argv.slice(2);
   const names = words.filter((w) => !w.startsWith("--"));
@@ -268,6 +314,16 @@ async function main() {
             console.error(`FAILED ${error.stack}`);
           }
         }
+      }
+    }
+  }
+  if (!names.length || names.includes("corners")) {
+    for (const lang of ["fr", "en"]) {
+      try {
+        await lookInCorners(browser, lang, lang === "fr");
+      } catch (error) {
+        failures.push(error);
+        console.error(`FAILED ${error.stack}`);
       }
     }
   }

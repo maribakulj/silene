@@ -97,9 +97,16 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("letter.text", "Envoyez ce message à la personne qui gère le logiciel, ou à votre fournisseur.", "Send this message to whoever runs the software, or to your vendor."),
     ("letter.save", "Enregistrer le message", "Save the message"),
 
+    ("guide.closed", "Le logiciel est reconnu, mais il ne laisse pas encore Silene lire le catalogue. Voici comment l’ouvrir :", "The software is recognised, but it does not let Silene read the catalogue yet. Here is how to open it:"),
+    ("guide.done", "C’est fait, regarder à nouveau", "Done, look again"),
+    ("guide.or_export", "Ou exporter un fichier et le donner à Silene", "Or export a file and give it to Silene"),
+    ("guide.export", "Exporter un fichier depuis {software}", "Export a file from {software}"),
+    ("guide.source", "Voir la documentation officielle", "See the official documentation"),
+    ("guide.ask", "Quelqu’un d’autre s’en occupe : le message à lui envoyer", "Someone else looks after it: the message to send them"),
     ("account.title", "Un accès est nécessaire", "An account is needed"),
     ("account.of", "{software} demande un accès", "{software} asks for an account"),
     ("account.text", "Donnez un compte qui peut seulement lire le catalogue.", "Give an account that can only read the catalogue."),
+    ("account.key_text", "Donnez une clé qui peut seulement lire le catalogue.", "Give a key that can only read the catalogue."),
     ("account.user", "Nom d’utilisateur", "User name"),
     ("account.password", "Mot de passe", "Password"),
     ("account.key", "Clé d’accès", "Access key"),
@@ -109,6 +116,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
 
     ("internal.title", "Est-ce bien votre catalogue ?", "Is this your catalogue?"),
     ("internal.text", "L’adresse {address} mène à un ordinateur du réseau de votre établissement, et non à un site public. Silene ne lit le réseau interne qu’avec votre accord.", "The address {address} leads to a computer on your institution’s network, not to a public site. Silene only reads the internal network if you agree."),
+    ("internal.moved", "Votre catalogue semble avoir déménagé vers {address}.", "Your catalogue seems to have moved to {address}."),
     ("internal.yes", "Oui, le lire", "Yes, read it"),
     ("internal.no", "Non", "No"),
 
@@ -409,6 +417,8 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("dashboard.begun", "Commencé, pas encore publié : {name}", "Started, not yet published: {name}"),
     ("dashboard.held", "Le catalogue public reste fermé jusqu’à la prochaine lecture réussie.", "The public catalogue stays closed until a reading succeeds."),
     ("dashboard.kept", "Le public voit toujours la dernière version lue.", "The public still sees the last version read."),
+    ("dashboard.no_picture.one", "{n} photographie illisible : sa notice est publiée sans image", "{n} photograph could not be read: its record is published without a picture"),
+    ("dashboard.no_picture.many", "{n} photographies illisibles : leurs notices sont publiées sans image", "{n} photographs could not be read: their records are published without a picture"),
     ("dashboard.failed.one", "{n} notice illisible, laissée de côté", "{n} record could not be read and was left out"),
     ("dashboard.failed.many", "{n} notices illisibles, laissées de côté", "{n} records could not be read and were left out"),
     ("shrunk.keep", "Garder le catalogue actuel", "Keep the current catalogue"),

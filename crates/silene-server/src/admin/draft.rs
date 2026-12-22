@@ -119,6 +119,8 @@ pub struct Draft {
     pub software: Option<String>,
     pub software_id: Option<String>,
     pub open: Openness,
+    /// Where the catalogue seems to have moved: is it theirs?
+    pub elsewhere: Option<String>,
     /// How many records the source says it has.
     pub records: Option<u64>,
     pub shelves: Vec<Shelf>,

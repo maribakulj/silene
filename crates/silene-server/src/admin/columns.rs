@@ -10,7 +10,7 @@ use silene_formats::{
     mapping::{Column, Confidence, Target},
     table::Row,
 };
-use silene_sources::config::Source;
+use silene_sources::config::{Kind, Source};
 use std::collections::BTreeSet;
 
 const EXAMPLES: usize = 3;
@@ -55,8 +55,14 @@ const GROUPS: &[(&str, &[Target])] = {
     ]
 };
 
-fn numbers_the_rows(target: Target) -> bool {
-    matches!(target, Target::Id | Target::Inventory | Target::CallNumber)
+/// Whether each record can be told from the others: a table needs a column
+/// for it, all other sources number theirs.
+fn numbered(source: &Source) -> bool {
+    use Target::{CallNumber, Id, Inventory};
+    let table = matches!(source.connection.kind, Kind::File | Kind::Folder);
+    let numbers = |c: &Column| matches!(c.target, Id | Inventory | CallNumber);
+    let mapping = source.mapping.as_ref();
+    !table || mapping.is_some_and(|m| m.columns.values().any(numbers))
 }
 
 /// Whether a column nobody recognised answers yes or no: it may be the one
@@ -175,11 +181,9 @@ impl Page {
                 .collect();
             context!(column => path, all)
         });
-        let numbered =
-            mapping.is_some_and(|m| m.columns.values().any(|c| numbers_the_rows(c.target)));
         context! {
             doubtful, unknown, known, public,
-            numbered,
+            numbered => draft.source.as_ref().is_some_and(numbered),
             targets => self.targets(),
         }
     }
@@ -240,8 +244,7 @@ pub fn take(draft: &mut Draft, fields: &Fields) -> Option<&'static str> {
         }
         Some(_) => return Some("columns.public_missing"),
     }
-    let numbered = mapping.columns.values().any(|c| numbers_the_rows(c.target));
-    (!numbered).then_some("columns.number")
+    (!numbered(source)).then_some("columns.number")
 }
 
 /// The column that says which rows are public.

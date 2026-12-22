@@ -35,7 +35,7 @@
 {% if s.last %}<div><dt>{{ t("dashboard.last") }}</dt><dd>{{ s.last }}</dd></div>{% endif %}
 {% if s.next and not s.file and not s.reading %}<div><dt>{{ t("dashboard.next") }}</dt><dd>{{ s.next }}</dd></div>{% endif %}
 </dl>
-{% if s.refused or s.failed %}<details><summary>{{ t("preview.left_out") }}</summary><ul class="lines">{% for r in s.refused %}<li>{{ t("refused." ~ r.why, n=r.count) }}</li>{% endfor %}{% if s.failed %}<li>{{ t("dashboard.failed", n=s.failed) }}</li>{% endif %}</ul></details>{% endif %}
+{% if s.refused or s.failed or s.no_picture %}<details><summary>{{ t("preview.left_out") }}</summary><ul class="lines">{% for r in s.refused %}<li>{{ t("refused." ~ r.why, n=r.count) }}</li>{% endfor %}{% if s.failed %}<li>{{ t("dashboard.failed", n=s.failed) }}</li>{% endif %}{% if s.no_picture %}<li>{{ t("dashboard.no_picture", n=s.no_picture) }}</li>{% endif %}</ul></details>{% endif %}
 {% if not s.reading %}<div class="actions">
 {% if s.problem %}{% elif s.file %}<a class="button second" href="/admin/s/{{ s.key }}/replace">{{ t("dashboard.replace") }}</a>
 {% else %}<form method="post" action="/admin/s/{{ s.key }}/read">{% include "proof.html" %}<button class="second" data-busy="{{ t('busy.read') }}">{{ t("dashboard.read") }}</button></form>{% endif %}

@@ -3,7 +3,7 @@
 {% block question %}
 <h1>{% if software %}{{ t("account.of", software=software) }}{% else %}{{ t("account.title") }}{% endif %}</h1>
 {% if refused %}<p class="notice bad" role="alert">{{ refused }}</p>{% endif %}
-<p class="lead">{{ t("account.text") }}</p>
+<p class="lead">{% if kind == "key" %}{{ t("account.key_text") }}{% else %}{{ t("account.text") }}{% endif %}</p>
 <form method="post" action="/admin/s/{{ key }}/account" autocomplete="off">
 {% include "proof.html" %}
 {% if kind != "key" %}<p class="field"><label for="user">{{ t("account.user") }}</label><input id="user" name="user" required autocomplete="off" autocapitalize="off" spellcheck="false"></p>{% endif %}

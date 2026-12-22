@@ -46,8 +46,10 @@ class Person {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth) - page.viewportSize().width;
     assert(wide <= 0, `${name}: ${wide} pixels too wide`);
     if (this.simple) {
-      // Neither addresses nor the names of their own files.
-      const seen = text.replace(/https?:\/\/\S+|\S+\.(xml|xlsx|csv)/g, "");
+      // Neither addresses, nor the names of their own files, nor what is
+      // written on the buttons of their own software.
+      let seen = text.replace(/https?:\/\/\S+|\S+\.(xml|xlsx|csv)/g, "");
+      for (const step of await page.locator(".todo li").allInnerTexts()) seen = seen.replace(step, "");
       const found = seen.match(JARGON);
       assert(!found, `${name}: "${found && found[0]}" is not a word of this person`);
     }

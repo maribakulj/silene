@@ -11,7 +11,8 @@ use silene_policy::Policy;
 use silene_sources::{
     connector::Collection,
     detect::{Findings, Public, State, detect, examine as look_inside},
-    failure::{Failure, Lang},
+    failure::{Code, Failure, Lang},
+    guidance::{self, Guidance},
     profiles::Access,
     software::{self, Account},
 };
@@ -28,9 +29,13 @@ pub fn advice(id: &str, language: Language) -> Option<&'static str> {
     software::by_id(id).map(|s| s.advice(lang(language)))
 }
 
-/// The request for access, ready to send.
-pub fn letter(id: &str, language: Language) -> Option<String> {
-    software::access_request(id, lang(language))
+/// The steps to follow in the software, and the request ready to send.
+pub fn guidance(draft: &Draft, language: Language) -> Guidance {
+    let walled = Code::BotProtection.name();
+    let walled = matches!(&draft.found, Some(Found::Nothing(code)) if code == walled);
+    let state = walled.then_some(State::Nothing(Code::BotProtection));
+    let software = draft.software_id.as_deref().and_then(software::by_id);
+    guidance::guidance(software, state, lang(language))
 }
 
 fn account(account: Account) -> draft::Account {
@@ -54,7 +59,11 @@ pub fn find(key: &str, draft: &mut Draft, access: &Access<'_>) -> Vec<Row> {
         State::Nothing(code) => Found::Nothing(code.name().to_owned()),
     });
     let named = found.software.map(|s| match &found.version {
-        Some(version) => format!("{} {version}", s.name),
+        // "25.11.05.000" is 25.11 for those who use it.
+        Some(version) => {
+            let short: Vec<&str> = version.split('.').take(2).collect();
+            format!("{} {}", s.name, short.join("."))
+        }
         None => s.name.to_owned(),
     });
     draft.software = named.or(found
@@ -68,6 +77,7 @@ pub fn find(key: &str, draft: &mut Draft, access: &Access<'_>) -> Vec<Row> {
         Public::Ask => Openness::Ask,
         Public::No => Openness::No,
     };
+    draft.elsewhere = found.elsewhere.map(String::from);
     draft.evidence = found.evidence;
     draft
         .evidence

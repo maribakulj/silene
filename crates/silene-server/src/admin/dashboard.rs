@@ -90,6 +90,7 @@ impl Page {
             problem,
             refused,
             failed => report.failed,
+            no_picture => report.pictures_failed,
             draft => admin.draft(key)?.is_some(),
         })
     }

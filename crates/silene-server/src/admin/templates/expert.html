@@ -13,5 +13,5 @@
 <li><a href="/admin/expert/configuration">{{ t("x.configuration") }}</a></li>
 <li><a href="/admin/expert/log">{{ t("x.log") }}</a></li>
 </ul>
-<form method="post" action="/admin/expert">{% include "proof.html" %}<button class="second">{{ t("expert.off") }}</button></form>
+<form class="switch" method="post" action="/admin/expert">{% include "proof.html" %}<button class="second">{{ t("expert.off") }}</button></form>
 {% endblock %}

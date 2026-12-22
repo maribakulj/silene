@@ -2,20 +2,27 @@
 {% block title %}{{ t("failed.source") }}{% endblock %}
 {% block question %}
 <h1>{% if letter or advice %}{{ t("failed.recognised", software=software) }}{% else %}{{ t("failed.source") }}{% endif %}</h1>
-{% if advice %}<p class="lead">{{ advice }}</p>{% else %}<p class="lead">{{ text }}</p>{% endif %}
+{% if open %}<p class="lead">{{ t("guide.closed") }}</p>{% elif advice %}<p class="lead">{{ advice }}</p>{% else %}<p class="lead">{{ text }}</p>{% endif %}
+{% if open %}<ol class="todo">{% for step in open %}<li>{{ step }}</li>{% endfor %}</ol>{% endif %}
+{% if export %}{% if open %}<details><summary>{{ t("guide.or_export") }}</summary>{% else %}<h2>{{ t("guide.export", software=software) }}</h2>{% endif %}
+<ol class="todo">{% for step in export %}<li>{{ step }}</li>{% endfor %}</ol>{% if open %}</details>{% endif %}{% endif %}
+{% if source %}<p class="aside"><a href="{{ source }}" rel="noreferrer">{{ t("guide.source") }}</a></p>{% endif %}
 {% if letter %}
-<h2 id="letter">{{ t("letter.title") }}</h2>
+{% if open or export %}<details><summary id="letter">{{ t("guide.ask") }}</summary>{% else %}<h2 id="letter">{{ t("letter.title") }}</h2>{% endif %}
 <p>{{ t("letter.text") }}</p>
 <textarea class="letter" readonly rows="12" aria-labelledby="letter">{{ letter }}</textarea>
 <p><a class="button second" href="/admin/s/{{ key }}/letter">{{ t("letter.save") }}</a></p>
+{% if open or export %}</details>{% endif %}
 {% endif %}
 {% if checked %}<h2>{{ t("checked.title") }}</h2><p>{{ t("checked.text") }}</p>
 <form class="actions" method="post" action="/admin/s/{{ key }}/choose">{% include "proof.html" %}<button data-busy="{{ t('busy.look') }}">{{ t("checked.yes") }}</button></form>{% endif %}
-<h2>{{ t("failed.next") }}</h2>
-{% if not letter %}<p>{% if is_file %}{{ t("failed.file_next") }}{% else %}{{ t("failed.address_next") }}{% endif %}</p>{% else %}<p>{{ t("failed.export_next") }}</p>{% endif %}
+{% if not (open or export) %}<h2>{{ t("failed.next") }}</h2>
+<p>{% if letter %}{{ t("failed.export_next") }}{% elif is_file %}{{ t("failed.file_next") }}{% else %}{{ t("failed.address_next") }}{% endif %}</p>{% endif %}
 <div class="actions">
+{% if open %}<form method="post" action="/admin/s/{{ key }}/again">{% include "proof.html" %}<button data-busy="{{ t('busy.look') }}">{{ t("guide.done") }}</button></form>
+<form method="post" action="/admin/s/{{ key }}/drop">{% include "proof.html" %}<button class="second">{{ t("failed.other") }}</button></form>{% else %}
 <form method="post" action="/admin/s/{{ key }}/drop">{% include "proof.html" %}<button>{{ t("failed.other") }}</button></form>
-<form method="post" action="/admin/s/{{ key }}/again">{% include "proof.html" %}<button class="second" data-busy="{{ t('busy.look') }}">{{ t("again") }}</button></form>
+<form method="post" action="/admin/s/{{ key }}/again">{% include "proof.html" %}<button class="second" data-busy="{{ t('busy.look') }}">{{ t("again") }}</button></form>{% endif %}
 </div>
 {% if expert %}<details><summary>{{ t("x.details") }}</summary><p><code>{{ code }}</code> {{ detail }}</p><ul class="lines">{% for line in evidence %}<li><code>{{ line }}</code></li>{% endfor %}</ul></details>{% endif %}
 {% endblock %}

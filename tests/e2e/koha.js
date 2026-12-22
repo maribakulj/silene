@@ -67,12 +67,13 @@ const home = `<!DOCTYPE html><html lang="fr"><head><title>Catalogue › Médiath
 <link rel="stylesheet" href="/opac-tmpl/bootstrap/css/opac_${VERSION}.css"><script src="/opac-tmpl/bootstrap/js/global_${VERSION}.js"></script></head>
 <body><form action="/cgi-bin/koha/opac-search.pl"></form></body></html>`;
 
-/** Resolves to the address of the catalogue. */
-exports.start = () =>
+/** Resolves to the address of the catalogue; `closed` when its librarians have
+ * not switched on what Silene reads. */
+exports.start = ({ closed = false } = {}) =>
   new Promise((resolve) => {
     const server = http.createServer((request, response) => {
       const url = new URL(request.url, `http://${request.headers.host}`);
-      if (url.pathname === "/cgi-bin/koha/oai.pl") {
+      if (url.pathname === "/cgi-bin/koha/oai.pl" && !closed) {
         response.setHeader("content-type", "text/xml; charset=UTF-8");
         return response.end(answer(url.searchParams, url.origin + url.pathname));
       }

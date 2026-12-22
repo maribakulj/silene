@@ -22,7 +22,7 @@ use minijinja::{Value, context};
 use serde::Deserialize;
 use silene_model::Domain;
 use silene_policy::{Field, Policy, Risk};
-use silene_sources::{config::Credential, failure::Code};
+use silene_sources::{config::Credential, failure::Code, guidance};
 use std::{
     collections::BTreeSet,
     io::Write,
@@ -463,6 +463,11 @@ impl Page {
             Some(Found::ConfirmInternal) => {
                 self.show("internal.html", context!(key, typed => &draft.typed))
             }
+            Some(Found::Nothing(code))
+                if code == Code::Moved.name() && draft.elsewhere.is_some() =>
+            {
+                self.show("internal.html", context!(key, moved => &draft.elsewhere))
+            }
             found => {
                 let code = match found {
                     Some(Found::Nothing(name)) => {
@@ -472,15 +477,22 @@ impl Page {
                 }
                 .unwrap_or(Code::NothingFound);
                 let id = draft.software_id.as_deref();
+                let guidance = finder::guidance(draft, self.language);
+                let steps = |steps: Vec<guidance::Step>| -> Vec<&str> {
+                    steps.iter().map(|s| s.text).collect()
+                };
                 self.show(
                     "failed.html",
                     context! {
                         key,
                         text => self.code(code),
+                        source => guidance.open.first().or(guidance.export.first()).map(|s| s.source),
+                        open => steps(guidance.open),
+                        export => steps(guidance.export),
                         code => code.name(),
                         software => &draft.software,
                         advice => id.and_then(|id| finder::advice(id, self.language)),
-                        letter => id.and_then(|id| finder::letter(id, self.language)),
+                        letter => guidance.ask,
                         evidence => &draft.evidence,
                         is_file => FilePath::new(&draft.typed).is_absolute(),
                         // Slower, but safe: each record's public page is looked at.
@@ -501,7 +513,6 @@ impl Page {
             Some(Found::NeedsAccount(kind)) => kind,
             _ => draft.account.unwrap_or(Account::Password),
         };
-        let id = draft.software_id.as_deref();
         self.show(
             "account.html",
             context! {
@@ -509,7 +520,7 @@ impl Page {
                 kind => name_of(kind),
                 software => &draft.software,
                 refused => refused.map(|code| self.code(code)),
-                letter => id.and_then(|id| finder::letter(id, self.language)),
+                letter => finder::guidance(draft, self.language).ask,
             },
         )
     }
@@ -596,7 +607,10 @@ async fn account(Path(key): Path<String>, Posted { page, fields }: Posted) -> Re
 async fn confirm_internal(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response {
     page.run(move |page| {
         let mut draft = page.admin.draft(&key)?.ok_or_else(Trouble::missing)?;
-        draft.internal = true;
+        match draft.elsewhere.take() {
+            Some(address) => draft.typed = address,
+            None => draft.internal = true,
+        }
         draft.found = None;
         page.admin.set_draft(&key, &draft)?;
         page.admin.look_a_while(&key, PATIENCE)?;
@@ -626,10 +640,8 @@ async fn choose(Path(key): Path<String>, Posted { page, fields }: Posted) -> Res
 async fn letter(page: Page, Path(key): Path<String>) -> Response {
     page.run(move |page| {
         let draft = page.admin.draft(&key)?.ok_or_else(Trouble::missing)?;
-        let id = draft.software_id.as_deref();
-        let text = id
-            .and_then(|id| finder::letter(id, page.language))
-            .ok_or_else(Trouble::missing)?;
+        let text = finder::guidance(&draft, page.language).ask;
+        let text = text.ok_or_else(Trouble::missing)?;
         let headers = [
             (header::CONTENT_TYPE, "text/plain; charset=utf-8"),
             (
