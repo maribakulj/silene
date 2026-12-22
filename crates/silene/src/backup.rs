@@ -134,6 +134,9 @@ pub fn daily_ones(settings: &Settings) -> Result<Vec<PathBuf>> {
 const REPLACED: &str = "before-restore-";
 pub const REPLACED_KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
+/// The end of the name of a store that no longer reads, kept as it was.
+const DAMAGED: &str = ".damaged";
+
 /// When the last of them will be erased, in seconds since 1970.
 pub fn replaced_until(data: &Path) -> Result<Option<i64>> {
     let Some(last) = named(REPLACED, &folder(data))?.pop() else {
@@ -160,7 +163,7 @@ fn named(reason: &str, folder: &Path) -> Result<Vec<PathBuf>> {
     let mut found = entries(folder)?;
     found.retain(|path| {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
-        name.starts_with(&start) && name.ends_with(".zip")
+        name.starts_with(&start) && (name.ends_with(".zip") || name.ends_with(DAMAGED))
     });
     found.sort();
     Ok(found)
@@ -295,6 +298,14 @@ pub fn restore(data: &Path, from: File, origin: Origin, publish: bool) -> Result
     fs::remove_dir_all(&waiting).ok();
     create_private_dir(&waiting)?;
     let result = unpack(from, &waiting).and_then(|()| {
+        let store = data.join(STORE);
+        if store.exists() && check_store(&store).is_err() {
+            // The very day a backup is needed.
+            create_private_dir(&folder(data))?;
+            let aside = format!("silene-{REPLACED}{}{DAMAGED}", stamp());
+            patiently(|| fs::rename(&store, folder(data).join(&aside)))?;
+            remove_store(data, false)?;
+        }
         // Another catalogue never reads the files of this one.
         let files = origin == Origin::Elsewhere || waiting.join(UPLOADS).exists();
         let before = keep(data, files, REPLACED)?;
@@ -659,6 +670,21 @@ mod tests {
         assert_eq!(settings, "language = \"en\"");
         put_back(new.path(), &before, Origin::Here).unwrap();
         assert_eq!(fs::read_to_string(&sent).unwrap(), "ours");
+    }
+
+    #[test]
+    fn a_damaged_store_does_not_prevent_restoring() {
+        let data = folder_with("good");
+        let backup = data.path().join("backup.zip");
+        make(data.path(), Extras::default(), &backup).unwrap();
+        let sent = send(data.path(), "ours");
+        fs::write(data.path().join(STORE), "a disk that dies".repeat(1000)).unwrap();
+        assert!(keep(data.path(), false, DAILY).is_err());
+        put_back(data.path(), &backup, Origin::Here).unwrap();
+        assert_eq!(value_in(data.path()), "good");
+        assert_eq!(fs::read_to_string(sent).unwrap(), "ours");
+        let kept = named(REPLACED, &folder(data.path())).unwrap();
+        assert_eq!(kept.len(), 2, "{kept:?}");
     }
 
     #[test]

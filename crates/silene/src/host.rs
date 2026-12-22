@@ -23,10 +23,7 @@ use crate::backup::Origin;
 use crate::config::save_preference;
 use crate::install::Install;
 use crate::lang::Lang;
-use crate::{VERSION, backup, say, update};
-
-/// What is read back of the log.
-const LOG_SHOWN: u64 = 200 * 1024;
+use crate::{VERSION, backup, logs, say, update};
 
 pub struct Host {
     app: Arc<App>,
@@ -371,26 +368,27 @@ impl Program for Host {
     }
 
     fn log(&self) -> String {
-        last_lines(&self.app.settings.data).unwrap_or_default()
+        logs::last_lines(&self.app.settings.data).unwrap_or_default()
     }
-}
 
-/// The end of the most recent log.
-fn last_lines(data: &Path) -> Result<String> {
-    use std::io::{Read, Seek, SeekFrom};
-    let logs = fs::read_dir(data.join("logs"))?;
-    // Their names end with the date.
-    let last = logs.flatten().map(|entry| entry.path()).max();
-    let mut file = File::open(last.context("no log")?)?;
-    let size = file.metadata()?.len();
-    file.seek(SeekFrom::Start(size.saturating_sub(LOG_SHOWN)))?;
-    let mut bytes = Vec::new();
-    file.take(LOG_SHOWN).read_to_end(&mut bytes)?;
-    let text = String::from_utf8_lossy(&bytes).into_owned();
-    Ok(match text.split_once('\n') {
-        Some((_, whole)) if size > LOG_SHOWN => whole.to_owned(),
-        _ => text,
-    })
+    fn last_errors(&self, most: usize) -> Vec<(i64, String)> {
+        logs::last_errors(&self.app.settings.data, most).unwrap_or_default()
+    }
+
+    fn log_days(&self) -> u32 {
+        self.app.log_days.load(Ordering::Relaxed)
+    }
+
+    fn set_log_days(&self, days: u32) -> Said<()> {
+        let (days, data) = (days.max(1), &self.app.settings.data);
+        said(save_preference(data, |layer| layer.log_days = Some(days)))?;
+        self.app.log_days.store(days, Ordering::Relaxed);
+        said(logs::forget(data, days))
+    }
+
+    fn free_space(&self) -> Option<u64> {
+        fs4::available_space(&self.app.settings.data).ok()
+    }
 }
 
 #[cfg(test)]

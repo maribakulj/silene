@@ -220,10 +220,12 @@ class Plain(Service):
 class Visitor:
     def __init__(self, authority, address):
         self.authority, self.address = authority, address
+        # Where they come from: the system chooses.
+        self.source = None
 
     def connect(self):
         trusted = ssl.create_default_context(cafile=self.authority.folder / "visitors.pem")
-        raw = socket.create_connection((self.address, 443), timeout=10)
+        raw = socket.create_connection((self.address, 443), 10, self.source)
         return trusted.wrap_socket(raw, server_hostname=NAME)
 
     def serial(self):
@@ -318,7 +320,10 @@ def a_long_life(server, authority, visitor):
 
     say("Visitors who say nothing")
     idle = [socket.create_connection((visitor.address, 443), timeout=30) for _ in range(300)]
+    # A limit holds for each address: the others come from another one.
+    visitor.source = ("127.0.0.1", 0)
     check(visitor.answers(), "300 of them do not stop the others")
+    visitor.source = None
     check(idle[0].recv(1) == b"", "and they are shown out")
     for link in idle:
         link.close()
