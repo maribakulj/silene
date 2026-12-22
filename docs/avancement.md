@@ -16,7 +16,8 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | R7 à R9 Profils par métier | écrits ; plusieurs essayés localement sur le vrai logiciel ; aucun certifié tant que ces essais ne sont pas verts en CI (`qualification.yml`) |
 | R10 Moteurs de recherche | lecture des index et recherche directe écrites, essayées localement sur six versions d'Elasticsearch, OpenSearch et Solr ; à qualifier en CI |
 | R11 Mode expert, rapprochements | écrits. Les liens vers la table AAT embarquée sont joués jusqu'à la notice publique ; aucun référentiel en ligne n'a été interrogé depuis ces écrans |
-| R12, R13 | à faire |
+| R12 Mise en ligne | en cours : vérification du nom, certificat, transfert et demande au service informatique, écrits et joués sur une seule machine ; aucune adresse n'a encore été ouverte sur Internet |
+| R13 | à faire |
 
 ## Arbitrages
 
