@@ -1,6 +1,8 @@
 //! Each software's own interface, with constructed answers in its shape: what
 //! the software hides, or gives for its own needs, stays out.
 
+#![allow(clippy::unwrap_used)]
+
 mod common;
 use common::{CANARY, Request, Server, json, published, read, status};
 use serde_json::{Value, json as value};

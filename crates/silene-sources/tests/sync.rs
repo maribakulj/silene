@@ -1,5 +1,7 @@
 //! From a source to the store. The records are constructed.
 
+#![allow(clippy::unwrap_used)]
+
 mod common;
 use common::{Reply, Request as Asked, Server, ok, quick, status};
 use silene_model::Domain;
