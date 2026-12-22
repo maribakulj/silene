@@ -16,8 +16,8 @@ use silene_policy::{Field, Policy};
 use silene_server::{
     AppState, Language, Settings,
     admin::{
-        self, About, AdminState, Authority, DomainReport, Finding, News, Online, OnlineState,
-        Program, Reach, Said,
+        self, About, AdminState, Authority, DomainReport, Extras, Finding, News, Online,
+        OnlineState, Program, Reach, Said,
     },
     public_router,
 };
@@ -68,13 +68,19 @@ impl Program for Desk {
     fn set_update_daily(&self, _: bool) -> Said<()> {
         Ok(())
     }
-    fn backup(&self, _: bool) -> Said<(String, File)> {
+    fn backup(&self, _: Extras) -> Said<(String, File)> {
         Err("no backup here".to_owned())
     }
     fn restore(&self, _: &Path) -> Said<()> {
         Ok(())
     }
     fn import(&self, _: &Path) -> Said<()> {
+        Ok(())
+    }
+    fn replaced_until(&self) -> Option<i64> {
+        None
+    }
+    fn forget_replaced(&self) -> Said<()> {
         Ok(())
     }
     fn online(&self) -> Online {
@@ -258,6 +264,22 @@ impl Desktop {
         let reply = ask(&self.private, request).await;
         assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.text);
         self.page(&reply.to).await
+    }
+
+    /// Gives the address of a catalogue: the draft, and the page it leads to.
+    async fn connect(&self, address: &str) -> (String, String) {
+        let proof = self.proof().await;
+        let body = format!(
+            "--cut\r\nContent-Disposition: form-data; name=\"proof\"\r\n\r\n{proof}\r\n\
+             --cut\r\nContent-Disposition: form-data; name=\"typed\"\r\n\r\n{address}\r\n--cut--\r\n"
+        );
+        let request = Request::post("/admin/new")
+            .header(header::CONTENT_TYPE, "multipart/form-data; boundary=cut")
+            .body(Body::from(body))
+            .unwrap();
+        let draft = ask(&self.private, request).await.to;
+        let (_, page) = self.page(&draft).await;
+        (draft, page)
     }
 
     async fn public(&self, address: &str) -> Reply {
@@ -781,27 +803,10 @@ async fn nothing_changes_without_the_proof() {
     assert_eq!(desk.total().await, 18);
 }
 
-/// A photo library that asks for a key, on this computer.
-async fn guarded() -> String {
-    async fn answer(uri: Uri, headers: HeaderMap) -> Response {
-        if !uri.path().starts_with("/api/") {
-            return Html("<html><title>Phraseanet</title><body>phraseanet</body></html>")
-                .into_response();
-        }
-        let known = headers
-            .get(header::AUTHORIZATION)
-            .is_some_and(|v| v == "OAuth CANARY-secret");
-        if !known {
-            return StatusCode::UNAUTHORIZED.into_response();
-        }
-        let first = !uri.query().unwrap_or_default().contains("offset_start=1");
-        let caption = json!([{"name": "Title", "value": "The weaver"}]);
-        let row = json!({"databox_id": 1, "record_id": 42, "caption": caption});
-        let rows = if first { vec![row] } else { Vec::new() };
-        Json(json!({"meta": {"http_code": 200}, "response": {
-            "offset_start": 0, "per_page": 100, "total_results": 1, "results": rows}}))
-        .into_response()
-    }
+/// A site on this computer.
+async fn serve<F: Future<Output = Response> + Send + 'static>(
+    answer: fn(Uri, HeaderMap) -> F,
+) -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = format!("http://{}/", listener.local_addr().unwrap());
     let app = Router::new().fallback(answer);
@@ -809,21 +814,69 @@ async fn guarded() -> String {
     address
 }
 
+/// A digital library on Omeka S.
+async fn omeka(uri: Uri, _: HeaderMap) -> Response {
+    if uri.path() == "/" {
+        return Html("<html><title>Library</title></html>").into_response();
+    }
+    match uri.path() {
+        "/api/items" => {}
+        "/api/item_sets" | "/api/sites" => return Json(json!([])).into_response(),
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    }
+    let title = json!([{"type": "literal", "property_label": "Title", "is_public": true,
+        "@value": "The weaver"}]);
+    let item = json!({"o:id": 1, "o:is_public": true, "o:title": "The weaver",
+        "dcterms:title": title});
+    let later = uri.query().unwrap_or_default().split('&');
+    let later = later
+        .filter_map(|p| p.strip_prefix("page="))
+        .any(|n| n != "1");
+    Json(if later { json!([]) } else { json!([item]) }).into_response()
+}
+
+/// A photo library that asks for a key.
+async fn guarded(uri: Uri, headers: HeaderMap) -> Response {
+    if !uri.path().starts_with("/api/") {
+        return Html("<html><title>Phraseanet</title><body>phraseanet</body></html>")
+            .into_response();
+    }
+    let known = headers
+        .get(header::AUTHORIZATION)
+        .is_some_and(|v| v == "OAuth CANARY-secret");
+    if !known {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    let first = !uri.query().unwrap_or_default().contains("offset_start=1");
+    let caption = json!([{"name": "Title", "value": "The weaver"}]);
+    let row = json!({"databox_id": 1, "record_id": 42, "caption": caption});
+    let rows = if first { vec![row] } else { Vec::new() };
+    Json(json!({"meta": {"http_code": 200}, "response": {
+            "offset_start": 0, "per_page": 100, "total_results": 1, "results": rows}}))
+    .into_response()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_what_was_tried_is_called_certified() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    let (_, page) = desk.connect(&serve(omeka).await).await;
+    let said = "Certified versions of this software: 4.1.1, 4.2.1. Others have not been tried.";
+    assert!(page.contains("Recognised: Omeka S"), "{page}");
+    assert!(page.contains(said), "{page}");
+
+    let (draft, _) = desk.connect(&serve(guarded).await).await;
+    let account = format!("{draft}/account");
+    let (_, page) = desk.send(&account, "secret=CANARY-secret").await;
+    assert!(page.contains("Recognised: Phraseanet"), "{page}");
+    assert!(!page.contains("Certified"), "{page}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn an_account_is_tried_at_once_and_never_shown_again() {
     let desk = Desktop::new();
-    let address = guarded().await;
-    let proof = desk.proof().await;
-    let body = format!(
-        "--cut\r\nContent-Disposition: form-data; name=\"proof\"\r\n\r\n{proof}\r\n\
-         --cut\r\nContent-Disposition: form-data; name=\"typed\"\r\n\r\n{address}\r\n--cut--\r\n"
-    );
-    let request = Request::post("/admin/new")
-        .header(header::CONTENT_TYPE, "multipart/form-data; boundary=cut")
-        .body(Body::from(body))
-        .unwrap();
-    let draft = ask(&desk.private, request).await.to;
-    let (_, page) = desk.page(&draft).await;
+    let address = serve(guarded).await;
+    let (draft, page) = desk.connect(&address).await;
     assert!(page.contains(&format!("{draft}/account")), "{page}");
 
     let account = format!("{draft}/account");

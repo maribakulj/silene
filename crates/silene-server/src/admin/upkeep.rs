@@ -1,7 +1,7 @@
 //! Looking after Silene itself: updates, backup, starting, stopping, erasing.
 
 use super::{
-    program::{Program, Reach},
+    program::{Extras, Program, Reach},
     setup::{LARGEST_UPLOAD, Received, receive},
     state::AdminState,
     view::{Page, Posted, Trouble, go, name_of},
@@ -66,7 +66,10 @@ async fn show(page: Page) -> Response {
 
 async fn backup(Posted { page, fields }: Posted) -> Response {
     page.run(move |page| {
-        let made = page.admin.0.program.backup(fields.has("pictures"));
+        let made = page.admin.0.program.backup(Extras {
+            pictures: fields.has("pictures"),
+            files: fields.has("files"),
+        });
         let (name, file) = made.map_err(Trouble::Told)?;
         let body = Body::from_stream(ReaderStream::new(tokio::fs::File::from_std(file)));
         let headers = [

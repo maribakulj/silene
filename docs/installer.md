@@ -54,6 +54,8 @@ Certains bureaux, dont GNOME, n'affichent pas d'icône près de l'horloge. Ce n'
 
 **La page est protégée.** Elle ne s'ouvre qu'à partir de Silene lui-même. Un marque-page, ou l'adresse copiée dans un autre navigateur, affiche « Cette page est protégée » : ouvrez Silene comme un programme.
 
+**La page ne s'est pas ouverte ?** Silene montre alors un message avec l'adresse et un code. Copiez l'adresse dans votre navigateur, puis donnez le code.
+
 **Fermer la page n'arrête pas Silene.** Pour l'arrêter, choisissez **Quitter Silene** dans le menu de l'icône ou dans la page.
 
 **Démarrer avec l'ordinateur.** Cliquez sur **Démarrer tout seul** dans la page, ou cochez la case dans le menu de l'icône. Silene démarre alors sans ouvrir le navigateur.
@@ -64,7 +66,7 @@ Silene ne contacte personne sans votre accord. Dans **Entretien**, **Chercher un
 
 Silene vérifie alors que le fichier vient bien du projet, sauvegarde vos données, se ferme, se remplace et se rouvre.
 
-**Si la nouvelle version ne vous convient pas**, le bouton **Revenir à la version…** remet l'ancienne, avec les données telles qu'elles étaient avant la mise à jour. Ce que vous avez fait depuis est gardé dans une sauvegarde, dans le dossier des données.
+**Si la nouvelle version ne vous convient pas**, le bouton **Revenir à la version…** remet l'ancienne, avec les données telles qu'elles étaient avant la mise à jour. Ce que vous avez fait depuis est gardé trente jours dans une sauvegarde, dans le dossier des données.
 
 Avec un `.deb`, un `.rpm` ou le Microsoft Store, Silene ne se remplace pas lui-même. Les deux premiers se mettent à jour en installant le nouveau fichier par-dessus l'ancien ; le Store s'en charge seul.
 
@@ -109,31 +111,24 @@ Installation silencieuse sous Windows : `silene-…-windows-x64.exe /VERYSILENT 
 
 ```sh
 silene doctor                 # vérifie l'installation
-silene backup copie.zip       # même pendant que Silene fonctionne
-silene restore copie.zip      # Silene arrêté ; garde ce qu'il remplace
+silene backup copie.zip       # même pendant que Silene fonctionne ; --files ajoute les fichiers envoyés
+silene restore copie.zip      # Silene arrêté ; garde trente jours ce qu'il remplace
+silene import transfert.zip   # le catalogue d'un autre ordinateur, sans ses réglages
+silene online NOM             # une adresse publique en HTTPS
 silene open --print           # une adresse à usage unique, valable 30 minutes
 silene uninstall-data         # efface les données
 ```
 
 ### Sur un serveur Linux
 
-Le même paquet contient un service, éteint à l'installation.
+Le même paquet contient un service, éteint à l'installation. Une commande l'allume, obtient le certificat HTTPS et donne l'adresse où continuer :
 
 ```sh
-sudo systemctl enable --now silene
-sudo silene --data /var/lib/silene open --print
+sudo silene online catalogue.votre-etablissement.fr
 ```
 
-Il écoute sur `127.0.0.1` : placez devant lui un serveur mandataire HTTPS, et donnez son adresse dans `public_url`. `apt remove` garde les données, `apt purge` les efface.
-
-Pour restaurer une sauvegarde :
-
-```sh
-sudo systemctl stop silene
-sudo silene --data /var/lib/silene restore copie.zip
-sudo systemctl start silene
-```
+[Mettre un serveur en ligne](mettre-en-ligne.md) dit le reste : serveur mandataire existant, certificat de l'établissement, sauvegardes, restauration. `apt remove` garde les données, `apt purge` les efface.
 
 ### En conteneur
 
-L'image n'est pas encore publiée. [`packaging/Containerfile`](../packaging/Containerfile) la construit à partir du programme déjà compilé. Elle tourne sans droits (utilisateur 65532), en lecture seule si on le demande, et garde ses données dans `/data`. Le code d'entrée est dans `docker logs`.
+L'image n'est pas encore publiée. [`packaging/Containerfile`](../packaging/Containerfile) la construit à partir du programme déjà compilé. Elle tourne sans droits (utilisateur 65532), en lecture seule si on le demande, et garde ses données dans `/data`. Elle écoute sur le port 7453 : placez devant elle un serveur mandataire HTTPS, donnez son adresse dans `SILENE_PUBLIC_URL` et celle du serveur dans `SILENE_PROXIES`. Le code d'entrée est dans `docker logs`.

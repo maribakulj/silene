@@ -27,7 +27,10 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
 use lexopt::ValueExt;
-use silene_server::{AppState, admin::AdminState};
+use silene_server::{
+    AppState,
+    admin::{AdminState, Extras},
+};
 use silene_store::Store;
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
@@ -81,7 +84,7 @@ enum Action {
     Open { print: bool },
     Status,
     Quit,
-    Backup { to: Option<PathBuf>, pictures: bool },
+    Backup { to: Option<PathBuf>, extras: Extras },
     Restore { from: PathBuf, bring: Bring },
     Online(online::terminal::Wish),
     Doctor,
@@ -133,7 +136,10 @@ fn read_command_line(arguments: impl IntoIterator<Item = OsString>) -> Result<Co
         "quit" => Action::Quit,
         "backup" => Action::Backup {
             to: words.next().map(Into::into),
-            pictures: flag("pictures"),
+            extras: Extras {
+                pictures: flag("pictures"),
+                files: flag("files"),
+            },
         },
         "restore" | "import" => Action::Restore {
             from: words
@@ -217,6 +223,7 @@ fn help() -> String {
   silene quit                 arrête Silene
   silene backup [FICHIER]     sauvegarde les réglages et les données
          --pictures           avec les aperçus des photographies
+         --files              avec les fichiers envoyés, parties non publiées comprises
   silene restore FICHIER      remet une sauvegarde en place
   silene import FICHIER       reprend ici le catalogue préparé sur un autre ordinateur
   silene online [NOM]         sert le catalogue à l'adresse https://NOM, ou dit où il en est
@@ -243,6 +250,7 @@ fn help() -> String {
   silene quit                 stops Silene
   silene backup [FILE]        backs up the settings and the data
          --pictures           with the previews of the photographs
+         --files              with the files that were sent, unpublished parts included
   silene restore FILE         puts a backup back
   silene import FILE          takes over the catalogue prepared on another computer
   silene online [NAME]        serves the catalogue at https://NAME, or says how it is going
@@ -315,9 +323,9 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
             }
         }
         Action::Quit => drop(quit_running(&data)?),
-        Action::Backup { to, pictures } => {
+        Action::Backup { to, extras } => {
             let to = to.unwrap_or_else(|| backup::file_name("").into());
-            backup::make(&data, settings.config.as_deref(), pictures, &to)?;
+            backup::make(&data, settings.config.as_deref(), extras, &to)?;
             println!("{}", to.display());
         }
         Action::Restore { from, bring } => {
@@ -327,8 +335,8 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
             println!(
                 "{}",
                 say!(
-                    "Sauvegarde remise en place. Ce qu'elle remplace est gardé dans {before}",
-                    "Backup put back. What it replaces is kept in {before}"
+                    "Sauvegarde remise en place. Ce qu'elle remplace est gardé trente jours dans {before}",
+                    "Backup put back. What it replaces is kept for thirty days in {before}"
                 )
             );
         }
@@ -536,7 +544,7 @@ fn start(
     let private = silene_server::admin::router(admin.clone());
     let server = runtime.spawn(app.clone().serve(listener, private, public));
     runtime.spawn(app.clone().look_for_updates_daily());
-    runtime.spawn(app.clone().back_up_daily());
+    runtime.spawn(app.clone().tend_backups());
     // The public pages cite their own address.
     let (mut address, told) = (app.front.watch(), admin.clone());
     runtime.spawn(async move {

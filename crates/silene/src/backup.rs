@@ -10,7 +10,7 @@ use anyhow::{Context, Result, bail, ensure};
 use rusqlite::{Connection, OpenFlags};
 use semver::Version;
 use serde::{Deserialize, Serialize};
-use silene_server::admin::UPLOADS;
+use silene_server::admin::{Extras, UPLOADS};
 use time::OffsetDateTime;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
@@ -68,15 +68,20 @@ fn stamp() -> String {
     )
 }
 
-/// A backup Silene makes for itself, before it changes the data.
-pub fn keep(data: &Path, config: Option<&Path>, reason: &str) -> Result<PathBuf> {
+/// A backup Silene makes for itself, before it changes the data. `files`: they
+/// are about to be replaced too.
+pub fn keep(data: &Path, config: Option<&Path>, files: bool, reason: &str) -> Result<PathBuf> {
     create_private_dir(&folder(data))?;
     let mut path = folder(data).join(file_name(reason));
     while path.exists() {
         std::thread::sleep(Duration::from_millis(100));
         path = folder(data).join(file_name(reason));
     }
-    make(data, config, false, &path)?;
+    let extras = Extras {
+        files,
+        ..Extras::default()
+    };
+    make(data, config, extras, &path)?;
     give_to_owner(data, &folder(data))?;
     give_to_owner(data, &path)?;
     Ok(path)
@@ -87,12 +92,9 @@ const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Makes the backup of the day if it is time, and drops the oldest ones.
 pub fn make_daily(settings: &Settings) -> Result<()> {
-    let folder = settings
-        .backup_folder
-        .clone()
-        .unwrap_or_else(|| folder(&settings.data));
+    let folder = daily_folder(settings);
     create_private_dir(&folder)?;
-    let Some(last) = daily_ones(&folder)?.pop() else {
+    let Some(last) = daily_ones(settings)?.pop() else {
         return make_one(settings, &folder);
     };
     let age = fs::metadata(last)?.modified()?.elapsed();
@@ -105,8 +107,9 @@ pub fn make_daily(settings: &Settings) -> Result<()> {
 
 fn make_one(settings: &Settings, folder: &Path) -> Result<()> {
     let path = folder.join(file_name(DAILY));
-    make(&settings.data, settings.config.as_deref(), false, &path)?;
-    let made = daily_ones(folder)?;
+    let config = settings.config.as_deref();
+    make(&settings.data, config, Extras::default(), &path)?;
+    let made = daily_ones(settings)?;
     let too_many = made.len().saturating_sub(settings.backup_keep);
     for old in &made[..too_many] {
         remove(old)?;
@@ -114,9 +117,43 @@ fn make_one(settings: &Settings, folder: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Oldest first: their names hold the date.
-pub fn daily_ones(folder: &Path) -> Result<Vec<PathBuf>> {
-    let start = format!("silene-{DAILY}");
+fn daily_folder(settings: &Settings) -> PathBuf {
+    let chosen = settings.backup_folder.clone();
+    chosen.unwrap_or_else(|| folder(&settings.data))
+}
+
+pub fn daily_ones(settings: &Settings) -> Result<Vec<PathBuf>> {
+    named(DAILY, &daily_folder(settings))
+}
+
+/// What a restored backup replaces: it may hold the files people sent, which
+/// must not stay for ever on a server.
+const REPLACED: &str = "before-restore-";
+pub const REPLACED_KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+
+/// When the last of them will be erased, in seconds since 1970.
+pub fn replaced_until(data: &Path) -> Result<Option<i64>> {
+    let Some(last) = named(REPLACED, &folder(data))?.pop() else {
+        return Ok(None);
+    };
+    let ends = OffsetDateTime::from(fs::metadata(last)?.modified()?) + REPLACED_KEPT;
+    Ok(Some(ends.unix_timestamp()))
+}
+
+/// Erases those that were made at least this long ago.
+pub fn forget_replaced(data: &Path, age: Duration) -> Result<()> {
+    for path in named(REPLACED, &folder(data))? {
+        let made = fs::metadata(&path)?.modified()?;
+        if age.is_zero() || made.elapsed().is_ok_and(|elapsed| elapsed >= age) {
+            remove(&path)?;
+        }
+    }
+    Ok(())
+}
+
+/// The backups made for this reason. Oldest first: their names hold the date.
+fn named(reason: &str, folder: &Path) -> Result<Vec<PathBuf>> {
+    let start = format!("silene-{reason}");
     let mut found = entries(folder)?;
     found.retain(|path| {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
@@ -154,10 +191,9 @@ fn give_to_owner(_: &Path, _: &Path) -> Result<()> {
 
 /// Works while Silene runs. `to` appears only once complete.
 ///
-/// The files a person sent are in it: nothing else could give them again.
-/// Without `pictures`, a restored catalogue shows those that are still on the
-/// computer; a full reading of the source makes the others again.
-pub fn make(data: &Path, config: Option<&Path>, pictures: bool, to: &Path) -> Result<()> {
+/// What it leaves out stays where it is when the backup comes back to the same
+/// computer.
+pub fn make(data: &Path, config: Option<&Path>, extras: Extras, to: &Path) -> Result<()> {
     ensure!(
         !to.exists(),
         "{}: {}",
@@ -167,7 +203,7 @@ pub fn make(data: &Path, config: Option<&Path>, pictures: bool, to: &Path) -> Re
     let mut partial = to.as_os_str().to_owned();
     partial.push(".part");
     let partial = PathBuf::from(partial);
-    let made = write_archive(data, config, pictures, &partial)
+    let made = write_archive(data, config, extras, &partial)
         .and_then(|()| Ok(fs::rename(&partial, to)?))
         .with_context(|| say!("La sauvegarde a échoué.", "The backup failed."));
     if made.is_err() {
@@ -176,7 +212,7 @@ pub fn make(data: &Path, config: Option<&Path>, pictures: bool, to: &Path) -> Re
     made
 }
 
-fn write_archive(data: &Path, config: Option<&Path>, pictures: bool, to: &Path) -> Result<()> {
+fn write_archive(data: &Path, config: Option<&Path>, extras: Extras, to: &Path) -> Result<()> {
     let options = SimpleFileOptions::default().large_file(true);
     let mut archive = ZipWriter::new(create_private_file(to)?);
     archive.start_file(MANIFEST, options)?;
@@ -212,12 +248,14 @@ fn write_archive(data: &Path, config: Option<&Path>, pictures: bool, to: &Path) 
         fs::remove_file(&copy).ok();
         copied?;
     }
-    for (name, path) in inside(data, UPLOADS)? {
-        archive.start_file(name, options)?;
-        io::copy(&mut File::open(path)?, &mut archive)?;
+    if extras.files {
+        for (name, path) in inside(data, UPLOADS)? {
+            archive.start_file(name, options)?;
+            io::copy(&mut File::open(path)?, &mut archive)?;
+        }
     }
     // After the store: a picture it cites is already there.
-    if pictures {
+    if extras.pictures {
         for (name, path) in inside(data, PICTURES)? {
             // A reading under way may replace one meanwhile.
             if let Ok(mut picture) = File::open(path) {
@@ -286,13 +324,15 @@ pub fn restore(data: &Path, from: &Path, bring: Bring) -> Result<PathBuf> {
     fs::remove_dir_all(&waiting).ok();
     create_private_dir(&waiting)?;
     let result = unpack(from, &waiting, bring).and_then(|()| {
-        let before = keep(data, None, "before-restore-")?;
+        // Another catalogue never reads the files of this one.
+        let files = bring == Bring::Catalogue || waiting.join(UPLOADS).exists();
+        let before = keep(data, None, files, REPLACED)?;
         if bring == Bring::Everything {
             for name in SETTINGS {
                 remove(&data.join(name))?;
             }
         }
-        if waiting.join(UPLOADS).exists() {
+        if files {
             remove(&data.join(UPLOADS))?;
         }
         remove_store(data, waiting.join(PICTURES).exists())?;
@@ -452,6 +492,15 @@ mod tests {
 
     use super::*;
 
+    const PICTURES_TOO: Extras = Extras {
+        pictures: true,
+        files: false,
+    };
+    const FILES_TOO: Extras = Extras {
+        pictures: false,
+        files: true,
+    };
+
     fn folder_with(value: &str) -> tempfile::TempDir {
         let data = tempfile::tempdir().unwrap();
         fs::write(data.path().join("preferences.toml"), "language = \"fr\"").unwrap();
@@ -477,9 +526,9 @@ mod tests {
         let open = Connection::open(old.path().join(STORE)).unwrap();
         open.execute("UPDATE t SET v = 'older'", []).unwrap();
         let backup = old.path().join("backup.zip");
-        make(old.path(), None, false, &backup).unwrap();
+        make(old.path(), None, Extras::default(), &backup).unwrap();
         assert!(
-            make(old.path(), None, false, &backup).is_err(),
+            make(old.path(), None, Extras::default(), &backup).is_err(),
             "never overwritten"
         );
 
@@ -500,8 +549,8 @@ mod tests {
         };
         write(old.path(), "old");
         let (with, without) = (old.path().join("with.zip"), old.path().join("without.zip"));
-        make(old.path(), None, true, &with).unwrap();
-        make(old.path(), None, false, &without).unwrap();
+        make(old.path(), None, PICTURES_TOO, &with).unwrap();
+        make(old.path(), None, Extras::default(), &without).unwrap();
 
         let new = folder_with("new");
         write(new.path(), "new");
@@ -517,22 +566,61 @@ mod tests {
         assert!(!new.path().exists());
     }
 
+    fn send(data: &Path, text: &str) -> PathBuf {
+        let sent = data.join(UPLOADS).join("fonds/Notices été (1).csv");
+        fs::create_dir_all(sent.parent().unwrap()).unwrap();
+        fs::write(&sent, text).unwrap();
+        sent
+    }
+
+    #[test]
+    fn what_people_sent_follows_only_when_asked() {
+        let old = folder_with("old");
+        let sent = send(old.path(), "id;assurance\n1;CANARY");
+        let (with, without) = (old.path().join("with.zip"), old.path().join("without.zip"));
+        make(old.path(), None, FILES_TOO, &with).unwrap();
+        make(old.path(), None, Extras::default(), &without).unwrap();
+        let holds_it = |archive: &Path| {
+            let mut archive = ZipArchive::new(File::open(archive).unwrap()).unwrap();
+            (0..archive.len()).any(|index| {
+                let mut inside = Vec::new();
+                let mut entry = archive.by_index(index).unwrap();
+                entry.read_to_end(&mut inside).unwrap();
+                inside.windows(6).any(|word| word == b"CANARY")
+            })
+        };
+        assert!(holds_it(&with));
+        assert!(!holds_it(&without));
+
+        fs::write(&sent, "changed").unwrap();
+        restore(old.path(), &without, Bring::Everything).unwrap();
+        assert_eq!(fs::read_to_string(&sent).unwrap(), "changed");
+        let before = restore(old.path(), &with, Bring::Everything).unwrap();
+        assert!(fs::read_to_string(&sent).unwrap().contains("CANARY"));
+        restore(old.path(), &before, Bring::Everything).unwrap();
+        assert_eq!(fs::read_to_string(&sent).unwrap(), "changed");
+    }
+
     #[test]
     fn what_comes_from_another_computer_leaves_its_settings_behind() {
         let old = folder_with("old");
-        let sent = format!("{UPLOADS}/fonds/Notices été (1).csv");
-        fs::create_dir_all(old.path().join(&sent).parent().unwrap()).unwrap();
-        fs::write(old.path().join(&sent), "id;titre").unwrap();
-        let file = old.path().join("all.zip");
-        make(old.path(), None, false, &file).unwrap();
+        send(old.path(), "theirs");
+        let (with, without) = (old.path().join("with.zip"), old.path().join("without.zip"));
+        make(old.path(), None, FILES_TOO, &with).unwrap();
+        make(old.path(), None, Extras::default(), &without).unwrap();
 
         let new = folder_with("new");
+        let sent = send(new.path(), "ours");
         fs::write(new.path().join("preferences.toml"), "language = \"en\"").unwrap();
-        restore(new.path(), &file, Bring::Catalogue).unwrap();
-        let read = |name: &str| fs::read_to_string(new.path().join(name)).unwrap();
+        let before = restore(new.path(), &without, Bring::Catalogue).unwrap();
         assert_eq!(value_in(new.path()), "old");
-        assert_eq!(read(&sent), "id;titre");
-        assert_eq!(read("preferences.toml"), "language = \"en\"");
+        assert!(!sent.exists(), "a file of ours is not read as theirs");
+        restore(new.path(), &with, Bring::Catalogue).unwrap();
+        assert_eq!(fs::read_to_string(&sent).unwrap(), "theirs");
+        let settings = fs::read_to_string(new.path().join("preferences.toml")).unwrap();
+        assert_eq!(settings, "language = \"en\"");
+        restore(new.path(), &before, Bring::Everything).unwrap();
+        assert_eq!(fs::read_to_string(&sent).unwrap(), "ours");
     }
 
     #[test]
@@ -554,11 +642,35 @@ mod tests {
         fs::write(kept.join("silene-before-update-2020-01-01-000000.zip"), "").unwrap();
         make_daily(&settings).unwrap();
         make_daily(&settings).unwrap();
-        let made = daily_ones(&kept).unwrap();
+        let made = daily_ones(&settings).unwrap();
         assert_eq!(made.len(), 2);
         assert!(made[0].ends_with("silene-daily-2020-01-02-000000.zip"));
         check(&made[1]).unwrap();
         assert_eq!(fs::read_dir(&kept).unwrap().count(), 3);
+    }
+
+    #[test]
+    fn what_was_replaced_does_not_stay_for_ever() {
+        let data = folder_with("new");
+        let backup = data.path().join("backup.zip");
+        make(data.path(), None, Extras::default(), &backup).unwrap();
+        assert_eq!(replaced_until(data.path()).unwrap(), None);
+        let old = restore(data.path(), &backup, Bring::Everything).unwrap();
+        let last = restore(data.path(), &backup, Bring::Everything).unwrap();
+        let file = File::options().write(true).open(&old).unwrap();
+        let before = std::time::SystemTime::now() - REPLACED_KEPT;
+        file.set_modified(before).unwrap();
+
+        forget_replaced(data.path(), REPLACED_KEPT).unwrap();
+        assert!(!old.exists() && last.exists());
+        let left = replaced_until(data.path()).unwrap().unwrap() - stamp_now();
+        assert!((29 * 24 * 60 * 60..=30 * 24 * 60 * 60).contains(&left));
+        forget_replaced(data.path(), Duration::ZERO).unwrap();
+        assert!(!last.exists());
+    }
+
+    fn stamp_now() -> i64 {
+        OffsetDateTime::now_utc().unix_timestamp()
     }
 
     #[test]

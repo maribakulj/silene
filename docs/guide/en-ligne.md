@@ -17,7 +17,7 @@ Silene vous dit ce qui ne suivra pas : les mots de passe, à saisir à nouveau, 
 
 ## Sur le serveur
 
-La personne qui installe Silene vous donne l'accès à ses pages.
+La personne qui installe Silene suit [Mettre un serveur en ligne](../mettre-en-ligne.md) et vous donne l'accès à ses pages.
 
 1. **Reprendre un catalogue préparé ailleurs** : donnez le fichier de transfert.
 2. **Mettre en ligne sur Internet** : donnez l'adresse voulue. Silene vérifie qu'elle mène bien à ce serveur. Sinon, il dit quoi corriger et rédige la demande à envoyer.
