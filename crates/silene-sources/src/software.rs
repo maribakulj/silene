@@ -46,7 +46,7 @@ pub struct Software {
 
 /// Installed and read from end to end on GitHub, in these versions and no
 /// other: docs/certification.md says by which run, and what it proves.
-const CERTIFIED: [(&str, &[&str]); 13] = [
+const CERTIFIED: [(&str, &[&str]); 14] = [
     ("koha", &["25.11.11"]),
     ("pmb", &["8.1.1.8"]),
     ("atom", &["2.10.2"]),
@@ -57,6 +57,7 @@ const CERTIFIED: [(&str, &[&str]); 13] = [
     ("omeka_classic", &["3.2"]),
     ("piwigo", &["16.2.0"]),
     ("resourcespace", &["10.6"]),
+    ("phraseanet", &["4.2.5"]),
     ("elasticsearch", &["7.17.29", "8.15.3"]),
     ("opensearch", &["1.3.20", "2.19.8"]),
     ("solr", &["9.11.0", "10.1.0"]),

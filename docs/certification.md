@@ -2,7 +2,7 @@
 
 **Certifié** veut dire : installé par un programme sur les machines de GitHub, dans la version nommée ici, rempli, puis lu par Silene depuis la seule adresse qu'une personne taperait. Rien n'est dit des autres versions.
 
-Passage de référence, le 22 décembre 2026 : [51093719505](https://github.com/maribakulj/silene-r/actions/runs/51093719505), sur le commit `7938d68`. Tous les logiciels du tableau y ont réussi, sur tous les points ci-dessous.
+Passage de référence, le 22 décembre 2026 : [51103329329](https://github.com/maribakulj/silene-r/actions/runs/51103329329), sur le commit `2a21bc6`. Tous les logiciels du tableau y ont réussi, sur tous les points ci-dessous.
 
 | Logiciel | Versions | Ce que Silene lit | Ce qui était caché, et l'est resté | Une fiche cachée ou supprimée disparaît | Champs comparés |
 |---|---|---|---|---|---|
@@ -16,6 +16,7 @@ Passage de référence, le 22 décembre 2026 : [51093719505](https://github.com/
 | Omeka Classic | 3.2 | son interface publique, activée | un contenu non public | en 24 h | les quatre |
 | Piwigo | 16.2.0 | son interface publique | une photo d'un album privé | à la lecture suivante | auteur, date |
 | ResourceSpace | 10.6 | son interface, avec un compte et une clé | une ressource confidentielle, une autre en attente de relecture | à la lecture suivante | date |
+| Phraseanet | 4.2.5 | son interface, avec un jeton | une photographie d'une collection fermée à cet utilisateur | à la lecture suivante | les quatre |
 | Elasticsearch | 7.17.29, 8.15.3 | l'index, copié ou interrogé à chaque visite | les lignes que la colonne de visibilité cache | à la lecture suivante, si l'index est copié | les quatre |
 | OpenSearch | 1.3.20, 2.19.8 | idem | idem | idem | les quatre |
 | Solr | 9.11.0, 10.1.0 | idem | idem | idem | les quatre |
@@ -44,12 +45,12 @@ Pour les moteurs de recherche, s'y ajoute l'interrogation directe de 240 fiches 
 - Les champs qui manquent au tableau ne sont pas comparés : Piwigo n'a de place ni pour un numéro ni pour les droits, et une ResourceSpace neuve n'a que la date. Dans Koha et PMB, la cote est sur l'exemplaire, que Silene ne lit pas par OAI-PMH.
 - Pour CollectiveAccess, les droits sont la ligne de crédit. Les personnes ne sont publiées que si leur lien avec l'objet est celui d'un auteur, d'un contributeur, d'un éditeur ou d'un imprimeur, sous les codes usuels. Tout autre lien est retenu, et Silene demande ce que veut dire le mot de l'institution : l'essai le fait avec « peintre ».
 - Les images ne sont pas essayées ici.
-- Pour ResourceSpace, PMB et les moteurs de recherche, le logiciel ne dit pas à Silene que ses fiches sont publiques : la personne le confirme, et l'essai le fait à sa place.
+- Pour ResourceSpace, Phraseanet, PMB et les moteurs de recherche, le logiciel ne dit pas à Silene que ses fiches sont publiques : la personne le confirme, et l'essai le fait à sa place.
 
 ## Pas encore certifiés
 
 - **CollectionSpace** : un CollectionSpace 9.0.1 construit depuis ses sources, avec Elasticsearch 7.17.29 et sa passerelle publique, a été lu le 22 décembre 2026 sur une machine de développement, sur tous les points ci-dessus. Il sera certifié quand le même essai aura réussi chez GitHub.
-- **museum-digital, Phraseanet** : aucun essai sur un logiciel installé. Leur lecture est vérifiée sur des réponses enregistrées ou construites.
+- **museum-digital** : aucun essai sur un logiciel installé. Sa lecture est vérifiée sur des réponses enregistrées ou construites.
 
 ## SRU
 
