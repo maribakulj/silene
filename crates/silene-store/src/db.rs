@@ -1,10 +1,13 @@
 //! The file: opening it, its schema, its connections, its backup.
 
-use crate::{Clock, Error, Result, SourceState, rfc3339, staging, system_clock};
+use crate::{
+    Clock, Error, Result, SourceState, facets::Values, rfc3339, search::Ranked, staging,
+    system_clock,
+};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
-    collections::HashSet,
+    collections::{HashSet, VecDeque},
     fs::File,
     path::{Path, PathBuf},
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
@@ -29,10 +32,22 @@ pub(crate) struct Inner {
     writer: Mutex<Connection>,
     readers: Mutex<Readers>,
     returned: Condvar,
+    /// What answers the next question faster (facets.rs, search.rs).
+    pub values: Mutex<Option<Arc<Values>>>,
+    pub ranked: Mutex<VecDeque<Arc<Ranked>>>,
     /// The sources being read now.
     pub busy: Mutex<HashSet<String>>,
     /// Held as long as the store is open: one Silene at a time.
-    _lock: File,
+    _lock: Lock,
+}
+
+struct Lock(File);
+
+impl Drop for Lock {
+    /// Closing is not enough: a program being started may hold a copy.
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
 }
 
 #[derive(Default)]
@@ -83,9 +98,11 @@ impl Store {
             clock,
             writer: Mutex::new(db),
             readers: Mutex::default(),
+            values: Mutex::default(),
+            ranked: Mutex::default(),
             returned: Condvar::new(),
             busy: Mutex::default(),
-            _lock: lock_file,
+            _lock: Lock(lock_file),
         }));
         store.clean_media()?;
         Ok(store)

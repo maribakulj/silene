@@ -5,6 +5,7 @@ source "$(dirname "$0")/common.sh"
 VERSION="$1" PORT="${SILENE_Q_PORT:-8451}"
 URL="http://127.0.0.1:$PORT"
 fetch "https://piwigo.org/download/dlcounter.php?code=$VERSION" "$WORK/piwigo.zip"
+rm -rf "$WORK/piwigo"
 unzip -qo "$WORK/piwigo.zip" -d "$WORK"
 database piwigo
 serve_php "$WORK/piwigo" "$PORT"
@@ -25,4 +26,6 @@ add() {
 }
 for n in 1 2 3; do add "Silene visible $n" "$OPEN" "$n"; done
 add "$CANARY" "$CLOSED" 4
+# What was just sent waits there until somebody looks.
+call -d method=pwg.images.emptyLounge >/dev/null
 tell "SILENE_Q_URL=$URL/"

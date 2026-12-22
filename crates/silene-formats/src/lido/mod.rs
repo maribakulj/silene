@@ -19,4 +19,5 @@ mod write;
 
 pub use read::{from_xml, read};
 pub use validate::validate;
+pub(crate) use write::role_word;
 pub use write::{wrap, write};

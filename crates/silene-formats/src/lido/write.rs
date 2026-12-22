@@ -934,7 +934,7 @@ fn iso(point: Point) -> String {
     Point { year, ..point }.to_iso()
 }
 
-pub(super) fn role_word(role: Role) -> &'static str {
+pub(crate) fn role_word(role: Role) -> &'static str {
     match role {
         Role::Creator => "creator",
         Role::Photographer => "photographer",

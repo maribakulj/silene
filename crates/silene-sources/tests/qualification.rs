@@ -1,6 +1,7 @@
 //! Against the real software, installed and filled by the scripts of
 //! `tools/qualification`: three records anybody may see, and one that nobody
 //! may. `SILENE_Q_URL` is the address a person would type.
+#![allow(clippy::unwrap_used)]
 
 mod common;
 use common::{CANARY, quietly};
@@ -84,7 +85,12 @@ fn qualify(software: &str, kind: Kind, domain: Domain, public: Public) {
     }
 
     let mut policy = Policy::proposed(domain);
-    policy.unknown_visibility_is_public = public == Public::Ask && mapping.is_none();
+    // What a person answers when the source says nothing.
+    let told = mapping.as_ref().is_some_and(|m: &Mapping| {
+        let mut targets = m.columns.values();
+        targets.any(|c| c.target == Target::Visibility)
+    });
+    policy.unknown_visibility_is_public = public == Public::Ask && !told;
     let source = Source {
         key: "q".to_owned(),
         name: "Q".to_owned(),

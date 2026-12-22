@@ -84,7 +84,9 @@ impl Files {
     ) -> Result<Self, Failure> {
         let remote = connection.kind == Kind::File && connection.address.contains("://");
         Ok(Self {
-            client: remote.then(|| access.client(connection)).transpose()?,
+            client: remote
+                .then(|| access.signed_client(connection))
+                .transpose()?,
             connection: connection.clone(),
             cancel: access.cancel.clone(),
             today: access.today,
