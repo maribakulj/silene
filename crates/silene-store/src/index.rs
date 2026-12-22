@@ -1,7 +1,12 @@
 //! What of a public record is searched, counted and linked. It only sees a
 //! [`PublicRecord`]: nothing withheld can be counted or suggested.
 
-use crate::{Facet, names::collection_slug, plural::singulars, text::fold};
+use crate::{
+    Facet,
+    names::{collection_slug, is_collection_slug},
+    plural::singulars,
+    text::fold,
+};
 use silene_formats::names::{self, EntityKind, public_id};
 use silene_model::{
     Agent, Certainty, Concept, Event, EventKind, Kind, Link, Match, Place, Relation, SubjectKind,
@@ -31,7 +36,7 @@ pub(crate) fn facet_key(facet: Facet, value: &str) -> String {
         Facet::Source | Facet::Domain | Facet::Kind | Facet::HasImage => value.trim().to_owned(),
         Facet::Language => value.trim().to_lowercase(),
         // By its name, or by the slug already made from it.
-        Facet::Collection if value.contains('~') => value.trim().to_owned(),
+        Facet::Collection if is_collection_slug(value.trim()) => value.trim().to_owned(),
         Facet::Collection => collection_slug(value),
         _ => fold(value),
     }

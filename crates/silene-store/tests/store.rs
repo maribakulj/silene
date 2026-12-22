@@ -1772,3 +1772,21 @@ fn records_are_revised_where_they_stand() {
     assert!(revised.updated > other.updated);
     assert_eq!(b.store.revise(Scope::Source("a"), &link).unwrap(), 1);
 }
+
+#[test]
+fn a_collection_with_a_tilde_in_its_name_has_a_name_like_the_others() {
+    let b = Bench::new();
+    let mut r = titled("1", "Un");
+    r.collections = vec![Concept::label("Fonds Léger ~ 1900")];
+    b.full("a", &[r]);
+    let slug = collection_slug("Fonds Léger ~ 1900");
+    assert_eq!(b.store.collections().unwrap()[0].slug, slug);
+    for asked in ["fonds leger ~ 1900", &slug] {
+        let query = Query {
+            filters: vec![(Facet::Collection, vec![asked.to_owned()])],
+            limit: 9,
+            ..Query::default()
+        };
+        assert_eq!(b.ids(query), ["1"], "{asked}");
+    }
+}
