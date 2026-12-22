@@ -8,7 +8,7 @@ use crate::connector::{Collection, Item, Start};
 use crate::failure::{Code, Failure, Lang};
 use crate::files::Files;
 use crate::guard::parse_address;
-use crate::http::{Answer, Client, Network, place};
+use crate::http::{Answer, Client, Network, place, same_site};
 use crate::json::{propose_api, text_at};
 use crate::profiles::{Access, harvested, open, root};
 use crate::rows::SAMPLE;
@@ -315,7 +315,7 @@ fn remote(
         ..Connection::new(kind, address.as_str())
     };
     let mut address = parse_address(typed)?;
-    let client = access.client(&make(Kind::OaiPmh, &address))?;
+    let client = access.client(&make(Kind::OaiPmh, &address))?.staying();
     found.requests = 1;
     if let Some((software, mark)) = recognise(&address.as_str().to_lowercase()) {
         // Known even if nothing answers.
@@ -458,15 +458,6 @@ fn remote(
         }
     }
     Ok(())
-}
-
-/// The same host, give or take "www.".
-fn same_site(a: &Url, b: &Url) -> bool {
-    let name = |u: &Url| {
-        let host = u.host_str().unwrap_or_default().to_lowercase();
-        host.strip_prefix("www.").map(str::to_owned).unwrap_or(host)
-    };
-    name(a) == name(b)
 }
 
 fn site(url: &Url) -> Url {

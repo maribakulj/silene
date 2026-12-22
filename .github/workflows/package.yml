@@ -243,7 +243,7 @@ jobs:
           - { kind: msix, os: windows-11-arm }
           - { kind: macos, os: macos-15 }
           - { kind: macos, os: macos-15-intel }
-          - { kind: macos, os: macos-26 }
+          - { kind: macos, os: macos-26-intel }
           - { kind: deb, os: ubuntu-24.04 }
           - { kind: appimage, os: ubuntu-24.04 }
     runs-on: ${{ matrix.os }}
