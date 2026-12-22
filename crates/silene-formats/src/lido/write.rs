@@ -11,6 +11,7 @@ use super::{
 use crate::{Site, vocab, xml::XmlWriter};
 use silene_model::*;
 use silene_policy::Published;
+use std::borrow::Cow;
 
 const NAMESPACES: &[(&str, &str)] = &[
     ("xmlns:lido", "http://www.lido-schema.org"),
@@ -84,7 +85,7 @@ impl Writer {
             .close();
     }
 
-    fn uris(&mut self, name: &'static str, ids: &[String]) {
+    fn uris<'a>(&mut self, name: &'static str, ids: impl Iterator<Item = &'a str>) {
         for id in ids {
             self.typed(name, URI, id);
         }
@@ -92,10 +93,26 @@ impl Writer {
 
     /// The identifiers and terms of a concept, inside the element just opened.
     fn concept(&mut self, concept: &Concept) {
-        self.uris("lido:conceptID", &concept.ids);
+        self.uris("lido:conceptID", concept.known_as());
         for label in &concept.labels {
             self.text("lido:term", label);
         }
+    }
+
+    /// A term that says several things is followed by each of them, as the
+    /// institution told them apart.
+    fn with_parts(concepts: &[Concept]) -> impl Iterator<Item = Cow<'_, Concept>> {
+        concepts.iter().flat_map(|c| {
+            let parts = c.parts().map(|m| {
+                let label = m.label.as_deref();
+                Cow::Owned(Concept {
+                    labels: label.map(Text::new).into_iter().collect(),
+                    ids: vec![m.iri.clone()],
+                    ..Concept::default()
+                })
+            });
+            std::iter::once(Cow::Borrowed(c)).chain(parts)
+        })
     }
 
     fn concept_in(&mut self, name: &'static str, concept: &Concept) {
@@ -162,8 +179,8 @@ impl Writer {
     fn classification(&mut self, r: &Record) {
         self.open("lido:objectClassificationWrap");
         self.open("lido:objectWorkTypeWrap");
-        for kind in &r.types {
-            self.concept_in("lido:objectWorkType", kind);
+        for kind in Self::with_parts(&r.types) {
+            self.concept_in("lido:objectWorkType", &kind);
         }
         if r.types.is_empty() {
             self.open("lido:objectWorkType");
@@ -399,9 +416,9 @@ impl Writer {
             (lido!("lido00132"), materials),
             (lido!("lido00131"), techniques),
         ] {
-            for concept in concepts {
+            for concept in Self::with_parts(concepts) {
                 self.open("lido:termMaterialsTech").attr("lido:type", kind);
-                self.concept(concept);
+                self.concept(&concept);
                 self.close();
             }
         }
@@ -450,7 +467,7 @@ impl Writer {
         });
         let name = label.filter(|_| event.kind == EventKind::Exhibition && !says_kind);
         if let Some(name) = name {
-            self.uris("lido:eventID", &name.ids);
+            self.uris("lido:eventID", name.known_as());
         }
         match label {
             Some(label) if method.is_none() && name.is_none() => {
@@ -510,7 +527,7 @@ impl Writer {
         if !by_default || p.role == Role::Creator {
             self.open("lido:roleActor");
             if let Some(label) = &p.role_label {
-                self.uris("lido:conceptID", &label.ids);
+                self.uris("lido:conceptID", label.known_as());
             }
             let word = role_word(p.role);
             if said != Some(p.role) {
@@ -554,7 +571,7 @@ impl Writer {
     }
 
     fn legal_body(&mut self, agent: &Agent) {
-        self.uris("lido:legalBodyID", &agent.ids);
+        self.uris("lido:legalBodyID", agent.known_as());
         self.names("lido:legalBodyName", &agent.names);
     }
 
@@ -565,7 +582,7 @@ impl Writer {
             AgentKind::Unknown => None,
         };
         self.open("lido:actor").attr_opt("lido:type", kind);
-        self.uris("lido:actorID", &agent.ids);
+        self.uris("lido:actorID", agent.known_as());
         if agent.names.is_empty() {
             self.open("lido:nameActorSet");
             self.0.leaf("lido:appellationValue", "");
@@ -629,7 +646,7 @@ impl Writer {
             self.text("lido:displayPlace", first);
         }
         self.open("lido:place");
-        self.uris("lido:placeID", &place.ids);
+        self.uris("lido:placeID", place.known_as());
         if !place.names.is_empty() {
             self.open("lido:namePlaceSet");
             for name in &place.names {

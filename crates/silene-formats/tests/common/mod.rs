@@ -91,6 +91,7 @@ pub fn everything() -> Record {
     let term = |v: &str| Concept {
         labels: vec![en(v), Text::with_lang(format!("{v} fr"), Some("fr"))],
         ids: vec![format!("https://example.org/{}", v.replace(' ', "-"))],
+        ..Concept::default()
     };
     let link = |v: &str| Link {
         label: Some(en(v)),
@@ -101,6 +102,7 @@ pub fn everything() -> Record {
         names: vec![en(v)],
         ids: vec![format!("https://example.org/{v}")],
         coordinates: Some((48.25, -2.5)),
+        ..Place::default()
     };
     let point = |y, m, d| Point::new(y, m, d);
     let kinds = [
@@ -161,6 +163,7 @@ pub fn everything() -> Record {
         )),
         death: Some(DateSpan::parse("vers 1870")),
         nationalities: vec![term("French")],
+        ..Agent::default()
     };
     let mut making = Event::new(EventKind::Production);
     for (n, role) in [

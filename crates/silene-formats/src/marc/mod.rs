@@ -703,5 +703,6 @@ fn describe(raw: &Raw, draft: &mut Draft, en: &str, fr: &str, kind: Kind) {
             Text::with_lang(fr, Some("fr")),
         ],
         ids: Vec::new(),
+        ..Concept::default()
     });
 }

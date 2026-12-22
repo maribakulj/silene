@@ -17,7 +17,7 @@ pub use apply::{Decision, Refusal, Withheld};
 pub use field::{Field, Risk};
 
 use serde::{Deserialize, Serialize};
-use silene_model::{Domain, Point, Record};
+use silene_model::{Cited, Domain, Match, Point, Record};
 use std::collections::BTreeSet;
 
 /// A record as the public may see it. Read it as a [`Record`]; there is no way
@@ -31,6 +31,29 @@ impl PublicRecord {
     /// store only: a workspace test checks that no other crate calls it.
     pub fn from_store(json: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(json).map(Self)
+    }
+
+    /// Replaces the links the institution validated by those `of` gives. They
+    /// can only stand beside a value that is already public, and be addresses.
+    pub fn matched(mut self, of: &dyn Fn(&Cited<'_>) -> Vec<Match>) -> Self {
+        self.0.cited(&mut |mut cited| {
+            let mut matches = of(&cited);
+            matches.retain(|m| {
+                let address = m
+                    .iri
+                    .strip_prefix("https://")
+                    .or(m.iri.strip_prefix("http://"));
+                address.is_some_and(|a| !a.is_empty() && !a.contains(char::is_whitespace))
+            });
+            *match &mut cited {
+                Cited::Agent { agent, .. } => &mut agent.matches,
+                Cited::Place(place) => &mut place.matches,
+                Cited::Type(c) | Cited::Material(c) | Cited::Technique(c) | Cited::Subject(c) => {
+                    &mut c.matches
+                }
+            } = matches;
+        });
+        self
     }
 }
 

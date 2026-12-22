@@ -561,6 +561,7 @@ impl Reader<'_> {
                 let concept = Concept {
                     labels: vec![text],
                     ids: Vec::new(),
+                    ..Concept::default()
                 };
                 self.record.subjects.push(Subject::concept(concept));
             }
@@ -612,6 +613,7 @@ impl Reader<'_> {
         Some(Concept {
             ids: self.walk.iris(ids),
             labels,
+            ..Concept::default()
         })
     }
 
