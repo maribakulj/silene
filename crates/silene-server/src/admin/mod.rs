@@ -15,6 +15,7 @@ mod online;
 mod preview;
 mod program;
 mod readings;
+pub mod restored;
 mod secrets;
 mod setup;
 mod state;
