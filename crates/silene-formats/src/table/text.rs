@@ -8,7 +8,7 @@ use crate::{FileKind, ReadError, ReadSummary};
 use encoding_rs::{CoderResult, Decoder, Encoding, UTF_8, UTF_16BE, UTF_16LE, WINDOWS_1252};
 use std::io::{Read, Seek, SeekFrom};
 
-const DELIMITERS: [u8; 4] = [b';', b',', b'\t', b'|'];
+const DELIMITERS: [u8; 4] = *b";,\t|";
 const PREFIX: usize = 256 * 1024;
 
 /// By its mark, or by the zeros of Latin letters in UTF-16. `None` when only
@@ -84,6 +84,12 @@ fn delimiter_of(text: &str) -> Option<u8> {
         }
     }
     best.2
+}
+
+/// For rows of all widths, or of a single column.
+fn commonest(text: &str) -> u8 {
+    let count = |d: &u8| text.bytes().filter(|b| b == d).count();
+    DELIMITERS.into_iter().max_by_key(count).unwrap_or(b',')
 }
 
 /// Turns any encoding into UTF-8 as it is read.
@@ -200,8 +206,7 @@ pub(super) fn inspect(
     let text = String::from_utf8_lossy(&text);
     let delimiter = match options.delimiter {
         Some(c) => u8::try_from(c).map_err(|_| malformed("the delimiter is one ASCII sign"))?,
-        // A single column has none.
-        None => delimiter_of(&text).unwrap_or(b','),
+        None => delimiter_of(&text).unwrap_or_else(|| commonest(&text)),
     };
     let first: Vec<Vec<String>> = reader(text.as_bytes(), delimiter, &Allowance::new())
         .records()
@@ -209,7 +214,7 @@ pub(super) fn inspect(
         .map_while(Result::ok)
         .map(|r| r.iter().map(str::to_owned).collect())
         .collect();
-    debug_assert!(HEADER_WITHIN < SAMPLE);
+    const { assert!(HEADER_WITHIN < SAMPLE) };
     let header_row = options.header_row.unwrap_or_else(|| header_among(&first));
     let header = first
         .get(header_row)
