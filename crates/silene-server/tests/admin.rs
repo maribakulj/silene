@@ -1480,6 +1480,19 @@ async fn omeka(uri: Uri, _: HeaderMap) -> Response {
     Json(if later { json!([]) } else { json!([item]) }).into_response()
 }
 
+/// The public gateway of a museum's CollectionSpace.
+async fn gateway(uri: Uri, _: HeaderMap) -> Response {
+    if uri.path() != "/gateway/core/es/doc/_search" {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let title = json!([{"title": "The weaver"}]);
+    let row = json!({"_id": "x", "sort": [1], "_source": {
+        "ecm:name": "abc-1", "collectionobjects_common:titleGroupList": title}});
+    Json(json!({"timed_out": false, "_shards": {"failed": 0},
+        "hits": {"total": 1, "hits": [row]}}))
+    .into_response()
+}
+
 /// A photo library that asks for a key.
 async fn guarded(uri: Uri, headers: HeaderMap) -> Response {
     photo_library(&uri, &headers, "OAuth CANARY-secret")
@@ -1525,10 +1538,9 @@ async fn only_what_was_tried_is_called_certified() {
     assert!(page.contains("Recognised: Omeka S"), "{page}");
     assert!(page.contains(said), "{page}");
 
-    let (draft, _) = desk.connect(&serve(guarded).await).await;
-    let account = format!("{draft}/account");
-    let (_, page) = desk.send(&account, "secret=CANARY-secret").await;
-    assert!(page.contains("Recognised: Phraseanet"), "{page}");
+    let gateway = format!("{}gateway/core", serve(gateway).await);
+    let (_, page) = desk.connect(&gateway).await;
+    assert!(page.contains("Recognised: CollectionSpace"), "{page}");
     assert!(!page.contains("Certified"), "{page}");
 }
 
