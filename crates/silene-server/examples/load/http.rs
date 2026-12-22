@@ -15,7 +15,6 @@ use std::{
 };
 
 const PER_SECOND: u32 = 5;
-const REQUESTS: u32 = 300;
 
 fn get(address: SocketAddr, path: &str) -> std::io::Result<Vec<u8>> {
     let mut stream = TcpStream::connect(address)?;
@@ -28,14 +27,14 @@ fn get(address: SocketAddr, path: &str) -> std::io::Result<Vec<u8>> {
     Ok(out)
 }
 
-fn arrive(address: SocketAddr, name: &str, paths: &[String]) -> Outcome<()> {
+fn arrive(address: SocketAddr, name: &str, requests: u32, paths: &[String]) -> Outcome<()> {
     let start = Instant::now();
-    let waiting: Vec<_> = (0..REQUESTS)
+    let waiting: Vec<_> = (0..requests)
         .zip(paths.iter().cycle().cloned())
         .map(|(n, path)| {
             let due = start + Duration::from_secs(1) * n / PER_SECOND;
+            std::thread::sleep(due.saturating_duration_since(Instant::now()));
             std::thread::spawn(move || {
-                std::thread::sleep(due.saturating_duration_since(Instant::now()));
                 let answer = get(address, &path);
                 let good = answer.is_ok_and(|a| a.starts_with(b"HTTP/1.1 200"));
                 (due.elapsed().as_secs_f64() * 1e3, good)
@@ -56,7 +55,9 @@ fn arrive(address: SocketAddr, name: &str, paths: &[String]) -> Outcome<()> {
     Ok(())
 }
 
-pub fn measure(store: Store) -> Outcome<()> {
+/// Each kind of request, during `seconds`.
+pub fn measure(store: Store, seconds: u32) -> Outcome<()> {
+    let requests = seconds * PER_SECOND;
     let page = store.changes(None, None, &Among::default(), None, 500)?;
     let records: Vec<String> = page
         .changes
@@ -78,7 +79,7 @@ pub fn measure(store: Store) -> Outcome<()> {
 
     let mut random = Random(77);
     let mut searches = |path: &str| -> Vec<String> {
-        (0..REQUESTS)
+        (0..requests)
             .map(|n| {
                 let words: Vec<String> = (0..1 + n % 2).map(|_| word(random.zipf(5000))).collect();
                 let query = form_urlencoded::Serializer::new(String::new())
@@ -92,12 +93,17 @@ pub fn measure(store: Store) -> Outcome<()> {
     let facets = "source,domain,kind,type,collection,maker,subject,material,technique,place,language,has_image";
     let faceted = searches(&format!("/v1/search?facets={facets}&"));
     let pages = searches("/?");
-    println!("{PER_SECOND} requests a second:");
-    arrive(address, "API, one or two words", &simple)?;
-    arrive(address, "API, one or two words, 12 facets", &faceted)?;
-    arrive(address, "page of results, 11 facets", &pages)?;
-    arrive(address, "home page", &["/".to_owned()])?;
-    arrive(address, "page of a record", &records)?;
+    println!("{PER_SECOND} requests a second, {seconds} seconds of each:");
+    arrive(address, "API, one or two words", requests, &simple)?;
+    arrive(
+        address,
+        "API, one or two words, 12 facets",
+        requests,
+        &faceted,
+    )?;
+    arrive(address, "page of results, 11 facets", requests, &pages)?;
+    arrive(address, "home page", requests, &["/".to_owned()])?;
+    arrive(address, "page of a record", requests, &records)?;
     for form in ["jsonl", "nt", "lido.xml"] {
         let start = Instant::now();
         let size = get(address, &format!("/v1/export/{form}"))?.len();

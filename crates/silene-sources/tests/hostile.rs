@@ -345,24 +345,22 @@ fn a_server_that_gives_shorter_pages_than_asked_is_read_to_its_end() {
 
 #[test]
 fn a_site_that_answers_the_same_everywhere_is_left_soon() {
-    let server = Server::start(|_| {
-        ok(
-            "text/xml",
-            "<OAI-PMH><Identify><repositoryName>A</repositoryName>\
-             <baseURL>http://x/</baseURL></Identify></OAI-PMH>",
-        )
-    });
-    let found = quietly(&NoSecrets, |access| {
-        detect(&format!("{}/catalogue/", server.address), false, access)
-    });
-    assert!(found.connection.is_none() || !found.failures.is_empty());
-    let requests = server.requests();
-    let read = requests
-        .iter()
-        .filter(|r| r.target.ends_with("verb=ListMetadataFormats"));
-    // The address typed, then three others.
-    assert_eq!(read.count(), 4);
-    assert!(requests.len() < 50, "{} requests", requests.len());
+    let named =
+        "<Identify><repositoryName>A</repositoryName><baseURL>http://x/</baseURL></Identify>";
+    let formats = "<ListMetadataFormats><metadataFormat><metadataPrefix>oai_dc</metadataPrefix>\
+        <metadataNamespace>http://www.openarchives.org/OAI/2.0/oai_dc/</metadataNamespace>\
+        </metadataFormat></ListMetadataFormats>";
+    for held in [named.to_owned(), format!("{named}{formats}<ListRecords/>")] {
+        let page = format!("<OAI-PMH>{held}</OAI-PMH>");
+        let server = Server::start(move |_| ok("text/xml", page.clone()));
+        let found = quietly(&NoSecrets, |access| {
+            detect(&format!("{}/catalogue/", server.address), false, access)
+        });
+        assert!(found.connection.is_none() && !found.failures.is_empty());
+        // Reading at every address that answers takes 46 and 102.
+        let asked = server.requests().len();
+        assert!(asked < 40, "{asked} requests");
+    }
 }
 
 /// Every test server refuses these when it stops.

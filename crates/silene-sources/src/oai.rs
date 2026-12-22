@@ -17,6 +17,7 @@ use url::Url;
 /// written while it ran and for clocks that disagree.
 pub const OVERLAP_SECONDS: i64 = 300;
 const DAY: i64 = 86_400;
+const MAX_ROOT_BYTES: usize = 16 * 1024;
 
 /// What `Identify` says.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -405,19 +406,22 @@ impl Page {
 fn clean(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
-    while let Some(at) = rest
-        .find(['&', '\u{FFFE}', '\u{FFFF}'])
-        .into_iter()
-        .chain(rest.find(|c: char| c < ' ' && !matches!(c, '\t' | '\n' | '\r')))
-        .min()
-    {
+    let stray = |c: char| match c {
+        '&' | '\u{FFFE}' | '\u{FFFF}' => true,
+        '\t' | '\n' | '\r' => false,
+        c => c < ' ',
+    };
+    // Never further than the next one: an answer may hold millions.
+    while let Some(at) = rest.find(stray) {
         out.push_str(&rest[..at]);
         rest = &rest[at..];
         let entity = rest
             .strip_prefix('&')
-            .and_then(|r| r.split_once(';'))
-            .map(|(name, _)| name)
-            .filter(|n| n.len() <= 8 && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '#'));
+            .and_then(|r| {
+                let end = r.find(|c: char| !c.is_ascii_alphanumeric() && c != '#')?;
+                r[end..].starts_with(';').then_some(&r[..end])
+            })
+            .filter(|n| n.len() <= 8);
         let known = entity.and_then(|name| match name {
             "amp" | "lt" | "gt" | "quot" | "apos" => Some(format!("&{name};")),
             "nbsp" => Some("\u{a0}".to_owned()),
@@ -470,6 +474,10 @@ fn without_broken(text: &str) -> Option<(String, Unreadable)> {
         let end = start + text[start..].find('>')?;
         &text[start..=end]
     };
+    // It is read again with each record.
+    if root_open.len() > MAX_ROOT_BYTES {
+        return None;
+    }
     let root_name = root_open[1..].split([' ', '\n', '\t', '\r', '>']).next()?;
     let mut kept = String::new();
     let mut broken = Vec::new();
@@ -551,5 +559,23 @@ mod tests {
         assert_eq!(page.unreadable.len(), 1);
         assert_eq!(page.unreadable[0].0.as_deref(), Some("b&b"));
         assert_eq!(list.first("resumptionToken").unwrap().text(), "next");
+    }
+
+    #[test]
+    fn very_many_stray_characters_are_cleaned_soon() {
+        let begun = std::time::Instant::now();
+        for (stray, kept) in [
+            ("&", "&amp;"),
+            ("\u{1}", ""),
+            ("\u{FFFE}", ""),
+            ("&a;", "&amp;a;"),
+        ] {
+            assert!(clean(&stray.repeat(1_000_000)) == kept.repeat(1_000_000));
+        }
+        let long = " ".repeat(MAX_ROOT_BYTES);
+        let page = format!("<OAI-PMH{long}>{}", "<record>".repeat(100_000));
+        assert!(without_broken(&page).is_none());
+        // Going through the rest again for each would take hours.
+        assert!(begun.elapsed().as_secs() < 30, "{:?}", begun.elapsed());
     }
 }
