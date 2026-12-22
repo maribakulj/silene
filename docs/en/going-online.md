@@ -97,7 +97,7 @@ An internal authority that speaks the ACME protocol also works: see `[online]` i
 - **A crash**: the service starts again within two seconds, with the same certificate.
 - **A backup a day**, in `/var/lib/silene/backups`; the last seven are kept. They hold neither the files that were sent, nor the previews of photographs, nor the passwords of the sources, nor the certificate.
 
-**These backups are on the same machine: they are lost with it.** Have that folder copied elsewhere by the institution's backup tool. The service may only write in `/var/lib/silene`. They are not encrypted. A copy made just before taking up another catalogue (`silene-before-restore-…`) does keep the files that were sent, unpublished parts included: Silene does not erase it, do so when it is of no more use.
+**These backups are on the same machine: they are lost with it.** Have that folder copied elsewhere by the institution's backup tool. The service may only write in `/var/lib/silene`. They are not encrypted. Before taking up another catalogue or putting a backup back, Silene keeps a copy of what is replaced (`silene-before-restore-…`), with the files that were sent if they are replaced too. It erases it after thirty days.
 
 `sudo silene doctor` checks everything: the state, the public address, the last backup.
 
@@ -109,7 +109,7 @@ sudo silene restore /var/lib/silene/backups/silene-daily-….zip
 sudo systemctl start silene
 ```
 
-What the backup replaces is kept in the same folder. The certificate and the address stay in place. On a new machine: install the package, restore, then `sudo silene online` with the name. The passwords of the sources have to be typed again, and the files that were sent have to be given again at the next change; until then, what was published stays so. For a backup that holds them: `sudo silene backup copy.zip --files`.
+What the backup replaces is kept in the same folder for thirty days. The certificate and the address stay in place. On a new machine: install the package, restore, then `sudo silene online` with the name. The passwords of the sources have to be typed again, and the files that were sent have to be given again at the next change; until then, what was published stays so. For a backup that holds them: `sudo silene backup copy.zip --files`.
 
 ## Taking up a catalogue prepared on another computer
 

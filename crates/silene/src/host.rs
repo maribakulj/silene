@@ -6,6 +6,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 use axum::Router;
@@ -277,6 +278,19 @@ impl Program for Host {
         self.app
             .stop(Exit::Restore(from.to_owned(), Bring::Catalogue));
         Ok(())
+    }
+
+    fn replaced_until(&self) -> Option<i64> {
+        backup::replaced_until(&self.app.settings.data)
+            .ok()
+            .flatten()
+    }
+
+    fn forget_replaced(&self) -> Said<()> {
+        said(backup::forget_replaced(
+            &self.app.settings.data,
+            Duration::ZERO,
+        ))
     }
 
     fn online(&self) -> Online {

@@ -66,7 +66,7 @@ Silene contacts nobody without your agreement. In **Maintenance**, **Look for a 
 
 Silene then checks that the file really comes from the project, backs up your data, closes, replaces itself and opens again.
 
-**If the new version does not suit you**, the **Go back to version…** button puts the old one back, with the data as they were before the update. What you did since is kept in a backup, in the data folder.
+**If the new version does not suit you**, the **Go back to version…** button puts the old one back, with the data as they were before the update. What you did since is kept for thirty days in a backup, in the data folder.
 
 With a `.deb`, an `.rpm` or the Microsoft Store, Silene does not replace itself. The first two are updated by installing the new file over the old one; the Store does it alone.
 
