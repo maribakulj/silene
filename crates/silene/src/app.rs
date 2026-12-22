@@ -234,22 +234,24 @@ impl App {
         }
     }
 
-    pub async fn back_up_daily(self: Arc<Self>) {
-        // A personal computer has no one to thin them out, nor always room.
-        if !self
-            .settings
-            .backup_daily
-            .unwrap_or(self.at_login.is_none())
-        {
-            return;
-        }
+    pub async fn tend_backups(self: Arc<Self>) {
+        // A personal computer does not always have room for one a day.
+        let daily = self.settings.backup_daily;
+        let daily = daily.unwrap_or(self.at_login.is_none());
         loop {
             tokio::time::sleep(Duration::from_secs(60)).await;
             let app = self.clone();
-            let made = tokio::task::spawn_blocking(move || backup::make_daily(&app.settings)).await;
-            if let Ok(Err(error)) = made {
-                tracing::error!("no backup today: {error:#}");
-            }
+            let tended = move || {
+                let settings = &app.settings;
+                if daily && let Err(error) = backup::make_daily(settings) {
+                    tracing::error!("no backup today: {error:#}");
+                }
+                let forgotten = backup::forget_replaced(&settings.data, backup::REPLACED_KEPT);
+                if let Err(error) = forgotten {
+                    tracing::error!("what was replaced is still there: {error:#}");
+                }
+            };
+            tokio::task::spawn_blocking(tended).await.ok();
             tokio::time::sleep(Duration::from_secs(60 * 60)).await;
         }
     }

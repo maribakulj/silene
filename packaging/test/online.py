@@ -167,6 +167,11 @@ class Service:
         assert (done.returncode == 0) == ok, f"silene {words}: {done.returncode}"
         return said
 
+    def public_url(self, url):
+        # Before the first table.
+        settings = Path("/etc/silene/config.toml")
+        settings.write_text(f'public_url = "{url}"\n' + settings.read_text())
+
     def start(self):
         run("systemctl", "start", "silene")
 
@@ -192,6 +197,9 @@ class Plain(Service):
             "SILENE_ONLINE_AUTHORITY_ROOT": str(folder / "root.pem"),
         }
         self.start()
+
+    def public_url(self, url):
+        os.environ["SILENE_PUBLIC_URL"] = url
 
     def start(self):
         self.process = subprocess.Popen([self.program, "serve"])
@@ -355,9 +363,14 @@ def a_long_life(server, authority, visitor):
 def from_another_computer(server, visitor, backup):
     say("What was prepared elsewhere")
     server.stop()
-    server.silene("import", str(backup))
+    said = server.silene("import", str(backup))
+    [replaced] = (server.data / "backups").glob("silene-before-restore-*.zip")
+    check(replaced.name in said, "what it replaces is kept")
+    month_ago = time.time() - 30 * 24 * 60 * 60
+    os.utime(replaced, (month_ago, month_ago))
     server.start()
     wait("Silene serves, at the same address", visitor.answers)
+    wait("what was replaced a month ago is erased", lambda: not replaced.exists(), 90)
 
 
 def the_certificate_of_the_institution(server, authority, visitor):
@@ -416,6 +429,36 @@ def in_the_browser(server, visitor, files):
     check(found["items"][0]["url"].startswith(f"https://{NAME}/"), "records cite the public address")
 
 
+def behind_a_web_server(server, visitor):
+    say("Behind a web server that is already there, set as the documentation says")
+    server.silene("online", "--off")
+    server.stop()
+    server.public_url(f"https://{NAME}")
+    server.start()
+    folder = visitor.authority.folder
+    guide = (Path(__file__).resolve().parents[2] / "docs/mettre-en-ligne.md").read_text()
+    [block] = re.findall("```nginx\n(.*?)```", guide, re.DOTALL)
+    (folder / "nginx.conf").write_text(
+        "server { listen 443 ssl; "
+        f"ssl_certificate /these/{NAME}.pem; ssl_certificate_key /these/{NAME}.key;\n{block}}}\n"
+    )
+    run("docker", "run", "--detach", "--rm", "--name", "silene-web", "--network", "host",
+        "--volume", f"{folder}:/these:ro",
+        "--volume", f"{folder}/nginx.conf:/etc/nginx/conf.d/default.conf:ro",
+        "public.ecr.aws/docker/library/nginx:alpine")  # fmt: skip
+    atexit.register(subprocess.run, ["docker", "kill", "silene-web"], capture_output=True)
+    shutil.copy(folder / "root.pem", folder / "visitors.pem")
+    wait("the address answers", visitor.answers)
+    found = json.loads(visitor.get("/v1/search?q=phare").body)
+    check(found["items"][0]["url"].startswith(f"https://{NAME}/"), "records cite the public address")
+    link = urllib.parse.urlsplit(server.silene("open", "--print").strip())
+    check(link.netloc == NAME, "the way in is at the public address")
+    entered = visitor.get(f"{link.path}?{link.query}")
+    check(entered.status == 303 and "Secure" in entered.headers["Set-Cookie"], "the code opens")
+    check(visitor.get("/admin").status == 401, "closed to everyone else")
+    check(visitor.get("/local/quit").status in (404, 503), "the command line stays on the server")
+
+
 def way_in(server):
     try:
         return Desk(server.silene("open", "--print"))
@@ -427,7 +470,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("tools", type=Path, help="where pebble and pebble-challtestsrv are")
     parser.add_argument("--plain", type=Path, metavar="SILENE")
-    parser.add_argument("--from", dest="files", type=Path, nargs="*", default=[], help="made by transfer.py")
+    parser.add_argument("--from", dest="files", type=Path, nargs="+", required=True, help="made by transfer.py")
     parser.add_argument("--other", help="the address of another computer with a web server")
     options = parser.parse_args()
     os.environ["SILENE_LANGUAGE"] = "en"
@@ -453,6 +496,7 @@ def main():
         the_certificate_of_the_institution(server, authority, visitor)
         authority.trust()
         in_the_browser(server, visitor, options.files)
+        behind_a_web_server(server, visitor)
     except BaseException:
         if server:
             print(server.log())

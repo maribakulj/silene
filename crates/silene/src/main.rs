@@ -335,8 +335,8 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
             println!(
                 "{}",
                 say!(
-                    "Sauvegarde remise en place. Ce qu'elle remplace est gardé dans {before}",
-                    "Backup put back. What it replaces is kept in {before}"
+                    "Sauvegarde remise en place. Ce qu'elle remplace est gardé trente jours dans {before}",
+                    "Backup put back. What it replaces is kept for thirty days in {before}"
                 )
             );
         }
@@ -544,7 +544,7 @@ fn start(
     let private = silene_server::admin::router(admin.clone());
     let server = runtime.spawn(app.clone().serve(listener, private, public));
     runtime.spawn(app.clone().look_for_updates_daily());
-    runtime.spawn(app.clone().back_up_daily());
+    runtime.spawn(app.clone().tend_backups());
     // The public pages cite their own address.
     let (mut address, told) = (app.front.watch(), admin.clone());
     runtime.spawn(async move {

@@ -155,6 +155,11 @@ pub trait Program: Send + Sync + 'static {
     /// system: a backup made there, without the settings of that computer.
     /// Passwords are never in it: they must be typed again.
     fn import(&self, from: &Path) -> Said<()>;
+    /// `restore` and `import` keep a copy of what they replace, which may hold
+    /// the files people sent. When it will be erased, in seconds since 1970.
+    fn replaced_until(&self) -> Option<i64>;
+    /// Erases that copy at once.
+    fn forget_replaced(&self) -> Said<()>;
 
     fn online(&self) -> Online;
     /// Looks where a name leads. Contacts that name, and nothing else.
