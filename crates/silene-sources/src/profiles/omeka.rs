@@ -4,7 +4,7 @@
 
 use super::{Access, media, root};
 use crate::config::{Connection, under, with_query};
-use crate::connector::{Connector, Cursor, Sink, Start};
+use crate::connector::{Collection, Connector, Cursor, Sink, Start};
 use crate::failure::Failure;
 use crate::fields::{Fields, plain};
 use crate::http::Client;
@@ -57,7 +57,7 @@ impl OmekaS {
         Ok(Self {
             client: access.client(connection)?,
             root: root(&connection.url()?, &["/api", "/s/", "/admin"]),
-            set: connection.options.set.clone(),
+            set: connection.options.sets.first().cloned(),
         })
     }
 
@@ -218,6 +218,16 @@ fn is_shown(value: &Value) -> bool {
 }
 
 impl Connector for OmekaS {
+    fn collections(&self) -> Result<Vec<Collection>, Failure> {
+        let names = self.set_names()?;
+        let one = |(key, label)| Collection {
+            key,
+            label,
+            count: None,
+        };
+        Ok(names.into_iter().map(one).collect())
+    }
+
     fn read(&self, start: &Start, sink: Sink<'_>) -> Result<Cursor, Failure> {
         let sets = self.set_names()?;
         let sites: Names = self
@@ -253,7 +263,7 @@ impl OmekaClassic {
                 &connection.url()?,
                 &["/api", "/items", "/collections", "/exhibits", "/admin"],
             ),
-            set: connection.options.set.clone(),
+            set: connection.options.sets.first().cloned(),
         })
     }
 
@@ -395,6 +405,16 @@ fn elements(row: &Value) -> Vec<(String, String, Text)> {
 }
 
 impl Connector for OmekaClassic {
+    fn collections(&self) -> Result<Vec<Collection>, Failure> {
+        let names = self.collection_names()?;
+        let one = |(key, label)| Collection {
+            key,
+            label,
+            count: None,
+        };
+        Ok(names.into_iter().map(one).collect())
+    }
+
     fn read(&self, start: &Start, sink: Sink<'_>) -> Result<Cursor, Failure> {
         let names = self.collection_names()?;
         let mut pairs = Vec::new();

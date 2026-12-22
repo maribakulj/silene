@@ -63,9 +63,10 @@ pub struct Options {
     /// OAI-PMH metadata prefix or SRU schema. Empty: the richest Silene reads.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
-    /// OAI-PMH set, item set, album, collection or repository, by its key.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub set: Option<String>,
+    /// OAI-PMH sets, item sets, albums, collections or repositories to read,
+    /// by their key. Empty: everything.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sets: Vec<String>,
     /// Index, core or database.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub index: Option<String>,

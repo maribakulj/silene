@@ -50,6 +50,17 @@ enum Content {
     DublinCore,
 }
 
+impl Content {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Lido => "LIDO",
+            Self::Marc => "MARC",
+            Self::Ead => "EAD",
+            Self::DublinCore => "Dublin Core",
+        }
+    }
+}
+
 fn content(start: &[u8]) -> Option<Content> {
     let digits = |r: std::ops::Range<usize>| {
         start
@@ -119,6 +130,21 @@ impl Files {
             found.drain(..found.len().saturating_sub(1));
         }
         Ok(found)
+    }
+
+    /// The form of the most recent file.
+    pub fn form(&self) -> Result<&'static str, Failure> {
+        let files = self.look()?;
+        let (path, seen) = files
+            .last()
+            .ok_or_else(|| Failure::new(Code::FileMissing, self.connection.address.clone()))?;
+        let mut start = Vec::new();
+        std::fs::File::open(path)
+            .and_then(|f| f.take(64 * 1024).read_to_end(&mut start))
+            .map_err(crate::http::failure_of_io)?;
+        content(&start)
+            .map(Content::name)
+            .ok_or_else(|| Failure::new(Code::UnknownFormat, seen.name.clone()))
     }
 
     /// The files once nobody is writing them.

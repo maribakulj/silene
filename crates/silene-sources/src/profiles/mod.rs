@@ -34,9 +34,58 @@ impl Access<'_> {
     }
 }
 
+/// Several sets of one source, one after the other. A record in two of them
+/// comes twice, the same.
+struct Several(Vec<Box<dyn Connector>>);
+
+impl Connector for Several {
+    fn plan(&self, since: Option<&str>) -> Result<Plan, Failure> {
+        self.0.first().map_or(Ok(Plan::Full), |c| c.plan(since))
+    }
+
+    fn read(&self, start: &Start, sink: Sink<'_>) -> Result<Cursor, Failure> {
+        let resumed = start.resume.as_deref().and_then(|r| r.split_once(' '));
+        let (from, mut resume) = match resumed {
+            Some((n, point)) => (n.parse().unwrap_or(0), Some(point.to_owned())),
+            None => (0, None),
+        };
+        let mut cursor = None;
+        for (n, one) in self.0.iter().enumerate().skip(from) {
+            let start = Start {
+                since: start.since.clone(),
+                resume: resume.take().filter(|r| !r.is_empty()),
+            };
+            let end = one.read(&start, &mut |item| match item {
+                Item::Checkpoint(point) => sink(Item::Checkpoint(format!("{n} {point}"))),
+                // The sets overlap: their sizes do not add up.
+                Item::Announced(_) => Ok(()),
+                other => sink(other),
+            })?;
+            // The first one began before the others.
+            cursor = cursor.or(end);
+            sink(Item::Checkpoint(format!("{} ", n + 1)))?;
+        }
+        // A resumed reading does not know when its first set was read.
+        Ok(cursor.filter(|_| from == 0))
+    }
+}
+
 /// The reader of a connection. Nothing is asked of the source yet.
-pub fn open(connection: &Connection, access: &Access<'_>) -> Result<Box<dyn Connector>, Failure> {
+pub fn open(
+    connection: &Connection,
+    mapping: Option<&serde_json::Value>,
+    access: &Access<'_>,
+) -> Result<Box<dyn Connector>, Failure> {
     let options = &connection.options;
+    if options.sets.len() > 1 {
+        let one = |set: &String| {
+            let mut connection = connection.clone();
+            connection.options.sets = vec![set.clone()];
+            open(&connection, mapping, access)
+        };
+        let all: Result<_, _> = options.sets.iter().map(one).collect();
+        return Ok(Box::new(Several(all?)));
+    }
     // For a software with its own interface, naming a format means OAI-PMH.
     let harvested = harvested::server(connection.kind).filter(|_| {
         !matches!(connection.kind, Kind::Dspace | Kind::OmekaClassic) || options.format.is_some()
@@ -111,6 +160,14 @@ struct SruSource {
 }
 
 impl Connector for SruSource {
+    fn institution(&self) -> Result<Option<String>, Failure> {
+        let mut base = self.connection.url()?;
+        base.set_query(None);
+        let client = &self.client;
+        let title = Sru { client, base }.explain()?.title;
+        Ok(Some(title).filter(|t| !t.is_empty()))
+    }
+
     fn plan(&self, _: Option<&str>) -> Result<Plan, Failure> {
         Ok(Plan::Full)
     }
