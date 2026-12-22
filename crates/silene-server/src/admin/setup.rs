@@ -22,7 +22,11 @@ use minijinja::{Value, context};
 use serde::Deserialize;
 use silene_model::Domain;
 use silene_policy::{Field, Policy, Risk};
-use silene_sources::{config::Credential, failure::Code, guidance};
+use silene_sources::{
+    config::{Credential, Part},
+    failure::Code,
+    guidance,
+};
 use std::{
     collections::BTreeSet,
     io::Write,
@@ -421,13 +425,14 @@ impl Page {
             .source
             .as_ref()
             .and_then(|s| s.connection.credential.as_ref());
-        if secret.is_some()
-            && matches!(
-                code,
-                Code::AccessDenied | Code::MissingSecret | Code::InsecureCredentials
-            )
-        {
-            return self.ask_account(key, draft, Some(code));
+        let about_account = matches!(
+            code,
+            Code::AccessDenied | Code::MissingSecret | Code::InsecureCredentials
+        );
+        let has_one = secret.is_some() || draft.account.is_some() || code == Code::MissingSecret;
+        if about_account && has_one {
+            // A configuration comes without it: nothing was refused yet.
+            return self.ask_account(key, draft, secret.map(|_| code));
         }
         self.show(
             "failed.html",
@@ -678,6 +683,10 @@ async fn ask(
         let step = Step::from_name(&step).ok_or_else(Trouble::missing)?;
         match page.sampled(&key, QUICK)? {
             Err(response) => Ok(response),
+            // The preview shows what every answer makes of the catalogue.
+            Ok((draft, sample)) if step == Step::Preview && draft.next(&sample) != step => {
+                go(format!("/admin/s/{key}/{}", draft.next(&sample).name()))
+            }
             Ok((draft, sample)) => page.question(&key, step, &draft, &sample, &shown, None),
         }
     })
@@ -757,6 +766,22 @@ impl Page {
                 context!(shelves => list)
             }
             Step::Columns => self.columns_page(draft, &sample.rows),
+            Step::People => {
+                let words = draft.ties(sample).into_iter();
+                let words: Vec<Value> = words
+                    .map(|(word, records)| {
+                        let part = source.connection.options.parts.get(&word);
+                        let names = sample.ties.get(&word).map(|t| t.names.join(" · "));
+                        context!(word, records, names, part => part.map(name_of))
+                    })
+                    .collect();
+                let own = |f: &Field| self.field_label(f, domain);
+                context! {
+                    words,
+                    makers => own(&Field::Makers),
+                    publishers => own(&Field::Publishers),
+                }
+            }
             Step::Fields => self.fields_page(policy, domain, sample),
             Step::Sensitive => {
                 let list: Vec<Value> = sample
@@ -943,6 +968,18 @@ impl Page {
                     (by_label && !all).then(|| picked.iter().map(|s| s.label.clone()).collect());
             }
             Step::Columns => return Ok(columns::take(draft, fields)),
+            Step::People => {
+                for (word, part) in fields.all("word").zip(fields.all("part")) {
+                    let part = match part {
+                        "author" => Part::Author,
+                        "contributor" => Part::Contributor,
+                        "publisher" => Part::Publisher,
+                        _ => Part::Hidden,
+                    };
+                    let parts = &mut source.connection.options.parts;
+                    parts.insert(word.to_owned(), part);
+                }
+            }
             Step::Fields => {
                 let mut chosen: BTreeSet<Field> =
                     fields.all("field").filter_map(Field::from_name).collect();

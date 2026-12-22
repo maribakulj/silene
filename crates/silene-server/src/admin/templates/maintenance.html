@@ -30,6 +30,18 @@
 <form method="post" action="/admin/update/daily">{% include "proof.html" %}{% if not update.daily %}<input type="hidden" name="on" value="1">{% endif %}<p>{% if update.host %}{{ t("update.daily_text", host=update.host) }}{% endif %} <button class="plain">{% if update.daily %}{{ t("update.daily_off") }}{% else %}{{ t("update.daily_on") }}{% endif %}</button></p></form>
 {% if update.previous and desktop %}<form method="post" action="/admin/update/undo">{% include "proof.html" %}<button class="plain">{{ t("update.undo", version=update.previous) }}</button></form>{% endif %}
 {% endif %}</section>
+<section id="health"><h2>{{ t("health.title") }}</h2>
+<dl>
+<div><dt>{{ t("health.catalogue") }}</dt><dd>{{ t("things.general", n=health.records) }}</dd></div>
+<div><dt>{{ t("health.size") }}</dt><dd>{{ health.size }}</dd></div>
+{% if health.free %}<div><dt>{{ t("health.free") }}</dt><dd>{{ health.free }}</dd></div>{% endif %}
+</dl>
+{% if health.days %}<details><summary>{{ t("health.days") }}</summary><p>{{ t("health.days_text") }}</p>
+<div class="wide-table" tabindex="0" role="region" aria-label="{{ t('health.days') }}"><table><thead><tr><th scope="col">{{ t("health.day") }}</th><th scope="col">{{ t("health.pages") }}</th><th scope="col">{{ t("health.programs") }}</th><th scope="col">{{ t("health.downloads") }}</th></tr></thead>
+<tbody>{% for d in health.days %}<tr><th scope="row">{{ d.date }}</th><td>{{ number(d.pages) }}</td><td>{{ number(d.programs) }}</td><td>{{ number(d.downloads) }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
+{% if health.errors %}<details><summary>{{ t("health.errors") }}</summary><p>{{ t("health.errors_text") }}</p><ul class="lines">{% for e in health.errors %}<li>{{ e.when }} <code>{{ e.text }}</code></li>{% endfor %}</ul></details>{% endif %}
+<p><a href="/admin/history">{{ t("history.title") }}</a></p>
+</section>
 <section><h2>{{ t("backup.title") }}</h2>
 <p>{{ t("backup.text") }}</p>
 <form method="post" action="/admin/backup">{% include "proof.html" %}

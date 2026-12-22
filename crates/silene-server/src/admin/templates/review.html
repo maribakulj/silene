@@ -11,6 +11,7 @@
 {{ row(t("review.trade"), t("trade." ~ trade), "trade") }}
 {{ row(t("review.collections"), (collections|join(", ")) if collections else (t("review.some", n=sets) if sets else t("review.all")), "collections") }}
 {% if has_columns %}{{ row(t("review.columns"), t("review.columns_text"), "columns") }}{% endif %}
+{% if has_people %}{{ row(t("people.review"), t("review.columns_text"), "people") }}{% endif %}
 {{ row(t("review.fields"), fields|join(", "), "fields") }}
 </dl>
 <div class="actions">

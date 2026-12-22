@@ -122,6 +122,8 @@ pub struct Outcome {
     pub failure: Option<(String, String)>,
     /// The operator has answered it.
     pub settled: bool,
+    /// When a reading last succeeded.
+    pub succeeded: Option<i64>,
 }
 
 /// Shared by every private page, and by the readings.
@@ -141,6 +143,8 @@ pub(super) struct Inner {
     pub linking: Linking,
     pub checked: Checked,
     pub before: Mutex<Option<Before>>,
+    /// Held while the history is written.
+    pub history: Mutex<()>,
 }
 
 impl AdminState {
@@ -166,6 +170,7 @@ impl AdminState {
             linking: Linking::default(),
             checked: Checked::default(),
             before: Mutex::new(restored::read(data)?),
+            history: Mutex::new(()),
             public,
         }));
         admin.settle_files()?;
@@ -304,6 +309,7 @@ impl AdminState {
             formats,
             direct,
         });
+        self.remember()?;
         self.settle()
     }
 
@@ -311,7 +317,10 @@ impl AdminState {
     /// was withdrawn could still show; closes them otherwise.
     pub(super) fn settle(&self) -> silene_store::Result<()> {
         let prefs = self.lock();
-        let open = prefs.open && prefs.held.is_empty() && !self.waits_for_an_answer();
+        let open = prefs.open
+            && prefs.held.is_empty()
+            && !self.waits_for_an_answer()
+            && !self.is_all_silent()?;
         if self.0.public.published() != open {
             self.0.public.set_published(open)?;
         }

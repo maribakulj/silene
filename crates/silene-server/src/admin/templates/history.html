@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ t("history.title") }}{% endblock %}
+{% block content %}
+<p class="where"><a href="/admin/maintenance">{{ t("back") }}</a></p>
+<h1>{{ t("history.title") }}</h1>
+<p class="lead">{{ t("history.text") }}</p>
+{% for v in versions %}<section class="card" aria-labelledby="v-{{ v.number }}">
+<h2 class="when" id="v-{{ v.number }}">{{ v.when }}{% if loop.first %} · {{ t("history.now") }}{% endif %}</h2>
+<ul class="lines">{% for c in v.changes %}<li>{{ c }}</li>{% endfor %}</ul>
+{% if not loop.first %}<p><a href="/admin/history/{{ v.number }}">{{ t("history.go") }}<span class="unseen"> · {{ v.when }}</span></a></p>{% endif %}
+</section>{% else %}<p>{{ t("history.empty") }}</p>{% endfor %}
+{% endblock %}
