@@ -593,24 +593,24 @@ fn probes(bases: &[Url], software: Option<&Software>) -> Vec<(Url, Protocol)> {
         let json = Protocol::Json(Kind::JsonApi);
         add(under(first, "objects/json"), json);
     }
+    if software.is_none() {
+        // These cost little and leave no doubt.
+        for base in bases {
+            let omeka = under(base, "api/items?per_page=1");
+            add(omeka, Protocol::Json(Kind::OmekaS));
+        }
+        add(under(first, "server/api"), Protocol::Json(Kind::Dspace));
+        let solr = under(&site(first), "solr/admin/info/system?wt=json");
+        add(solr, Protocol::Json(Kind::Solr));
+        let explain = [("operation", "explain"), ("version", "1.2")];
+        for path in SRU_PATHS {
+            add(with_query(&under(first, path), &explain), Protocol::Sru);
+        }
+    }
     for (n, (path, kind)) in OAI_PATHS.iter().enumerate() {
         // Another software's own path, when this one is known.
         if software.is_some() && *kind != Kind::OaiPmh && Some(*kind) != own {
             continue;
-        }
-        if n == 5 && software.is_none() {
-            // These cost little and leave no doubt.
-            let solr = under(&site(first), "solr/admin/info/system?wt=json");
-            for base in bases {
-                let omeka = under(base, "api/items?per_page=1");
-                add(omeka, Protocol::Json(Kind::OmekaS));
-            }
-            add(under(first, "server/api"), Protocol::Json(Kind::Dspace));
-            add(solr, Protocol::Json(Kind::Solr));
-            let explain = [("operation", "explain"), ("version", "1.2")];
-            for path in SRU_PATHS {
-                add(with_query(&under(first, path), &explain), Protocol::Sru);
-            }
         }
         let folders = if n < 5 { bases.len() } else { 1 };
         for base in &bases[..folders] {
