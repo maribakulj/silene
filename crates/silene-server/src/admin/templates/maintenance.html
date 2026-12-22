@@ -34,7 +34,8 @@
 <p>{{ t("backup.text") }}</p>
 <form method="post" action="/admin/backup">{% include "proof.html" %}
 <label class="box"><input type="checkbox" name="pictures" value="1"><span>{{ t("backup.pictures") }}</span></label>
-<div class="actions"><button class="second">{{ t("backup.make") }}</button></div></form>
+{% if sent %}<label class="box"><input type="checkbox" name="files" value="1"><span>{{ t("backup.files") }}</span></label>
+{% endif %}<div class="actions"><button class="second">{{ t("backup.make") }}</button></div></form>
 {% if desktop %}<details><summary>{{ t("restore.title") }}</summary>
 <p>{{ t("restore.text") }}</p>
 <form method="post" action="/admin/restore" enctype="multipart/form-data" data-upload>{% include "proof.html" %}

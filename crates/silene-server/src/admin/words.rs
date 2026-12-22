@@ -484,7 +484,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("backup.make", "Faire une sauvegarde", "Make a backup"),
 
     ("restore.title", "Remettre une sauvegarde", "Restore a backup"),
-    ("restore.text", "Elle remplace ce que Silene contient aujourd’hui. S’il fallait un mot de passe pour lire votre catalogue, il faudra le saisir à nouveau sur un nouvel ordinateur.", "It replaces what Silene holds today. If a password was needed to read your catalogue, you will have to type it again on a new computer."),
+    ("restore.text", "Elle remplace ce que Silene contient aujourd’hui. S’il fallait un mot de passe pour lire votre catalogue, il faudra le saisir à nouveau sur un nouvel ordinateur. Si elle ne contient pas les fichiers que vous aviez envoyés, Silene vous les demandera au prochain changement.", "It replaces what Silene holds today. If a password was needed to read your catalogue, you will have to type it again on a new computer. If it does not hold the files you had sent, Silene will ask for them at the next change."),
     ("restore.file", "Fichier de sauvegarde", "Backup file"),
     ("restore.do", "Remplacer par cette sauvegarde", "Replace with this backup"),
     ("restore.missing", "Choisissez un fichier de sauvegarde.", "Choose a backup file."),
@@ -794,7 +794,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("online.step1", "1. Demandez un serveur", "1. Ask for a server"),
     ("online.step1_text", "Envoyez ce message à votre service informatique ou à votre hébergeur.", "Send this message to your IT department or your hosting company."),
     ("online.step2", "2. Préparez le fichier de transfert", "2. Prepare the transfer file"),
-    ("online.step2_text", "Il contient votre catalogue, vos réponses et vos réglages. Il contient aussi le fichier que vous avez envoyé, avec ses parties non publiées : ne le confiez qu’à une personne sûre.", "It holds your catalogue, your answers and your settings. It also holds the file you sent, with the parts that are not published: give it only to someone you trust."),
+    ("online.step2_text", "Il contient le catalogue publié, vos réponses et vos réglages.", "It holds the published catalogue, your answers and your settings."),
     ("online.step2_none", "Publiez d’abord votre catalogue sur cet ordinateur : c’est lui que ce fichier transportera.", "Publish your catalogue on this computer first: that is what this file will carry."),
     ("online.left.account", "Son mot de passe ne part pas avec le fichier : il faudra le saisir à nouveau sur le serveur.", "Its password does not leave with the file: it will have to be typed again on the server."),
     ("online.left.folder", "Il est lu dans un dossier de cet ordinateur, que le serveur ne verra pas : ce qui est déjà publié restera, mais ne sera plus mis à jour. Sur le serveur, envoyez un fichier, ou indiquez un dossier du serveur.", "It is read from a folder of this computer, which the server will not see: what is published will stay, but will not be updated. On the server, send a file, or point to a folder of the server."),
@@ -844,4 +844,10 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("online.pictures", "Avec les vignettes des photographies : le serveur ne pourra pas les refaire sans vos dossiers", "With the previews of the photographs: the server cannot make them again without your folders"),
     ("online.is_off", "Cette adresse n’est plus en ligne", "This address is no longer online"),
     ("online.is_off_text", "Le catalogue n’y est plus visible. Si vous étiez venu par cette adresse, ouvrez à nouveau ces pages avec un nouveau code, comme la première fois.", "The catalogue can no longer be seen there. If you came by that address, open these pages again with a new code, as you did the first time."),
+    ("online.left.file", "Le fichier que vous avez envoyé reste sur cet ordinateur. Pour le mettre à jour, ou changer ce qui est publié, vous l’enverrez au serveur.", "The file you sent stays on this computer. To update it, or to change what is published, you will send it to the server."),
+    ("backup.files", "Avec les fichiers que vous avez envoyés, en entier. Ils contiennent aussi ce que vous ne publiez pas, comme les valeurs d’assurance ou les emplacements : ne confiez alors ce fichier qu’à une personne sûre.", "With the files you sent, whole. They also hold what you do not publish, such as insurance values or storage places: then give this file only to someone you trust."),
+    ("dashboard.lacks_file", "Le catalogue reste publié. Le fichier d’où il vient n’est plus ici : Silene vous le demandera quand vous voudrez changer ce qui est publié.", "The catalogue stays published. The file it comes from is no longer here: Silene will ask for it when you want to change what is published."),
+    ("replace.again", "Envoyez à nouveau votre fichier", "Send your file again"),
+    ("replace.again_text", "Silene n’a plus {file}. Donnez-le, ou une version plus récente. Vos choix restent les mêmes.", "Silene no longer has {file}. Give it, or a newer version. Your choices stay the same."),
+    ("replace.this_file", "Votre fichier", "Your file"),
 ];

@@ -42,6 +42,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Une colonne inconnue qui ne contient que des oui et des non fait l'objet d'une question, sans réponse d'avance | Une colonne « Web » non reconnue publiait des objets réservés |
 | 2026-12-22 | Le titre du tableau de bord dit qui voit le catalogue ; « en ligne » est réservé à Internet | Sinon on croit publié sur Internet ce que seul cet ordinateur montre |
 | 2026-12-22 | Un lien vers un référentiel n'est jamais posé sans qu'une personne l'ait accepté, un par un, et les mots envoyés sont montrés avant de partir | Un mauvais lien se propage chez les moissonneurs |
+| 2026-12-22 | Le fichier envoyé reste dans le dossier privé de l'ordinateur où il a été donné, le dernier seulement, et n'entre dans une sauvegarde ou un transfert que si la personne coche la case. Sans lui, le catalogue reste publié et Silene le redemande au prochain changement | Il contient les valeurs d'assurance et les emplacements : il n'a rien à faire sur un serveur ouvert à Internet |
 
 ## Ce qui dépend d'une personne
 

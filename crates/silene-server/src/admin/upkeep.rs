@@ -38,6 +38,7 @@ pub fn router() -> Router<AdminState> {
 async fn show(page: Page) -> Response {
     page.run(|page| {
         let program = &page.admin.0.program;
+        let sent = page.admin.has_files()?;
         let (about, news) = (program.about(), program.news());
         page.show(
             "maintenance.html",
@@ -45,6 +46,7 @@ async fn show(page: Page) -> Response {
                 program_version => about.version,
                 data => about.data.display().to_string(),
                 icon => about.icon,
+                sent,
                 at_login => about.at_login,
                 network => about.reach == Reach::Network,
                 url => about.public_url,

@@ -157,9 +157,28 @@ impl AdminState {
     }
 
     /// The files people sent are in this folder, even when what is here was
-    /// prepared on another computer, where it had another name.
+    /// prepared on another computer, where it had another name. Nothing else
+    /// stays there: not what a stopped program was receiving, nor the file of
+    /// a source that is gone.
     fn settle_files(&self) -> silene_store::Result<()> {
-        for (key, mut kept) in self.sources()? {
+        let sources = self.sources()?;
+        let drafts = self.drafts()?;
+        let sent = std::fs::read_dir(self.0.data.join(super::UPLOADS));
+        for entry in sent.into_iter().flatten().flatten() {
+            let (path, name) = (entry.path(), entry.file_name());
+            let name = name.to_string_lossy();
+            let removed = if !path.is_dir() {
+                std::fs::remove_file(&path)
+            } else if sources.contains_key(&*name) || drafts.iter().any(|(k, _)| *k == name) {
+                continue;
+            } else {
+                std::fs::remove_dir_all(&path)
+            };
+            if let Err(error) = removed {
+                tracing::warn!(%error, "a file sent stays");
+            }
+        }
+        for (key, mut kept) in sources {
             let Some(name) = &kept.file else { continue };
             let place = self.uploads(&key).join(name);
             let place = place.to_string_lossy();
@@ -321,6 +340,22 @@ impl AdminState {
 
     pub(super) fn set_outcome(&self, key: &str, outcome: &Outcome) -> silene_store::Result<()> {
         self.store().state_set(OUTCOMES, key, outcome)
+    }
+
+    /// The file a person sent is not here: a backup leaves it out unless
+    /// asked. What it published stays, until they send it again.
+    pub(super) fn lacks_file(&self, kept: &Kept) -> bool {
+        let folder = self.uploads(&kept.source.key);
+        let name = kept.file.as_ref();
+        name.is_some_and(|name| !folder.join(name).is_file())
+    }
+
+    /// Some of the files people sent are here.
+    pub(super) fn has_files(&self) -> silene_store::Result<bool> {
+        let sources = self.sources()?;
+        Ok(sources
+            .values()
+            .any(|kept| kept.file.is_some() && !self.lacks_file(kept)))
     }
 
     /// Where the files a person sends are kept.

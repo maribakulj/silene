@@ -29,7 +29,8 @@
 <form method="post" action="/admin/s/{{ s.key }}/change">{% include "proof.html" %}<input type="hidden" name="to" value="account"><button>{{ t("dashboard.account") }}</button></form>
 {% elif s.problem.action == "replace" %}<a class="button" href="/admin/s/{{ s.key }}/replace">{{ t("dashboard.replace") }}</a>
 {% else %}<form method="post" action="/admin/s/{{ s.key }}/read">{% include "proof.html" %}<button data-busy="{{ t('busy.read') }}">{{ t("again") }}</button></form>{% endif %}
-</div></div>{% endif %}
+</div></div>
+{% elif s.lacks_file %}<p class="notice">{{ t("dashboard.lacks_file") }}</p>{% endif %}
 <dl>
 <div><dt>{{ t("dashboard.records") }}</dt><dd>{% if s.direct %}{{ t("dashboard.direct") }}{% else %}{{ t("things." ~ s.trade, n=s.records) }}{% endif %}</dd></div>
 {% if s.last %}<div><dt>{{ t("dashboard.last") }}</dt><dd>{{ s.last }}</dd></div>{% endif %}
