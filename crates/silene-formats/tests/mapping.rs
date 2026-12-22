@@ -6,9 +6,10 @@ mod shared;
 
 use shared::data;
 use silene_formats::{
-    mapping::{Confidence, Target, suggest},
+    mapping::{Column, Confidence, Mapping, Suggestion, Target, apply, suggest},
     table::Row,
 };
+use silene_model::Visibility;
 use std::collections::BTreeMap;
 
 struct Labelled {
@@ -49,6 +50,8 @@ fn sources() -> BTreeMap<(String, String), (Vec<Labelled>, Vec<Row>)> {
 #[derive(Default, Debug)]
 struct Score {
     columns: usize,
+    /// That may say what is public: a person answers for them.
+    asked: usize,
     right: usize,
     right_doubtful: usize,
     /// Rightly left alone.
@@ -74,6 +77,7 @@ fn columns_are_understood() {
             let right = label.accepted.contains(&given);
             let sensitive = label.accepted[0].is_some_and(Target::is_sensitive);
             score.columns += 1;
+            score.asked += usize::from(s.asked);
             score.sensitive += usize::from(sensitive);
             let cell = match (right, s.confidence) {
                 (true, _) if given.is_none() => &mut score.left,
@@ -120,4 +124,113 @@ fn columns_are_understood() {
         leaked.is_empty(),
         "sensitive proposed as public: {leaked:#?}"
     );
+}
+
+fn column(name: &str, values: &[&str]) -> Suggestion {
+    let row = |v: &&str| vec![(name.to_owned(), vec![(*v).to_owned()])];
+    let rows: Vec<Row> = values.iter().map(row).collect();
+    suggest(&rows, None).columns.remove(0)
+}
+
+#[test]
+fn what_may_say_who_sees_a_record_is_asked() {
+    let yes_no = &["oui", "non", "", "oui"][..];
+    // The name, the values, what is proposed, the values ticked beforehand.
+    let cases: [(&str, &[&str], Target, &[&str]); 24] = [
+        ("Web", yes_no, Target::Visibility, &[]),
+        ("Site web", yes_no, Target::Visibility, &[]),
+        ("Status", &["x", ""], Target::Visibility, &[]),
+        ("Statut", &["1", "0"], Target::Visibility, &[]),
+        ("fiche/status", &["true", "false"], Target::Visibility, &[]),
+        (
+            "Statut",
+            &["Publié", "Brouillon"],
+            Target::Visibility,
+            &["Publié"],
+        ),
+        (
+            "Status",
+            &["draft", "published"],
+            Target::Visibility,
+            &["published"],
+        ),
+        (
+            "Colonne1",
+            &["online", "offline"],
+            Target::Visibility,
+            &["online"],
+        ),
+        (
+            "Accès",
+            &["public", "interne"],
+            Target::Visibility,
+            &["public"],
+        ),
+        (
+            "État",
+            &["publié", "brouillon"],
+            Target::Visibility,
+            &["publié"],
+        ),
+        ("Publié", yes_no, Target::Visibility, &["oui"]),
+        // "Yes" hides.
+        ("Non publié", yes_no, Target::Visibility, &[]),
+        ("Confidentiel", yes_no, Target::Visibility, &[]),
+        ("Embargo", &["yes", "no"], Target::Visibility, &[]),
+        ("itemSuppressed", &["0", "1"], Target::Visibility, &[]),
+        ("unpublished", &["false", "true"], Target::Visibility, &[]),
+        // Not on their values alone, but asked.
+        ("Encadré", yes_no, Target::Ignore, &[]),
+        ("Numérisé", &["x"], Target::Ignore, &[]),
+        ("Exposé", yes_no, Target::OnDisplay, &[]),
+        ("Exposé", &["0", "1"], Target::OnDisplay, &[]),
+        ("Is Public Domain", &["True", "False"], Target::Licence, &[]),
+        ("Titre", &["oui", "non"], Target::Title, &[]),
+        ("Image", yes_no, Target::Image, &[]),
+        ("Droits", yes_no, Target::Rights, &[]),
+    ];
+    for (name, values, target, public) in cases {
+        let s = column(name, values);
+        assert!(s.asked && s.confidence != Confidence::Sure, "{s:?}");
+        assert_eq!(s.target, target, "{name}");
+        assert_eq!(s.public_values, public, "{name}");
+    }
+    let plain: [(&str, &[&str]); 6] = [
+        ("Langue", &["no", "si"]),
+        ("Hauteur", &["1", "0"]),
+        ("Titre", &["Oui", "Le Havre", "Non lieu"]),
+        ("Assuré", &["Violon", "non"]),
+        ("Date", &["1901", "1902"]),
+        ("Web", &["", ""]),
+    ];
+    for (name, values) in plain {
+        let s = column(name, values);
+        assert!(!s.asked && s.target != Target::Visibility, "{s:?}");
+    }
+}
+
+#[test]
+fn a_yes_opens_only_under_its_own_column() {
+    let reading = |web: &[&str], secret: &[&str], shared: &[&str]| {
+        let own = |values: &[&str]| Column {
+            public_values: values.iter().map(|v| (*v).to_owned()).collect(),
+            ..Target::Visibility.into()
+        };
+        let columns = [("Publié", own(web)), ("Confidentiel", own(secret))];
+        let mapping = Mapping {
+            public_values: shared.iter().map(|v| (*v).to_owned()).collect(),
+            columns: columns.map(|(n, c)| (n.to_owned(), c)).into(),
+            ..Mapping::default()
+        };
+        let see = |published: &str, secret: &str| {
+            let cell = |n: &str, v: &str| (n.to_owned(), vec![v.to_owned()]);
+            let row = vec![cell("Publié", published), cell("Confidentiel", secret)];
+            apply(&row, &mapping).visibility == Visibility::Public
+        };
+        [("oui", "non"), ("oui", "oui"), ("non", "non")].map(|(p, s)| see(p, s))
+    };
+    assert_eq!(reading(&["oui"], &["non"], &[]), [true, false, false]);
+    // One list for two columns opens nothing.
+    assert_eq!(reading(&[], &[], &["oui"]), [false; 3]);
+    assert_eq!(reading(&["oui"], &[], &["oui"]), [false; 3]);
 }

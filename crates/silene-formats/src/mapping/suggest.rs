@@ -3,7 +3,10 @@
 //! The names decide, with the dictionary of `data/columns.txt`; the values
 //! confirm or contradict them. A sensitive name wins over any other reading.
 
-use super::{Confidence, Proposal, Reason, Suggestion, Target, values};
+use super::{
+    Confidence, Proposal, Reason, Suggestion, Target,
+    values::{self, Answer},
+};
 use crate::{ids, lang, table::Row, text::fold};
 use silene_model::{DateSpan, Domain, Point};
 use std::{
@@ -452,13 +455,11 @@ pub fn suggest(rows: &[Row], hint: Option<Domain>) -> Proposal {
         adapt(suggestion, domain);
     }
     settle(&mut columns);
-    let public_values = columns
-        .iter()
-        .filter(|s| s.target == Target::Visibility)
-        .flat_map(|s| &s.examples)
-        .filter(|v| says_public(v))
-        .cloned()
-        .collect();
+    let mut deciding = columns.iter().filter(|s| s.target == Target::Visibility);
+    let public_values = match (deciding.next(), deciding.next()) {
+        (Some(only), None) => only.public_values.clone(),
+        _ => Vec::new(),
+    };
     Proposal {
         domain,
         columns,
@@ -466,28 +467,95 @@ pub fn suggest(rows: &[Row], hint: Option<Domain>) -> Proposal {
     }
 }
 
-fn says_public(value: &str) -> bool {
-    matches!(
-        fold(value).as_str(),
-        "1" | "x"
-            | "yes"
-            | "oui"
-            | "ja"
-            | "si"
-            | "true"
-            | "vrai"
-            | "wahr"
-            | "public"
-            | "publie"
-            | "publiable"
-            | "published"
-            | "online"
-            | "en ligne"
-            | "visible"
-            | "veroffentlicht"
-            | "publicado"
-            | "pubblicato"
-    )
+/// Names under which "yes" hides, or may.
+const HIDING: &[&str] = &[
+    "cache",
+    "embargo",
+    "hidden",
+    "masque",
+    "nicht",
+    "no",
+    "non",
+    "not",
+    "opacsuppressed",
+    "pas",
+    "sans",
+    "sauf",
+    "secret",
+    "suppressed",
+    "unpublished",
+    "confidentiel",
+    "confidential",
+    "confidentialite",
+    "vertraulich",
+    "confidencial",
+    "riservato",
+    "vertrouwelijk",
+];
+/// Names that say nothing of what is answered yes or no: "Web", "Statut".
+const BLANK: &[&str] = &[
+    "actif",
+    "active",
+    "catalogue",
+    "catalog",
+    "flag",
+    "ok",
+    "opac",
+    "portail",
+    "portal",
+    "site",
+    "status",
+    "statut",
+    "valide",
+    "valid",
+    "validated",
+];
+
+fn has_word(name: &str, words: &[&str]) -> bool {
+    let folded = fold(name);
+    let mut plain = folded.split(|c: char| !c.is_alphanumeric());
+    plain.any(|w| words.contains(&w)) || self::words(name).iter().any(|w| words.contains(&&**w))
+}
+
+/// Whether a value is proposed as "visible to all". Never under a name that
+/// hides, nor a "yes" under a name that says nothing: the person chooses.
+fn says_public(path: &str, reason: Reason, value: &str) -> bool {
+    let shown = match values::answer(value) {
+        Some(Answer::Shown | Answer::Open) => true,
+        Some(Answer::Yes) => reason != Reason::Values,
+        _ => false,
+    };
+    shown && !has_word(path, HIDING)
+}
+
+/// What a column of answers is, when it may be the one that says who sees
+/// each record. `named` is what its name says it holds.
+fn by_answers(path: &str, named: Option<Target>, values: &Values) -> Option<Target> {
+    use Answer::{Closed, Hidden, Open, Shown};
+    if values.share(|v| values::answer(v).is_some()) < 90 {
+        return None;
+    }
+    let says = |of: &[Answer]| values.share(|v| values::answer(v).is_some_and(|a| of.contains(&a)));
+    let blank = |w: &String| {
+        let mut nothing = NEUTRAL.iter().chain(BLANK).chain(HIDING);
+        nothing.any(|n| single(n) == *w)
+    };
+    let last = path.rsplit('/').next().unwrap_or(path);
+    let visibility = match named {
+        Some(Target::Confidential) => has_word(path, HIDING),
+        // "État : brouillon"
+        Some(_) => says(&[Shown, Hidden]) >= 50,
+        None => says(&[Shown, Hidden, Open, Closed]) >= 50 || known_words(last).iter().all(blank),
+    };
+    let words = values.share(|v| v.len() > 1 && values::answer(v).is_some());
+    match named {
+        _ if visibility => Some(Target::Visibility),
+        None => Some(Target::Ignore),
+        // "no" is Norwegian.
+        Some(Target::Language) => None,
+        // "1" may be a number.
+        Some(t) => (t == Target::OnDisplay || words >= 90 && !t.is_sensitive()).then_some(t),
+    }
 }
 
 fn column(path: &str, values: &Values) -> Suggestion {
@@ -534,10 +602,21 @@ fn column(path: &str, values: &Values) -> Suggestion {
             None => Reason::Unknown,
         };
     }
+    let named = target.filter(|_| reason != Reason::Values);
+    let answers = match named {
+        Some(Target::Visibility) => named,
+        _ => by_answers(path, named, values),
+    };
+    if let Some(found) = answers.filter(|t| Some(*t) != named) {
+        reason = match found {
+            Target::Ignore => Reason::Unknown,
+            _ => Reason::Values,
+        };
+        target = Some(found).filter(|t| *t != Target::Ignore);
+    }
+    sure &= answers.is_none();
     let confidence = match target {
         None => Confidence::None,
-        // It decides what is published: a person says so.
-        Some(Target::Visibility) => Confidence::Doubtful,
         Some(_) if sure => Confidence::Sure,
         Some(_) => Confidence::Doubtful,
     };
@@ -555,6 +634,8 @@ fn column(path: &str, values: &Values) -> Suggestion {
             }
         }
     }
+    let mut public_values = examples.clone();
+    public_values.retain(|v| target == Target::Visibility && says_public(path, reason, v));
     let is_text = !target.is_sensitive() && !target.is_date() && !target.is_measure();
     Suggestion {
         path: path.to_owned(),
@@ -564,6 +645,8 @@ fn column(path: &str, values: &Values) -> Suggestion {
         separator: separator_of(target, values),
         language: language_of(path).filter(|_| is_text),
         unit: unit_of(path).filter(|_| target.is_measure()),
+        asked: answers.is_some(),
+        public_values,
         examples,
     }
 }
