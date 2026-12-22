@@ -53,8 +53,9 @@ sql() { MYSQL_PWD="$SILENE_Q_DB_PASSWORD" mysql --protocol=TCP -h "$SILENE_Q_DB_
 
 rm -f "$WORK/env"
 
-# serve_php FOLDER PORT: every address that is not a file goes to index.php.
+# serve_php FOLDER PORT [OPTION…]: every address that is not a file goes to index.php.
 serve_php() {
+    local folder="$1" port="$2"; shift 2
     cat >"$WORK/router.php" <<'PHP'
 <?php
 $root = $_SERVER['DOCUMENT_ROOT'];
@@ -77,6 +78,6 @@ chdir(dirname($root . $script));
 require $root . $script;
 PHP
     PHP_CLI_SERVER_WORKERS=4 keep php php -d memory_limit=512M -d display_errors=0 \
-        -d error_reporting=22527 -S "127.0.0.1:$2" -t "$1" "$WORK/router.php"
+        -d error_reporting=22527 "$@" -S "127.0.0.1:$port" -t "$folder" "$WORK/router.php"
     sleep 1
 }

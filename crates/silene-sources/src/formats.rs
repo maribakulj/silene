@@ -1,7 +1,7 @@
 //! From an element inside an OAI-PMH or SRU answer to records: which reader
 //! reads it, and what the record is called in its source.
 
-use silene_formats::xml::Element;
+use silene_formats::xml::{Attr, Element, Node};
 use silene_formats::{ReadError, dc, ead, lido, marc};
 use silene_model::{Identifier, IdentifierKind, Link, Point, Relation, SourceRecord, SubjectKind};
 
@@ -65,6 +65,12 @@ pub fn records(
         read(lido::from_xml(one))?
     } else if data.name == "record" && data.first("leader").is_some() {
         read(marc::from_xml(data, &marc::Options::default()))?
+    } else if let Some(notice) = within(data, |e| e.name == "notice" && e.first("f").is_some()) {
+        let options = marc::Options {
+            flavour: Some(marc::Flavour::Unimarc),
+            encoding: None,
+        };
+        read(marc::from_xml(&pmb(notice), &options))?
     } else if let Some(one) = within(data, |e| e.name == "ead") {
         let options = ead::Options {
             today,
@@ -82,6 +88,55 @@ pub fn records(
         None => {}
     }
     Ok(found)
+}
+
+/// PMB's own writing of UNIMARC, as MARCXML: `<f c="200" ind="1 "><s c="a">`.
+fn pmb(notice: &Element) -> Element {
+    let element = |name: &str, attrs: Vec<(&str, &str)>, children| Element {
+        ns: "".into(),
+        name: name.to_owned(),
+        attrs: attrs
+            .into_iter()
+            .map(|(name, value)| Attr {
+                ns: "".into(),
+                name: name.to_owned(),
+                value: value.to_owned(),
+            })
+            .collect(),
+        children,
+    };
+    let mut leader = [' '; 24];
+    for (name, place) in [("rs", 5), ("dt", 6), ("bl", 7), ("hl", 8), ("el", 17)] {
+        let code = notice.first(name).and_then(Element::value);
+        leader[place] = code.and_then(|c| c.chars().next()).unwrap_or(' ');
+    }
+    let leader = Node::Text(leader.iter().collect());
+    let mut children = vec![Node::Element(element("leader", vec![], vec![leader]))];
+    for field in notice.all("f") {
+        let tag = field.attr("c").unwrap_or_default();
+        let parts: Vec<_> = field
+            .all("s")
+            .map(|s| {
+                let code = s.attr("c").unwrap_or_default();
+                Node::Element(element(
+                    "subfield",
+                    vec![("code", code)],
+                    s.children.clone(),
+                ))
+            })
+            .collect();
+        children.push(Node::Element(if parts.is_empty() {
+            let text = field.children.clone();
+            element("controlfield", vec![("tag", tag)], text)
+        } else {
+            let both = field.attr("ind").unwrap_or_default();
+            let (first, second) = (both.get(..1), both.get(1..2));
+            let (first, second) = (first.unwrap_or(" "), second.unwrap_or(" "));
+            let attrs = vec![("tag", tag), ("ind1", first), ("ind2", second)];
+            element("datafield", attrs, parts)
+        }));
+    }
+    element("record", vec![], children)
 }
 
 /// The element itself, or its only child: wrappers like `lidoWrap`.
@@ -148,5 +203,26 @@ fn rename(records: &mut [SourceRecord], id: &str) {
         for link in record.archival.iter_mut().flat_map(|a| &mut a.ancestors) {
             relink(link);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_notice_of_pmb() {
+        let xml = include_bytes!("../tests/fixtures/recorded/pmb-8.1.1.8-notice.xml");
+        let notice = silene_formats::xml::parse(&xml[..]).unwrap();
+        let read = records(&notice, Some("oai:q:1"), None).unwrap().remove(0);
+        let record = read.record;
+        assert_eq!(record.title().unwrap().value, "Silene visible 1");
+        assert_eq!(record.languages, ["fr"]);
+        assert!(!read.unread.is_empty());
+        let said = serde_json::to_string(&record).unwrap();
+        assert!(
+            said.contains("Martin, Anne") && !said.contains("id:1"),
+            "{said}"
+        );
     }
 }
