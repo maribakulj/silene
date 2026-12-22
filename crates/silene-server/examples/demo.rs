@@ -1,6 +1,8 @@
 //! Serves the made-up catalogue of the tests, to look at the page.
 //!
-//! `cargo run -p silene-server --example demo -- [port]`; port 0 is any free one.
+//! `cargo run -p silene-server --example demo -- [port] [more]`; port 0 is any
+//! free one. `more` short records are added, and fifty others are published
+//! then withdrawn: enough for a harvester to turn pages.
 
 #[path = "../tests/public/catalogue.rs"]
 mod catalogue;
@@ -30,6 +32,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     .into();
     store.set_serving(true)?;
     catalogue::fill(&store);
+    let more: u32 = std::env::args().nth(2).map_or(Ok(0), |n| n.parse())?;
+    if more > 0 {
+        for count in [more + 50, more] {
+            let records = (0..count)
+                .map(|n| catalogue::simple(&format!("lot/{n}"), &format!("Pièce n° {n} & co")));
+            catalogue::full(&store, "lot", records);
+        }
+    }
     let router = public_router(AppState::new(store, settings)?);
     println!("http://{}", listener.local_addr()?);
     let stop = async {
