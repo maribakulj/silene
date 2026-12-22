@@ -1,0 +1,443 @@
+//! The expert mode: every setting, for those who want them. What touches the
+//! records goes through a draft like the rest; turning it on changes nothing.
+
+use super::{
+    draft::{Draft, Found, Step},
+    finder,
+    preview::code_named,
+    setup::trade_name,
+    state::{AdminState, Kept, Key, SiteInfo},
+    view::{Fields, Page, Posted, Trouble, go},
+};
+use crate::{default_formats, hash_key};
+use axum::{
+    Router,
+    extract::{Path, Query},
+    http::{StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
+use minijinja::{Value, context};
+use serde::{Deserialize, Serialize};
+use silene_policy::{Exclusion, Selector};
+use silene_sources::{
+    config::{PublicWhen, Source},
+    guard::parse_address,
+    http::Network,
+};
+use std::path::PathBuf;
+
+pub fn router() -> Router<AdminState> {
+    Router::new()
+        .route("/admin/expert", get(show).post(switch))
+        .route("/admin/expert/s/{key}", get(source).post(change_source))
+        .route("/admin/expert/s/{key}/report", get(report))
+        .route("/admin/expert/access", get(access).post(change_access))
+        .route("/admin/expert/key", post(add_key))
+        .route("/admin/expert/key/remove", post(remove_key))
+        .route("/admin/expert/network", get(network).post(change_network))
+        .route("/admin/expert/configuration", get(configuration).post(import))
+        .route("/admin/expert/configuration.toml", get(export))
+        .route("/admin/expert/log", get(log))
+}
+
+async fn switch(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let on = fields.has("on");
+        page.admin.change(|p| p.expert = on)?;
+        go(if on { "/admin/expert" } else { "/admin" })
+    })
+    .await
+}
+
+async fn show(page: Page) -> Response {
+    page.run(|page| {
+        let sources: Vec<Value> = page
+            .admin
+            .sources()?
+            .into_iter()
+            .map(|(key, kept)| context!(key, name => kept.source.name))
+            .collect();
+        page.show("expert.html", context!(sources))
+    })
+    .await
+}
+
+fn invalid(key: &'static str) -> Trouble {
+    Trouble::Said(StatusCode::BAD_REQUEST, key)
+}
+
+/// One value a line.
+fn lines(text: &str) -> Vec<String> {
+    let lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
+    lines.map(str::to_owned).collect()
+}
+
+fn whole<T: std::str::FromStr>(fields: &Fields, name: &str) -> Result<T, Trouble> {
+    fields.get(name).parse().map_err(|_| invalid("failed.number"))
+}
+
+impl AdminState {
+    /// The draft of a source, or its settings in force as a draft.
+    fn drafted(&self, key: &str) -> Result<Draft, Trouble> {
+        if let Some(draft) = self.draft(key)? {
+            return Ok(draft);
+        }
+        let kept = self.source(key)?.ok_or_else(Trouble::missing)?;
+        Ok(Draft::of(&kept))
+    }
+}
+
+async fn source(page: Page, Path(key): Path<String>) -> Response {
+    page.run(move |page| {
+        let draft = page.admin.drafted(&key)?;
+        let source = draft.source.as_ref().ok_or_else(Trouble::missing)?;
+        let options = &source.connection.options;
+        let mut exclusions: Vec<Value> = source
+            .policy
+            .exclusions
+            .iter()
+            .map(|e| {
+                let (on, name) = match &e.selector {
+                    Selector::Type => ("type", ""),
+                    Selector::Collection => ("collection", ""),
+                    Selector::Extra { name } => ("extra", name.as_str()),
+                };
+                context!(on, name, values => e.values.join("\n"))
+            })
+            .collect();
+        // Room for one more; the page has no script to add it.
+        exclusions.push(context!(on => "", name => "", values => ""));
+        page.show(
+            "expert_source.html",
+            context! {
+                key,
+                name => source.name,
+                kind => serde_json::to_value(source.connection.kind).unwrap_or_default(),
+                address => source.connection.address,
+                trade => trade_name(source.domain),
+                format => options.format,
+                sets => options.sets.join("\n"),
+                index => options.index,
+                query => options.query,
+                fields => options.fields.join("\n"),
+                public_field => options.public_when.as_ref().map(|p| &p.field),
+                public_values => options.public_when.as_ref().map(|p| p.values.join("\n")),
+                newest_only => options.newest_only,
+                check_pages => options.check_pages,
+                every => source.schedule.every_minutes,
+                full => source.schedule.full_every_hours,
+                exclusions,
+                columns => finder::all_columns(page, source),
+                in_force => page.admin.source(&key)?.is_some(),
+            },
+        )
+    })
+    .await
+}
+
+async fn change_source(Path(key): Path<String>, Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let mut draft = page.admin.drafted(&key)?;
+        let source = draft.source.as_mut().ok_or_else(Trouble::missing)?;
+        set_source(source, &fields)?;
+        draft.done = Step::ALL.into_iter().collect();
+        draft.done.remove(&Step::Preview);
+        page.admin.set_draft(&key, &draft)?;
+        go(format!("/admin/s/{key}/review"))
+    })
+    .await
+}
+
+fn set_source(source: &mut Source, fields: &Fields) -> Result<(), Trouble> {
+    if let Some(name) = fields.some("name") {
+        source.name = name;
+    }
+    if let Some(address) = fields.some("address") {
+        move_to(source, address);
+    }
+    let options = &mut source.connection.options;
+    options.format = fields.some("format");
+    options.sets = lines(fields.get("sets"));
+    options.index = fields.some("index");
+    options.query = fields.some("query");
+    options.fields = lines(fields.get("fields"));
+    options.public_when = fields.some("public_field").map(|field| PublicWhen {
+        field,
+        values: lines(fields.get("public_values")),
+    });
+    options.newest_only = fields.has("newest_only");
+    options.check_pages = fields.has("check_pages");
+    source.schedule.every_minutes = whole(fields, "every")?;
+    source.schedule.full_every_hours = whole(fields, "full")?;
+    let rules = fields.all("rule_on").zip(fields.all("rule_name"));
+    source.policy.exclusions = rules
+        .zip(fields.all("rule_values"))
+        .filter_map(|((on, name), values)| {
+            let values = lines(values);
+            let selector = match on {
+                "type" => Selector::Type,
+                "collection" => Selector::Collection,
+                "extra" if !name.trim().is_empty() => Selector::Extra {
+                    name: name.trim().to_owned(),
+                },
+                _ => return None,
+            };
+            (!values.is_empty()).then_some(Exclusion { selector, values })
+        })
+        .collect();
+    finder::take_columns(source, fields);
+    Ok(())
+}
+
+/// The account of a source goes to its own site only: elsewhere, it is asked
+/// for again.
+fn move_to(source: &mut Source, address: String) {
+    let place = |text: &str| parse_address(text).ok().map(|u| u.origin());
+    if place(&source.connection.address) != place(&address) {
+        source.connection.credential = None;
+        source.connection.internal = false;
+    }
+    source.connection.address = address;
+}
+
+/// What the last reading did, whole.
+async fn report(page: Page, Path(key): Path<String>) -> Response {
+    page.run(move |page| {
+        let outcome = page.admin.outcome(&key)?.ok_or_else(Trouble::missing)?;
+        let failure = outcome.failure.as_ref();
+        let text = serde_json::json!({
+            "source": key,
+            "ended": silene_store::rfc3339(outcome.ended),
+            "failure": failure.map(|(name, detail)| serde_json::json!({
+                "code": name,
+                "detail": detail,
+                "text": page.code(code_named(name)),
+            })),
+            "report": outcome.report,
+        });
+        let text = serde_json::to_string_pretty(&text).unwrap_or_default();
+        Ok(([(header::CONTENT_TYPE, "application/json")], text).into_response())
+    })
+    .await
+}
+
+// Who reads, how much, in which forms.
+
+async fn access(page: Page) -> Response {
+    page.run(|page| page.show_access(None)).await
+}
+
+impl Page {
+    fn show_access(&self, made: Option<&str>) -> Result<Response, Trouble> {
+        let SiteInfo {
+            name,
+            contact,
+            keys,
+            keys_only,
+            per_minute,
+            without,
+        } = self.admin.prefs().site;
+        let formats: Vec<Value> = default_formats()
+            .iter()
+            .map(|f| context!(name => f.name, label => f.label, on => !without.contains(f.name)))
+            .collect();
+        self.show(
+            "access.html",
+            context!(site => name, contact, keys, keys_only, per_minute, formats, made),
+        )
+    }
+}
+
+async fn change_access(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let per_minute = whole(&fields, "per_minute")?;
+        let on: Vec<&str> = fields.all("format").collect();
+        let without = default_formats()
+            .iter()
+            .filter(|f| !on.contains(&f.name))
+            .map(|f| f.name.to_owned())
+            .collect();
+        page.admin.change(|p| {
+            if let Some(name) = fields.some("site") {
+                p.site.name = name;
+            }
+            p.site.contact = fields.some("contact");
+            p.site.keys_only = fields.has("keys_only");
+            p.site.per_minute = per_minute;
+            p.site.without = without;
+        })?;
+        go("/admin/expert/access")
+    })
+    .await
+}
+
+async fn add_key(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let name = fields.some("name").ok_or_else(|| invalid("failed.form"))?;
+        let per_minute = whole(&fields, "per_minute")?;
+        let key = super::secret()?;
+        page.admin.change(|p| {
+            p.site.keys.retain(|k| k.name != name);
+            p.site.keys.push(Key {
+                name,
+                hash: hash_key(&key),
+                per_minute,
+            });
+        })?;
+        // Shown this once: only its digest is kept.
+        page.show_access(Some(&key))
+    })
+    .await
+}
+
+async fn remove_key(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let hash = fields.get("key").to_owned();
+        page.admin.change(|p| p.site.keys.retain(|k| k.hash != hash))?;
+        go("/admin/expert/access")
+    })
+    .await
+}
+
+// The network.
+
+async fn network(page: Page) -> Response {
+    page.run(|page| {
+        let n = page.admin.prefs().network;
+        page.show(
+            "network.html",
+            context! {
+                // It may hold a password: it goes in, and never comes back.
+                has_proxy => n.proxy.is_some(),
+                ca_file => n.ca_file.map(|p| p.to_string_lossy().into_owned()),
+                pace => n.pace_ms,
+                timeout => n.timeout_s,
+                retries => n.retries,
+            },
+        )
+    })
+    .await
+}
+
+async fn change_network(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let mut n: Network = page.admin.prefs().network;
+        match (fields.some("proxy"), fields.has("no_proxy")) {
+            (_, true) => n.proxy = None,
+            (Some(proxy), _) => {
+                parse_address(&proxy).map(drop).or_else(|failure| {
+                    // Unlike a source's, a proxy's address may hold an account.
+                    let with_account = silene_sources::failure::Code::SecretInAddress;
+                    if failure.code == with_account { Ok(()) } else { Err(failure) }
+                })?;
+                n.proxy = Some(proxy);
+            }
+            _ => {}
+        }
+        n.ca_file = fields.some("ca_file").map(PathBuf::from);
+        if n.ca_file.as_ref().is_some_and(|f| !f.is_file()) {
+            return Err(invalid("network.no_file"));
+        }
+        n.pace_ms = whole(&fields, "pace")?;
+        n.timeout_s = whole::<u64>(&fields, "timeout")?.clamp(1, 600);
+        n.retries = whole::<u32>(&fields, "retries")?.min(10);
+        page.admin.set_network(n)?;
+        go("/admin/expert/network")
+    })
+    .await
+}
+
+// The configuration, as a file.
+
+/// Everything but the secrets, the keys and what was read.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Configuration {
+    format: u32,
+    #[serde(default)]
+    institution: String,
+    #[serde(default)]
+    contact: Option<String>,
+    #[serde(default, rename = "source")]
+    sources: Vec<Kept>,
+}
+
+const FORMAT: u32 = 1;
+
+#[derive(Deserialize)]
+struct Asked {
+    #[serde(default)]
+    imported: Option<usize>,
+}
+
+async fn configuration(page: Page, Query(asked): Query<Asked>) -> Response {
+    page.run(move |page| {
+        let count = asked.imported;
+        page.show("configuration.html", context!(count))
+    })
+    .await
+}
+
+async fn export(page: Page) -> Response {
+    page.run(|page| {
+        let site = page.admin.prefs().site;
+        let all = Configuration {
+            format: FORMAT,
+            institution: site.name,
+            contact: site.contact,
+            sources: page.admin.sources()?.into_values().collect(),
+        };
+        let text = toml::to_string_pretty(&all).map_err(|e| Trouble::Broken(e.to_string()))?;
+        let headers = [
+            (header::CONTENT_TYPE, "application/toml; charset=utf-8"),
+            (header::CONTENT_DISPOSITION, "attachment; filename=\"silene-sources.toml\""),
+        ];
+        Ok((headers, text).into_response())
+    })
+    .await
+}
+
+/// Each source of the file becomes a draft: nothing is published by it.
+async fn import(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let read: Configuration = toml::from_str(fields.get("text")).map_err(|error| {
+            // Where and what, without the line itself.
+            Trouble::Told(format!("{} {}", page.say("configuration.wrong"), error.message()))
+        })?;
+        if read.format != FORMAT || !read.sources.iter().all(|k| silene_store::is_source_key(&k.source.key)) {
+            return Err(invalid("configuration.unknown"));
+        }
+        let count = read.sources.len();
+        for mut kept in read.sources {
+            let key = kept.source.key.clone();
+            let address = std::mem::take(&mut kept.source.connection.address);
+            match page.admin.source(&key)? {
+                Some(old) => kept.source.connection.address = old.source.connection.address,
+                None => kept.source.connection.credential = None,
+            }
+            move_to(&mut kept.source, address);
+            // The account may only be the source's own.
+            kept.source.connection.credential.take_if(|name| *name != key);
+            let mut draft = Draft::of(&kept);
+            draft.found = Some(Found::Ready);
+            page.admin.set_draft(&key, &draft)?;
+        }
+        page.admin.change(|p| {
+            if !read.institution.is_empty() {
+                p.site.name = read.institution;
+            }
+            p.site.contact = read.contact.or(p.site.contact.take());
+        })?;
+        go(format!("/admin/expert/configuration?imported={count}"))
+    })
+    .await
+}
+
+async fn log(page: Page) -> Response {
+    page.run(|page| {
+        let text = page.admin.0.program.log();
+        page.show("log.html", context!(text))
+    })
+    .await
+}

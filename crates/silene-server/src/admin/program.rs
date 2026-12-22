@@ -75,8 +75,9 @@ pub trait Program: Send + Sync + 'static {
     fn undo_update(&self);
     fn set_update_daily(&self, daily: bool) -> Said<()>;
 
-    /// A complete backup, and the name to give it.
-    fn backup(&self) -> Said<(String, File)>;
+    /// A backup, and the name to give it. The pictures Silene made can be made
+    /// again: they are left out unless asked for.
+    fn backup(&self, pictures: bool) -> Said<(String, File)>;
     /// Checks the backup, then stops Silene to put it in place.
     fn restore(&self, from: &Path) -> Said<()>;
     fn quit(&self);

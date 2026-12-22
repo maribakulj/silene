@@ -1,0 +1,198 @@
+//! Looking after Silene itself: updates, backup, starting, stopping, erasing.
+
+use super::{
+    program::{Program, Reach},
+    setup::{LARGEST_UPLOAD, Received, receive},
+    state::AdminState,
+    view::{Page, Posted, Trouble, go},
+};
+use axum::{
+    Router,
+    body::Body,
+    extract::{DefaultBodyLimit, Multipart},
+    http::{StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
+use minijinja::context;
+use tokio_util::io::ReaderStream;
+
+const HERE: &str = "/admin/maintenance";
+
+pub fn router() -> Router<AdminState> {
+    let restoring = post(restore).layer(DefaultBodyLimit::max(LARGEST_UPLOAD));
+    Router::new()
+        .route(HERE, get(show))
+        .route("/admin/backup", post(backup))
+        .route("/admin/restore", restoring)
+        .route("/admin/reach", post(reach))
+        .route("/admin/login", post(at_login))
+        .route("/admin/update/check", post(check))
+        .route("/admin/update/install", post(install))
+        .route("/admin/update/undo", post(undo))
+        .route("/admin/update/daily", post(daily))
+        .route("/admin/quit", post(quit))
+        .route("/admin/erase", post(erase))
+}
+
+async fn show(page: Page) -> Response {
+    page.run(|page| {
+        let program = &page.admin.0.program;
+        let (about, news) = (program.about(), program.news());
+        page.show(
+            "maintenance.html",
+            context! {
+                program_version => about.version,
+                data => about.data.display().to_string(),
+                icon => about.icon,
+                at_login => about.at_login,
+                network => about.reach == Reach::Network,
+                url => about.public_url,
+                update => context! {
+                    state => news.state,
+                    version => news.version,
+                    notes => news.notes,
+                    page => news.page,
+                    host => news.host,
+                    daily => news.daily,
+                    store => news.store,
+                    previous => news.previous,
+                },
+            },
+        )
+    })
+    .await
+}
+
+async fn backup(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let made = page.admin.0.program.backup(fields.has("pictures"));
+        let (name, file) = made.map_err(Trouble::Told)?;
+        let body = Body::from_stream(ReaderStream::new(tokio::fs::File::from_std(file)));
+        let headers = [
+            (header::CONTENT_TYPE, "application/zip".to_owned()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"{name}\""),
+            ),
+        ];
+        Ok((headers, body).into_response())
+    })
+    .await
+}
+
+async fn restore(page: Page, form: Multipart) -> Response {
+    let Received { file, .. } = match receive(&page, form).await {
+        Ok(received) => received,
+        Err(response) => return response,
+    };
+    page.run(move |page| {
+        let program = page.only_desktop()?;
+        let Some(file) = file else {
+            return Err(Trouble::Said(StatusCode::BAD_REQUEST, "restore.missing"));
+        };
+        let waiting = page.admin.0.data.join(super::UPLOADS).join("restore.zip");
+        file.replace(&waiting)?;
+        let told = program.restore(&waiting);
+        if told.is_err() {
+            std::fs::remove_file(&waiting).ok();
+        }
+        told.map_err(Trouble::Told)?;
+        page.message("restore.title", "restore.done")
+    })
+    .await
+}
+
+async fn reach(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let reach = match fields.get("reach") {
+            "network" => Reach::Network,
+            _ => Reach::Computer,
+        };
+        let told = page.admin.0.program.set_reach(reach);
+        told.map_err(Trouble::Told)?;
+        page.admin.change(|p| p.reach_chosen = true)?;
+        go(HERE)
+    })
+    .await
+}
+
+async fn at_login(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let told = page.admin.0.program.set_at_login(fields.has("on"));
+        told.map_err(Trouble::Told)?;
+        let from_home = fields.get("back") == "/admin";
+        go(if from_home { "/admin" } else { HERE })
+    })
+    .await
+}
+
+async fn check(Posted { page, .. }: Posted) -> Response {
+    page.run(|page| {
+        page.admin.0.program.look_for_update();
+        go(HERE)
+    })
+    .await
+}
+
+async fn install(Posted { page, .. }: Posted) -> Response {
+    page.run(|page| {
+        page.admin.0.program.install_update();
+        go(HERE)
+    })
+    .await
+}
+
+async fn undo(Posted { page, .. }: Posted) -> Response {
+    page.run(|page| {
+        page.only_desktop()?.undo_update();
+        page.message("undo.title", "undo.text")
+    })
+    .await
+}
+
+async fn daily(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let told = page.admin.0.program.set_update_daily(fields.has("on"));
+        told.map_err(Trouble::Told)?;
+        go(HERE)
+    })
+    .await
+}
+
+async fn quit(Posted { page, .. }: Posted) -> Response {
+    page.run(|page| {
+        page.only_desktop()?.quit();
+        page.message("quit.title", "quit.text")
+    })
+    .await
+}
+
+async fn erase(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let program = page.only_desktop()?;
+        if fields.get("word").to_lowercase() != page.say("erase.word") {
+            return Err(Trouble::Said(StatusCode::BAD_REQUEST, "erase.wrong"));
+        }
+        program.erase();
+        let text = if cfg!(target_os = "macos") {
+            "erase.done.mac"
+        } else {
+            "erase.done"
+        };
+        page.message("erase.done.title", text)
+    })
+    .await
+}
+
+impl Page {
+    /// A service is stopped, and removed, by whoever runs the server.
+    fn only_desktop(&self) -> Result<&dyn Program, Trouble> {
+        let program = &self.admin.0.program;
+        if program.about().desktop {
+            Ok(program.as_ref())
+        } else {
+            Err(Trouble::missing())
+        }
+    }
+}

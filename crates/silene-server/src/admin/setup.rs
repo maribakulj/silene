@@ -31,7 +31,7 @@ use std::{
 };
 
 /// The largest file taken from the browser.
-const LARGEST_UPLOAD: usize = 4 * 1024 * 1024 * 1024;
+pub const LARGEST_UPLOAD: usize = 4 * 1024 * 1024 * 1024;
 /// A look or a reading that ends within this time shows no waiting page.
 const PATIENCE: Duration = Duration::from_secs(4);
 const MOST_FOLDERS: usize = 500;
@@ -100,73 +100,72 @@ async fn ask_where(page: Page) -> Response {
         .await
 }
 
-/// The file, or the address, or the path; the proof comes first.
-async fn send(page: Page, mut form: Multipart) -> Response {
+/// What a form with a file in it gave.
+#[derive(Default)]
+pub struct Received {
+    pub fields: Fields,
+    pub file: Option<Incoming>,
+}
+
+/// Reads such a form as it comes; the proof is its first field.
+pub async fn receive(page: &Page, mut form: Multipart) -> Result<Received, Response> {
     let refuse = |status, key| page.refuse(status, key);
+    let cut = |_| refuse(StatusCode::BAD_REQUEST, "failed.upload");
+    let no_room = |_| refuse(StatusCode::INSUFFICIENT_STORAGE, "failed.disk");
+    let mut out = Received::default();
     let mut proven = false;
-    let mut typed = String::new();
-    let mut file = None;
-    loop {
-        let mut part = match form.next_field().await {
-            Ok(Some(part)) => part,
-            Ok(None) => break,
-            Err(_) => return refuse(StatusCode::BAD_REQUEST, "failed.upload"),
-        };
+    while let Some(mut part) = form.next_field().await.map_err(cut)? {
         let name = part.name().unwrap_or_default().to_owned();
-        if name == PROOF {
-            proven = page.is_ours(&part.text().await.unwrap_or_default());
+        if !proven {
+            proven = name == PROOF && page.is_ours(&part.text().await.map_err(cut)?);
+            if !proven {
+                break;
+            }
             continue;
         }
-        if !proven {
-            return refuse(StatusCode::FORBIDDEN, "failed.proof");
-        }
-        match name.as_str() {
-            "typed" => typed = part.text().await.unwrap_or_default().trim().to_owned(),
-            "file" => {
-                let called = part.file_name().unwrap_or_default().to_owned();
-                if called.is_empty() {
-                    continue;
-                }
+        let called = part.file_name().map(str::to_owned);
+        match called {
+            None => out.fields.0.push((name, part.text().await.map_err(cut)?)),
+            // No file was chosen.
+            Some(called) if called.is_empty() => {}
+            Some(called) => {
                 let folder = page.admin.0.data.join(UPLOADS);
-                let mut incoming = match Incoming::new(&folder, &called) {
-                    Ok(incoming) => incoming,
-                    Err(_) => return refuse(StatusCode::INSUFFICIENT_STORAGE, "failed.disk"),
-                };
-                loop {
-                    match part.chunk().await {
-                        Ok(Some(chunk)) => {
-                            if incoming.file.write_all(&chunk).is_err() {
-                                return refuse(StatusCode::INSUFFICIENT_STORAGE, "failed.disk");
-                            }
-                        }
-                        Ok(None) => break,
-                        Err(_) => return refuse(StatusCode::BAD_REQUEST, "failed.upload"),
-                    }
+                let mut incoming = Incoming::new(&folder, &called).map_err(no_room)?;
+                while let Some(chunk) = part.chunk().await.map_err(cut)? {
+                    incoming.file.write_all(&chunk).map_err(no_room)?;
                 }
-                file = Some(incoming);
+                out.file = Some(incoming);
             }
-            _ => {}
         }
     }
-    if !proven {
-        return refuse(StatusCode::FORBIDDEN, "failed.proof");
+    if proven {
+        Ok(out)
+    } else {
+        Err(refuse(StatusCode::FORBIDDEN, "failed.proof"))
     }
-    page.run(move |page| match (file, typed.is_empty()) {
-        (Some(file), _) => {
+}
+
+async fn send(page: Page, form: Multipart) -> Response {
+    let Received { fields, file } = match receive(&page, form).await {
+        Ok(received) => received,
+        Err(response) => return response,
+    };
+    page.run(move |page| {
+        if let Some(file) = file {
             let key = page.admin.new_key(&file.name)?;
-            let place = file.keep(&page.admin.uploads(&key))?;
+            let (place, name) = file.keep(&page.admin.uploads(&key))?;
             let draft = Draft {
-                typed: place.0.to_string_lossy().into_owned(),
-                file: Some(place.1),
+                typed: place.to_string_lossy().into_owned(),
+                file: Some(name),
                 ..Draft::default()
             };
-            page.begin(&key, draft)
+            return page.begin(&key, draft);
         }
-        (None, false) => page.begin_with(&typed),
-        (None, true) => {
-            let first = page.admin.sources()?.is_empty();
-            page.show("where.html", context!(first, missing => true))
+        if let Some(typed) = fields.some("typed") {
+            return page.begin_with(&typed);
         }
+        let first = page.admin.sources()?.is_empty();
+        page.show("where.html", context!(first, missing => true))
     })
     .await
 }

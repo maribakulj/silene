@@ -122,12 +122,10 @@ pub(super) struct Inner {
 }
 
 impl AdminState {
-    /// `proof`: a secret made for this run.
     pub fn new(
         public: AppState,
         program: Arc<dyn Program>,
         data: &Path,
-        proof: String,
     ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         let store = public.store();
         let mut prefs: Prefs = store.state_get(ADMIN, PREFS)?.unwrap_or_default();
@@ -139,7 +137,7 @@ impl AdminState {
             program,
             secrets,
             data: data.to_owned(),
-            proof,
+            proof: super::secret()?,
             prefs: Mutex::new(prefs),
             looks: Looks::default(),
             readings: Readings::default(),

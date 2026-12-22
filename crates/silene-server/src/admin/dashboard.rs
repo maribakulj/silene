@@ -1,0 +1,272 @@
+//! The page of every day: is it published, what was read, what is wrong and
+//! the one thing to do about it.
+
+use super::{
+    draft::Draft,
+    preview::code_named,
+    setup::{LARGEST_UPLOAD, Received, receive, trade_name},
+    state::{AdminState, Kept},
+    view::{Page, Posted, Trouble, go},
+};
+use axum::{
+    Router,
+    extract::{DefaultBodyLimit, Multipart, Path},
+    response::Response,
+    routing::{get, post},
+};
+use minijinja::{Value, context};
+use silene_sources::{failure::Code, sync::Request};
+use std::{collections::BTreeSet, path::PathBuf, time::Duration};
+
+const PATIENCE: Duration = Duration::from_secs(5);
+
+pub fn router() -> Router<AdminState> {
+    let sending = post(send_again).layer(DefaultBodyLimit::max(LARGEST_UPLOAD));
+    Router::new()
+        .route("/admin", get(home))
+        .route("/admin/pause", post(pause))
+        .route("/admin/open", post(open))
+        .route("/admin/s/{key}/read", post(read))
+        .route("/admin/s/{key}/accept", post(accept))
+        .route("/admin/s/{key}/keep", post(keep))
+        .route("/admin/s/{key}/change", post(change))
+        .route("/admin/s/{key}/remove", get(ask_remove).post(remove))
+        .route("/admin/s/{key}/replace", get(ask_replace).merge(sending))
+}
+
+impl Page {
+    /// "3 hours ago", "in 5 minutes": this computer's clock says enough, no
+    /// time zone is involved.
+    pub(super) fn when(&self, at: i64) -> String {
+        let away = at.saturating_sub(self.admin.store().now());
+        let side = if away > 0 { "in" } else { "ago" };
+        let minutes = away.unsigned_abs() / 60;
+        let (unit, n) = match minutes {
+            0 => return self.say(&format!("time.{side}.now")),
+            1..60 => ("minutes", minutes),
+            60..2880 => ("hours", (minutes + 30) / 60),
+            _ => ("days", (minutes + 720) / 1440),
+        };
+        self.say_with(&format!("time.{side}.{unit}"), &[("n", &n.to_string())])
+    }
+
+    fn card(&self, kept: &Kept) -> Result<Value, Trouble> {
+        let admin = &self.admin;
+        let source = &kept.source;
+        let key = &source.key;
+        let outcome = admin.outcome(key)?.unwrap_or_default();
+        let state = admin.store().source_state(key)?;
+        let reading = admin.progress(key);
+        let failure = outcome.failure.filter(|_| !outcome.settled);
+        let problem = failure.map(|(name, detail)| {
+            let code = code_named(&name);
+            let action = match code {
+                Code::Shrunk => "shrunk",
+                Code::AccessDenied | Code::MissingSecret | Code::InsecureCredentials => "account",
+                Code::FileMissing if kept.file.is_some() => "replace",
+                _ => "read",
+            };
+            context!(text => self.code(code), code => name, detail, action)
+        });
+        let report = outcome.report.unwrap_or_default();
+        let refused: Vec<Value> = report
+            .refused
+            .iter()
+            .map(|(why, count)| context!(why, count))
+            .collect();
+        Ok(context! {
+            key,
+            name => if source.name.is_empty() { key } else { &source.name },
+            software => kept.software,
+            file => kept.file,
+            trade => trade_name(source.domain),
+            records => state.map_or(0, |s| s.records),
+            last => (outcome.ended > 0).then(|| self.when(outcome.ended)),
+            next => admin.next_reading(kept).map(|at| self.when(at)),
+            reading => reading.map(|p| context!(read => p.report.read, total => p.report.announced)),
+            held => admin.prefs().held.contains_key(key),
+            problem,
+            refused,
+            failed => report.failed,
+            draft => admin.draft(key)?.is_some(),
+        })
+    }
+}
+
+async fn home(page: Page) -> Response {
+    page.run(|page| {
+        let admin = &page.admin;
+        let prefs = admin.prefs();
+        let sources = admin.sources()?;
+        let drafts = admin.drafts()?;
+        if sources.is_empty() {
+            // The first time: the language, then straight to the question.
+            return go(match (&prefs.language, drafts.last()) {
+                (None, _) => "/admin/language".to_owned(),
+                (_, Some((key, _))) => format!("/admin/s/{key}"),
+                _ => "/admin/new".to_owned(),
+            });
+        }
+        let cards = sources.values().map(|s| page.card(s));
+        let cards = cards.collect::<Result<Vec<_>, _>>()?;
+        let begun: Vec<Value> = drafts
+            .iter()
+            .filter(|(key, _)| !sources.contains_key(key))
+            .map(|(key, draft)| context!(key, name => draft.file.as_ref().unwrap_or(&draft.typed)))
+            .collect();
+        let mut total = 0;
+        for key in sources.keys() {
+            total += admin.store().source_state(key)?.map_or(0, |s| s.records);
+        }
+        let about = admin.0.program.about();
+        let state = if !prefs.open {
+            "paused"
+        } else if !prefs.held.is_empty() {
+            "held"
+        } else if total == 0 {
+            "empty"
+        } else {
+            "open"
+        };
+        let mut trades: BTreeSet<String> = sources
+            .values()
+            .map(|s| trade_name(s.source.domain))
+            .collect();
+        let trade = trades.pop_first().filter(|_| trades.is_empty());
+        page.show(
+            "dashboard.html",
+            context! {
+                state,
+                total,
+                trade => trade.unwrap_or_else(|| "general".to_owned()),
+                sources => cards,
+                begun,
+                url => about.public_url,
+                network => about.reach == super::program::Reach::Network,
+                at_login => about.at_login,
+                // The page follows a reading by itself.
+                moving => sources.keys().any(|k| admin.progress(k).is_some()),
+            },
+        )
+    })
+    .await
+}
+
+async fn pause(Posted { page, .. }: Posted) -> Response {
+    page.run(|page| {
+        page.admin.change(|p| p.open = false)?;
+        go("/admin")
+    })
+    .await
+}
+
+async fn open(Posted { page, .. }: Posted) -> Response {
+    page.run(|page| {
+        page.admin.change(|p| p.open = true)?;
+        go("/admin")
+    })
+    .await
+}
+
+impl Page {
+    fn read_now(&self, key: &str, request: Request) -> Result<Response, Trouble> {
+        if self.admin.source(key)?.is_none() {
+            return Err(Trouble::missing());
+        }
+        self.admin.read(key, request);
+        self.admin.wait_for_reading(key, PATIENCE);
+        go("/admin")
+    }
+}
+
+async fn read(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response {
+    page.run(move |page| page.read_now(&key, Request::default()))
+        .await
+}
+
+/// Most records have gone, and the person says that it is right.
+async fn accept(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response {
+    page.run(move |page| {
+        let request = Request {
+            allow_shrink: true,
+            ..Request::default()
+        };
+        page.read_now(&key, request)
+    })
+    .await
+}
+
+/// It is not right: what is published stays, and the next reading will tell.
+async fn keep(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response {
+    page.run(move |page| {
+        if let Some(mut outcome) = page.admin.outcome(&key)? {
+            outcome.settled = true;
+            page.admin.set_outcome(&key, &outcome)?;
+        }
+        go("/admin")
+    })
+    .await
+}
+
+/// Opens the answers of a source in force, in a draft.
+async fn change(Path(key): Path<String>, Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let kept = page.admin.source(&key)?.ok_or_else(Trouble::missing)?;
+        if page.admin.draft(&key)?.is_none() {
+            page.admin.set_draft(&key, &Draft::of(&kept))?;
+        }
+        go(match fields.get("to") {
+            "account" => format!("/admin/s/{key}"),
+            "expert" => format!("/admin/expert/s/{key}"),
+            _ => format!("/admin/s/{key}/review"),
+        })
+    })
+    .await
+}
+
+async fn ask_remove(page: Page, Path(key): Path<String>) -> Response {
+    page.run(move |page| {
+        let kept = page.admin.source(&key)?.ok_or_else(Trouble::missing)?;
+        page.show("remove.html", context!(source => page.card(&kept)?))
+    })
+    .await
+}
+
+async fn remove(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response {
+    page.run(move |page| {
+        page.admin.withdraw(&key)?;
+        go("/admin")
+    })
+    .await
+}
+
+async fn ask_replace(page: Page, Path(key): Path<String>) -> Response {
+    page.run(move |page| {
+        let kept = page.admin.source(&key)?.ok_or_else(Trouble::missing)?;
+        page.show("replace.html", context!(key, file => kept.file))
+    })
+    .await
+}
+
+/// A newer export takes the place of the file, and is read under the same
+/// rules: a new column is not published by itself.
+async fn send_again(page: Page, Path(key): Path<String>, form: Multipart) -> Response {
+    let Received { file, .. } = match receive(&page, form).await {
+        Ok(received) => received,
+        Err(response) => return response,
+    };
+    page.run(move |page| {
+        let kept = page.admin.source(&key)?.ok_or_else(Trouble::missing)?;
+        // Only a file Silene keeps is replaced: never one of the person's own.
+        let path = PathBuf::from(&kept.source.connection.address);
+        if kept.file.is_none() || !path.starts_with(page.admin.uploads(&key)) {
+            return Err(Trouble::missing());
+        }
+        let Some(file) = file else {
+            return page.show("replace.html", context!(key, file => kept.file, missing => true));
+        };
+        file.replace(&path)?;
+        page.read_now(&key, Request::default())
+    })
+    .await
+}

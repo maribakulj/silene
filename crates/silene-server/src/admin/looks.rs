@@ -261,7 +261,7 @@ impl AdminState {
             && (!draft.examined || source.mapping.is_some())
         {
             let findings = finder::examine(source, &access)?;
-            columns = findings.columns.clone();
+            columns = findings.columns();
             if !draft.examined {
                 findings.fill(&mut draft);
                 cancel.check()?;
@@ -275,7 +275,12 @@ impl AdminState {
             Kind::File | Kind::Folder => FROM_FILE,
             _ => FROM_WEB,
         };
-        let mut records = silene_sources::profiles::open(&source.connection, &access)?.sample(wanted)?;
+        let mut records = silene_sources::profiles::open(
+            &source.connection,
+            source.mapping.as_ref(),
+            &access,
+        )?
+        .sample(wanted)?;
         for record in &mut records {
             placed(record, source);
         }

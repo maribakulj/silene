@@ -332,8 +332,11 @@ impl AdminState {
         let old = self.source(&key)?;
         if let Some(old) = &old {
             kept.source.policy.revision = old.source.policy.revision;
-            if kept.source == old.source {
-                return self.set_source(&kept);
+            let what = |s: &Source| (s.connection.clone(), s.mapping.clone(), s.policy.clone(), s.domain);
+            if what(&kept.source) == what(&old.source) {
+                // Another name, another schedule: the records do not change.
+                self.set_source(&kept)?;
+                return self.refresh();
             }
             kept.source.policy.revision += 1;
             if let Some(hold) = hold(&old.source, &kept.source) {
