@@ -413,7 +413,8 @@ fn idref(client: &Client, address: &Url, question: &Question) -> Result<Answers,
         (Slot::Agent, AgentKind::Person) => format!("persname_t:({all})"),
         (Slot::Agent, AgentKind::Group) => format!("corpname_t:({all})"),
         (Slot::Agent, AgentKind::Unknown) => format!("persname_t:({all}) OR corpname_t:({all})"),
-        _ => format!("subjectheading_t:({all})"),
+        // "Épopées", "Dessin d'anatomie": what a work is, not what it is about.
+        _ => format!("subjectheading_t:({all}) OR formgenreheading_t:({all})"),
     };
     let mut url = address.clone();
     url.query_pairs_mut()
