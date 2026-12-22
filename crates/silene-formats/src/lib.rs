@@ -4,6 +4,7 @@
 //! of any size is read in bounded memory. A writer takes `Published` records
 //! and nothing else: what the policy withheld cannot reach it.
 
+pub mod lido;
 pub mod xml;
 
 use silene_model::SourceRecord;
