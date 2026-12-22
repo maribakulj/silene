@@ -4,3 +4,61 @@ Licensed under the Apache License, Version 2.0.
 
 Third-party data included in this repository is listed below, with its
 source, its licence and the files that hold it.
+
+
+- crates/silene-formats/data/iso639-2.txt: codes for the representation of
+  names of languages, ISO 639-2 registration authority, Library of Congress
+  (https://www.loc.gov/standards/iso639-2/), work of the United States
+  government, public domain.
+- crates/silene-formats/data/marc8.txt: made from the MARC-8 to Unicode code
+  tables of the Library of Congress
+  (https://www.loc.gov/marc/specifications/codetables.xml), work of the United
+  States government, public domain.
+LIDO Terminology
+  Source: http://terminology.lido-schema.org/ (ICOM/CIDOC, LIDO Working Group)
+  Licence: CC BY 4.0
+  Changes: codes and words regrouped by the meaning Silene gives them, with
+  words from other catalogues added
+  Files: crates/silene-formats/data/vocab/lido-terms.tsv
+
+Art & Architecture Thesaurus (AAT)
+  Source: http://vocab.getty.edu/aat/ (J. Paul Getty Trust), read on 2026-12-22
+  Licence: ODC-By 1.0. "This table contains information from the Art &
+  Architecture Thesaurus (AAT)(R) which is made available under the ODC
+  Attribution License."
+  Changes: a selection; about half of the French and German labels are ours
+  Files: crates/silene-formats/data/vocab/aat.tsv
+
+LIDO records of the Städel Museum and of museum-digital
+  Source: see crates/silene-formats/tests/fixtures/lido/README.md
+  Licence: CC0 1.0
+  Files: crates/silene-formats/tests/fixtures/lido/*.xml
+
+LIDO schemas and those they import, kept at the path of their address,
+unmodified (Silene rewrites their import addresses in memory when it runs)
+  Files: crates/silene-formats/data/schemas/lido/
+  - www.lido-schema.org/schema/v1.0: LIDO 1.0, copyright 2009-2010 ICOM-CIDOC
+    for the Data Harvesting and Interchange Working Group, CC BY-SA 3.0
+  - www.lido-schema.org/schema/v1.1: LIDO 1.1, copyright 2009-2021 ICOM-CIDOC
+    for the LIDO Working Group, CC BY 4.0
+  - schemas.opengis.net/gml/3.1.1: GML 3.1.1, copyright Open Geospatial
+    Consortium, http://www.opengeospatial.org/legal/ (its SMIL 2.0 part:
+    copyright W3C, http://www.w3.org/Consortium/Legal/)
+  - www.w3.org: XML and XLink schemas, copyright W3C, W3C Software and
+    Document License
+- crates/silene-model/tests/data/dates.tsv: dates taken from the open data of
+  eleven institutions; crates/silene-formats/tests/data: catalogue records.
+  The README.md beside them names each source and its licence: Licence Ouverte
+  (Etalab), CC0 1.0 or public domain.
+XML schemas used by the tests of OAI-PMH, unmodified
+  Source: see crates/silene-server/tests/xsd/README.md
+  Rights: OAI-PMH.xsd and oai_dc.xsd, Open Archives Initiative;
+  simpledc20021212.xsd, Dublin Core Metadata Initiative; xml.xsd, copyright
+  W3C, http://www.w3.org/Consortium/Legal/
+  Files: crates/silene-server/tests/xsd/*.xsd
+
+Recorded answers of the Deutsche Nationalbibliothek (CC0 1.0), of the
+Bibliothèque nationale de France and of NuBIS, Bibliothèque interuniversitaire
+de la Sorbonne (both Licence Ouverte 2.0, Etalab)
+  Source and changes: see crates/silene-sources/tests/fixtures/README.md
+  Files: crates/silene-sources/tests/fixtures/recorded/*

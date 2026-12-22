@@ -1,0 +1,344 @@
+//! From a source to the store. The records are constructed.
+
+#![allow(clippy::unwrap_used)]
+
+mod common;
+use common::{Reply, Request as Asked, Server, ok, quick, status};
+use silene_model::Domain;
+use silene_policy::Policy;
+use silene_sources::config::{Connection, Kind, NoSecrets, Source};
+use silene_sources::failure::{Code, Failure};
+use silene_sources::http::Cancel;
+use silene_sources::profiles::Access;
+use silene_sources::schedule::Schedule;
+use silene_sources::sync::{Report, Request, preview, sync};
+use silene_store::Store;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Mutex};
+
+const CANARY: &str = "CANARY-7731";
+
+/// An OAI-PMH server with what it holds: a title, or `None` once deleted.
+#[derive(Default)]
+struct Shelf {
+    records: BTreeMap<String, (String, Option<String>)>,
+    /// What it says the list holds, if it says.
+    size: Option<u64>,
+    /// Answers with errors from this page on.
+    breaks_at: Option<usize>,
+}
+
+impl Shelf {
+    fn put(&mut self, id: &str, day: &str, title: Option<&str>) {
+        let record = (day.to_owned(), title.map(str::to_owned));
+        self.records.insert(id.to_owned(), record);
+    }
+
+    fn answer(&self, r: &Asked) -> Reply {
+        let body = match r.param("verb").unwrap().as_str() {
+            "Identify" => "<Identify><repositoryName>T</repositoryName><granularity>YYYY-MM-DDThh:mm:ssZ</granularity><deletedRecord>persistent</deletedRecord></Identify>".to_owned(),
+            "ListMetadataFormats" => "<ListMetadataFormats><metadataFormat><metadataPrefix>oai_dc</metadataPrefix><metadataNamespace>http://www.openarchives.org/OAI/2.0/oai_dc/</metadataNamespace></metadataFormat></ListMetadataFormats>".to_owned(),
+            _ => {
+                let token = r.param("resumptionToken");
+                let from = r.param("from").unwrap_or_default();
+                let page: usize = token.map_or(0, |t| t.parse().unwrap());
+                if self.breaks_at.is_some_and(|b| page >= b) {
+                    return status(500);
+                }
+                let all: Vec<String> = self
+                    .records
+                    .iter()
+                    .filter(|(_, (day, _))| *day >= from)
+                    .map(|(id, (day, title))| match title {
+                        Some(t) => format!("<record><header><identifier>{id}</identifier><datestamp>{day}</datestamp></header><metadata><dc xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns=\"http://www.openarchives.org/OAI/2.0/oai_dc/\"><dc:title>{t}</dc:title><dc:contributor>{CANARY}</dc:contributor></dc></metadata></record>"),
+                        None => format!("<record><header status=\"deleted\"><identifier>{id}</identifier><datestamp>{day}</datestamp></header></record>"),
+                    })
+                    .collect();
+                let shown: String = all.iter().skip(page * 5).take(5).cloned().collect();
+                let next = if (page + 1) * 5 < all.len() { (page + 1).to_string() } else { String::new() };
+                let size = self.size.map(|n| format!(" completeListSize=\"{n}\"")).unwrap_or_default();
+                if all.is_empty() {
+                    "<error code=\"noRecordsMatch\"/>".to_owned()
+                } else {
+                    format!("<ListRecords>{shown}<resumptionToken{size}>{next}</resumptionToken></ListRecords>")
+                }
+            }
+        };
+        ok(
+            "text/xml",
+            format!("<OAI-PMH><responseDate>2026-12-22T10:00:00Z</responseDate>{body}</OAI-PMH>"),
+        )
+    }
+}
+
+struct Bench {
+    shelf: Arc<Mutex<Shelf>>,
+    server: Server,
+    store: Store,
+    source: Source,
+    clock: Arc<AtomicI64>,
+    _folder: Folder,
+}
+
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Self {
+        static NEXT: AtomicI64 = AtomicI64::new(0);
+        let name = format!(
+            "silene-sync-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::SeqCst)
+        );
+        let path = std::env::temp_dir().join(name);
+        std::fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+impl Bench {
+    fn new(records: usize) -> Self {
+        let shelf: Arc<Mutex<Shelf>> = Arc::default();
+        for n in 0..records {
+            shelf.lock().unwrap().put(
+                &format!("oai:t:{n:02}"),
+                "2026-01-01T00:00:00Z",
+                Some(&format!("Title {n}")),
+            );
+        }
+        let shown = shelf.clone();
+        let server = Server::start(move |r| shown.lock().unwrap().answer(r));
+        let folder = Folder::new();
+        let clock = Arc::new(AtomicI64::new(1_797_000_000));
+        let hands = clock.clone();
+        let store = Store::open_with_clock(
+            folder.0.join("silene.db"),
+            Arc::new(move || hands.load(Ordering::SeqCst)),
+        )
+        .unwrap();
+        store.set_serving(true).unwrap();
+        let mut policy = Policy::proposed(Domain::Library);
+        policy.unknown_visibility_is_public = true;
+        policy.fields.remove(&silene_policy::Field::Makers);
+        let source = Source {
+            key: "test".into(),
+            name: "Test".into(),
+            domain: Domain::Library,
+            connection: Connection::new(Kind::OaiPmh, format!("{}/oai", server.address)),
+            mapping: None,
+            policy,
+            schedule: Schedule::default(),
+        };
+        Self {
+            shelf,
+            server,
+            store,
+            source,
+            clock,
+            _folder: folder,
+        }
+    }
+
+    fn run(&self, request: Request) -> Result<Report, Failure> {
+        let network = quick();
+        let access = Access {
+            network: &network,
+            secrets: &NoSecrets,
+            cancel: &Cancel::default(),
+            today: None,
+        };
+        sync(&self.store, &self.source, &access, request, &mut |_| ())
+    }
+
+    fn sync(&self) -> Report {
+        self.run(Request::default()).unwrap()
+    }
+
+    fn later(&self, hours: i64) {
+        self.clock.fetch_add(hours * 3600, Ordering::SeqCst);
+    }
+}
+
+#[test]
+fn changes_deletions_and_hidden_records_follow() {
+    let mut bench = Bench::new(12);
+    let first = bench.sync();
+    assert!(first.full);
+    assert_eq!((first.read, first.published, first.records), (12, 12, 12));
+    assert_eq!(first.withheld.get("makers"), Some(&12));
+    let told = serde_json::to_string(&first).unwrap();
+    assert!(!told.contains(CANARY) && !told.contains("Title"));
+
+    {
+        let mut shelf = bench.shelf.lock().unwrap();
+        shelf.put("oai:t:00", "2026-12-22T11:00:00Z", Some("Changed"));
+        shelf.put("oai:t:01", "2026-12-22T11:00:00Z", None);
+        // Gone without a word: an incremental reading cannot see it.
+        shelf.records.remove("oai:t:02");
+    }
+    bench.later(6);
+    let second = bench.sync();
+    assert!(!second.full);
+    assert_eq!((second.read, second.gone, second.records), (1, 1, 11));
+    bench.later(20);
+    let third = bench.sync();
+    assert!(third.full, "a day has passed");
+    assert_eq!(third.records, 10);
+
+    // Another set of rules: everything is read again.
+    bench.source.policy.revision += 1;
+    bench.source.policy.unknown_visibility_is_public = false;
+    let refused = bench.run(Request::default());
+    assert_eq!(
+        refused.unwrap_err().code,
+        Code::Shrunk,
+        "nothing would be left"
+    );
+    let agreed = bench
+        .run(Request {
+            allow_shrink: true,
+            full: false,
+        })
+        .unwrap();
+    assert_eq!(agreed.records, 0);
+    assert_eq!(agreed.refused.get("visibility_unknown"), Some(&10));
+}
+
+#[test]
+fn a_partial_or_broken_list_changes_nothing() {
+    let bench = Bench::new(12);
+    bench.sync();
+    let whole = Request {
+        full: true,
+        ..Request::default()
+    };
+
+    bench.shelf.lock().unwrap().size = Some(40);
+    assert_eq!(bench.run(whole).unwrap_err().code, Code::Incomplete);
+    assert_eq!(
+        bench.store.source_state("test").unwrap().unwrap().records,
+        12
+    );
+    bench.shelf.lock().unwrap().size = Some(12);
+    bench.run(whole).unwrap();
+
+    // Interrupted at the second page, then resumed there.
+    bench.shelf.lock().unwrap().breaks_at = Some(1);
+    assert_eq!(bench.run(whole).unwrap_err().code, Code::ServerError);
+    assert_eq!(
+        bench.store.source_state("test").unwrap().unwrap().records,
+        12
+    );
+    bench.shelf.lock().unwrap().breaks_at = None;
+    let before = bench.server.requests().len();
+    let resumed = bench.run(whole).unwrap();
+    assert_eq!((resumed.read, resumed.records), (12, 12));
+    let asked: Vec<_> = bench.server.requests()[before..]
+        .iter()
+        .filter(|r| r.param("verb").unwrap() == "ListRecords")
+        .map(|r| r.param("resumptionToken"))
+        .collect();
+    assert_eq!(asked, [Some("1".to_owned()), Some("2".to_owned())]);
+}
+
+#[test]
+fn most_of_a_catalogue_does_not_vanish_without_a_word() {
+    let bench = Bench::new(12);
+    bench.sync();
+    bench
+        .shelf
+        .lock()
+        .unwrap()
+        .records
+        .retain(|id, _| id.as_str() < "oai:t:03");
+    let whole = Request {
+        full: true,
+        allow_shrink: false,
+    };
+    assert_eq!(bench.run(whole).unwrap_err().code, Code::Shrunk);
+    let before = bench.server.requests().len();
+    let agreed = bench
+        .run(Request {
+            full: true,
+            allow_shrink: true,
+        })
+        .unwrap();
+    assert_eq!(agreed.records, 3);
+    let list = bench.server.requests()[before..]
+        .iter()
+        .any(|r| r.param("verb").as_deref() == Some("ListRecords"));
+    assert!(!list, "what was read is published, not read again");
+}
+
+#[test]
+fn a_preview_stores_nothing() {
+    let bench = Bench::new(12);
+    let network = quick();
+    let access = Access {
+        network: &network,
+        secrets: &NoSecrets,
+        cancel: &Cancel::default(),
+        today: None,
+    };
+    let shown = preview(&bench.source, &access, bench.store.now(), 3).unwrap();
+    assert_eq!(shown.len(), 3);
+    assert_eq!(shown[0].0.record.title().unwrap().value, "Title 0");
+    let public = shown[0].1.clone().published().unwrap();
+    assert!(!serde_json::to_string(&public).unwrap().contains(CANARY));
+    assert!(bench.store.source_state("test").unwrap().is_none());
+}
+
+#[test]
+fn a_folder_is_read_when_it_changes_and_never_left() {
+    let mut bench = Bench::new(0);
+    let folder = Folder::new();
+    let export = |name: &str, titles: &[&str]| {
+        let records: String = titles.iter().map(|t| format!("<oai_dc:dc xmlns:oai_dc=\"http://www.openarchives.org/OAI/2.0/oai_dc/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier>{t}</dc:identifier><dc:title>{t}</dc:title></oai_dc:dc>")).collect();
+        let path = folder.0.join(name);
+        std::fs::write(&path, format!("<records>{records}</records>")).unwrap();
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+    };
+    bench.source.connection = Connection::new(Kind::Folder, folder.0.to_str().unwrap());
+    assert_eq!(
+        bench.run(Request::default()).unwrap_err().code,
+        Code::FileMissing
+    );
+    export("a.xml", &["One", "Two"]);
+    assert_eq!(bench.sync().records, 2);
+    bench.later(1);
+    let same = bench.sync();
+    assert!(same.unchanged && same.records == 2);
+    export("sub.xml", &["Three"]);
+    std::fs::write(folder.0.join("b.xml.part"), "<records>").unwrap();
+    assert_eq!(bench.sync().records, 3);
+
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink("/etc/hosts", folder.0.join("c.xml")).unwrap();
+        bench.later(1);
+        assert_eq!(
+            bench
+                .run(Request {
+                    full: true,
+                    ..Request::default()
+                })
+                .unwrap_err()
+                .code,
+            Code::OutsideFolder
+        );
+    }
+}

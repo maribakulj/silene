@@ -1,0 +1,131 @@
+//! When each source is read again. Pure decisions: the caller has the clock
+//! and the threads.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+const MINUTE: i64 = 60;
+const HOUR: i64 = 3600;
+/// After a failure: five minutes, then twice as long each time, up to a day.
+const FIRST_RETRY: i64 = 5 * MINUTE;
+const LAST_RETRY: i64 = 24 * HOUR;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Schedule {
+    /// Zero: only when someone asks.
+    pub every_minutes: u32,
+    /// The longest time between two readings of everything. Reading only what
+    /// changed misses what the software does not say: some deletions, and
+    /// records hidden since.
+    pub full_every_hours: u32,
+}
+
+impl Default for Schedule {
+    fn default() -> Self {
+        Self {
+            every_minutes: 6 * 60,
+            full_every_hours: 24,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct Entry {
+    running: bool,
+    /// When the last reading ended, well or not.
+    ended: Option<i64>,
+    failures: u32,
+}
+
+/// Which readings are due. Never two of one source at once.
+#[derive(Debug, Default)]
+pub struct Scheduler {
+    entries: BTreeMap<String, Entry>,
+}
+
+/// A part of `span`, always the same for a source: ten sources set to the same
+/// interval do not all start together.
+fn jitter(key: &str, span: i64) -> i64 {
+    use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
+    let hash = BuildHasherDefault::<DefaultHasher>::default().hash_one(key);
+    i64::try_from(hash % 1000).unwrap_or(0) * (span / 10) / 1000
+}
+
+impl Scheduler {
+    /// What is known when the program starts: the last success of a source.
+    pub fn remember(&mut self, key: &str, last_success: Option<i64>) {
+        self.entries.entry(key.to_owned()).or_default().ended = last_success;
+    }
+
+    /// When the source should next be read; `None` if only on demand, or while
+    /// it is being read.
+    pub fn next(&self, key: &str, schedule: &Schedule) -> Option<i64> {
+        let entry = self.entries.get(key).copied().unwrap_or_default();
+        if schedule.every_minutes == 0 || entry.running {
+            return None;
+        }
+        let Some(ended) = entry.ended else {
+            return Some(i64::MIN);
+        };
+        let every = i64::from(schedule.every_minutes) * MINUTE;
+        let wait = match entry.failures {
+            0 => every,
+            n => (FIRST_RETRY << (n - 1).min(12)).min(LAST_RETRY),
+        };
+        Some(ended + wait + jitter(key, wait))
+    }
+
+    /// Marks the source as being read. `false`: it already is.
+    pub fn start(&mut self, key: &str) -> bool {
+        let entry = self.entries.entry(key.to_owned()).or_default();
+        !std::mem::replace(&mut entry.running, true)
+    }
+
+    pub fn finish(&mut self, key: &str, succeeded: bool, now: i64) {
+        let entry = self.entries.entry(key.to_owned()).or_default();
+        entry.running = false;
+        entry.ended = Some(now);
+        entry.failures = if succeeded { 0 } else { entry.failures + 1 };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn interval_overlap_and_backoff() {
+        let schedule = Schedule::default();
+        let mut s = Scheduler::default();
+        assert_eq!(s.next("a", &schedule), Some(i64::MIN));
+        assert!(s.start("a"));
+        assert!(!s.start("a"), "two readings of one source");
+        assert_eq!(s.next("a", &schedule), None);
+
+        s.finish("a", true, 0);
+        let next = s.next("a", &schedule).unwrap();
+        assert!((6 * HOUR..=6 * HOUR + 36 * MINUTE).contains(&next));
+        s.remember("b", Some(0));
+        assert_ne!(s.next("b", &schedule), Some(next), "both start together");
+
+        let mut last = 0;
+        for round in 0..20 {
+            s.start("a");
+            s.finish("a", false, 0);
+            let wait = s.next("a", &schedule).unwrap();
+            assert!(wait >= last && wait <= LAST_RETRY + LAST_RETRY / 10);
+            assert!(round > 0 || wait <= 6 * MINUTE);
+            last = wait;
+        }
+        s.start("a");
+        s.finish("a", true, 0);
+        assert_eq!(s.next("a", &schedule), Some(next));
+
+        let manual = Schedule {
+            every_minutes: 0,
+            ..schedule
+        };
+        assert_eq!(s.next("a", &manual), None);
+    }
+}

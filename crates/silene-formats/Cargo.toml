@@ -11,9 +11,19 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+calamine.workspace = true
+csv.workspace = true
+encoding_rs.workspace = true
+image.workspace = true
+kamadak-exif.workspace = true
+moxcms.workspace = true
 quick-xml.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 silene-model.workspace = true
 silene-policy.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
+unicode-normalization.workspace = true
+uppsala.workspace = true
+zip.workspace = true
