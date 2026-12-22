@@ -378,7 +378,7 @@ pub(crate) fn closed() -> Error {
 }
 
 /// Keeps every table in step inside one transaction.
-struct Writer<'a> {
+pub(crate) struct Writer<'a> {
     tx: &'a Transaction<'a>,
     source: &'a str,
     /// The change being made, numbered at the first difference.
@@ -404,7 +404,7 @@ struct Term {
 const PAIRS: usize = 1_000_000;
 
 impl<'a> Writer<'a> {
-    fn new(tx: &'a Transaction<'a>, source: &'a str, removals: u64) -> Result<Self> {
+    pub(crate) fn new(tx: &'a Transaction<'a>, source: &'a str, removals: u64) -> Result<Self> {
         let bulk = removals > BULK;
         if bulk {
             configure_words(tx, "'secure-delete', 0")?;
@@ -429,7 +429,7 @@ impl<'a> Writer<'a> {
         Ok(*self.commit.insert(self.tx.last_insert_rowid()))
     }
 
-    fn put(&mut self, id: &str, json: &str) -> Result<()> {
+    pub(crate) fn put(&mut self, id: &str, json: &str) -> Result<()> {
         let changed = self.commit()?;
         let record = PublicRecord::from_store(json)?;
         let of = index(self.source, &record);
@@ -636,7 +636,7 @@ impl<'a> Writer<'a> {
 
     /// Dates the change, and gives the pictures that may no longer be cited. The date is the second that follows: whoever listed
     /// the changes before this one, up to their own present, has not passed it.
-    fn finish(mut self, now: i64) -> Result<HashSet<String>> {
+    pub(crate) fn finish(mut self, now: i64) -> Result<HashSet<String>> {
         self.flush()?;
         if self.bulk {
             for table in ["words", "term_words"] {

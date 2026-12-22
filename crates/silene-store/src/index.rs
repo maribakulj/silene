@@ -72,7 +72,7 @@ impl Indexed {
         }
     }
 
-    fn facet(&mut self, facet: Facet, label: &str) {
+    fn facet(&mut self, facet: Facet, label: &str, iris: &[String]) {
         let label = label.trim();
         let key = facet_key(facet, label);
         if !key.is_empty() && !label.is_empty() {
@@ -80,7 +80,7 @@ impl Indexed {
                 kind: facet_code(facet),
                 key,
                 label: label.to_owned(),
-                iris: Vec::new(),
+                iris: iris.to_vec(),
             });
         }
     }
@@ -103,7 +103,7 @@ impl Indexed {
     fn concept(&mut self, facet: Option<Facet>, concept: &Concept) {
         self.say_all(&concept.labels);
         if let (Some(facet), Some(label)) = (facet, concept.first_label()) {
-            self.facet(facet, label);
+            self.facet(facet, label, &concept.ids);
         }
         self.entity(EntityKind::Concept, &concept.ids, concept.first_label());
     }
@@ -117,7 +117,7 @@ impl Indexed {
     fn agent(&mut self, facet: Option<Facet>, agent: &Agent) {
         self.say_all(&agent.names);
         if let (Some(facet), Some(name)) = (facet, agent.first_name()) {
-            self.facet(facet, name);
+            self.facet(facet, name, &[]);
         }
         self.entity(EntityKind::Agent, &agent.ids, agent.first_name());
     }
@@ -125,7 +125,7 @@ impl Indexed {
     fn place(&mut self, place: &Place) {
         self.say_all(&place.names);
         if let Some(name) = place.first_name() {
-            self.facet(Facet::Place, name);
+            self.facet(Facet::Place, name, &[]);
         }
         self.entity(EntityKind::Place, &place.ids, place.first_name());
     }
@@ -223,9 +223,9 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
     out.years = years(record);
     out.parent = parent_record(record).map(|id| public_id(source, id));
 
-    out.facet(Facet::Source, source);
-    out.facet(Facet::Domain, &name_of(&record.domain));
-    out.facet(Facet::Kind, &name_of(&record.kind));
+    out.facet(Facet::Source, source, &[]);
+    out.facet(Facet::Domain, &name_of(&record.domain), &[]);
+    out.facet(Facet::Kind, &name_of(&record.kind), &[]);
     out.concepts(Some(Facet::Type), &record.types);
     for i in &record.identifiers {
         out.say(&i.value);
@@ -251,7 +251,7 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
         }
     }
     for l in &record.languages {
-        out.facet(Facet::Language, l);
+        out.facet(Facet::Language, l, &[]);
     }
     if let Some(holder) = &record.holder {
         out.agent(None, holder);
@@ -286,7 +286,7 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
         out.say_all(values);
     }
     if has_picture(record) {
-        out.facet(Facet::HasImage, "yes");
+        out.facet(Facet::HasImage, "yes", &[]);
     }
     out
 }
