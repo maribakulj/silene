@@ -1046,4 +1046,8 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("health.pages", "Pages", "Pages"),
     ("health.programs", "Programmes", "Programs"),
     ("health.downloads", "Fichiers", "Files"),
+    ("health.slow", "Plus d’une seconde", "Over a second"),
+    ("health.refused", "Refusées ou échouées", "Refused or failed"),
+    ("x.key.used", "Demandes en 30 jours", "Requests in 30 days"),
+    ("x.key.last", "Dernière", "Last"),
 ];

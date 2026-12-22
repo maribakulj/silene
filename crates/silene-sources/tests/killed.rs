@@ -52,6 +52,7 @@ fn child() {
         cancel: &Cancel::default(),
         today: None,
         folders: None,
+        own: None,
     };
     let request = Request {
         full: full == "full",

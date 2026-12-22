@@ -42,6 +42,8 @@ pub struct Files {
     cancel: crate::http::Cancel,
     today: Option<Point>,
     folders: Option<Vec<PathBuf>>,
+    /// Nobody is still writing it.
+    whole: bool,
     table: table::Options,
     mapper: Mapper,
     /// The files of the folder that can be a photograph: by their place, in
@@ -111,6 +113,9 @@ impl Files {
             cancel: access.cancel.clone(),
             today: access.today,
             folders: access.folders.map(<[_]>::to_vec),
+            whole: access
+                .own
+                .is_some_and(|own| connection.path().starts_with(own)),
             table: connection.options.table.clone().unwrap_or_default(),
             mapper: Mapper::new(mapping),
             places: OnceCell::new(),
@@ -161,7 +166,7 @@ impl Files {
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default();
         let fresh = |s: &Seen| now.saturating_sub(Duration::from_millis(s.written)) < FRESH;
-        if !first.iter().any(|(_, s)| fresh(s)) {
+        if self.whole || !first.iter().any(|(_, s)| fresh(s)) {
             return Ok(first);
         }
         self.cancel.sleep(SECOND_LOOK)?;

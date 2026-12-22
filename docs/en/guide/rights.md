@@ -33,7 +33,7 @@ When in doubt, leave **Pictures** unticked. Records are quite useful without the
 Almost nothing, and nothing leaves:
 
 - no cookie, no audience measurement, no advertising on the public pages;
-- the number of requests each day, for thirty days;
+- the number of requests each day, for thirty days, and how many came with each of the keys you gave;
 - a technical log, kept fourteen days: the time, the kind of page and how long the answer took. Neither the visitor's address, nor the words they searched for, nor the record they read.
 
 Three cases where someone else may know more:

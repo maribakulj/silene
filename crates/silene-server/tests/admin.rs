@@ -2916,6 +2916,25 @@ async fn an_old_page_of_accesses_does_not_undo_what_was_just_set() {
     let key = format!("proof={}&name=Portal&per_minute=60", desk.proof().await);
     let reply = ask(&desk.private, sending("/admin/expert/key", &key)).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.text);
+    let reply_of_key = reply.text;
     let reply = ask(&desk.private, sending(access, &form)).await;
     assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.text);
+
+    // The use made of it is told, and what a refused key asked is not of it.
+    let (_, key) = reply_of_key.split_once("<code>").unwrap();
+    let (key, _) = key.split_once("</code>").unwrap();
+    for (key, times) in [(key, 3), ("unknown", 2)] {
+        for _ in 0..times {
+            let mut request = asking("/v1/search");
+            request
+                .headers_mut()
+                .insert("x-api-key", key.parse().unwrap());
+            ask(&desk.public, request).await;
+        }
+    }
+    let (_, page) = desk.page(access).await;
+    assert!(page.contains("<td>60</td><td>3</td><td>"), "{page}");
+    assert!(!page.contains("<td>–</td>"), "{page}");
+    let (_, page) = desk.page("/admin/maintenance").await;
+    assert!(page.contains("<td>0</td><td>2</td></tr>"), "{page}");
 }

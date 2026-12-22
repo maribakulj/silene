@@ -82,6 +82,8 @@ impl Page {
                     pages => d.pages,
                     programs => d.api + d.harvests,
                     downloads => d.downloads,
+                    refused => d.refused,
+                    slow => d.slow,
                 }
             })
             .collect();

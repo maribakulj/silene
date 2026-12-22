@@ -50,8 +50,8 @@
 {% if health.free %}<div><dt>{{ t("health.free") }}</dt><dd>{{ health.free }}</dd></div>{% endif %}
 </dl>
 {% if health.days %}<details><summary>{{ t("health.days") }}</summary><p>{{ t("health.days_text") }}</p>
-<div class="wide-table" tabindex="0" role="region" aria-label="{{ t('health.days') }}"><table><thead><tr><th scope="col">{{ t("health.day") }}</th><th scope="col">{{ t("health.pages") }}</th><th scope="col">{{ t("health.programs") }}</th><th scope="col">{{ t("health.downloads") }}</th></tr></thead>
-<tbody>{% for d in health.days %}<tr><th scope="row">{{ d.date }}</th><td>{{ number(d.pages) }}</td><td>{{ number(d.programs) }}</td><td>{{ number(d.downloads) }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
+<div class="wide-table" tabindex="0" role="region" aria-label="{{ t('health.days') }}"><table><thead><tr><th scope="col">{{ t("health.day") }}</th><th scope="col">{{ t("health.pages") }}</th><th scope="col">{{ t("health.programs") }}</th><th scope="col">{{ t("health.downloads") }}</th><th scope="col">{{ t("health.slow") }}</th><th scope="col">{{ t("health.refused") }}</th></tr></thead>
+<tbody>{% for d in health.days %}<tr><th scope="row">{{ d.date }}</th><td>{{ number(d.pages) }}</td><td>{{ number(d.programs) }}</td><td>{{ number(d.downloads) }}</td><td>{{ number(d.slow) }}</td><td>{{ number(d.refused) }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
 {% if health.errors %}<details><summary>{{ t("health.errors") }}</summary><p>{{ t("health.errors_text") }}</p><ul class="lines">{% for e in health.errors %}<li>{{ e.when }} <code>{{ e.text }}</code></li>{% endfor %}</ul></details>{% endif %}
 <p><a href="/admin/history">{{ t("history.title") }}</a></p>
 {% if expert %}<p><a href="/admin/expert/log">{{ t("x.log") }}</a></p>{% endif %}

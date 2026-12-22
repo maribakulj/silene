@@ -33,7 +33,7 @@ Dans le doute, laissez **Images** décoché. Les notices se publient très bien 
 Presque rien, et rien ne part ailleurs :
 
 - aucun cookie, aucun outil de mesure d'audience, aucune publicité sur les pages publiques ;
-- le nombre de demandes par jour, pendant trente jours ;
+- le nombre de demandes par jour, pendant trente jours, et combien sont venues avec chacune des clés que vous avez données ;
 - un journal technique, gardé quatorze jours : l'heure, la sorte de page et la durée de la réponse. Ni l'adresse du visiteur, ni les mots qu'il a cherchés, ni la notice qu'il a lue.
 
 Trois cas où quelqu'un d'autre peut en savoir plus :

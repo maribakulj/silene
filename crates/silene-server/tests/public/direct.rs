@@ -120,6 +120,7 @@ fn direct(address: &str) -> Direct {
         cancel: &Cancel::default(),
         today: None,
         folders: None,
+        own: None,
     };
     Direct::open(&source, &access).unwrap()
 }

@@ -529,6 +529,7 @@ fn read(bench: &Bench, source: &Source, heard: &mut dyn FnMut()) {
         cancel: &Cancel::default(),
         today: None,
         folders: None,
+        own: None,
     };
     let request = Request {
         full: true,

@@ -8,7 +8,7 @@ use super::{
     state::{AdminState, Kept, Key, SiteInfo},
     view::{Fields, Page, Posted, Trouble, go, name_of, seen},
 };
-use crate::{default_formats, hash_key};
+use crate::{Day, default_formats, hash_key};
 use axum::{
     Router,
     extract::Path,
@@ -322,9 +322,20 @@ impl Page {
             .iter()
             .map(|f| context!(name => f.name, label => f.label, on => !without.contains(f.name)))
             .collect();
+        let days = self.admin.0.public.usage()?;
         let keys: Vec<Value> = keys
             .into_iter()
-            .map(|k| context!(name => k.name, hash => k.hash, per_minute => k.per_minute))
+            .map(|k| {
+                let used = |day: &Day| day.keys.get(&k.hash).copied();
+                let last = days.iter().rev().find(|d| used(d).is_some());
+                context! {
+                    used => days.iter().filter_map(used).sum::<u64>(),
+                    last => last.map(|d| self.written(&d.date)),
+                    name => k.name,
+                    hash => k.hash,
+                    per_minute => k.per_minute,
+                }
+            })
             .collect();
         self.show(
             "access.html",

@@ -389,6 +389,7 @@ impl AdminState {
             cancel,
             today: Some(self.today()),
             folders: self.folders(),
+            own: Some(&self.0.data),
         }
     }
 }

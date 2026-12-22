@@ -74,6 +74,7 @@ fn main() -> std::io::Result<()> {
                     cancel: &Cancel::default(),
                     today: None,
                     folders: None,
+                    own: None,
                 };
                 loop {
                     let next = queue

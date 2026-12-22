@@ -128,7 +128,8 @@ async fn watched(
     }
     let status = response.status().as_u16();
     let spent = started.elapsed().as_millis() as u64;
-    state.answered(route, status, started.elapsed());
+    let key = response.extensions().get::<KeyUsed>().map(|k| &*k.0);
+    state.answered(route, status, started.elapsed(), key);
     tracing::info!(target: "silene::access", %method, route, status, milliseconds = spent, request = id);
     response
 }
@@ -215,6 +216,10 @@ pub(crate) async fn wrong_method() -> Problem {
     )
 }
 
+/// Goes with an answer, for the figures: the digest of the key it was given to.
+#[derive(Clone)]
+struct KeyUsed(String);
+
 pub(crate) async fn gate(
     State(state): State<AppState>,
     mut request: Request,
@@ -231,8 +236,15 @@ pub(crate) async fn gate(
         match admit(&state, &settings, &request) {
             Err(problem) => head.refuse(&state, problem),
             Ok(who) => {
+                let key = match who {
+                    Who::Key(number) => settings.keys.get(number).map(|k| &k.hash),
+                    _ => None,
+                };
                 request.extensions_mut().insert(who);
-                let response = next.run(request).await;
+                let mut response = next.run(request).await;
+                if let Some(hash) = key {
+                    response.extensions_mut().insert(KeyUsed(hash.clone()));
+                }
                 // It was read before something was withdrawn.
                 if state.withdrawals() == since {
                     response

@@ -18,6 +18,9 @@ const KEPT: usize = 30;
 /// What a stopped program loses at most.
 const WRITE_EVERY: Duration = Duration::from_secs(60);
 
+/// What a visitor notices.
+const SLOW: Duration = Duration::from_secs(1);
+
 /// In seconds; the figures say how many answers took no longer.
 const STEPS: [f64; 8] = [0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0];
 
@@ -32,10 +35,28 @@ pub struct Day {
     pub api: u64,
     pub harvests: u64,
     pub downloads: u64,
+    /// Too many at once, without the key it takes, or that Silene failed to
+    /// answer.
+    pub refused: u64,
+    /// Answered, after more than a second.
+    pub slow: u64,
+    /// Those of each program that has a key, by the digest of the key.
+    pub keys: BTreeMap<String, u64>,
 }
 
 impl Day {
-    fn count(&mut self, route: &str) {
+    fn count(&mut self, route: &str, status: u16, spent: Duration, key: Option<&str>) {
+        if matches!(status, 401 | 429 | 500..) {
+            self.refused += 1;
+            return;
+        }
+        if status >= 400 {
+            return;
+        }
+        if let Some(key) = key {
+            *self.keys.entry(key.to_owned()).or_default() += 1;
+        }
+        self.slow += u64::from(spent > SLOW);
         let field = match route {
             "/" | "/records" | "/entities" => &mut self.pages,
             "/v1/export" => &mut self.downloads,
@@ -124,7 +145,14 @@ impl AppState {
         self.0.usage.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(crate) fn answered(&self, route: &'static str, status: u16, spent: Duration) {
+    /// `key`: the digest of the one that was given, when it is known.
+    pub(crate) fn answered(
+        &self,
+        route: &'static str,
+        status: u16,
+        spent: Duration,
+        key: Option<&str>,
+    ) {
         let today = date(self.store().now());
         let mut usage = self.usage_now();
         *usage.requests.entry((route, status)).or_default() += 1;
@@ -134,9 +162,6 @@ impl AppState {
         for (count, step) in times.steps.iter_mut().zip(STEPS) {
             *count += u64::from(spent.as_secs_f64() <= step);
         }
-        if status >= 400 {
-            return;
-        }
         let mut over = Vec::new();
         if usage.today.date != today {
             let next = Day {
@@ -145,7 +170,7 @@ impl AppState {
             };
             over.push(std::mem::replace(&mut usage.today, next));
         }
-        usage.today.count(route);
+        usage.today.count(route, status, spent, key);
         if usage.written.is_none_or(|at| at.elapsed() >= WRITE_EVERY) {
             usage.written = Some(Instant::now());
             over.push(usage.today.clone());
@@ -332,13 +357,15 @@ mod tests {
                 ("/assets", 200),
                 ("/healthz", 200),
                 ("other", 200),
+                ("/v1/search", 429),
+                ("/", 503),
             ] {
-                state.answered(route, status, Duration::from_millis(3));
+                state.answered(route, status, Duration::from_millis(3), Some("portal"));
             }
             if day % 7 == 0 {
                 drop(state);
                 state = open();
-                state.answered("/", 200, Duration::ZERO);
+                state.answered("/", 200, Duration::from_secs(2), None);
             }
             time.fetch_add(86_400, Ordering::SeqCst);
             // The day before is written aside.
@@ -357,5 +384,9 @@ mod tests {
         assert_eq!((day(35).pages, day(36).pages), (3, 2));
         let one = day(36);
         assert_eq!((one.api, one.harvests, one.downloads), (1, 1, 1));
+        assert_eq!((one.refused, one.slow), (2, 0));
+        assert_eq!((day(35).refused, day(35).slow), (2, 1));
+        // Neither what was refused, nor what was not there.
+        assert_eq!(one.keys, BTreeMap::from([("portal".to_owned(), 8)]));
     }
 }

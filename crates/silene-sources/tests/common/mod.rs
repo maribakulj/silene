@@ -207,6 +207,7 @@ pub fn quietly<T>(secrets: &dyn Secrets, act: impl FnOnce(&Access<'_>) -> T) -> 
         cancel: &Cancel::default(),
         today: None,
         folders: None,
+        own: None,
     })
 }
 
