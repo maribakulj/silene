@@ -609,18 +609,17 @@ fn list(
         },
     };
     let from = span.from.map(rfc3339);
-    let until = rfc3339(span.until);
     let trees = matches!(format.writer, Writer::Tree(_));
     let among = Among {
         set: set.as_ref(),
         kinds: format.kinds,
         tops: trees,
     };
-    let read = |limit| {
+    let read = |until, limit| {
         store
             .changes(
                 from.as_deref(),
-                Some(&until),
+                Some(&rfc3339(until)),
                 &among,
                 span.resume.as_deref(),
                 limit,
@@ -630,7 +629,13 @@ fn list(
                 e => e.into(),
             })
     };
-    let mut page = read(PAGE)?;
+    let mut page = read(span.until, PAGE)?;
+    if resumed && page.changes.is_empty() {
+        // All the rest changed since the list began. It is not an error, and a
+        // list may not be empty: it goes on with what the rest became.
+        span.until = now;
+        page = read(now, PAGE)?;
+    }
     // A tree may be very long: one in an answer.
     let present = |c: &Change| matches!(c, Change::Present(_));
     if records
@@ -638,7 +643,7 @@ fn list(
         && let Some(first) = page.changes.iter().position(present)
         && let Some(next) = page.changes[first + 1..].iter().position(present)
     {
-        page = read((first + 1 + next) as u32)?;
+        page = read(span.until, (first + 1 + next) as u32)?;
     }
     let changes = page.changes;
     span.resume = page.next;

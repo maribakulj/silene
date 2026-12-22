@@ -361,6 +361,29 @@ async fn a_list_of_whole_pages_ends_without_an_empty_one() {
     assert_eq!(list.first("resumptionToken").unwrap().text(), "");
 }
 
+/// A harvester gives up on an error, and starts all over the next time.
+#[tokio::test]
+async fn a_list_whose_rest_changed_goes_on_with_what_it_became() {
+    let app = App::empty();
+    let named = |n: usize, title: &str| catalogue::simple(&n.to_string(), title);
+    catalogue::full(&app.store, "a", (0..150).map(|n| named(n, "Avant")));
+    app.wait(60);
+    let first = "verb=ListRecords&metadataPrefix=oai_dc";
+    let mut copy = Copy::new();
+    let (pages, _) = harvest(&app, first, &mut copy, || {
+        let rest: Vec<_> = (100..149).map(|n| named(n, "Après")).collect();
+        catalogue::incremental(&app.store, "a", &rest, &["149"], 1);
+        app.wait(60);
+    })
+    .await;
+    assert_eq!(pages, 2);
+    let count = |title: Option<&str>| copy.values().filter(|t| t.as_deref() == title).count();
+    assert_eq!(
+        (count(Some("Avant")), count(Some("Après")), count(None)),
+        (100, 49, 1)
+    );
+}
+
 #[tokio::test]
 async fn a_token_made_up_by_a_visitor_leads_nowhere() {
     let app = App::full();
