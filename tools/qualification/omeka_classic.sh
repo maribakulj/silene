@@ -29,7 +29,14 @@ curl -fsS -o "$WORK/install.html" "$URL/install/install.php" \
     -d show_empty_elements=0 -d path_to_convert= -d install_submit=Install
 sql omeka -e "UPDATE omeka_options SET value='1' WHERE name='api_enable'; INSERT INTO omeka_options (name, value) SELECT 'api_enable','1' WHERE NOT EXISTS (SELECT 1 FROM omeka_options WHERE name='api_enable'); INSERT INTO omeka_keys (user_id, label, \`key\`, ip, accessed) VALUES (1,'q','q',NULL,NULL)"
 TITLE="$(sql omeka -N -e "SELECT e.id FROM omeka_elements e JOIN omeka_element_sets s ON s.id=e.element_set_id WHERE s.name='Dublin Core' AND e.name='Title'")"
-add() { curl -fsS -H "content-type: application/json" -d "{\"public\":$2,\"element_texts\":[{\"html\":false,\"text\":\"$1\",\"element\":{\"id\":$TITLE}}]}" "$URL/api/items?key=q" >/dev/null; }
-for n in 1 2 3; do add "Silene visible $n" true; done
+item() { echo "{\"public\":$2,\"element_texts\":[{\"html\":false,\"text\":\"$1\",\"element\":{\"id\":$TITLE}}]}"; }
+add() { curl -fsS -H "content-type: application/json" -d "$(item "$@")" "$URL/api/items?key=q" | php -r 'echo json_decode(stream_get_contents(STDIN), true)["id"];'; }
+A="$(add "$ONE" true)" B="$(add "$TWO" true)" C="$(add "$THREE" true)"
 add "$CANARY" false
+later URL TITLE CHANGED TWO A B C item <<'SH'
+send() { curl -fsS -X "$1" -H "content-type: application/json" -d "$3" "$URL/api/items/$2?key=q"; }
+send PUT "$A" "$(item "$CHANGED" true)"
+send PUT "$B" "$(item "$TWO" false)"
+send DELETE "$C" ""
+SH
 tell "SILENE_Q_URL=$URL/"

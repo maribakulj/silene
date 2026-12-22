@@ -486,8 +486,7 @@ fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()
     let ended = runtime.block_on(server);
     admin.stop();
     runtime.shutdown_timeout(Duration::from_secs(5));
-    // The files of the store are closed: they can be replaced, or erased.
-    admin.close();
+    close(admin, &settings.data);
     ended??;
     tracing::info!("stopped");
 
@@ -573,8 +572,7 @@ fn serve_once(settings: Settings) -> Result<Exit> {
     let exit = runtime.block_on(app.stopped());
     admin.stop();
     runtime.shutdown_timeout(Duration::from_secs(5));
-    // The files of the store are closed: they can be replaced, or erased.
-    admin.close();
+    close(admin, &app.settings.data);
     ended??;
     tracing::info!("stopped");
     drop(lock);
@@ -654,6 +652,22 @@ async fn asked_to_stop() {
         _ = tokio::signal::ctrl_c() => {}
         _ = close.recv() => {}
         _ = shutdown.recv() => {}
+    }
+}
+
+/// Closes the files of the store: they can then be replaced, or erased.
+/// Windows refuses to touch a file that this program still holds.
+fn close(admin: AdminState, data: &Path) {
+    admin.close();
+    let store = data.join(backup::STORE);
+    let end = Instant::now() + Duration::from_secs(5);
+    while Store::is_open(&store) {
+        if Instant::now() > end {
+            tracing::error!("the store is still open");
+            debug_assert!(false, "something keeps the store open");
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(20));
     }
 }
 

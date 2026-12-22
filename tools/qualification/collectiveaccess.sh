@@ -35,7 +35,12 @@ echo "graphql_services_enabled = 1" >"$CA/app/conf/local/app.conf"
 say "installing (some minutes)"
 (cd "$CA/support" && php -d memory_limit=-1 bin/caUtils install --profile-name=default \
     --admin-email=q@example.org) >"$WORK/install.log" 2>&1
-CA="$CA" CANARY="$CANARY" php -d memory_limit=-1 "$HERE/collectiveaccess.php" >>"$WORK/install.log" 2>&1
+export CA CANARY ONE TWO THREE CHANGED
+php -d memory_limit=-1 "$HERE/collectiveaccess.php" >>"$WORK/install.log" 2>&1
 serve_php "$CA" "$PORT"
 wait_for "$URL/index.php"
+later CA CANARY ONE TWO THREE CHANGED HERE <<'SH'
+export CA CANARY ONE TWO THREE CHANGED
+php -d memory_limit=-1 "$HERE/collectiveaccess.php" later
+SH
 tell "SILENE_Q_URL=$URL/" "SILENE_Q_USER=silene" "SILENE_Q_PASSWORD=Silene-q-1"

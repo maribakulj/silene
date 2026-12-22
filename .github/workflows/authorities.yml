@@ -1,0 +1,61 @@
+# How good the links proposed with IdRef are, on French records that already
+# carry the answer. The services are asked once a second at most, about 420
+# times in all. One that refuses this machine is named "NOT REACHABLE": the job
+# stays green, and proves nothing about it.
+name: Authorities
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 3"
+  push:
+    paths:
+      - crates/silene-sources/src/reconcile/**
+      - crates/silene-sources/tests/labelled.rs
+      - tools/authorities/**
+      - .github/workflows/authorities.yml
+permissions:
+  contents: read
+concurrency:
+  group: authorities
+  cancel-in-progress: false
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  french:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - run: cargo test --locked -p silene-sources --test labelled --no-run
+      - run: python3 -I tools/authorities/fetch.py "$RUNNER_TEMP/french"
+      - name: Measure
+        env:
+          SILENE_ONLY: idref
+          SILENE_ALL: "1"
+        run: |
+          set -o pipefail
+          failed=0
+          measure() {
+            local folder="$RUNNER_TEMP/french/$1"
+            # The entries of the BnF are compared through what IdRef says of them.
+            if [ ! -d "$folder" ] || { [ "$1" = bnf ] && [ ! -f "$folder/same.tsv" ]; }; then
+              echo "$1, $2: NOT REACHABLE, not measured" | tee -a "$RUNNER_TEMP/measures"
+              return
+            fi
+            echo "== $1, $2" | tee -a "$RUNNER_TEMP/measures"
+            SILENE_LABELLED="$folder" SILENE_SLOT="$2" SILENE_SAMPLE="$3" \
+              cargo test --locked -p silene-sources --test labelled -- --ignored --nocapture 2>&1 |
+              tee "$RUNNER_TEMP/out" || failed=1
+            grep -E "^[0-9]+ records|labelled, |NOT REACHABLE" "$RUNNER_TEMP/out" |
+              sed 's/^::warning[^:]*:://' >> "$RUNNER_TEMP/measures" || true
+          }
+          measure sudoc agent 150
+          measure bnf agent 150
+          measure sudoc subject 50
+          measure bnf subject 50
+          { echo '```'; cat "$RUNNER_TEMP/measures"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/measures"
+          exit $failed
