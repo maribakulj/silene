@@ -657,3 +657,43 @@ fn what_was_read_twice_does_not_make_up_for_what_is_missing() {
     assert_eq!(bench.run(full).unwrap_err().code, Code::Incomplete);
     assert_eq!(bench.store.records().count(), 12);
 }
+
+#[test]
+fn a_file_someone_is_writing_waits_and_one_that_was_sent_does_not() {
+    use std::io::Write as _;
+    use std::time::{Duration, Instant};
+    let folder = Folder::new();
+    let path = folder.0.join("export.csv");
+    std::fs::write(&path, "Number;Title\n1;One\n").unwrap();
+    let connection = Connection::new(Kind::File, path.to_string_lossy());
+    let look = |own: Option<&std::path::Path>| {
+        quietly(&NoSecrets, |access| {
+            let access = Access { own, ..*access };
+            let source = open(&connection, None, &access).unwrap();
+            source.look(5).map(|_| ()).map_err(|f| f.code)
+        })
+    };
+
+    let ended = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let writer = std::thread::spawn({
+        let (ended, path) = (ended.clone(), path.clone());
+        move || {
+            while !ended.load(Ordering::Relaxed) {
+                let file = std::fs::OpenOptions::new().append(true).open(&path);
+                file.unwrap().write_all(b"2;Two\n").unwrap();
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+    });
+    assert_eq!(look(None), Err(Code::FileChanging));
+    // The folder of someone else tells nothing of this one.
+    let other = Folder::new();
+    assert_eq!(look(Some(&other.0)), Err(Code::FileChanging));
+    ended.store(true, Ordering::Relaxed);
+    writer.join().unwrap();
+
+    assert_eq!(look(None), Ok(()));
+    let begun = Instant::now();
+    assert_eq!(look(Some(&folder.0)), Ok(()));
+    assert!(begun.elapsed() < Duration::from_secs(1));
+}
