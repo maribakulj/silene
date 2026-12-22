@@ -1,0 +1,2 @@
+{% macro value(v) %}{% if v.before %}{{ v.before }} {% endif %}{% if v.href %}<a href="{{ v.href }}"{% if v.lang %} lang="{{ v.lang }}"{% endif %}{% if v.outside %} rel="noopener noreferrer"{% endif %}>{{ v.text }}</a>{% elif v.lang %}<span lang="{{ v.lang }}">{{ v.text }}</span>{% else %}{{ v.text }}{% endif %}{% if v.after %} <span class="after">({{ v.after }})</span>{% endif %}{% endmacro %}
+{% macro rows(rows) %}<dl>{% for r in rows %}<div><dt>{{ r.label }}</dt>{% for v in r.values %}<dd>{{ value(v) }}</dd>{% endfor %}</div>{% endfor %}</dl>{% endmacro %}

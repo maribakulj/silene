@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ title }} · {{ site }}{% endblock %}
+{% block head %}<link rel="canonical" href="{{ address }}">
+{% for f in formats %}<link rel="alternate" type="{{ f.mime }}" href="{{ f.href }}" title="{{ f.label }}">
+{% endfor %}<script type="application/ld+json">{{ json_ld }}</script>{% endblock %}
+{% block content %}
+{% if ancestors %}<nav class="path" aria-label="{{ t('record.path') }}">
+<ol>{% for a in ancestors %}<li>{% if a.href %}<a href="{{ a.href }}">{{ a.text }}</a>{% else %}{{ a.text }}{% endif %}</li>{% endfor %}<li aria-current="page">{{ title }}</li></ol>
+</nav>{% endif %}
+{% include "article.html" %}
+{% if parts %}<section>
+<h2>{{ parts_label }}</h2>
+<ul class="items">{% for i in parts %}{{ m.item(i) }}{% endfor %}</ul>
+{{ m.pager(pager) }}
+</section>{% endif %}
+<section class="forms">
+<h2>{{ t("record.forms") }}</h2>
+<ul class="chips">{% for f in formats %}<li><a href="{{ f.href }}" type="{{ f.mime }}">{{ f.label }}</a></li>{% endfor %}</ul>
+<p>{{ t("record.address") }} <a href="{{ address }}">{{ address }}</a></p>
+<p>{{ t("record.updated") }} <time datetime="{{ updated }}">{{ updated_day }}</time></p>
+</section>
+{% endblock %}
