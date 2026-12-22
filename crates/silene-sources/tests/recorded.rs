@@ -4,9 +4,11 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
-use common::{CANARY, Request, Server, json, ok, published, read, status};
+use common::{CANARY, Request, Server, json, ok, published, quietly, read, status};
 use silene_model::{Domain, MediaKind, Visibility};
 use silene_sources::config::{Connection, Kind, NoSecrets};
+use silene_sources::detect::{State, detect};
+use silene_sources::failure::Code;
 use std::path::Path;
 
 fn recorded(name: &str) -> String {
@@ -147,4 +149,55 @@ fn one_museum_of_museum_digital() {
     assert_eq!(records[0].record.domain, Domain::Museum);
     assert_eq!(records[0].visibility, Visibility::Public);
     assert!(records[0].record.title().is_some());
+}
+
+/// The MARC of DSpace has no number for its records (field 001).
+#[test]
+fn a_format_that_does_not_read_leaves_its_place_to_the_next() {
+    let serve = |readable: bool| {
+        serve(move |r| {
+            let list = |name: &str| ok("text/xml", recorded(name));
+            let format = r.param("metadataPrefix");
+            match (r.path(), r.param("verb").as_deref(), format.as_deref()) {
+                ("/oai", Some("ListMetadataFormats"), _) => list("dspace-demo-formats.xml"),
+                ("/oai", Some("ListRecords"), Some("mods")) if readable => {
+                    list("dspace-demo-mods.xml")
+                }
+                // Constructed: this list never ends, and none of it reads.
+                ("/oai", Some("ListRecords"), _) => {
+                    let page = r.param("resumptionToken").unwrap_or_default();
+                    let end = format!("<resumptionToken>{page}1</resumptionToken></ListRecords>");
+                    let text = recorded("dspace-demo-marc.xml");
+                    let text = text.replace("10673/20903", &format!("10673/{page}2"));
+                    ok("text/xml", text.replace("</ListRecords>", &end))
+                }
+                ("/oai", Some("Identify"), _) => ok(
+                    "text/xml",
+                    "<OAI-PMH><Identify><repositoryName>T</repositoryName></Identify></OAI-PMH>",
+                ),
+                ("/oai", ..) => ok(
+                    "text/xml",
+                    "<OAI-PMH><error code=\"noSetHierarchy\"/></OAI-PMH>",
+                ),
+                _ => status(404),
+            }
+        })
+    };
+    let server = serve(true);
+    let look = |server: &Server| {
+        let typed = format!("{}/oai?verb=Identify", server.address);
+        quietly(&NoSecrets, |access| detect(&typed, false, access))
+    };
+    let found = look(&server);
+    assert_eq!(found.state, State::Ready, "{:?}", found.failures);
+    let connection = found.connection.unwrap();
+    assert_eq!(connection.options.format.as_deref(), Some("mods"));
+    // What is kept is what the readings use.
+    let (records, _) = read(&connection, None, &NoSecrets).unwrap();
+    assert_eq!(records[0].record.id, "oai:demo.dspace.org:10673/20903");
+
+    let server = serve(false);
+    let found = look(&server);
+    assert_eq!(found.state, State::Nothing(Code::NothingFound));
+    assert!(server.requests().len() < 50, "{}", server.requests().len());
 }

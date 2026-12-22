@@ -16,6 +16,12 @@ itself:
 - `pmb-8.1.1.8-notice.xml`: what PMB 8.1.1.8 itself answers for a record of
   ours, installed by `tools/qualification/pmb.sh`.
 
+- `dspace-demo-formats.xml`, `dspace-demo-marc.xml`, `dspace-demo-mods.xml`:
+  the public demonstration of DSpace (10.3-SNAPSHOT),
+  `https://demo.dspace.org/server/oai/request`. The lists are cut to their
+  first record, an item without a title: only its address and its dates,
+  written by DSpace. The site states no licence.
+
 The tests also replay the LIDO of museum-digital kept by `silene-formats`.
 
 `zeros.gz` is made up: 95 MiB of zeros, compressed.

@@ -123,6 +123,9 @@ fn fill(draft: &mut Draft, found: Findings) -> Vec<Row> {
     let Some(source) = &mut draft.source else {
         return Vec::new();
     };
+    if found.format.is_some() {
+        source.connection.options.format = found.format;
+    }
     if let Some(name) = found.institution {
         source.name = name;
     }
