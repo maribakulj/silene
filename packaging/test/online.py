@@ -326,6 +326,9 @@ def a_long_life(server, authority, visitor):
     wait("another certificate", renewed, CERTIFICATE_LIFE)
     check(not failed, f"nobody noticed ({asked} visits)")
 
+    said = server.silene("doctor")
+    check(f"https://{NAME}" in said, "silene doctor names the address")
+
     say("The authority disappears, and comes back without any memory of us")
     authority.stop()
     wait(
@@ -333,6 +336,7 @@ def a_long_life(server, authority, visitor):
         lambda: "did not answer" in server.silene("online"),
         CERTIFICATE_LIFE,
     )
+    server.silene("doctor", ok=False)
     kept = visitor.authority.folder / "visitors.pem"
     before = kept.read_bytes()
     check(visitor.answers(), "the site still answers")
@@ -344,6 +348,7 @@ def a_long_life(server, authority, visitor):
     say("The backup of the day")
     kept = server.data / "backups"
     [backup] = wait("there is one", lambda: list(kept.glob("silene-daily-*.zip")), 90)
+    check(backup.name in server.silene("doctor"), "silene doctor names it")
     return backup
 
 
