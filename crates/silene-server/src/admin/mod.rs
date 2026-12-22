@@ -15,6 +15,7 @@ mod history;
 mod links;
 mod looks;
 mod online;
+mod origin;
 mod preview;
 mod program;
 mod readings;
@@ -70,6 +71,7 @@ pub fn router(admin: AdminState) -> Router {
         .merge(history::router())
         .merge(links::router())
         .merge(online::router())
+        .merge(origin::router())
         .route(
             "/admin/assets/admin.css",
             get(|| asset("text/css; charset=utf-8", STYLE)),

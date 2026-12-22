@@ -41,6 +41,7 @@
 <tbody>{% for d in health.days %}<tr><th scope="row">{{ d.date }}</th><td>{{ number(d.pages) }}</td><td>{{ number(d.programs) }}</td><td>{{ number(d.downloads) }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
 {% if health.errors %}<details><summary>{{ t("health.errors") }}</summary><p>{{ t("health.errors_text") }}</p><ul class="lines">{% for e in health.errors %}<li>{{ e.when }} <code>{{ e.text }}</code></li>{% endfor %}</ul></details>{% endif %}
 <p><a href="/admin/history">{{ t("history.title") }}</a></p>
+{% if expert %}<p><a href="/admin/expert/log">{{ t("x.log") }}</a></p>{% endif %}
 </section>
 <section><h2>{{ t("backup.title") }}</h2>
 <p>{{ t("backup.text") }}</p>
@@ -49,7 +50,7 @@
 {% if sent %}<label class="box"><input type="checkbox" name="files" value="1"><span>{{ t("backup.files") }}</span></label>
 {% endif %}<div class="actions"><button class="second">{{ t("backup.make") }}</button></div></form>
 {% include "replaced.html" %}
-{% if desktop %}<details><summary>{{ t("restore.title") }}</summary>
+{% if desktop %}<details id="restore"{% if nothing_yet %} open{% endif %}><summary>{{ t("restore.title") }}</summary>
 <p>{{ t("restore.text") }}</p>
 <form method="post" action="/admin/restore" enctype="multipart/form-data" data-upload>{% include "proof.html" %}
 <p class="field"><label for="backup-file">{{ t("restore.file") }}</label><input type="file" id="backup-file" name="file" accept=".zip" required></p>
@@ -65,4 +66,5 @@
 <p class="field"><label for="word">{{ t("erase.type", word=t("erase.word")) }}</label><input id="word" name="word" autocomplete="off" required></p>
 <div class="actions"><button class="second">{{ t("erase.do") }}</button></div></form></details></section>
 {% endif %}
+{% include "switch.html" %}
 {% endblock %}

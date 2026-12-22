@@ -159,6 +159,13 @@ impl AdminState {
         for key in self.prefs().held.keys() {
             self.read(key, Request::default());
         }
+        for (key, kept) in &self.sources()? {
+            let newer = self.newer_file(kept).is_some_and(|file| file.is_file());
+            if newer && self.waits_for(key)?.is_none() {
+                // It was sent, and Silene stopped before the end.
+                self.read(key, Request::default());
+            }
+        }
         let admin = self.clone();
         std::thread::spawn(move || {
             while !admin.0.readings.stopping.load(Ordering::Relaxed) {
@@ -167,6 +174,10 @@ impl AdminState {
                     tracing::error!(%error, "schedule");
                 }
                 let live = lock(&admin.0.readings.live);
+                if admin.0.readings.stopping.load(Ordering::Relaxed) {
+                    // Told while it was at work: nobody would wake it.
+                    break;
+                }
                 drop(admin.0.readings.changed.wait_timeout(live, TICK));
             }
         });
@@ -178,9 +189,9 @@ impl AdminState {
         self.0.readings.stopping.store(true, Ordering::Relaxed);
         self.0.looks.stop();
         self.0.linking.stop();
-        self.0.readings.changed.notify_all();
         let end = Instant::now() + Duration::from_secs(5);
         let mut live = lock(&self.0.readings.live);
+        self.0.readings.changed.notify_all();
         live.values().for_each(|l| l.cancel.cancel());
         while !live.is_empty() && Instant::now() < end {
             let left = Duration::from_millis(200);
@@ -280,6 +291,17 @@ impl AdminState {
             let stopped = admin.0.readings.stopping.load(Ordering::Relaxed);
             let succeeded = outcome.is_ok();
             admin.0.public.reading_ended(&key, succeeded);
+            // Of these, the file itself is not the cause.
+            let waits = |f: &Failure| {
+                matches!(
+                    f.code,
+                    Code::Shrunk | Code::NoSpace | Code::Busy | Code::Store
+                )
+            };
+            if !stopped && outcome.as_ref().is_err_and(|f| !waits(f)) {
+                // The former file stays, and what comes next is about it.
+                admin.drop_newer_file(&key);
+            }
             // Silene closing is not a failure to tell anyone about.
             if succeeded || !stopped {
                 admin.conclude(&key, outcome);
@@ -301,17 +323,21 @@ impl AdminState {
         self.has_room()?;
         let prefs = self.prefs();
         let access = self.access(&prefs.network, cancel);
-        let report = sync(
-            self.store(),
-            &kept.source,
-            &access,
-            request,
-            &mut |report| {
-                if let Some(live) = lock(&self.0.readings.live).get_mut(key) {
-                    live.report = report.clone();
-                }
-            },
-        )?;
+        let newer = self.newer_file(&kept).filter(|file| file.is_file());
+        let mut source = kept.source.clone();
+        if let Some(file) = &newer {
+            source.connection.address = file.to_string_lossy().into_owned();
+        }
+        let report = sync(self.store(), &source, &access, request, &mut |report| {
+            if let Some(live) = lock(&self.0.readings.live).get_mut(key) {
+                live.report = report.clone();
+            }
+        })?;
+        if let Some(file) = newer {
+            std::fs::rename(&file, &kept.source.connection.address)
+                .map_err(|e| Failure::new(Code::Store, e.kind().to_string()))?;
+            self.drop_newer_file(key);
+        }
         self.release(&kept.source)?;
         // It may have been closed for want of a reading.
         self.settle()?;
@@ -445,6 +471,18 @@ impl AdminState {
         if let Err(error) = self.set_outcome(key, &outcome) {
             tracing::error!(%error, "outcome");
         }
+    }
+
+    /// Forgets the file sent to take the place of another. `false`: there was
+    /// none.
+    pub(super) fn drop_newer_file(&self, key: &str) -> bool {
+        let kept = self.source(key).ok().flatten();
+        let file = kept.and_then(|kept| self.newer_file(&kept));
+        let there = file.as_ref().is_some_and(|file| file.is_file());
+        if let Some(folder) = file.as_ref().and_then(|file| file.parent()) {
+            std::fs::remove_dir_all(folder).ok();
+        }
+        there
     }
 
     fn hold(&self, key: &str, hold: Option<Hold>) -> silene_store::Result<()> {

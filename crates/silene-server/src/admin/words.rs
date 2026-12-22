@@ -427,6 +427,12 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("dashboard.no_picture.many", "{n} photographies illisibles : leurs notices sont publiées sans image", "{n} photographs could not be read: their records are published without a picture"),
     ("dashboard.failed.one", "{n} notice illisible, laissée de côté", "{n} record could not be read and was left out"),
     ("dashboard.failed.many", "{n} notices illisibles, laissées de côté", "{n} records could not be read and were left out"),
+    ("origin.link", "Lecture et accès", "Reading and access"),
+    ("origin.read", "Relire votre catalogue", "Read your catalogue again"),
+    ("origin.read_text", "Silene demande ce qui a changé depuis la dernière lecture.", "Silene asks what has changed since the last reading."),
+    ("origin.all", "Tout relire", "Read everything again"),
+    ("origin.all_text", "Une notice supprimée chez vous se voit encore ici ? Relisez tout : c’est plus long, et elle disparaîtra.", "Does a record you deleted still show here? Read everything again: it takes longer, and the record will go."),
+    ("origin.daily", "Silene le fait aussi de lui-même, une fois par jour.", "Silene also does it by itself, once a day."),
     ("shrunk.keep", "Garder le catalogue actuel", "Keep the current catalogue"),
     ("shrunk.accept", "C’est normal, publier la nouvelle version", "This is right, publish the new version"),
 
@@ -485,8 +491,8 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("message.home", "Revenir à l’accueil", "Back to the home page"),
 
     ("login.title", "Démarrage", "Starting"),
-    ("login.offer", "Quand Silene est arrêté, le catalogue n’est plus visible. Il peut démarrer tout seul avec votre ordinateur.", "When Silene is stopped, the catalogue is not visible. It can start by itself with your computer."),
-    ("login.is_on", "Silene démarre tout seul avec votre ordinateur.", "Silene starts by itself with your computer."),
+    ("login.offer", "Quand Silene est arrêté, le catalogue n’est plus visible. Il peut démarrer tout seul quand vous ouvrez votre session.", "When Silene is stopped, the catalogue is not visible. It can start by itself when you log in."),
+    ("login.is_on", "Silene démarre tout seul quand vous ouvrez votre session. Tant que l’ordinateur attend votre mot de passe, le catalogue n’est pas visible.", "Silene starts by itself when you log in. As long as the computer waits for your password, the catalogue cannot be seen."),
     ("login.on", "Démarrer tout seul", "Start by itself"),
     ("login.off", "Ne plus démarrer tout seul", "Stop starting by itself"),
 

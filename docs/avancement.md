@@ -51,7 +51,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Les mesures du serveur ne se lisent qu'avec leur propre clé ; la porte publique ne répond qu'aux noms connus de la machine | Un mandataire mal réglé les aurait exposées ; un site visité par le personnel aurait pu lire un catalogue interne |
 | 2026-12-22 | Une proposition dont l'année de mort est exacte et l'année de naissance à 15 ans près est « à vérifier », et non écartée | La règle stricte écartait la bonne personne (Fra Angelico, Claude Lorrain) |
 | 2026-12-22 | Un type, une matière ou une technique ne reçoit un identifiant de l'AAT que de la source ou d'une personne | Quelques mots proches y désignent un procédé et non un objet |
-| 2026-12-22 | Une source sans lecture réussie est signalée au bout de 48 heures, et n'est plus publique au bout de 30 jours ; réglable par source (1, 7, 30 jours, jamais) (en cours) | L'ancien Silene fermait après 24 heures : un petit établissement qui éteint son ordinateur le week-end ou en été perdrait son catalogue |
+| 2026-12-22 | Une source sans lecture réussie est signalée au bout de 48 heures, et n'est plus publique au bout de 30 jours ; réglable par source (1, 7, 30 jours, jamais). Elle revient seule à la première lecture réussie. Les fichiers envoyés et les sources relues seulement à la demande ne sont pas concernés | L'ancien Silene fermait après 24 heures : un petit établissement qui éteint son ordinateur le week-end ou en été perdrait son catalogue |
 | 2026-12-22 | Un catalogue ainsi fermé n'annonce pas ses notices comme supprimées | OAI-PMH n'a qu'un mot, « supprimé », et les portails effaceraient leurs copies |
 | 2026-12-22 | Le code qui ouvre l'administration ne sert qu'au compte qui a lancé Silene | Un autre compte du même ordinateur peut le lire sur la ligne de commande du navigateur |
 | 2026-12-22 | Une personne dont le rôle est un mot propre à l'établissement est cachée, comptée et signalée ; l'administrateur dit ce qu'elle est | Une donatrice prise pour une autrice serait publiée ; un silence priverait de tout auteur |
@@ -59,6 +59,9 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Un acheteur qui n'est pas l'établissement compte comme ancien propriétaire, même dans une acquisition | C'est souvent une personne privée : « mode d'acquisition » ne doit pas suffire à le nommer |
 | 2026-12-22 | Silene ne propose pas de liens vers les autorités de la BnF elles-mêmes ; il garde les numéros BnF qu'une source donne | IdRef et VIAF couvrent les mêmes personnes, et VIAF mène à la BnF. Une huitième source demanderait sa propre mesure |
 | 2026-12-22 | Les images ne sont cochées d'avance dans aucun métier | Les montrer est une question de droits, que seul l'établissement peut trancher ; le guide le promettait déjà |
+| 2026-12-22 | Quand il ne reste rien à montrer faute de lecture, la porte publique se ferme au lieu d'afficher un catalogue vide | « 0 notice » serait faux, et un moissonneur viderait sa copie |
+| 2026-12-22 | Les vingt derniers réglages sont gardés, sans mot de passe, sans clé ni réseau. Revenir à l'un d'eux montre d'abord ce qui redeviendrait public, et garde les catalogues ajoutés depuis | Une clé retirée ne doit pas revivre ; retirer un catalogue effacerait le fichier envoyé |
+| 2026-12-22 | Rien n'est lu quand il reste moins de 300 Mo ; l'accueil prévient sous 1 Go | Un disque plein arrête tout l'ordinateur, pas seulement Silene |
 
 ## Ce qui dépend d'une personne
 

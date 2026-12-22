@@ -417,6 +417,23 @@ async fn answers_survive_and_nothing_is_public_before_the_button() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_menu_is_there_before_any_catalogue_and_after_a_failure() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    let menu = "href=\"/admin/maintenance\"";
+    let (_, page) = desk.page("/admin/new").await;
+    assert!(page.contains(menu), "{page}");
+    assert!(page.contains("/admin/maintenance#restore"), "{page}");
+    let (_, page) = desk.page("/admin/maintenance").await;
+    assert!(page.contains("id=\"restore\" open"), "{page}");
+    let (_, page) = desk.upload("/admin/new", "nothing.xml", "<").await;
+    assert!(page.contains("could not"), "{page}");
+    assert!(page.contains(menu), "{page}");
+    let (_, page) = desk.send("/admin/expert", "on=1").await;
+    assert!(page.contains("/admin/expert/log"), "{page}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_draft_changes_nothing_and_what_it_withdraws_goes_at_once() {
     let desk = Desktop::new();
     desk.publish(20).await;
@@ -918,10 +935,29 @@ async fn a_catalogue_that_nearly_vanished_waits_for_a_yes() {
     assert!(!page.contains("/admin/s/objects/accept"), "{page}");
     assert_eq!(desk.total().await, 36);
 
+    // The larger file is still the one that is read, and changed.
+    let uploads = desk.data.path().join("uploads/objects");
+    let kept = || std::fs::read_to_string(uploads.join("objects.csv")).unwrap();
+    assert_eq!(kept(), table(40));
+    desk.send("/admin/s/objects/change", "").await;
+    let (_, page) = desk.page("/admin/s/objects/preview").await;
+    assert!(page.contains("36 objects"), "{page}");
+    desk.send("/admin/s/objects/drop", "").await;
+
+    // Nor does a file nobody can read take its place.
+    let (_, page) = desk
+        .upload("/admin/s/objects/replace", "new.csv", "\0\u{1}\u{2}")
+        .await;
+    assert!(page.contains("role=\"alert\""), "{page}");
+    assert_eq!((kept(), desk.total().await), (table(40), 36));
+
     desk.upload("/admin/s/objects/replace", "new.csv", &table(4))
         .await;
-    desk.send("/admin/s/objects/accept", "").await;
-    assert_eq!(desk.total().await, 4);
+    // The answer may come another day.
+    let desk = desk.again();
+    let (_, page) = desk.send("/admin/s/objects/accept", "").await;
+    assert_eq!(desk.total().await, 4, "{page}");
+    assert_eq!(kept(), table(4));
 }
 
 /// Puts a copy of the store in its place, as a restored backup does.
@@ -1789,6 +1825,81 @@ async fn nothing_is_read_without_room() {
 }
 
 /// Whether the museum has just tied a person with a new word.
+static DELETED: AtomicBool = AtomicBool::new(false);
+
+/// A repository that forgets what it deletes, and does not say so.
+async fn forgetful(uri: Uri, _: HeaderMap) -> Response {
+    let asked = uri.query().unwrap_or_default();
+    let record = |n: u8| {
+        format!(
+            "<record><header><identifier>oai:l:{n}</identifier><datestamp>2020-01-01</datestamp>\
+             </header><metadata><oai_dc:dc xmlns:oai_dc=\"http://www.openarchives.org/OAI/2.0/oai_dc/\" \
+             xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>Letter {n}</dc:title>\
+             </oai_dc:dc></metadata></record>"
+        )
+    };
+    let body = if asked.contains("Identify") {
+        "<Identify><repositoryName>Letters</repositoryName><baseURL>http://l/oai</baseURL>\
+         <protocolVersion>2.0</protocolVersion><adminEmail>a@l.example</adminEmail>\
+         <earliestDatestamp>2020-01-01</earliestDatestamp><deletedRecord>no</deletedRecord>\
+         <granularity>YYYY-MM-DD</granularity></Identify>"
+            .to_owned()
+    } else if asked.contains("ListMetadataFormats") {
+        "<ListMetadataFormats><metadataFormat><metadataPrefix>oai_dc</metadataPrefix><schema>s</schema>\
+         <metadataNamespace>http://www.openarchives.org/OAI/2.0/oai_dc/</metadataNamespace>\
+         </metadataFormat></ListMetadataFormats>"
+            .to_owned()
+    } else if !asked.contains("ListRecords") {
+        "<error code=\"noSetHierarchy\">none</error>".to_owned()
+    } else if asked.contains("from=") {
+        "<error code=\"noRecordsMatch\">none</error>".to_owned()
+    } else {
+        let left = if DELETED.load(Ordering::Relaxed) {
+            2
+        } else {
+            3
+        };
+        let records: String = (1..=left).map(record).collect();
+        format!("<ListRecords>{records}</ListRecords>")
+    };
+    let page = format!(
+        "<?xml version=\"1.0\"?><OAI-PMH xmlns=\"http://www.openarchives.org/OAI/2.0/\">\
+         <responseDate>2026-12-22T00:00:00Z</responseDate><request>http://l/oai</request>{body}</OAI-PMH>"
+    );
+    ([(header::CONTENT_TYPE, "text/xml")], page).into_response()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_record_deleted_without_a_word_goes_when_everything_is_read() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    let address = format!("{}oai", serve(forgetful).await);
+    let mut policy = Policy::proposed(Domain::Library);
+    policy.unknown_visibility_is_public = true;
+    let source = Source {
+        key: "objects".to_owned(),
+        name: "Letters".to_owned(),
+        domain: Domain::Library,
+        connection: Connection::new(Kind::OaiPmh, address),
+        mapping: None,
+        policy,
+        schedule: Schedule::default(),
+    };
+    desk.send("/admin/expert", "on=1").await;
+    desk.import(&configuration(&source)).await;
+    let (at, page) = desk.send("/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/s/objects/done", "{page}");
+    assert_eq!(desk.total().await, 3);
+
+    DELETED.store(true, Ordering::Relaxed);
+    desk.send("/admin/s/objects/read", "").await;
+    assert_eq!(desk.total().await, 3, "the source did not tell");
+    let (_, page) = desk.page("/admin/s/objects/origin").await;
+    assert!(page.contains("Read everything again"), "{page}");
+    desk.send("/admin/s/objects/read_all", "").await;
+    assert_eq!(desk.total().await, 2);
+}
+
 static TIED_ANEW: AtomicBool = AtomicBool::new(false);
 
 /// A museum on CollectiveAccess, with its own words for people.

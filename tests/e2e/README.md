@@ -15,6 +15,11 @@ informatique partent de la première page et vont jusqu'à la page publique :
 refusée puis acceptée, le navigateur fermé en cours de route, le retrait d'un
 catalogue, les réglages avancés ; en sombre à 320 px, puis sur un ordinateur.
 
+`later` joue les mois qui suivent, sur un faux CollectiveAccess
+(`collective.js`) : un mot de l'établissement que personne n'a expliqué, une source
+qui ne répond plus depuis 3 puis 40 jours (la date de la dernière lecture est
+reculée dans la base, avec `python3`), le retour à d'anciens réglages.
+
 `online` transporte un catalogue vers un serveur, puis le met en ligne avec un
 certificat donné. Cette seconde moitié demande que le nom `catalogue.example.org`
 mène à cet ordinateur (`127.0.0.1 catalogue.example.org` dans `/etc/hosts`) ;

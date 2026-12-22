@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% block title %}{{ t("where.title") }}{% endblock %}
-{% block menu %}{% if not first %}{{ super() }}{% endif %}{% endblock %}
 {% block content %}
 <h1>{{ t("where.title") }}</h1>
 <p class="lead">{{ t("where.lead") }}</p>
@@ -31,6 +30,6 @@
 </div>
 <div class="actions"><button data-busy="{{ t('busy.look') }}">{{ t("continue") }}</button></div>
 </form>
-{% if first and not desktop %}<p><a href="/admin/online#take">{{ t("online.take") }}</a></p>{% endif %}
+{% if first %}<p>{% if desktop %}<a href="/admin/maintenance#restore">{{ t("restore.title") }}</a>{% else %}<a href="/admin/online#take">{{ t("online.take") }}</a>{% endif %}</p>{% endif %}
 <details><summary>{{ t("where.how") }}</summary><p>{{ t("where.how_text") }}</p></details>
 {% endblock %}
