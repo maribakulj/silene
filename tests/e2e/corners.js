@@ -5,11 +5,13 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const koha = require("./koha.js");
 const phraseanet = require("./phraseanet.js");
+const silene = require("./silene.js");
 
 const EXPERT = ["/access", "/network", "/configuration", "/log"];
 
 /** `context()` opens a browser that knows nothing of the one before. */
-exports.corners = async ({ server, context, language, person: sit }) => {
+exports.corners = async ({ context, language, person: sit }) => {
+  const server = await silene.start();
   const doors = [await koha.start({ closed: true }), await phraseanet.start(), await koha.start()];
   const [closed, guarded, library] = doors.map((d) => d.address);
   try {
@@ -93,5 +95,6 @@ exports.corners = async ({ server, context, language, person: sit }) => {
     assert.deepEqual(person.errors, []);
   } finally {
     for (const door of doors) door.stop();
+    await server.stop();
   }
 };

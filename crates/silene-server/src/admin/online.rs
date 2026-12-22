@@ -20,6 +20,8 @@ use silene_sources::config::Kind;
 use std::sync::{Mutex, PoisonError};
 
 const HERE: &str = "/admin/online";
+const WRONG_NAME: [&str; 3] = ["not_a_name", "name_inside_only", REFUSED];
+const REFUSED: &str = "refused";
 
 /// The last name looked at, and what was found.
 pub type Checked = Mutex<Option<DomainReport>>;
@@ -89,6 +91,8 @@ async fn show(page: Page) -> Response {
                 context! {
                     left,
                     published => !sources.is_empty(),
+                    // The server could not make them again without the folder.
+                    pictures => sources.values().any(|k| k.source.connection.kind == Kind::Folder),
                     letter => page.say_with("x.online.letter", &[("site", &site)]),
                 },
             );
@@ -113,7 +117,11 @@ async fn show(page: Page) -> Response {
                 trouble => online.trouble.as_ref().map(shown),
                 elsewhere => about.reach == Reach::Internet && online.state == OnlineState::Off,
                 url => about.public_url,
-                request => checked.as_ref().map(|c| program.access_request(&c.domain)),
+                // Not for a name that nobody could make lead here.
+                request => checked
+                    .as_ref()
+                    .filter(|c| !c.findings.iter().any(|f| WRONG_NAME.contains(&f.code.as_str())))
+                    .map(|c| program.access_request(&c.domain)),
                 checked => checked.as_ref().map(|c| context! {
                     domain => c.domain.clone(),
                     findings => c.findings.iter().map(shown).collect::<Vec<_>>(),
@@ -140,7 +148,7 @@ async fn check(Posted { page, fields }: Posted) -> Response {
             DomainReport {
                 domain,
                 findings: vec![Finding {
-                    code: "refused".to_owned(),
+                    code: REFUSED.to_owned(),
                     blocks: true,
                     text: said,
                     remedy: String::new(),
@@ -212,7 +220,8 @@ async fn off(Posted { page, .. }: Posted) -> Response {
     page.run(|page| {
         page.only_server()?.go_offline().map_err(Trouble::Told)?;
         page.admin.set_checked(None);
-        go(HERE)
+        // Said here: the next page may have to be opened another way.
+        page.message("online.is_off", "online.is_off_text")
     })
     .await
 }

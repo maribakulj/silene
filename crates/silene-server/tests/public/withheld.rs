@@ -33,10 +33,16 @@ fn holds(bytes: &[u8], word: &str) -> bool {
         .any(|w| w.eq_ignore_ascii_case(word))
 }
 
-/// The same bytes in lower case, to look for many words quickly.
 fn folded(bytes: &[u8]) -> String {
-    let text: String = bytes.iter().map(|b| char::from(*b)).collect();
-    text.to_ascii_lowercase()
+    String::from_utf8_lossy(&bytes.to_ascii_lowercase()).into_owned()
+}
+
+/// The words of ours in there, whichever they are: far quicker than looking
+/// for each.
+fn told(text: &str) -> BTreeSet<String> {
+    let starts = text.match_indices("zq").map(|(at, _)| &text[at..]);
+    let words = starts.filter_map(|t| t.find("qz").map(|end| t[..end + 2].to_owned()));
+    words.collect()
 }
 
 /// Our own addresses in JSON.
@@ -88,9 +94,9 @@ async fn nowhere(app: &App, withheld: &BTreeSet<String>) {
         // OAI-PMH says so when no record has a form.
         assert!(known, "{path}: {}", reply.status);
         let body = folded(&reply.body);
-        for word in withheld {
-            assert!(!body.contains(word.as_str()), "{word} in {path}");
-        }
+        let mut told = told(&body);
+        told.retain(|w| withheld.contains(w));
+        assert!(told.is_empty(), "{told:?} in {path}");
         assert!(!body.contains("48.123"), "coordinates in {path}");
         waiting.extend(links(reply.text()));
         waiting.extend(own(reply.text()));
@@ -109,18 +115,20 @@ async fn nowhere(app: &App, withheld: &BTreeSet<String>) {
         .unwrap();
     for file in std::fs::read_dir(app.folder.path()).unwrap() {
         let file = file.unwrap();
-        // Windows keeps others from reading the lock.
-        let Ok(bytes) = std::fs::read(file.path()) else {
+        let name = file.file_name().to_string_lossy().into_owned();
+        // Windows lets nobody read what is locked: the lock file, which is
+        // empty, and SQLite's "-shm", which holds page numbers and no text.
+        if name.ends_with(".lock") {
+            assert_eq!(file.metadata().unwrap().len(), 0);
             continue;
-        };
-        let bytes = folded(&bytes);
-        for word in withheld {
-            assert!(
-                !bytes.contains(word.as_str()),
-                "{word} in {:?}",
-                file.file_name()
-            );
         }
+        if name.ends_with("-shm") {
+            continue;
+        }
+        let bytes = folded(&std::fs::read(file.path()).unwrap());
+        let mut told = told(&bytes);
+        told.retain(|w| withheld.contains(w));
+        assert!(told.is_empty(), "{told:?} in {name}");
     }
 }
 

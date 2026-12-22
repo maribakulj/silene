@@ -259,6 +259,7 @@ impl Page {
                 (true, self.say_with("because.within", &[("theirs", theirs)]))
             }
             Reason::Nearby => (true, self.say("because.nearby")),
+            Reason::FarAway => (false, self.say("because.far_away")),
             Reason::OtherBranch { theirs } => (
                 false,
                 self.say_with("because.other_branch", &[("theirs", theirs)]),

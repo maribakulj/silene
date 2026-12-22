@@ -197,3 +197,40 @@ async fn pages_are_well_formed() {
         }
     }
 }
+
+#[tokio::test]
+async fn what_the_institution_validated_is_told_apart() {
+    let app = App::full();
+    let id = public_id("musee", "1987.12.3");
+    let record = app.get(&format!("/v1/records/{id}")).await.json();
+    let entity = record["entities"][0]["id"].as_str().unwrap().to_owned();
+    let page = format!("/entities/{entity}?lang=en");
+    let label = "link validated by the institution";
+    assert!(!app.get(&page).await.text().contains(label));
+
+    let iri = "http://viaf.org/viaf/9847974";
+    let link = |validated: bool| {
+        let of = move |cited: &silene_model::Cited<'_>| match cited {
+            silene_model::Cited::Agent { .. } if validated => vec![silene_model::Match {
+                iri: iri.to_owned(),
+                ..Default::default()
+            }],
+            _ => Vec::new(),
+        };
+        let scope = silene_store::Scope::Source("musee");
+        app.store.revise(scope, &|r| r.matched(&of)).unwrap()
+    };
+    assert!(link(true) > 0);
+    app.wait(1);
+    let shown = read(app.get(&page).await.text());
+    assert!(shown.contains(label) && shown.contains(iri));
+    let told = app.get(&format!("/v1/entities/{entity}")).await.json();
+    assert_eq!(told["validated"], serde_json::json!([iri]));
+    assert_eq!(
+        told["same_as"],
+        serde_json::json!(["https://authority.example.org/people/118"])
+    );
+    assert!(link(false) > 0);
+    app.wait(1);
+    assert!(!read(app.get(&page).await.text()).contains(iri));
+}

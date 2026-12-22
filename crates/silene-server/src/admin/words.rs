@@ -72,6 +72,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("waiting.stop", "Arrêter", "Stop"),
 
     ("found.software", "Reconnu : {software}.", "Recognised: {software}."),
+    ("found.certified", "Versions certifiées de ce logiciel : {versions}. Les autres n’ont pas été essayées.", "Certified versions of this software: {versions}. Others have not been tried."),
     ("found.plain", "Silene sait lire ce catalogue.", "Silene can read this catalogue."),
     ("found.end", ".", "."),
 
@@ -780,6 +781,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("because.trade", "Métier : {theirs}", "Trade: {theirs}"),
     ("because.within", "Se trouve dans : {theirs}", "Is in: {theirs}"),
     ("because.nearby", "Proche du point que donne votre catalogue", "Close to the point your catalogue gives"),
+    ("because.far_away", "À des centaines de kilomètres du point que donne votre catalogue", "Hundreds of kilometres from the point your catalogue gives"),
     ("because.other_branch", "Rangé ailleurs dans ce référentiel : {theirs}", "Kept elsewhere in this list: {theirs}"),
     ("because.table", "Correspondance exacte dans la table de Silene", "Exact match in Silene’s own table"),
     ("because.parts", "Le terme dit plusieurs choses à la fois, chacune dans la table de Silene", "The term says several things at once, each in Silene’s own table"),
@@ -833,10 +835,13 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("online.off", "Retirer cette adresse d’Internet", "Take this address off the Internet"),
     ("online.off_text", "Le catalogue ne sera plus visible à cette adresse, et son certificat sera effacé.", "The catalogue will no longer be visible at this address, and its certificate will be erased."),
     ("online.take", "Reprendre un catalogue préparé ailleurs", "Take up a catalogue prepared elsewhere"),
-    ("online.take_text", "Donnez le fichier de transfert enregistré sur l’autre ordinateur. Il remplace ce que Silene contient ici. Les mots de passe des sources sont à saisir à nouveau.", "Give the transfer file saved on the other computer. It replaces what Silene holds here. The passwords of the sources have to be typed again."),
+    ("online.take_text", "Donnez le fichier de transfert enregistré sur l’autre ordinateur. Il remplace ce que Silene contient ici. Les mots de passe des sources sont à saisir à nouveau. Silene redémarre ensuite : il vous faudra un nouveau code pour ouvrir ces pages.", "Give the transfer file saved on the other computer. It replaces what Silene holds here. The passwords of the sources have to be typed again. Silene then restarts: you will need a new code to open these pages."),
     ("online.file", "Fichier de transfert", "Transfer file"),
     ("online.take_do", "Reprendre ce catalogue", "Take up this catalogue"),
-    ("online.taken", "Silene redémarre avec ce catalogue. Cette page se rouvrira dans un instant ; vous devrez peut-être vous connecter à nouveau.", "Silene is restarting with this catalogue. This page will open again in a moment; you may have to sign in again."),
+    ("online.taken", "Silene redémarre avec ce catalogue. Dans quelques secondes, ouvrez à nouveau ces pages avec un nouveau code, comme la première fois.", "Silene is restarting with this catalogue. In a few seconds, open these pages again with a new code, as you did the first time."),
     ("x.online.letter", "Bonjour,\n\n{site} souhaite mettre son catalogue en ligne avec Silene, un logiciel libre qui publie les notices que nous avons choisies. Il nous faudrait :\n\n- un petit serveur Linux allumé en permanence ;\n- une adresse à notre nom, par exemple catalogue.notre-domaine.fr, qui mène à ce serveur ;\n- les ports 80 et 443 ouverts vers ce serveur ; Silene obtient et renouvelle lui-même le certificat HTTPS ;\n- l'accès à la page d'administration de Silene pour la personne qui suit ce catalogue.\n\nSi un serveur web existe déjà, Silene peut aussi se placer derrière lui.\n\nPrésentation et installation : https://github.com/maribakulj/silene-r\n\nMerci d'avance.", "Hello,\n\n{site} would like to put its catalogue online with Silene, a free program that publishes the records we have chosen. We would need:\n\n- a small Linux server that is always on;\n- an address in our name, such as catalogue.our-domain.org, that leads to this server;\n- ports 80 and 443 open to this server; Silene gets and renews the HTTPS certificate by itself;\n- access to the administration page of Silene for the person in charge of this catalogue.\n\nIf there is already a web server, Silene can also stand behind it.\n\nPresentation and installation: https://github.com/maribakulj/silene-r\n\nThank you."),
     ("online.letter_site", "Notre établissement", "Our institution"),
+    ("online.pictures", "Avec les vignettes des photographies : le serveur ne pourra pas les refaire sans vos dossiers", "With the previews of the photographs: the server cannot make them again without your folders"),
+    ("online.is_off", "Cette adresse n’est plus en ligne", "This address is no longer online"),
+    ("online.is_off_text", "Le catalogue n’y est plus visible. Si vous étiez venu par cette adresse, ouvrez à nouveau ces pages avec un nouveau code, comme la première fois.", "The catalogue can no longer be seen there. If you came by that address, open these pages again with a new code, as you did the first time."),
 ];

@@ -44,7 +44,30 @@ pub struct Software {
     rights: [&'static str; 2],
 }
 
+/// Installed and read from end to end on GitHub, in these versions and no
+/// other: docs/certification.md says by which run, and what it proves.
+const CERTIFIED: [(&str, &[&str]); 12] = [
+    ("koha", &["25.11.11"]),
+    ("pmb", &["8.1.1.8"]),
+    ("atom", &["2.10.2"]),
+    ("archivesspace", &["4.1.1"]),
+    ("collectiveaccess", &["2.0.9", "2.0.12"]),
+    ("omeka_s", &["4.1.1", "4.2.1"]),
+    ("omeka_classic", &["3.2"]),
+    ("piwigo", &["16.2.0"]),
+    ("resourcespace", &["10.6"]),
+    ("elasticsearch", &["7.17.29", "8.15.3"]),
+    ("opensearch", &["1.3.20", "2.19.8"]),
+    ("solr", &["9.11.0", "10.1.0"]),
+];
+
 impl Software {
+    /// The versions it is certified in: none for most.
+    pub fn certified(&self) -> &'static [&'static str] {
+        let found = CERTIFIED.iter().find(|(id, _)| *id == self.id);
+        found.map_or(&[], |(_, versions)| versions)
+    }
+
     pub fn advice(&self, lang: Lang) -> &'static str {
         self.advice[lang as usize]
     }
@@ -329,6 +352,8 @@ pub static ALL: &[Software] = &[
         way: Way::Open(Kind::Dspace),
         marks: &[
             "content=\"dspace",
+            // The page of its server, beside the public site.
+            "(customized for dspace)",
             "<ds-app",
             "dspace-angular",
             "/xmlui/",
@@ -685,6 +710,30 @@ mod tests {
             assert_ne!(software.rights[0], software.rights[1]);
         }
         assert!(access_request("unknown", Lang::Fr).is_none());
+    }
+
+    /// Nothing is called certified that is not tried, nor without a line in
+    /// the public list.
+    #[test]
+    fn what_is_certified_is_tried() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let file = |name: &str| std::fs::read_to_string(root.join(name)).unwrap();
+        let trials = file(".github/workflows/qualification.yml");
+        let list = file("docs/certification.md");
+        let table: Vec<&str> = list.lines().filter(|l| l.starts_with("| ")).collect();
+        for (id, versions) in CERTIFIED {
+            let software = by_id(id).unwrap();
+            let name = format!("| {} |", software.name);
+            let line = table.iter().find(|l| l.starts_with(&name));
+            let line = line.unwrap_or_else(|| panic!("{name}"));
+            assert_eq!(software.certified(), versions);
+            assert_eq!(line.split('|').nth(2).unwrap().trim(), versions.join(", "));
+            for version in versions {
+                let names = |l: &str| l.split([' ', ',']).any(|w| w == *version);
+                let tried = trials.lines().any(|l| l.contains(id) && names(l));
+                assert!(tried, "{id} {version}");
+            }
+        }
     }
 
     #[test]

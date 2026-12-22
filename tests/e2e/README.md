@@ -15,6 +15,11 @@ informatique partent de la première page et vont jusqu'à la page publique :
 refusée puis acceptée, le navigateur fermé en cours de route, le retrait d'un
 catalogue, les réglages avancés ; en sombre à 320 px, puis sur un ordinateur.
 
+`online` transporte un catalogue vers un serveur, puis le met en ligne avec un
+certificat donné. Cette seconde moitié demande que le nom `catalogue.example.org`
+mène à cet ordinateur (`127.0.0.1 catalogue.example.org` dans `/etc/hosts`) ;
+sinon elle est sautée, et le dit.
+
     cargo build -p silene
     npm ci && npx playwright install chromium
     node run.js                 # chaque scénario deux fois

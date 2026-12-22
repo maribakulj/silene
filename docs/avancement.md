@@ -7,16 +7,17 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | Lot | État |
 |---|---|
 | R0 Preuves | fait ([rapport](essais/r0-2026-12-22.md)) |
-| R1 Produit vide installable | serveurs Linux verts sur six distributions ; installation réussie sur macOS 15 (Apple et Intel) et Windows Server 2022 et 2025 ; encore rouges : bureau Ubuntu, Windows 11 ARM, MSIX sur Windows Server 2022, installateur Windows depuis un autre compte ; macOS 26 sans réponse |
+| R1 Produit vide installable | installation réussie sur six distributions Linux serveur, le bureau Ubuntu, Windows Server 2022 et 2025, Windows 11 ARM et macOS 15 (Apple et Intel) ; macOS 26 à essayer sur Intel, non prouvé sur puce Apple faute de machine |
 | R2 Modèle, dates, politique | fait : sur des dates jamais vues, 155 justes, 1 fausse, 12,4 % d'abstentions ([rapport](essais/r2-dates-2026-12-22.md)) |
 | R3 LIDO, CRM, Linked Art, vocabulaires | fait : aucune perte non signalée, aucune fausse attribution, 489 auteurs sur 499 et toutes les matières face à Yale ([rapport](essais/r3-2026-12-22.md)). LIDO-MC n'a été relu par aucune équipe du ministère |
-| R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) : tous les formats sont servis ; mesures à 250 000 notices à refaire avec eux |
+| R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) : tous les formats servis ; à 250 000 notices, recherche simple en moins de 304 ms et avec filtres en moins de 486 ms (95 % des cas) |
 | R5 Assistant | écrit ; un navigateur piloté publie dans cinq situations en 5 à 12 clics, 40 parcours sur 40 ([rapport](essais/r5-2026-12-22.md)) ; aucune personne ne l'a encore essayé |
 | R6 Connexion générique | fait ; sur 189 catalogues réels, 18 lus sans démarche et 32 avec une marche à suivre ([rapport](essais/r6-reconnaissance-2026-12-22.md)) |
-| R7 à R9 Profils par métier | écrits ; plusieurs essayés localement sur le vrai logiciel ; aucun certifié tant que ces essais ne sont pas verts en CI (`qualification.yml`) |
-| R10 Moteurs de recherche | lecture des index et recherche directe écrites, essayées localement sur six versions d'Elasticsearch, OpenSearch et Solr ; à qualifier en CI |
-| R11 Mode expert, rapprochements | écrits. Les liens vers la table AAT embarquée sont joués jusqu'à la notice publique ; aucun référentiel en ligne n'a été interrogé depuis ces écrans |
-| R12, R13 | à faire |
+| R7 à R9 Profils par métier | douze logiciels certifiés en dix-sept versions ([liste](certification.md)) ; DSpace corrigé, à rejouer ; notices cachées ou supprimées après coup pas encore essayées sur les vrais logiciels ; CollectionSpace, museum-digital et Phraseanet non essayés sur un logiciel installé |
+| R10 Moteurs de recherche | lecture des index et recherche directe certifiées sur six versions d'Elasticsearch, OpenSearch et Solr |
+| R11 Mode expert, rapprochements | réglages avancés et rapprochements écrits ; mesures sur de vraies autorités en cours |
+| R12 Mise en ligne | jouée sous Linux contre un serveur de certificats d'essai (Pebble) ; service système et catalogues venus de Windows et macOS à prouver en CI |
+| R13 Recette | mesure d'adresses faite ; relecture de sécurité et comparaison avec l'ancien Silene en cours |
 
 ## Arbitrages
 
@@ -41,6 +42,10 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Une colonne inconnue qui ne contient que des oui et des non fait l'objet d'une question, sans réponse d'avance | Une colonne « Web » non reconnue publiait des objets réservés |
 | 2026-12-22 | Le titre du tableau de bord dit qui voit le catalogue ; « en ligne » est réservé à Internet | Sinon on croit publié sur Internet ce que seul cet ordinateur montre |
 | 2026-12-22 | Un lien vers un référentiel n'est jamais posé sans qu'une personne l'ait accepté, un par un, et les mots envoyés sont montrés avant de partir | Un mauvais lien se propage chez les moissonneurs |
+| 2026-12-22 | Le fichier donné par une personne reste entier dans le dossier privé de son ordinateur ; ni sauvegarde ni transfert ne l'emportent sans son accord | Il peut contenir des valeurs d'assurance et des emplacements ; il faut le renvoyer pour changer ce qui est publié ailleurs |
+| 2026-12-22 | Un lien vers une notice non publiée de la même source perd son adresse et son intitulé (en cours) | L'intitulé est souvent le titre de la notice cachée |
+| 2026-12-22 | La recherche rapproche singulier et pluriel par règle, en français et en anglais, les formes exactes d'abord | Pas de dictionnaire à tenir ; 68 groupes faux sur 93 496 mots français |
+| 2026-12-22 | Sans contact donné, OAI-PMH annonce une adresse volontairement invalide et l'administration le signale | La norme exige une adresse ; en inventer une plausible tromperait |
 
 ## Ce qui dépend d'une personne
 

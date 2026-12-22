@@ -142,8 +142,13 @@ impl Years {
         })
     }
 
+    /// The years between them; 0 when they meet.
+    pub(super) fn gap(self, other: Self) -> i32 {
+        (self.from - other.to).max(other.from - self.to).max(0)
+    }
+
     pub(super) fn agrees(self, other: Self) -> Agreement {
-        let gap = (self.from - other.to).max(other.from - self.to).max(0);
+        let gap = self.gap(other);
         let about = self.about || other.about;
         let narrow = |y: Self| y.to - y.from <= 1;
         match gap {

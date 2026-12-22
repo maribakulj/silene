@@ -107,6 +107,13 @@ pub fn examine(draft: &mut Draft, access: &Access<'_>) -> Result<Vec<Row>, Failu
     })
 }
 
+/// The versions of this software Silene is certified with, if any.
+pub fn certified(draft: &Draft) -> Option<String> {
+    let software = draft.software_id.as_deref().and_then(software::by_id)?;
+    let versions = software.certified();
+    (!versions.is_empty()).then(|| versions.join(", "))
+}
+
 fn shelves(found: Vec<Collection>) -> Vec<Shelf> {
     let shelf = |c: Collection| Shelf {
         key: Some(c.key),
@@ -123,6 +130,9 @@ fn fill(draft: &mut Draft, found: Findings) -> Vec<Row> {
     let Some(source) = &mut draft.source else {
         return Vec::new();
     };
+    if found.format.is_some() {
+        source.connection.options.format = found.format;
+    }
     if let Some(name) = found.institution {
         source.name = name;
     }

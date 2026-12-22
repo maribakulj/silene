@@ -21,6 +21,7 @@ struct About {
     title: &'static str,
     /// Who hears the words that are sent.
     service: &'static str,
+    licence: &'static str,
     slots: &'static [Slot],
     /// How its addresses begin, without the scheme: the one to write, then
     /// the others.
@@ -47,6 +48,7 @@ impl Authority {
                 name: "aat",
                 title: "Art & Architecture Thesaurus (Getty)",
                 service: "https://services.getty.edu/vocab/reconcile/",
+                licence: "ODC-By 1.0",
                 slots: &[Type, Material, Technique, Subject],
                 addresses: &["vocab.getty.edu/aat/", "vocab.getty.edu/page/aat/"],
                 iri: ("http://vocab.getty.edu/aat/", ""),
@@ -55,6 +57,7 @@ impl Authority {
                 name: "ulan",
                 title: "Union List of Artist Names (Getty)",
                 service: "https://services.getty.edu/vocab/reconcile/",
+                licence: "ODC-By 1.0",
                 slots: &[Agent],
                 addresses: &["vocab.getty.edu/ulan/", "vocab.getty.edu/page/ulan/"],
                 iri: ("http://vocab.getty.edu/ulan/", ""),
@@ -63,6 +66,7 @@ impl Authority {
                 name: "idref",
                 title: "IdRef (ABES)",
                 service: "https://www.idref.fr/Sru/Solr",
+                licence: "Licence Ouverte (Etalab)",
                 slots: &[Agent, Place, Subject],
                 addresses: &["www.idref.fr/", "idref.fr/"],
                 iri: ("http://www.idref.fr/", "/id"),
@@ -71,6 +75,7 @@ impl Authority {
                 name: "viaf",
                 title: "VIAF (OCLC)",
                 service: "https://viaf.org/viaf/AutoSuggest",
+                licence: "ODC-By 1.0",
                 slots: &[Agent],
                 addresses: &["viaf.org/viaf/", "www.viaf.org/viaf/"],
                 iri: ("http://viaf.org/viaf/", ""),
@@ -79,6 +84,7 @@ impl Authority {
                 name: "gnd",
                 title: "Gemeinsame Normdatei (DNB)",
                 service: "https://services.dnb.de/sru/authorities",
+                licence: "CC0 1.0",
                 slots: &[Agent, Subject],
                 addresses: &["d-nb.info/gnd/"],
                 iri: ("https://d-nb.info/gnd/", ""),
@@ -87,6 +93,7 @@ impl Authority {
                 name: "wikidata",
                 title: "Wikidata",
                 service: "https://wikidata-reconciliation.wmcloud.org/",
+                licence: "CC0 1.0",
                 slots: &[Agent, Place],
                 addresses: &["www.wikidata.org/entity/", "www.wikidata.org/wiki/"],
                 iri: ("http://www.wikidata.org/entity/", ""),
@@ -95,6 +102,7 @@ impl Authority {
                 name: "geonames",
                 title: "GeoNames",
                 service: "https://secure.geonames.org/searchJSON",
+                licence: "CC BY 4.0",
                 slots: &[Place],
                 addresses: &["sws.geonames.org/", "www.geonames.org/", "geonames.org/"],
                 iri: ("https://sws.geonames.org/", "/"),
@@ -118,6 +126,11 @@ impl Authority {
 
     pub(super) fn service(self) -> &'static str {
         self.about().service
+    }
+
+    /// Under which its entries can be reused; all but CC0 want it named.
+    pub fn licence(self) -> &'static str {
+        self.about().licence
     }
 
     /// The machine that hears the words sent, to be shown before they are.
