@@ -28,7 +28,7 @@ page() { curl -sS -o /dev/null -w '%{http_code}' "$@"; }
 [ "$(page --cookie-jar jar --data "code=$code" http://127.0.0.1:8080/enter)" = 303 ]
 [ "$(page --cookie jar http://127.0.0.1:8080/)" = 200 ]
 [ "$(page --cookie jar --data language=fr http://127.0.0.1:8080/language)" = 303 ]
-[ "$(docker top silene -o uid | tail -1 | tr -d ' ')" = 65532 ]
+[ "$(docker top silene -o pid,uid | tail -1 | awk '{print $2}')" = 65532 ]
 
 : "Stops at once when asked, and finds its data again"
 time docker stop --time 20 silene
