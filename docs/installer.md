@@ -66,7 +66,7 @@ Silene ne contacte personne sans votre accord. Dans **Entretien**, **Chercher un
 
 Silene vérifie alors que le fichier vient bien du projet, sauvegarde vos données, se ferme, se remplace et se rouvre.
 
-**Si la nouvelle version ne vous convient pas**, le bouton **Revenir à la version…** remet l'ancienne, avec les données telles qu'elles étaient avant la mise à jour. Ce que vous avez fait depuis est gardé dans une sauvegarde, dans le dossier des données.
+**Si la nouvelle version ne vous convient pas**, le bouton **Revenir à la version…** remet l'ancienne, avec les données telles qu'elles étaient avant la mise à jour. Ce que vous avez fait depuis est gardé trente jours dans une sauvegarde, dans le dossier des données.
 
 Avec un `.deb`, un `.rpm` ou le Microsoft Store, Silene ne se remplace pas lui-même. Les deux premiers se mettent à jour en installant le nouveau fichier par-dessus l'ancien ; le Store s'en charge seul.
 
@@ -112,7 +112,7 @@ Installation silencieuse sous Windows : `silene-…-windows-x64.exe /VERYSILENT 
 ```sh
 silene doctor                 # vérifie l'installation
 silene backup copie.zip       # même pendant que Silene fonctionne ; --files ajoute les fichiers envoyés
-silene restore copie.zip      # Silene arrêté ; garde ce qu'il remplace
+silene restore copie.zip      # Silene arrêté ; garde trente jours ce qu'il remplace
 silene import transfert.zip   # le catalogue d'un autre ordinateur, sans ses réglages
 silene online NOM             # une adresse publique en HTTPS
 silene open --print           # une adresse à usage unique, valable 30 minutes

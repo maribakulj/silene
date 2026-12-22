@@ -77,6 +77,12 @@ impl Program for Desk {
     fn import(&self, _: &Path) -> Said<()> {
         Ok(())
     }
+    fn replaced_until(&self) -> Option<i64> {
+        None
+    }
+    fn forget_replaced(&self) -> Said<()> {
+        Ok(())
+    }
     fn online(&self) -> Online {
         let mut online = self.online.lock().unwrap();
         let now = online.clone();

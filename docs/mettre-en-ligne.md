@@ -97,7 +97,7 @@ Une autorité interne qui parle le protocole ACME convient aussi : voir `[online
 - **Un arrêt brutal** : le service repart en deux secondes, avec le même certificat.
 - **Une sauvegarde par jour**, dans `/var/lib/silene/backups` ; les sept dernières sont gardées. Elles ne contiennent ni les fichiers que l'on a envoyés, ni les aperçus de photographies, ni les mots de passe des sources, ni le certificat.
 
-**Ces sauvegardes sont sur la même machine : elles disparaissent avec elle.** Faites copier ce dossier ailleurs par l'outil de sauvegarde de l'établissement. Le service n'a le droit d'écrire que dans `/var/lib/silene`. Elles ne sont pas chiffrées. Une copie faite juste avant de reprendre un autre catalogue (`silene-before-restore-…`) garde, elle, les fichiers envoyés, avec leurs parties non publiées : Silene ne l'efface pas, faites-le quand elle ne sert plus.
+**Ces sauvegardes sont sur la même machine : elles disparaissent avec elle.** Faites copier ce dossier ailleurs par l'outil de sauvegarde de l'établissement. Le service n'a le droit d'écrire que dans `/var/lib/silene`. Elles ne sont pas chiffrées. Avant de reprendre un autre catalogue ou de remettre une sauvegarde, Silene garde une copie de ce qui est remplacé (`silene-before-restore-…`), fichiers envoyés compris s'ils le sont aussi. Il l'efface après trente jours.
 
 `sudo silene doctor` vérifie l'ensemble : l'état, l'adresse publique, la dernière sauvegarde.
 
@@ -109,7 +109,7 @@ sudo silene restore /var/lib/silene/backups/silene-daily-….zip
 sudo systemctl start silene
 ```
 
-Ce que la sauvegarde remplace est gardé dans le même dossier. Le certificat et l'adresse restent en place. Sur une machine neuve : installez le paquet, restaurez, puis `sudo silene online` avec le nom. Les mots de passe des sources sont à saisir à nouveau, et les fichiers envoyés sont à redonner au prochain changement ; en attendant, ce qui était publié le reste. Pour une sauvegarde qui les contient : `sudo silene backup copie.zip --files`.
+Ce que la sauvegarde remplace est gardé trente jours dans le même dossier. Le certificat et l'adresse restent en place. Sur une machine neuve : installez le paquet, restaurez, puis `sudo silene online` avec le nom. Les mots de passe des sources sont à saisir à nouveau, et les fichiers envoyés sont à redonner au prochain changement ; en attendant, ce qui était publié le reste. Pour une sauvegarde qui les contient : `sudo silene backup copie.zip --files`.
 
 ## Reprendre un catalogue préparé sur un autre ordinateur
 

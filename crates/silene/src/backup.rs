@@ -122,10 +122,39 @@ fn daily_folder(settings: &Settings) -> PathBuf {
     chosen.unwrap_or_else(|| folder(&settings.data))
 }
 
-/// Oldest first: their names hold the date.
 pub fn daily_ones(settings: &Settings) -> Result<Vec<PathBuf>> {
-    let start = format!("silene-{DAILY}");
-    let mut found = entries(&daily_folder(settings))?;
+    named(DAILY, &daily_folder(settings))
+}
+
+/// What a restored backup replaces: it may hold the files people sent, which
+/// must not stay for ever on a server.
+const REPLACED: &str = "before-restore-";
+pub const REPLACED_KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+
+/// When the last of them will be erased, in seconds since 1970.
+pub fn replaced_until(data: &Path) -> Result<Option<i64>> {
+    let Some(last) = named(REPLACED, &folder(data))?.pop() else {
+        return Ok(None);
+    };
+    let ends = OffsetDateTime::from(fs::metadata(last)?.modified()?) + REPLACED_KEPT;
+    Ok(Some(ends.unix_timestamp()))
+}
+
+/// Erases those that were made at least this long ago.
+pub fn forget_replaced(data: &Path, age: Duration) -> Result<()> {
+    for path in named(REPLACED, &folder(data))? {
+        let made = fs::metadata(&path)?.modified()?;
+        if age.is_zero() || made.elapsed().is_ok_and(|elapsed| elapsed >= age) {
+            remove(&path)?;
+        }
+    }
+    Ok(())
+}
+
+/// The backups made for this reason. Oldest first: their names hold the date.
+fn named(reason: &str, folder: &Path) -> Result<Vec<PathBuf>> {
+    let start = format!("silene-{reason}");
+    let mut found = entries(folder)?;
     found.retain(|path| {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         name.starts_with(&start) && name.ends_with(".zip")
@@ -297,7 +326,7 @@ pub fn restore(data: &Path, from: &Path, bring: Bring) -> Result<PathBuf> {
     let result = unpack(from, &waiting, bring).and_then(|()| {
         // Another catalogue never reads the files of this one.
         let files = bring == Bring::Catalogue || waiting.join(UPLOADS).exists();
-        let before = keep(data, None, files, "before-restore-")?;
+        let before = keep(data, None, files, REPLACED)?;
         if bring == Bring::Everything {
             for name in SETTINGS {
                 remove(&data.join(name))?;
@@ -618,6 +647,30 @@ mod tests {
         assert!(made[0].ends_with("silene-daily-2020-01-02-000000.zip"));
         check(&made[1]).unwrap();
         assert_eq!(fs::read_dir(&kept).unwrap().count(), 3);
+    }
+
+    #[test]
+    fn what_was_replaced_does_not_stay_for_ever() {
+        let data = folder_with("new");
+        let backup = data.path().join("backup.zip");
+        make(data.path(), None, Extras::default(), &backup).unwrap();
+        assert_eq!(replaced_until(data.path()).unwrap(), None);
+        let old = restore(data.path(), &backup, Bring::Everything).unwrap();
+        let last = restore(data.path(), &backup, Bring::Everything).unwrap();
+        let file = File::options().write(true).open(&old).unwrap();
+        let before = std::time::SystemTime::now() - REPLACED_KEPT;
+        file.set_modified(before).unwrap();
+
+        forget_replaced(data.path(), REPLACED_KEPT).unwrap();
+        assert!(!old.exists() && last.exists());
+        let left = replaced_until(data.path()).unwrap().unwrap() - stamp_now();
+        assert!((29 * 24 * 60 * 60..=30 * 24 * 60 * 60).contains(&left));
+        forget_replaced(data.path(), Duration::ZERO).unwrap();
+        assert!(!last.exists());
+    }
+
+    fn stamp_now() -> i64 {
+        OffsetDateTime::now_utc().unix_timestamp()
     }
 
     #[test]
