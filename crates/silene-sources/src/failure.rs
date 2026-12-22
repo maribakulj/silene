@@ -124,6 +124,9 @@ codes! {
     OutsideFolder, "outside_folder",
         "Ce fichier mène hors du dossier choisi. Silene ne le lit pas.",
         "This file leads outside the chosen folder. Silene does not read it.";
+    FolderNotNamed, "folder_not_named",
+        "Silene ne lit ici que les dossiers nommés par la personne qui s’occupe du serveur.",
+        "Here Silene only reads the folders named by the person who looks after the server.";
     UnknownFormat, "unknown_format",
         "Silene ne reconnaît pas la forme de ce fichier.",
         "Silene does not recognise the form of this file.";

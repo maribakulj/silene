@@ -33,6 +33,8 @@ pub struct About {
     pub reach: Reach,
     /// The address of the public pages, without a final slash.
     pub public_url: String,
+    /// On a server, the only folders it may read, named in its settings.
+    pub folders: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone, Default)]

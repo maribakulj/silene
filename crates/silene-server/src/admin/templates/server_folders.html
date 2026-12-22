@@ -1,0 +1,13 @@
+{% extends "step.html" %}
+{% block title %}{{ t("folder.title") }}{% endblock %}
+{% block question %}
+<p class="where"><a href="/admin/new{% if instead %}?instead={{ instead }}{% endif %}">{{ t("back") }}</a></p>
+<h1>{{ t("folder.title") }}</h1>
+{% if named %}<ul class="folders">
+{% for path in named %}<li><a href="/admin/folder?at={{ path|urlencode }}{% if instead %}&amp;instead={{ instead }}{% endif %}">{{ path }}</a></li>
+{% endfor %}
+</ul>
+{% else %}<p>{{ t("folder.ask") }}</p>
+<h2 id="request">{{ t("folder.request") }}</h2>
+<textarea class="letter" readonly rows="14" aria-labelledby="request">{{ t("x.folder.letter") }}</textarea>{% endif %}
+{% endblock %}

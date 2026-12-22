@@ -2,13 +2,14 @@
 
 mod shared;
 
-use shared::{all, data, mutate, published, site};
+use shared::{all, data, mutate, published, site, through};
 use silene_formats::{ReadError, ead, xml};
 use silene_model::*;
 use silene_policy::Published;
 use std::{
     io::{BufReader, Read},
     ops::ControlFlow,
+    time::{Duration, Instant},
 };
 
 fn read(bytes: &[u8]) -> Result<Vec<SourceRecord>, ReadError> {
@@ -286,10 +287,35 @@ fn finding_aids_written_are_valid() {
 }
 
 #[test]
+fn many_conditions_above_many_units_are_read_soon() {
+    let many = "<accessrestrict><p>Librement communicable.</p></accessrestrict>".repeat(1000);
+    let units = "<c><did><unittitle>A</unittitle></did></c>".repeat(1000);
+    let aid = format!(
+        "<ead><eadheader><eadid>F</eadid></eadheader><archdesc level=\"fonds\">\
+         <did><unittitle>F</unittitle></did>{many}<dsc>{units}</dsc></archdesc></ead>"
+    );
+    let options = ead::Options {
+        today: Some(Point::year(2026)),
+        fallback_id: None,
+    };
+    let start = Instant::now();
+    let summary = ead::read(aid.as_bytes(), &options, &mut |r| {
+        assert_eq!(r.record.archival.unwrap().access.len(), 1000);
+        ControlFlow::Continue(())
+    });
+    assert_eq!(summary.unwrap().read, 1001);
+    assert!(start.elapsed() < Duration::from_secs(30));
+}
+
+#[test]
 fn damaged_input_never_panics() {
+    let options = ead::Options {
+        today: Some(Point::year(2026)),
+        fallback_id: None,
+    };
     for sound in [AID.as_bytes().to_vec(), data("ead/ead3-mc00022.xml")] {
         mutate(&sound, 600, |bytes| {
-            let _ = read(bytes);
+            through(|sink| ead::read(bytes, &options, sink));
         });
     }
 }

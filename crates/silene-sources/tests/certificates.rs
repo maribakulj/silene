@@ -111,6 +111,7 @@ fn try_it(address: &str, network: &Network, folder: &Path) -> (State, Result<u64
         secrets: &NoSecrets,
         cancel: &Cancel::default(),
         today: Point::parse_iso("2026-12-22"),
+        folders: None,
     };
     let found = detect(address, false, &access);
     let details: Vec<&str> = found.failures.iter().map(|f| f.detail.as_str()).collect();

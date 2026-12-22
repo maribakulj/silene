@@ -119,6 +119,7 @@ fn direct(address: &str) -> Direct {
         secrets: &NoSecrets,
         cancel: &Cancel::default(),
         today: None,
+        folders: None,
     };
     Direct::open(&source, &access).unwrap()
 }

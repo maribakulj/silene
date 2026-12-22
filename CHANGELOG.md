@@ -12,3 +12,4 @@ Première version. Elle remplace un prototype du même nom écrit en Python, jam
 - Donne une page de recherche, une API, OAI-PMH, LIDO, CIDOC CRM, Linked Art, EAD, Dublin Core, IIIF et des tableaux CSV.
 - Rapproche les noms et les termes des référentiels, avec l'accord d'une personne pour chacun.
 - Met le catalogue en ligne avec son propre certificat, depuis un serveur.
+- Relit seul les exports qu'un logiciel dépose dans un dossier, sur un ordinateur ou sur un serveur.

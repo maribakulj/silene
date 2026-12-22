@@ -21,7 +21,7 @@ use silene_policy::{Context, Decision, Field, Published};
 use silene_sources::{
     config::Source,
     failure::Code,
-    sync::{Report, Request, refusal_name},
+    sync::{Estimate, Report, Request, refusal_name},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -49,6 +49,44 @@ pub fn router() -> Router<AdminState> {
 
 fn sensitive_name(kind: SensitiveKind) -> String {
     format!("never.{}", name_of(kind))
+}
+
+impl Page {
+    /// What the first reading will take, before a person asks for it.
+    fn estimate(&self, estimate: &Estimate) -> String {
+        let mut said = Vec::new();
+        if let Some(n) = estimate.records {
+            said.push(self.say_with("estimate.records", &[("n", &n.to_string())]));
+        }
+        said.push(match estimate.seconds {
+            None => self.say("estimate.time_unknown"),
+            Some(seconds) => self.say_with("estimate.time", &[("time", &self.lasting(seconds))]),
+        });
+        // Nobody minds less.
+        if let Some(bytes) = estimate.bytes.filter(|bytes| *bytes >= 100_000_000) {
+            said.push(self.say_with("estimate.room", &[("size", &self.weight(bytes))]));
+        }
+        said.join(" ")
+    }
+
+    /// "about 20 minutes".
+    fn lasting(&self, seconds: u64) -> String {
+        match rounded(seconds) {
+            (text, 0) => self.say(text),
+            (text, n) => self.say_with(text, &[("n", &n.to_string())]),
+        }
+    }
+}
+
+/// Nobody knows better: whole minutes, then five by five, then hours.
+fn rounded(seconds: u64) -> (&'static str, u64) {
+    let minutes = seconds.div_ceil(60);
+    match minutes {
+        0..=1 => ("estimate.moment", 0),
+        2..=9 => ("estimate.minutes", minutes),
+        10..=57 => ("estimate.minutes", (minutes + 2) / 5 * 5),
+        _ => ("estimate.hours", (minutes + 30) / 60),
+    }
 }
 
 /// The figures of a whole sample.
@@ -180,6 +218,8 @@ impl Page {
             pictured => source.policy.allows(&Field::Images),
             after => self.after(key, record, source, &context)?,
             looked => sample.records.len(),
+            estimate => (!sample.whole && !source.connection.options.direct)
+                .then(|| self.estimate(&sample.estimate)),
             published => figures.published,
             refused => figures
                 .refused
@@ -502,4 +542,25 @@ async fn done(page: Page, Path(key): Path<String>) -> Response {
 pub fn code_named(name: &str) -> Code {
     let found = Code::ALL.iter().copied().find(|c| c.name() == name);
     found.unwrap_or(Code::ProtocolError)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_time_nobody_knows_well_is_rounded() {
+        let said = [5, 61, 540, 12 * 60, 58 * 60, 100 * 60].map(super::rounded);
+        let minutes = |n| ("estimate.minutes", n);
+        let hours = |n| ("estimate.hours", n);
+        assert_eq!(
+            said,
+            [
+                ("estimate.moment", 0),
+                minutes(2),
+                minutes(9),
+                minutes(10),
+                hours(1),
+                hours(2)
+            ]
+        );
+    }
 }

@@ -1,9 +1,18 @@
-#![allow(dead_code)]
+#![allow(dead_code, unused_imports)]
 
-use silene_formats::{ReadError, ReadSummary, Sink, Site};
+mod damage;
+
+pub use damage::mutate;
+use silene_formats::{
+    ReadError, ReadSummary, Sink, Site, crm, dc, ead, iiif, lido, linked_art, names, xml,
+};
 use silene_model::*;
 use silene_policy::{Context, Field, Policy, Published};
-use std::ops::ControlFlow;
+use std::{
+    cell::Cell,
+    io::{Cursor, Write},
+    ops::ControlFlow,
+};
 
 pub fn data(path: &str) -> Vec<u8> {
     std::fs::read(format!("{}/tests/data/{path}", env!("CARGO_MANIFEST_DIR"))).expect(path)
@@ -49,39 +58,91 @@ pub fn site() -> Site {
     }
 }
 
-/// Damages `sound` in `rounds` repeatable ways and hands each result to `read`,
-/// which only has to come back.
-pub fn mutate(sound: &[u8], rounds: u32, mut read: impl FnMut(&[u8])) {
-    let mut state = 0x9E37_79B9_7F4A_7C15_u64 ^ sound.len() as u64;
-    let mut next = |below: usize| {
-        state ^= state << 13;
-        state ^= state >> 7;
-        state ^= state << 17;
-        (state % below.max(1) as u64) as usize
+thread_local! {
+    static DAMAGED: Cell<u32> = const { Cell::new(0) };
+}
+
+/// Reads all of it, then writes the first records in every format, whatever
+/// the file held: what is written can be read. Only a campaign writes those of
+/// every file, the ordinary tests those of one in ten.
+pub fn through(read: impl FnOnce(Sink) -> Result<ReadSummary, ReadError>) {
+    let policy = Policy {
+        fields: Field::all().into_iter().collect(),
+        unknown_visibility_is_public: true,
+        ..Policy::default()
     };
-    for _ in 0..rounds {
-        let mut bytes = sound.to_vec();
-        for _ in 0..=next(6) {
-            let at = next(bytes.len());
-            match next(5) {
-                0 => bytes.truncate(at),
-                1 => {
-                    let to = (at + next(64)).min(bytes.len());
-                    bytes.drain(at..to);
-                }
-                2 => {
-                    let to = (at + next(64)).min(bytes.len());
-                    let piece = bytes[at..to].to_vec();
-                    let into = next(bytes.len());
-                    bytes.splice(into..into, piece);
-                }
-                3 if at < bytes.len() => bytes[at] = [0, 0xFF, 0x7F, 0x80, b'<', b'9'][next(6)],
-                _ if at < bytes.len() => bytes[at] ^= 1 << next(8),
-                _ => {}
+    let context = Context {
+        today: Point::year(2026),
+    };
+    let mut kept = Vec::new();
+    let _ = read(&mut |record| {
+        if kept.len() < 3 {
+            kept.push(record);
+        }
+        ControlFlow::Continue(())
+    });
+    let nth = DAMAGED.replace(DAMAGED.get() + 1);
+    if !nth.is_multiple_of(10) && std::env::var_os("SILENE_HOSTILE_SECONDS").is_none() {
+        return;
+    }
+    for source in kept {
+        let Some(record) = policy.apply(source, &context).published() else {
+            continue;
+        };
+        let item = Published {
+            id: names::public_id("test", &record.id),
+            source: "test".to_owned(),
+            record,
+            updated: "2026-12-22T00:00:00Z".to_owned(),
+        };
+        let site = site();
+        let mut aid = Vec::new();
+        ead::write([(0, item.clone())], &site, &mut aid).unwrap();
+        for document in [
+            dc::write(&item, &site),
+            lido::write(&item, &site),
+            String::from_utf8(aid).unwrap(),
+        ] {
+            if let Err(e) = xml::parse(document.as_bytes()) {
+                panic!("{e}: {document}");
             }
         }
-        read(&bytes);
+        let lines = crm::ntriples(&item, &site);
+        for triple in oxttl::NTriplesParser::new().for_slice(&lines) {
+            triple.unwrap();
+        }
+        for triple in oxttl::TurtleParser::new().for_slice(&crm::turtle(&item, &site)) {
+            triple.unwrap();
+        }
+        linked_art::object(&item, &site);
+        linked_art::entities(&item, &site);
+        iiif::manifest(&item, &site);
     }
+}
+
+/// Damages one part of an archive, where a change to the bytes of the whole is
+/// only a bad checksum.
+pub fn mutate_part(archive: &[u8], part: &str, rounds: u64, mut read: impl FnMut(&[u8])) {
+    let mut parts = Vec::new();
+    let mut zip = zip::ZipArchive::new(Cursor::new(archive)).unwrap();
+    for i in 0..zip.len() {
+        let mut file = zip.by_index(i).unwrap();
+        let mut content = Vec::new();
+        std::io::copy(&mut file, &mut content).unwrap();
+        parts.push((file.name().unwrap().into_owned(), content));
+    }
+    let at = parts.iter().position(|(n, _)| n == part).unwrap();
+    mutate(&parts[at].1, rounds, |damaged| {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let stored = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        for (i, (name, content)) in parts.iter().enumerate() {
+            zip.start_file(name.as_str(), stored).unwrap();
+            let content = if i == at { damaged } else { content };
+            zip.write_all(content).unwrap();
+        }
+        read(&zip.finish().unwrap().into_inner());
+    });
 }
 
 /// Checks documents with `xmllint` against a schema of `SILENE_SCHEMAS`.

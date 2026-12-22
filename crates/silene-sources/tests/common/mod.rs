@@ -4,7 +4,7 @@
 use silene_formats::mapping::Mapping;
 use silene_model::{Domain, Point, SourceRecord};
 use silene_policy::{Context, Policy};
-use silene_sources::config::{Connection, Secrets};
+use silene_sources::config::{Connection, Kind, Secrets};
 use silene_sources::connector::{Item, Start};
 use silene_sources::failure::Failure;
 use silene_sources::guard::{Perimeter, parse_address};
@@ -56,9 +56,51 @@ pub fn status(code: u16) -> Reply {
     Reply::Full(code, Vec::new(), Vec::new())
 }
 
+/// What the software's own documentation says only reads; without a `kind`,
+/// that of any of them, or of the authorities.
+pub fn only_reads(kind: Option<Kind>, r: &Request) -> bool {
+    let of = |one: Kind| kind.is_none_or(|kind| kind == one);
+    let path = r.path();
+    let last = path.rsplit('/').next().unwrap_or_default();
+    match r.method.as_str() {
+        // These two do everything by GET: what is done is in its name.
+        "GET" => {
+            let piwigo = r.param("method");
+            let resourcespace = r.param("function");
+            let gets = |f: String| f.starts_with("get_") || f == "search_get_previews";
+            (!of(Kind::Piwigo) || piwigo.is_none_or(|m| m.contains(".get")))
+                && (!of(Kind::Resourcespace) || resourcespace.is_none_or(gets))
+        }
+        "POST" => {
+            let search = path.ends_with("/_search") || path == "/_search/scroll";
+            // GraphQL: a query may not write, a mutation does.
+            let query = r.body.contains("\"query\":\"query ");
+            (of(Kind::Elasticsearch) || of(Kind::Opensearch)) && search
+                || of(Kind::Collectionspace) && path.ends_with("/es/_search")
+                || of(Kind::Solr) && path.ends_with("/select")
+                || of(Kind::Collectiveaccess) && matches!(last, "Auth" | "Search") && query
+                // The reconciliation services, which have no other request.
+                || kind.is_none() && ["queries=", "extend="].iter().any(|q| r.body.starts_with(q))
+        }
+        _ => false,
+    }
+}
+
 pub struct Server {
     pub address: String,
     pub seen: Arc<Mutex<Vec<Request>>>,
+}
+
+/// Whatever a test is about, it asked for nothing that could write.
+impl Drop for Server {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            return;
+        }
+        for request in self.requests() {
+            assert!(only_reads(None, &request), "{request:?}");
+        }
+    }
 }
 
 impl Server {
@@ -164,6 +206,7 @@ pub fn quietly<T>(secrets: &dyn Secrets, act: impl FnOnce(&Access<'_>) -> T) -> 
         secrets,
         cancel: &Cancel::default(),
         today: None,
+        folders: None,
     })
 }
 

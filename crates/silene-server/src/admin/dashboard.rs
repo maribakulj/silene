@@ -185,8 +185,9 @@ async fn home(page: Page, headers: HeaderMap) -> Response {
             return go("/admin/restored");
         }
         if sources.is_empty() {
-            if waits {
-                // All of it was removed: nothing is left to agree to.
+            if admin.restored()?.is_some_and(|asked| !asked.forgotten) {
+                // All of it was removed: nothing is left to agree to. What was
+                // hidden and is forgotten is asked about with a catalogue.
                 admin.confirm_restored()?;
             }
             // The first time: the language, then straight to the question.

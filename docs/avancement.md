@@ -11,7 +11,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | R2 Modèle, dates, politique | fait : sur des dates jamais vues, 155 justes, 1 fausse, 12,4 % d'abstentions ([rapport](essais/r2-dates-2026-12-22.md)) |
 | R3 LIDO, CRM, Linked Art, vocabulaires | fait : aucune perte non signalée, aucune fausse attribution, 489 auteurs sur 499 et toutes les matières face à Yale ([rapport](essais/r3-2026-12-22.md)). LIDO-MC n'a été relu par aucune équipe du ministère |
 | R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) : tous les formats servis ; à 250 000 notices, recherche simple en moins de 304 ms et avec filtres en moins de 486 ms (95 % des cas) |
-| R5 Assistant | écrit ; un navigateur piloté publie dans cinq situations en 5 à 12 clics, 40 parcours sur 40 ([rapport](essais/r5-2026-12-22.md)) ; aucune personne ne l'a encore essayé |
+| R5 Assistant | écrit ; un navigateur piloté publie dans cinq situations en 5 à 11 clics, 40 parcours sur 40 ([rapport](essais/r5-2026-12-22.md)) ; aucune personne ne l'a encore essayé |
 | R6 Connexion générique | fait ; sur 189 catalogues réels, 18 lus sans démarche et 32 avec une marche à suivre ([rapport](essais/r6-reconnaissance-2026-12-22.md)) |
 | R7 à R9 Profils par métier | quinze logiciels certifiés en vingt et une versions ([liste](certification.md)). Notices changées, cachées et supprimées dans le vrai logiciel, et aucune demande capable d'y écrire : les vingt et une versions et un serveur SRU sont verts sur GitHub dans un même passage (51116950828) ; museum-digital non essayé sur un logiciel installé |
 | R10 Moteurs de recherche | lecture des index et recherche directe certifiées sur six versions d'Elasticsearch, OpenSearch et Solr |
@@ -69,6 +69,9 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Une sauvegarde ne remplace jamais une base que Silene tient encore ouverte | Il en tire la liste des notices cachées une à une ; la croire vide les rendrait publiques |
 | 2026-12-22 | Une lecture s'arrête avant de publier quand une colonne nouvelle, disparue ou une notice cachée qui a changé de numéro peut rendre public ce qui ne l'était pas | Le public garde l'ancienne version, et une personne répond. Une réponse inconnue dans une colonne connue n'arrête rien : elle cache |
 | 2026-12-22 | Le CSV de l'ancien Silene revient, pour toute recherche jusqu'à 10 000 notices et pour le catalogue entier | Un tableau est la forme que tout le monde ouvre. Il en dit moins que les autres : JSON, LIDO et CIDOC CRM restent les formes complètes. Les tableurs français attendent des points-virgules, la page les demande pour eux |
+| 2026-12-22 | Quand la liste des notices cachées une à une est perdue avec une base abîmée, le catalogue reste fermé tant qu'une personne n'a pas dit les avoir cachées de nouveau, même si elle avait accepté d'avance | On ne consent pas à ce que personne ne sait |
+| 2026-12-22 | Un catalogue qui change de logiciel ou d'adresse garde ses choix et sa clé ; l'aperçu dit si les adresses publiques des notices suivent. Un nouveau mot de passe est essayé à côté de celui qui sert | Retirer puis remettre un catalogue perdait ses choix et les liens déjà donnés |
+| 2026-12-22 | Sur un serveur, Silene ne lit que les fichiers envoyés et les dossiers nommés dans `config.toml`, quoi qu'on tape dans la page | Celui qui tient l'administration du catalogue n'a pas à lire la machine. Avant, taper un chemin suffisait |
 
 ## Ce qui dépend d'une personne
 

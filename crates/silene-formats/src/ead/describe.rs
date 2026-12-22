@@ -1,9 +1,6 @@
 //! From the elements of one unit to its record.
 
-use super::{
-    Unit,
-    access::{self, Access},
-};
+use super::{Unit, access::Access};
 use crate::{
     dc, ids, lang, marc,
     text::fold,
@@ -113,11 +110,7 @@ fn authority(e: &Element) -> Vec<String> {
         .collect()
 }
 
-pub(super) fn describe(
-    unit: &mut Unit,
-    ancestors: Vec<Link>,
-    today: Option<Point>,
-) -> SourceRecord {
+pub(super) fn describe(unit: &mut Unit, ancestors: Vec<Link>) -> SourceRecord {
     let attr = |name: &str| {
         let held = unit.attrs.iter().find(|a| a.name == name);
         held.map(|a| a.value.clone()).filter(|v| !v.is_empty())
@@ -143,7 +136,7 @@ pub(super) fn describe(
             rights: unit.rights.iter().map(statement).collect(),
             archival: Some(Archival {
                 level,
-                access: unit.access.clone(),
+                access: unit.access.iter().map(|(t, _)| t.clone()).collect(),
                 ancestors,
                 ..Archival::default()
             }),
@@ -157,8 +150,8 @@ pub(super) fn describe(
         }
         out.withhold(SensitiveKind::Other, path);
     }
-    for text in &unit.access {
-        match access::judge(&text.value, today) {
+    for (text, verdict) in unit.access.iter() {
+        match verdict {
             Access::Open => {}
             Access::Closed => {
                 let short: String = text.value.chars().take(120).collect();

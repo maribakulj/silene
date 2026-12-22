@@ -73,6 +73,7 @@ fn main() -> std::io::Result<()> {
                     secrets: &NoSecrets,
                     cancel: &Cancel::default(),
                     today: None,
+                    folders: None,
                 };
                 loop {
                     let next = queue

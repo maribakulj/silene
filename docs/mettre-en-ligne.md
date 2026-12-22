@@ -126,6 +126,21 @@ Dans le navigateur, **Reprendre un catalogue préparé ailleurs**. Ou, service a
 
 Rien n'est public avant votre accord : l'administration montre ce qui le deviendrait, source par source. `--publish` donne cet accord d'avance. Une source lue dans un fichier ou un dossier de l'autre ordinateur garde ses notices, mais ne se met plus à jour : envoyez le fichier, ou indiquez un dossier du serveur. Les réglages propres à l'autre ordinateur, comme son adresse et son port, ne suivent pas.
 
+## Un dossier où un logiciel dépose ses exports
+
+Un logiciel de gestion peut déposer chaque nuit un export sur le serveur, et Silene le relit seul. L'administration ne lit de la machine que les dossiers nommés dans `/etc/silene/config.toml`, en haut du fichier, avant la première ligne entre crochets :
+
+```toml
+folders = ["/srv/export"]
+```
+
+Puis `sudo systemctl restart silene`. Le service doit pouvoir lire le dossier et ses fichiers ; il n'y écrit rien. Il ne voit pas `/home`. Si tout le monde ne peut pas lire le dossier, `sudo systemctl edit silene` donne au service le groupe qui le peut :
+
+```ini
+[Service]
+SupplementaryGroups=ce-groupe
+```
+
 ## Retirer l'adresse
 
 ```sh

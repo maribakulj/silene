@@ -24,7 +24,8 @@ use silene_model::Domain;
 use silene_policy::{Field, Policy, Risk};
 use silene_sources::{
     config::{Credential, Part, Source},
-    failure::Code,
+    failure::{Code, Failure},
+    files::located,
     guidance,
     sync::Request,
 };
@@ -330,15 +331,32 @@ struct At {
 
 async fn folders(page: Page, Query(At { at, instead }): Query<At>) -> Response {
     page.run(move |page| {
-        if !page.admin.0.program.about().desktop {
-            return Err(Trouble::missing());
-        }
-        let home = std::env::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+        let about = page.admin.0.program.about();
+        let named = (!about.desktop).then_some(&*about.folders);
+        let home = match named {
+            None => std::env::home_dir().unwrap_or_else(|| PathBuf::from("/")),
+            Some([only]) => only.clone(),
+            Some(named) if at.is_empty() => {
+                let named: Vec<String> = named
+                    .iter()
+                    .map(|f| f.to_string_lossy().into_owned())
+                    .collect();
+                return page.show("server_folders.html", context!(named, instead));
+            }
+            Some(_) => PathBuf::new(),
+        };
         let at = if at.is_empty() {
             home.clone()
         } else {
             PathBuf::from(at)
         };
+        let closed = |found: Result<_, Failure>| {
+            found.is_err_and(|failure| failure.code == Code::FolderNotNamed)
+        };
+        if closed(located(&at, named)) {
+            return Err(Trouble::missing());
+        }
+        let above = at.parent().filter(|p| !closed(located(p, named)));
         let (mut inside, mut files) = (Vec::new(), 0u64);
         let list = std::fs::read_dir(&at);
         let closed = list.is_err();
@@ -367,7 +385,7 @@ async fn folders(page: Page, Query(At { at, instead }): Query<At>) -> Response {
             context! {
                 at => at.to_string_lossy(),
                 name => at.file_name().map(|n| n.to_string_lossy().into_owned()),
-                above => at.parent().map(|p| p.to_string_lossy().into_owned()),
+                above => above.map(FilePath::to_string_lossy),
                 home => home.to_string_lossy(),
                 inside, files, closed, instead,
             },

@@ -4,6 +4,7 @@
 <h1>{{ t("preview.title") }}</h1>
 {% if published == 0 %}<p class="notice bad" role="alert">{{ t("preview.none") }}</p>
 {% else %}<p class="lead">{% if looked < records %}{{ t("preview.sample", n=looked) }}{% else %}{{ t("things." ~ trade, n=published) }}{{ t("preview.all") }}{% endif %}</p>{% endif %}
+{% if estimate %}<p>{{ estimate }}</p>{% endif %}
 {% if changes %}<div class="notice">
 <p>{{ t("preview.changes") }}</p>
 {% if changes.removed %}<p>{{ t("preview.removed") }} <strong>{{ changes.removed|join(", ") }}</strong></p>{% endif %}
