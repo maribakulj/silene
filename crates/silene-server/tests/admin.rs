@@ -2523,3 +2523,21 @@ async fn people_tied_by_a_word_of_the_institution_wait_for_its_meaning() {
         "{page}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_catalogue_someone_closed_is_not_opened_by_another_one() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    desk.send("/admin/pause", "").await;
+    desk.upload("/admin/new", "drawings.csv", &table(10)).await;
+    desk.send("/admin/s/drawings/trade", "trade=museum").await;
+    desk.send("/admin/s/drawings/columns", COLUMNS).await;
+    let (at, page) = desk.send("/admin/s/drawings/fields", FIELDS).await;
+    assert_eq!(at, "/admin/s/drawings/preview", "{page}");
+    let (at, _) = desk.send("/admin/s/drawings/publish", "").await;
+    assert_eq!(at, "/admin/s/drawings/done");
+    let status = desk.public("/v1/search").await.status;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    desk.send("/admin/open", "").await;
+    assert_eq!(desk.total().await, 27);
+}

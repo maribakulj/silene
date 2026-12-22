@@ -544,9 +544,10 @@ impl AdminState {
 
     /// Publishes a source the person has just prepared.
     pub(super) fn put_in_force(&self, kept: Kept) -> Result<(), Error> {
-        let is_new = self.source(&kept.source.key)?.is_none();
+        // The first one opens the catalogue. Whoever closed it since opens it.
+        let is_first = self.sources()?.is_empty();
         self.replace_in_force(kept)?;
-        self.change(|p| p.open |= is_new)
+        self.change(|p| p.open |= is_first)
     }
 
     /// Puts a source in force. What it withdraws is out of reach before this
