@@ -2913,8 +2913,9 @@ async fn an_old_page_of_accesses_does_not_undo_what_was_just_set() {
         desk.proof().await,
         desk.shown(access).await
     );
-    desk.send("/admin/expert/key", "name=Portal&per_minute=60")
-        .await;
+    let key = format!("proof={}&name=Portal&per_minute=60", desk.proof().await);
+    let reply = ask(&desk.private, sending("/admin/expert/key", &key)).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.text);
     let reply = ask(&desk.private, sending(access, &form)).await;
     assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.text);
 }
