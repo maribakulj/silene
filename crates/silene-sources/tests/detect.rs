@@ -30,6 +30,42 @@ fn oai(r: &Request, title: &str) -> Reply {
     ok("text/xml", format!("<OAI-PMH>{body}</OAI-PMH>"))
 }
 
+/// Many firewalls say nothing at all on port 443, instead of refusing. A proxy
+/// stands for one here: a name of this computer is never asked for encryption.
+#[test]
+fn a_site_whose_encrypted_port_is_silent_is_read_without_encryption() {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let network = silene_sources::http::Network {
+        proxy: Some(format!("http://{}", listener.local_addr().unwrap())),
+        ..common::quick()
+    };
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            std::thread::spawn(move || {
+                let (mut stream, mut start) = (stream.unwrap(), [0; 1024]);
+                let read = stream.read(&mut start).unwrap_or(0);
+                if start[..read].starts_with(b"GET") {
+                    let page = "<html><title>Catalogue</title></html>";
+                    let head = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close";
+                    let length = page.len();
+                    write!(stream, "{head}\r\nContent-Length: {length}\r\n\r\n{page}").ok();
+                } else {
+                    std::thread::sleep(std::time::Duration::from_secs(5));
+                }
+            });
+        }
+    });
+    let found = quietly(&NoSecrets, |access| {
+        let access = silene_sources::profiles::Access {
+            network: &network,
+            ..*access
+        };
+        detect("catalogue.invalid", false, &access)
+    });
+    assert_eq!(found.address, "http://catalogue.invalid/", "{found:?}");
+}
+
 #[test]
 fn an_unknown_site_with_oai_pmh() {
     let server = Server::start(|r| match r.path() {

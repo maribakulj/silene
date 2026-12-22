@@ -400,8 +400,9 @@ fn remote(
         found.evidence.push(mark.to_owned());
     }
     let page = match client.ask(&address) {
-        // Typed without "https://", it may be a site that has none.
-        Err(f) if f.code == Code::Unreachable && !typed.contains("://") => {
+        // Typed without "https://", it may be a site that has none, behind a
+        // firewall that refuses or says nothing.
+        Err(f) if matches!(f.code, Code::Unreachable | Code::Timeout) && !typed.contains("://") => {
             address = parse_address(&format!("http://{typed}"))?;
             client.ask(&address)?
         }
