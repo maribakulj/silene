@@ -140,7 +140,6 @@ pub fn examine(
     if !findings.rows.is_empty() {
         let proposal = suggest(&findings.rows, findings.domain);
         findings.domain = Some(proposal.domain).filter(|d| *d != Domain::General);
-        findings.says_public = !proposal.public_values.is_empty();
         findings.mapping = Some(proposal);
     }
     // Useful, never decisive.
@@ -326,6 +325,7 @@ fn remote(
     // The address may be the interface's own.
     if let Some(connection) = interface(&page, &address, make) {
         found.evidence.push("the address itself".to_owned());
+        found.version = told_version(&page);
         if found.try_one(connection, access) {
             return Ok(());
         }
@@ -401,6 +401,7 @@ fn remote(
                 continue;
             };
             found.evidence.push(place(&url));
+            found.version = found.version.take().or_else(|| told_version(&answer));
             if found.try_one(connection, access) {
                 return Ok(());
             }
@@ -496,11 +497,26 @@ fn seen(typed: &Url, page: &Answer) -> String {
     out.to_lowercase()
 }
 
-/// What a page says made it: `<meta name="generator" content="Koha 25.11">`.
-fn version(page: &Answer, software: &Software) -> Option<String> {
-    let header = page.header("omeka-s-version");
+/// What an interface says of itself.
+fn told_version(answer: &Answer) -> Option<String> {
+    let header = answer.header("omeka-s-version");
     if !header.is_empty() {
         return Some(header.to_owned());
+    }
+    let body = answer.json().ok()?;
+    [
+        "version.number",
+        "lucene.solr-spec-version",
+        "dspaceVersion",
+    ]
+    .iter()
+    .find_map(|path| text_at(&body, path))
+}
+
+/// What a page says made it: `<meta name="generator" content="Koha 25.11">`.
+fn version(page: &Answer, software: &Software) -> Option<String> {
+    if let Some(told) = told_version(page) {
+        return Some(told);
     }
     let text = page.text();
     let lower = text.to_ascii_lowercase();

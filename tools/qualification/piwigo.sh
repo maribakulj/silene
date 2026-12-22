@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# piwigo.sh VERSION: from the official archive, on PHP and MariaDB. The hidden
+# photo is in a private album.
+source "$(dirname "$0")/common.sh"
+VERSION="$1" PORT="${SILENE_Q_PORT:-8451}"
+URL="http://127.0.0.1:$PORT"
+fetch "https://piwigo.org/download/dlcounter.php?code=$VERSION" "$WORK/piwigo.zip"
+unzip -qo "$WORK/piwigo.zip" -d "$WORK"
+database piwigo
+serve_php "$WORK/piwigo" "$PORT"
+wait_for "$URL/install.php"
+PASSWORD="$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+curl -fsS -o "$WORK/install.html" "$URL/install.php?language=en_UK" \
+    -d "dbhost=$SILENE_Q_DB_HOST" -d dbuser=silene -d "dbpasswd=$SILENE_Q_DB_PASSWORD" -d dbname=piwigo -d prefix=piwigo_ \
+    -d admin_name=admin -d "admin_pass1=$PASSWORD" -d "admin_pass2=$PASSWORD" -d admin_mail=q@example.org -d install=Start
+call() { curl -fsS -b "$WORK/jar" -c "$WORK/jar" "$URL/ws.php?format=json" "$@"; }
+call -d method=pwg.session.login -d username=admin -d "password=$PASSWORD" >/dev/null
+number() { php -r '$r=json_decode(stream_get_contents(STDIN), true)["result"]; echo $r["id"] ?? $r["image_id"] ?? $r["pwg_token"];'; }
+TOKEN="$(call -d method=pwg.session.getStatus | number)"
+album() { call -d method=pwg.categories.add --data-urlencode "name=$1" -d "status=$2" -d "pwg_token=$TOKEN" | number; }
+OPEN="$(album "Open" public)" CLOSED="$(album "$CANARY album" private)"
+add() {
+    php -r '$i=imagecreatetruecolor(300,200); imagefill($i,0,0,imagecolorallocate($i,rand(0,255),rand(0,255),$argv[2]*9)); imagejpeg($i,$argv[1]);' "$WORK/$3.jpg" "$3"
+    call -F method=pwg.images.addSimple -F "image=@$WORK/$3.jpg" -F "category=$2" -F "name=$1" -F "author=Studio Q" >/dev/null
+}
+for n in 1 2 3; do add "Silene visible $n" "$OPEN" "$n"; done
+add "$CANARY" "$CLOSED" 4
+tell "SILENE_Q_URL=$URL/"

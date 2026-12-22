@@ -3080,6 +3080,8 @@ name = "silene-sources"
 version = "0.1.0"
 dependencies = [
  "httpdate",
+ "image",
+ "kamadak-exif",
  "reqwest",
  "serde",
  "serde_json",

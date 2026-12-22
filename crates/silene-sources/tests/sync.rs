@@ -290,8 +290,8 @@ fn a_preview_stores_nothing() {
     };
     let shown = preview(&bench.source, &access, bench.store.now(), 3).unwrap();
     assert_eq!(shown.len(), 3);
-    assert_eq!(shown[0].0.record.title().unwrap().value, "Title 0");
-    let public = shown[0].1.clone().published().unwrap();
+    assert_eq!(shown[0].found.record.title().unwrap().value, "Title 0");
+    let public = shown[0].decision.clone().published().unwrap();
     assert!(!serde_json::to_string(&public).unwrap().contains(CANARY));
     assert!(bench.store.source_state("test").unwrap().is_none());
 }
