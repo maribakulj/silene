@@ -92,6 +92,19 @@ exports.later = async ({ context, language, person: sit }) => {
     [status, text] = await found();
     assert(status === 200 && text.includes("Costa"), text);
 
+    // The password changed over there.
+    await person.click(page.locator("a[href$='/origin']"));
+    await person.look("origin");
+    await person.click(page.locator("a[href$='/account']"));
+    await person.look("account-again");
+    await page.locator("#user").fill("silene");
+    await page.locator("#secret").fill("CANARI-nouveau");
+    await person.click(page.locator("main form button").first());
+    await settled();
+    await at("/admin");
+    assert.equal(await page.locator("form[action$='/publish']").count(), 0);
+    assert((await found())[1].includes("Costa"));
+
     // One information less, then back to what it was.
     await person.click(page.locator("form[action$='/change'] button.second"));
     await person.click(page.locator("a[href$='/fields']"));

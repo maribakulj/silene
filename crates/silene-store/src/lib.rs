@@ -24,7 +24,7 @@ mod types;
 mod walk;
 
 pub use db::Store;
-pub use hidden::{Hidden, MAX_HIDDEN};
+pub use hidden::{Hidden, MAX_HIDDEN, hidden_in};
 pub use linking::{Scope, Term, TermKind};
 pub use media::Picture;
 pub use names::{collection_slug, is_source_key};

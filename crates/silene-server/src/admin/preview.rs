@@ -406,6 +406,8 @@ async fn publish(Path(key): Path<String>, Posted { page, fields }: Posted) -> Re
         }
         let request = Request {
             allow_lost: looked,
+            // The preview counted all of them, and they agreed.
+            allow_shrink: sample.whole,
             ..Request::default()
         };
         page.put(&key, draft, request)?;

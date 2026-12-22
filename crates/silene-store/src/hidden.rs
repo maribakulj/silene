@@ -6,9 +6,9 @@ use crate::{
     reading::{GONE, Leaves, Writer},
     rfc3339,
 };
-use rusqlite::{OptionalExtension, Transaction, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, path::Path};
 
 /// For one source. Beyond, a rule on a field says it better, and a source asked
 /// at each visit would refuse the question.
@@ -99,24 +99,7 @@ impl Store {
 
     /// The last ones first.
     pub fn hidden(&self) -> Result<Vec<Hidden>> {
-        self.read(|tx| {
-            Ok(tx
-                .prepare_cached(
-                    "SELECT id, source, record, since, reason, met FROM hidden
-                     ORDER BY since DESC, id",
-                )?
-                .query_map([], |r| {
-                    Ok(Hidden {
-                        id: r.get(0)?,
-                        source: r.get(1)?,
-                        record: r.get(2)?,
-                        since: rfc3339(r.get(3)?),
-                        reason: r.get(4)?,
-                        met: r.get(5)?,
-                    })
-                })?
-                .collect::<Result<_, _>>()?)
-        })
+        self.read(|tx| list(tx))
     }
 
     /// Writes whether a source holds these of the records hidden from it, by
@@ -142,6 +125,43 @@ impl Store {
                 .collect::<Result<_, _>>()?)
         })
     }
+}
+
+fn list(db: &Connection) -> Result<Vec<Hidden>> {
+    let sql = "SELECT id, source, record, since, reason, met FROM hidden ORDER BY since DESC, id";
+    let mut query = db.prepare_cached(sql)?;
+    let rows = query.query_map([], |r| {
+        Ok(Hidden {
+            id: r.get(0)?,
+            source: r.get(1)?,
+            record: r.get(2)?,
+            since: rfc3339(r.get(3)?),
+            reason: r.get(4)?,
+            met: r.get(5)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// What a store that cannot be opened any more still says of the records
+/// hidden in it: this small table is often whole when an index is not. Nothing
+/// is changed in the file.
+pub fn hidden_in(path: &Path) -> Result<Vec<Hidden>> {
+    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let columns = "SELECT name FROM pragma_table_info('hidden')";
+    let columns: BTreeSet<String> = db
+        .prepare(columns)?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    if columns.is_empty() {
+        // Made before a record could be hidden, if it is one of ours at all.
+        db.query_row("SELECT count(*) FROM sources", [], |r| r.get::<_, i64>(0))?;
+        return Ok(Vec::new());
+    }
+    if !columns.contains("met") {
+        db.execute_batch("CREATE TEMP TABLE hidden AS SELECT *, 1 AS met FROM main.hidden")?;
+    }
+    list(&db)
 }
 
 /// Drops from what a reading staged the records hidden since.

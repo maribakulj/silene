@@ -16,6 +16,8 @@
 <a class="quiet" href="/admin/s/{{ s.key }}/remove">{{ t("dashboard.remove") }}</a></div>
 </section>
 {% endfor %}
-<form class="actions" method="post" action="/admin/restored">{% include "proof.html" %}<button>{{ t("restored.open") }}</button></form>
+{% if forgotten %}<div class="notice bad"><h2>{{ t("restored.forgotten") }}</h2>
+<p>{{ t("restored.forgotten_text") }} <a href="/admin/hidden">{{ t("hidden.title") }}</a></p></div>{% endif %}
+<form class="actions" method="post" action="/admin/restored">{% include "proof.html" %}{% if forgotten %}<label class="box"><input type="checkbox" name="looked" value="yes" required><span>{{ t("restored.forgotten_looked") }}</span></label>{% endif %}<button>{{ t("restored.open") }}</button></form>
 <p class="aside">{{ t("restored.left") }}</p>
 {% endblock %}

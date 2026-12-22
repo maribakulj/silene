@@ -6,6 +6,7 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
+const { changes } = require("./changes.js");
 const { corners } = require("./corners.js");
 const koha = require("./koha.js");
 const { later } = require("./later.js");
@@ -474,7 +475,7 @@ async function main() {
       }
     }
   }
-  for (const [what, play] of Object.entries({ corners, later, online })) {
+  for (const [what, play] of Object.entries({ changes, corners, later, online })) {
     if ((names.length && !names.includes(what)) || (guide && !GUIDE[what])) continue;
     for (const lang of ["fr", "en"]) {
       try {
