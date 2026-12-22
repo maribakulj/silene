@@ -125,8 +125,8 @@ pub static ALL: &[Software] = &[
         marks: &["content=\"koha", "/cgi-bin/koha/"],
         inside: &["/cgi-bin/"],
         advice: [
-            "Dans l'administration de Koha, activez la préférence « OAI-PMH », avec un fichier de configuration qui propose marcxml.",
-            "In Koha's administration, enable the \"OAI-PMH\" preference, with a configuration file that offers marcxml.",
+            "Dans l'administration de Koha, activez la préférence « OAI-PMH », sans fichier de configuration : le format marcxml est alors proposé.",
+            "In Koha's administration, enable the \"OAI-PMH\" preference, without a configuration file: the marcxml format is then offered.",
         ],
         rights: OAI_RIGHTS,
     },
@@ -634,6 +634,33 @@ pub fn access_request(id: &str, lang: Lang) -> Option<String> {
              Regards,\n"
         ),
     })
+}
+
+/// To the host or the IT service of a site that turns programs away.
+pub fn wall_letter(software: Option<&Software>, lang: Lang) -> String {
+    let name = software.map(|s| format!(" {}", s.name)).unwrap_or_default();
+    match lang {
+        Lang::Fr => format!(
+            "Objet : laisser Silene lire notre catalogue{name}\n\n\
+             Bonjour,\n\n\
+             Nous mettons à disposition du public notre catalogue{name} avec Silene, un logiciel libre qui en tient une copie de consultation. \
+             La protection de notre site contre les robots l'arrête, alors qu'il agit à notre demande.\n\n\
+             Nous vous demandons de laisser passer, pour la lecture seulement, les demandes qui viennent de cette adresse :\n\
+             - [adresse du serveur de Silene]\n\n\
+             Il se présente sous le nom « Silene » et espace ses demandes. La protection reste en place pour tous les autres.\n\n\
+             Cordialement,\n"
+        ),
+        Lang::En => format!(
+            "Subject: let Silene read our{name} catalogue\n\n\
+             Hello,\n\n\
+             We are opening our{name} catalogue to the public with Silene, free software that keeps a copy for consultation. \
+             Our site's protection against robots stops it, although it acts at our request.\n\n\
+             Please let this address through, for reading only:\n\
+             - [address of Silene's server]\n\n\
+             It introduces itself as \"Silene\" and spaces out its requests. The protection stays in place for everyone else.\n\n\
+             Regards,\n"
+        ),
+    }
 }
 
 #[cfg(test)]
