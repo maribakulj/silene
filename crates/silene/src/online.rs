@@ -46,6 +46,7 @@ const KEY: &str = "key.pem";
 const ACCOUNT: &str = "account.json";
 /// Browsers then refuse to come back without encryption, for a month.
 const ONLY_ENCRYPTED: &str = "max-age=2592000";
+const HOUR: Duration = Duration::from_secs(60 * 60);
 const LOOK_AGAIN: Duration = Duration::from_secs(12 * 60 * 60);
 /// Another program may leave the port free, or the network come late.
 const TRY_AGAIN: Duration = Duration::from_secs(60);
@@ -136,6 +137,11 @@ fn address(state: &Online, port: u16) -> Option<String> {
 fn now() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0, |since| since.as_secs().cast_signed())
+}
+
+/// So many seconds, five at least.
+fn seconds(count: i64) -> Duration {
+    Duration::from_secs(u64::try_from(count).unwrap_or(0).max(5))
 }
 
 fn finding(code: &str, blocks: bool, text: String, remedy: String) -> Finding {
@@ -478,20 +484,25 @@ impl Front {
     }
 
     /// At two thirds of the life of the certificate, whatever that life is. A
-    /// failure is tried again while there is time.
+    /// failure is tried again while there is time, then every hour.
     fn until_next_look(&self) -> Duration {
         let state = self.state();
         let Some(ends) = state.ends else {
             let waits = self.folder.join(ABOUT).exists();
             return if waits { TRY_AGAIN } else { LOOK_AGAIN };
         };
-        let seconds = if state.trouble.is_some() {
-            (ends - now()) / 10
-        } else {
-            self.shown.renewal() - now()
+        let left = ends - now();
+        let Some(trouble) = &state.trouble else {
+            return seconds(self.shown.renewal() - now()).min(LOOK_AGAIN);
         };
-        let least = Duration::from_secs(5);
-        Duration::from_secs(u64::try_from(seconds).unwrap_or(0)).clamp(least, LOOK_AGAIN)
+        if left > 0 {
+            return seconds(left / 10).min(LOOK_AGAIN);
+        }
+        // Too late, and an authority stops listening to whoever fails too often.
+        if trouble.code == "authority_unreachable" {
+            return TRY_AGAIN;
+        }
+        seconds(-left / 10).min(HOUR)
     }
 
     async fn keep_valid(&self) {
@@ -743,5 +754,25 @@ mod tests {
         within(30, async { tokio::join!(front.keep_valid(), taken_away) }).await;
         assert_eq!(front.state(), Online::default());
         assert!(!front.folder.exists());
+    }
+
+    #[test]
+    fn a_refusal_is_not_met_with_a_thousand_requests() {
+        let data = tempfile::tempdir().unwrap();
+        let front = front(data.path(), String::new());
+        let wait = |ends: i64, code: &str| {
+            front.state.send_replace(Online {
+                state: OnlineState::On,
+                ends: Some(now() + ends),
+                trouble: Some(finding(code, true, String::new(), String::new())),
+                ..Online::default()
+            });
+            front.until_next_look().as_secs()
+        };
+        assert_eq!(wait(30 * DAY, "closed_from_outside"), LOOK_AGAIN.as_secs());
+        // The certificate has ended: the authority counts the failures.
+        assert_eq!(wait(-30 * DAY, "closed_from_outside"), 60 * 60);
+        // Nobody counts those.
+        assert_eq!(wait(-30 * DAY, "authority_unreachable"), 60);
     }
 }
