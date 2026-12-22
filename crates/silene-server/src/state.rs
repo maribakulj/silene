@@ -1,6 +1,9 @@
 //! What the public side is told, and what it counts.
 
-use crate::{Format, default_formats, guard::Buckets};
+use crate::{
+    Format, default_formats,
+    guard::{Buckets, Who},
+};
 use sha2::{Digest, Sha256};
 use silene_formats::Site;
 use silene_store::Store;
@@ -101,6 +104,14 @@ impl Network {
     }
 }
 
+/// What is served, but not as it should be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Warning {
+    /// OAI-PMH must say whom to write to, and no usable address was given:
+    /// harvesters read one that leads nowhere.
+    NoContact,
+}
+
 /// Everything an operator can set on the public side.
 #[derive(Clone)]
 pub struct Settings {
@@ -155,6 +166,28 @@ impl Settings {
     pub(crate) fn url(&self, path: &str) -> String {
         format!("{}{path}", self.site.base_url)
     }
+
+    /// The contact, when it is an address OAI-PMH accepts.
+    pub(crate) fn mailbox(&self) -> Option<&str> {
+        let address = self.contact.as_deref()?.trim();
+        let (name, domain) = address.split_once('@')?;
+        let sound = !name.is_empty()
+            && domain.split('.').all(|part| !part.is_empty())
+            && domain.contains('.')
+            && !domain.contains('@')
+            && !address.contains(|c: char| c.is_whitespace() || c.is_control());
+        sound.then_some(address)
+    }
+
+    /// What the operator should put right.
+    pub fn warnings(&self) -> Vec<Warning> {
+        let harvested = self.formats.iter().any(|f| f.oai.is_some());
+        let mut out = Vec::new();
+        if harvested && self.mailbox().is_none() {
+            out.push(Warning::NoContact);
+        }
+        out
+    }
 }
 
 /// Requests answered at once by the store; the others wait a little.
@@ -170,6 +203,8 @@ pub(crate) struct Inner {
     published: AtomicBool,
     pub workers: Semaphore,
     pub buckets: Mutex<Buckets>,
+    /// Who takes each download under way.
+    pub downloads: Mutex<Vec<Who>>,
     pub counters: Mutex<BTreeMap<(&'static str, u16), u64>>,
     /// Milliseconds spent answering.
     pub spent: AtomicU64,
@@ -185,6 +220,7 @@ impl AppState {
             published: AtomicBool::new(published),
             workers: Semaphore::new(WORKERS),
             buckets: Mutex::default(),
+            downloads: Mutex::default(),
             counters: Mutex::default(),
             spent: AtomicU64::new(0),
         }));

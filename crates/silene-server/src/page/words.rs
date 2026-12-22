@@ -212,6 +212,8 @@ pub(crate) const WORDS: &[(&str, &str, &str)] = &[
     ("entity.agent", "Personne ou organisation", "Person or organisation"),
     ("entity.place", "Lieu", "Place"),
     ("entity.concept", "Terme", "Term"),
+    ("entity.event", "Exposition", "Exhibition"),
+    ("entity.set", "Collection", "Collection"),
     ("entity.one", "notice le cite", "record cites it"),
     ("entity.many", "notices le citent", "records cite it"),
 

@@ -13,7 +13,7 @@ use silene_sources::{
     schedule::Scheduler,
     sync::{Report, Request, sync},
 };
-use silene_store::{Change, Error, Mode, Set};
+use silene_store::{Among, Change, Error, Mode, Set};
 use std::{
     collections::BTreeMap,
     sync::{
@@ -282,13 +282,17 @@ impl AdminState {
     fn filter_again(&self, source: &Source) -> silene_store::Result<()> {
         let store = self.store();
         let set = Set::Source(source.key.clone());
+        let among = Among {
+            set: Some(&set),
+            ..Among::default()
+        };
         let context = Context {
             today: self.today(),
         };
         let mut reading = store.begin(&source.key, Mode::Full, source.policy.revision)?;
         let mut from: Option<String> = None;
         loop {
-            let page = store.changes(None, None, Some(&set), from.as_deref(), PAGE)?;
+            let page = store.changes(None, None, &among, from.as_deref(), PAGE)?;
             for change in page.changes {
                 let Change::Present(item) = change else {
                     continue;

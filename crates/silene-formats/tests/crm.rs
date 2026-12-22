@@ -1,7 +1,6 @@
 //! The CIDOC CRM we write, checked against the official RDFS.
 #![allow(clippy::unwrap_used)]
 
-#[path = "lido_samples/mod.rs"]
 mod common;
 
 use common::{publish, published, published_by_yale, samples, site, split, words_by_part};
