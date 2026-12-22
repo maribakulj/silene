@@ -62,7 +62,7 @@ Certains bureaux, dont GNOME, n'affichent pas d'icône près de l'horloge. Ce n'
 
 ## Mettre à jour
 
-**Pour l'instant**, Silene ne cherche pas les nouvelles versions : le projet n'a pas encore la clé qui permet de les reconnaître. Faites d'abord une sauvegarde, puis téléchargez-les vous-même et installez-les comme la première fois ; vos données restent. **Entretien** donne l'adresse. Ce qui suit vaudra dès que cette clé existera.
+**Pour l'instant**, Silene ne cherche pas les nouvelles versions : le projet n'a pas encore la clé qui permet de les reconnaître. Téléchargez-les vous-même et installez-les comme la première fois ; vos données restent. **Entretien** donne l'adresse. Ce qui suit vaudra dès que cette clé existera.
 
 Silene ne contacte personne sans votre accord. Dans **Entretien**, **Chercher une nouvelle version** pose la question une fois. **Regarder chaque jour** la pose à votre place. Rien ne s'installe tant que vous ne cliquez pas sur **Installer**.
 
@@ -72,7 +72,7 @@ Silene vérifie alors que le fichier vient bien du projet, sauvegarde vos donné
 
 Avec un `.deb`, un `.rpm` ou le Microsoft Store, Silene ne se remplace pas lui-même. Les deux premiers se mettent à jour en installant le nouveau fichier par-dessus l'ancien ; le Store s'en charge seul.
 
-**Si la nouvelle version ne s'ouvre plus du tout** : réinstallez l'ancienne avec son fichier, puis demandez à votre service informatique de remettre la dernière sauvegarde (voir plus bas). Silene en fait une avant chaque mise à jour qu'il installe lui-même, pas avant celles que vous installez à la main.
+**Si la nouvelle version ne s'ouvre plus du tout** : réinstallez l'ancienne avec son fichier, puis demandez à votre service informatique de remettre la dernière sauvegarde (voir plus bas). Silene en fait une avant chaque mise à jour qu'il installe lui-même. Pour une version que vous installez à la main, il en fait une quand elle change la forme des données ; sinon, l'ancienne les lit telles quelles. Ces sauvegardes s'effacent après trente jours, sauf la dernière.
 
 ## Sauvegarder
 
@@ -101,7 +101,7 @@ Si vous gardez les données, Silene les retrouve le jour où vous le réinstalle
 | Linux, bureau | `~/.local/share/silene` | `/usr/bin/silene` ou l'AppImage |
 | Linux, service | `/var/lib/silene` | `/usr/bin/silene` |
 
-L'application de bureau n'écoute que sur `127.0.0.1`, port 7453, ou un autre port libre s'il est pris. Les journaux sont dans `logs/`, un fichier par jour, gardés quatorze jours sauf autre choix ; ils ne contiennent ni adresse, ni chemin, ni code, et peuvent être transmis tels quels.
+L'application de bureau n'écoute que sur `127.0.0.1`, port 7453, ou un autre port libre s'il est pris. Les journaux sont dans `logs/`, un fichier par jour, gardés quatorze jours sauf autre choix, et de 50 Mo au plus, puis autant pour les seules erreurs ; ils ne contiennent ni adresse, ni chemin, ni code, et peuvent être transmis tels quels.
 
 Réglages : `config.toml` dans le dossier des données, ou `/etc/silene/config.toml` pour le service. [Le modèle commenté](../packaging/config.example.toml) donne chaque réglage et sa variable d'environnement.
 

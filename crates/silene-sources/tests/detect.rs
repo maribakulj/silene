@@ -66,6 +66,25 @@ fn a_site_whose_encrypted_port_is_silent_is_read_without_encryption() {
     assert_eq!(found.address, "http://catalogue.invalid/", "{found:?}");
 }
 
+/// Its mark is in the first of two, and the page says nothing.
+#[test]
+fn a_software_is_known_by_any_of_its_cookies() {
+    let server = Server::start(|r| match r.path() {
+        "/" => Reply::Full(
+            200,
+            vec![
+                ("content-type", "text/html".to_owned()),
+                ("set-cookie", "pwg_id=1; path=/".to_owned()),
+                ("set-cookie", "seen=1; path=/".to_owned()),
+            ],
+            b"<!DOCTYPE html><html><title>Photographies</title></html>".to_vec(),
+        ),
+        _ => status(404),
+    });
+    let found = look(&server, "/");
+    assert_eq!(found.software.unwrap().id, "piwigo");
+}
+
 #[test]
 fn an_unknown_site_with_oai_pmh() {
     let server = Server::start(|r| match r.path() {

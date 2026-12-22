@@ -108,11 +108,18 @@ begin
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
 begin
   if Stopped then
     Result := ''
-  else
+  else begin
     Result := CustomMessage('Running');
+    { Nothing was replaced, and nobody sees this message: the version before,
+      or the page of the one that still runs, opens. }
+    if AskedBySilene then
+      Exec(ExpandConstant('{app}\silene-desktop.exe'), '', '', SW_SHOWNORMAL, ewNoWait, Code);
+  end;
 end;
 
 function InitializeUninstall: Boolean;

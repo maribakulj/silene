@@ -16,7 +16,7 @@ use rusqlite::{Connection, OpenFlags};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use silene_server::admin::{Extras, UPLOADS, restored};
-use silene_store::Hidden;
+use silene_store::{Hidden, Store};
 use time::OffsetDateTime;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
@@ -93,6 +93,50 @@ pub fn keep(data: &Path, files: bool, reason: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
+const UPDATED: &str = "before-update-";
+
+/// Made before another version of Silene takes the data over: without it,
+/// nothing is updated.
+pub fn before_update(data: &Path) -> Result<PathBuf> {
+    keep(data, false, UPDATED)
+}
+
+/// The same when a person installed that version by hand: it is seen when the
+/// data are about to change form.
+pub fn before_opening(data: &Path) -> Result<()> {
+    if !Store::is_older(data.join(STORE))? {
+        return Ok(());
+    }
+    keep_older(data).with_context(|| {
+        say!(
+            "Cette version de Silene doit garder une copie des données avant de les ouvrir : elle ne les a pas touchées. Faites de la place sur le disque et rouvrez-la, ou réinstallez la version d'avant.",
+            "This version of Silene must keep a copy of the data before it opens them: it did not touch them. Make room on the disk and open it again, or install the version before."
+        )
+    })
+}
+
+/// Erases those made at least this long ago. The last always stays, and
+/// `undone`, the one that undoing the last update puts back.
+pub fn forget_updates(data: &Path, undone: Option<&Path>, age: Duration) -> Result<()> {
+    let mut made = named(UPDATED, &folder(data))?;
+    made.pop();
+    let undone = undone.and_then(Path::file_name);
+    made.retain(|path| path.file_name() != undone);
+    remove_older(&made, age)
+}
+
+fn keep_older(data: &Path) -> Result<()> {
+    let changed = |path: &Path| fs::metadata(path).and_then(|about| about.modified());
+    if let Some(last) = named(UPDATED, &folder(data))?.pop()
+        && changed(&last)? >= changed(&data.join(STORE))?
+    {
+        // The version before has just made it.
+        return Ok(());
+    }
+    tracing::info!("the data change form: a backup is made first");
+    before_update(data).map(drop)
+}
+
 const DAILY: &str = "daily-";
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -134,7 +178,7 @@ pub fn daily_ones(settings: &Settings) -> Result<Vec<PathBuf>> {
 /// What a restored backup replaces: it may hold the files people sent, which
 /// must not stay for ever on a server.
 const REPLACED: &str = "before-restore-";
-pub const REPLACED_KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+pub const KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
 /// The end of the name of a store that no longer reads, kept as it was.
 const DAMAGED: &str = ".damaged";
@@ -144,16 +188,20 @@ pub fn replaced_until(data: &Path) -> Result<Option<i64>> {
     let Some(last) = named(REPLACED, &folder(data))?.pop() else {
         return Ok(None);
     };
-    let ends = OffsetDateTime::from(fs::metadata(last)?.modified()?) + REPLACED_KEPT;
+    let ends = OffsetDateTime::from(fs::metadata(last)?.modified()?) + KEPT;
     Ok(Some(ends.unix_timestamp()))
 }
 
 /// Erases those that were made at least this long ago.
 pub fn forget_replaced(data: &Path, age: Duration) -> Result<()> {
-    for path in named(REPLACED, &folder(data))? {
-        let made = fs::metadata(&path)?.modified()?;
+    remove_older(&named(REPLACED, &folder(data))?, age)
+}
+
+fn remove_older(paths: &[PathBuf], age: Duration) -> Result<()> {
+    for path in paths {
+        let made = fs::metadata(path)?.modified()?;
         if age.is_zero() || made.elapsed().is_ok_and(|elapsed| elapsed >= age) {
-            remove(&path)?;
+            remove(path)?;
         }
     }
     Ok(())
@@ -202,16 +250,22 @@ pub fn make_with(to: &Path, write: impl FnOnce(File) -> Result<()>) -> Result<()
 pub fn write(data: &Path, extras: Extras, to: File) -> Result<()> {
     let options = SimpleFileOptions::default().large_file(true);
     let mut archive = ZipWriter::new(to);
+    let store = data.join(STORE);
+    let version = match Store::is_older(&store)? {
+        // Nobody knows which one wrote them, and it must accept them again. One
+        // that is older still will say that it cannot read them.
+        true => Version::new(0, 0, 0),
+        false => Version::parse(VERSION)?,
+    };
     archive.start_file(MANIFEST, options)?;
     serde_json::to_writer(
         &mut archive,
         &Manifest {
             format: FORMAT,
-            version: Version::parse(VERSION)?,
+            version,
             made: stamp(),
         },
     )?;
-    let store = data.join(STORE);
     if store.exists() {
         create_private_dir(&folder(data))?;
         let copy = folder(data).join(format!("{}.sqlite", crate::access::secret()?));
@@ -772,6 +826,36 @@ mod tests {
     }
 
     #[test]
+    fn the_backups_of_past_updates_go_but_the_last() {
+        let data = tempfile::tempdir().unwrap();
+        let kept = folder(data.path());
+        fs::create_dir(&kept).unwrap();
+        let path = |day: u32| kept.join(format!("silene-before-update-2020-01-0{day}-000000.zip"));
+        let days = || {
+            (1..=9)
+                .filter(|day| path(*day).exists())
+                .collect::<Vec<_>>()
+        };
+        for day in 1..=5 {
+            fs::write(path(day), "").unwrap();
+        }
+        fs::write(kept.join("silene-2020-01-01-000000.zip"), "").unwrap();
+        forget_updates(data.path(), None, Duration::from_secs(60)).unwrap();
+        assert_eq!(days(), [1, 2, 3, 4, 5]);
+        for day in 1..=5 {
+            let made =
+                std::time::SystemTime::now() - Duration::from_secs(if day == 4 { 30 } else { 90 });
+            let file = File::options().write(true).open(path(day)).unwrap();
+            file.set_modified(made).unwrap();
+        }
+        forget_updates(data.path(), Some(&path(2)), Duration::from_secs(60)).unwrap();
+        assert_eq!(days(), [2, 4, 5]);
+        forget_updates(data.path(), None, Duration::from_secs(60)).unwrap();
+        assert_eq!(days(), [4, 5]);
+        assert!(kept.join("silene-2020-01-01-000000.zip").exists());
+    }
+
+    #[test]
     fn a_backup_a_day_and_no_more_than_asked() {
         let data = folder_with("kept");
         let mut settings = Settings::load(&crate::config::Options {
@@ -806,10 +890,10 @@ mod tests {
         let old = put_back(data.path(), &backup, Origin::Here).unwrap();
         let last = put_back(data.path(), &backup, Origin::Here).unwrap();
         let file = File::options().write(true).open(&old).unwrap();
-        let before = std::time::SystemTime::now() - REPLACED_KEPT;
+        let before = std::time::SystemTime::now() - KEPT;
         file.set_modified(before).unwrap();
 
-        forget_replaced(data.path(), REPLACED_KEPT).unwrap();
+        forget_replaced(data.path(), KEPT).unwrap();
         assert!(!old.exists() && last.exists());
         let left = replaced_until(data.path()).unwrap().unwrap() - stamp_now();
         assert!((29 * 24 * 60 * 60..=30 * 24 * 60 * 60).contains(&left));

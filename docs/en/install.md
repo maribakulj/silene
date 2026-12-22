@@ -62,7 +62,7 @@ Some desktops, GNOME among them, show no icon near the clock. This does no harm:
 
 ## Updating
 
-**For now**, Silene does not look for new versions: the project does not have the key to know them by yet. Make a backup first, then download them yourself and install them the way you did the first time; your data stay. **Maintenance** gives the address. What follows applies once that key exists.
+**For now**, Silene does not look for new versions: the project does not have the key to know them by yet. Download them yourself and install them the way you did the first time; your data stay. **Maintenance** gives the address. What follows applies once that key exists.
 
 Silene contacts nobody without your agreement. In **Maintenance**, **Look for a new version** asks once. **Look every day** asks for you. Nothing is installed until you click **Install**.
 
@@ -72,7 +72,7 @@ Silene then checks that the file really comes from the project, backs up your da
 
 With a `.deb`, an `.rpm` or the Microsoft Store, Silene does not replace itself. The first two are updated by installing the new file over the old one; the Store does it alone.
 
-**If the new version does not open at all**: install the old one again from its file, then ask your IT department to put the last backup back (`silene restore`). Silene makes one before each update that it installs itself, not before those you install by hand.
+**If the new version does not open at all**: install the old one again from its file, then ask your IT department to put the last backup back (`silene restore`). Silene makes one before each update that it installs itself. For a version you install by hand, it makes one when that version changes the form of the data; otherwise the old one reads them as they are. These backups are erased after thirty days, except the last one.
 
 ## Backing up
 
