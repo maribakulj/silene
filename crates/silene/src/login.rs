@@ -200,6 +200,12 @@ mod system {
 
     /// Quoted twice: once for the command, once for the file that holds it.
     pub fn desktop_entry(command: &[&str]) -> String {
+        // Ignored by the desktop once the program has been uninstalled.
+        let program = command
+            .first()
+            .copied()
+            .unwrap_or_default()
+            .replace('\\', r"\\");
         let command: Vec<String> = command
             .iter()
             .map(|part| {
@@ -217,7 +223,7 @@ mod system {
             })
             .collect();
         format!(
-            "[Desktop Entry]\nType=Application\nName=Silene\nIcon=io.github.maribakulj.silene\nExec={}\nX-GNOME-Autostart-enabled=true\n",
+            "[Desktop Entry]\nType=Application\nName=Silene\nIcon=io.github.maribakulj.silene\nTryExec={program}\nExec={}\nX-GNOME-Autostart-enabled=true\n",
             command.join(" ")
         )
     }

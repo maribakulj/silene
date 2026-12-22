@@ -7,9 +7,9 @@ use tao::event_loop::{ControlFlow, EventLoop, EventLoopBuilder};
 use tao::platform::run_return::EventLoopExtRunReturn;
 use tokio::runtime::Handle;
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
-use tray_icon::{Icon, TrayIcon, TrayIconBuilder, TrayIconEvent};
+use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 #[cfg(windows)]
-use tray_icon::{MouseButton, MouseButtonState};
+use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
 
 use super::{login_label, open_label, quit_label, state_label};
 use crate::app::{App, Exit};
@@ -27,7 +27,8 @@ const ICON: (&[u8], u32) = (
 
 enum Signal {
     Menu(MenuEvent),
-    Icon(TrayIconEvent),
+    #[cfg(windows)]
+    Open,
     Changed,
 }
 
@@ -53,10 +54,14 @@ impl Bar {
             &quit,
         ])?;
         let (pixels, side) = ICON;
-        let icon = TrayIconBuilder::new()
-            .with_icon(Icon::from_rgba(pixels.to_vec(), side, side)?)
-            // macOS tints it; Windows ignores this.
-            .with_icon_as_template(true)
+        let icon = Icon::from_rgba(pixels.to_vec(), side, side)?;
+        let builder = TrayIconBuilder::new();
+        #[cfg(windows)]
+        let builder = builder.with_icon(icon);
+        // The menu bar tints it.
+        #[cfg(target_os = "macos")]
+        let builder = builder.with_icon_templated(icon);
+        let icon = builder
             .with_tooltip("Silene")
             .with_menu(Box::new(menu))
             // On Windows a left click opens the page, a right click the menu.
@@ -103,13 +108,23 @@ pub fn run(runtime: &Handle, app: &Arc<App>) -> Exit {
         events.set_activation_policy(ActivationPolicy::Accessory);
     }
     let proxy = events.create_proxy();
-    MenuEvent::set_event_handler(Some(move |event| {
+    MenuEvent::set_event_handler(Some(Arc::new(move |event| {
         proxy.send_event(Signal::Menu(event)).ok();
-    }));
-    let proxy = events.create_proxy();
-    TrayIconEvent::set_event_handler(Some(move |event| {
-        proxy.send_event(Signal::Icon(event)).ok();
-    }));
+    })));
+    #[cfg(windows)]
+    {
+        let proxy = events.create_proxy();
+        TrayIconEvent::set_event_handler(Some(move |event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                proxy.send_event(Signal::Open).ok();
+            }
+        }));
+    }
     let proxy = events.create_proxy();
     let mut watch = app.watch();
     runtime.spawn(async move {
@@ -140,11 +155,7 @@ pub fn run(runtime: &Handle, app: &Arc<App>) -> Exit {
                 }
             }
             #[cfg(windows)]
-            Event::UserEvent(Signal::Icon(TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            })) => app.open_browser(),
+            Event::UserEvent(Signal::Open) => app.open_browser(),
             Event::UserEvent(Signal::Changed) => {
                 if let Some(bar) = &bar {
                     bar.refresh(app);

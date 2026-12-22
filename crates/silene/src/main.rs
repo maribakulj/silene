@@ -20,7 +20,7 @@ use std::io::{IsTerminal, stdin, stdout};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
 use axum::Router;
@@ -259,7 +259,7 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
             println!("{}", to.display());
         }
         Action::Restore { from } => {
-            let _lock = instance::lock_within(&data, Duration::ZERO)?;
+            let _lock = instance::lock_alone(&data)?;
             let before = backup::restore(&data, &from)?;
             let before = before.display();
             println!(
@@ -303,11 +303,22 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
 
 /// Stops the Silene that runs, if any, and holds its folder.
 fn quit_running(data: &Path) -> Result<Lock> {
-    if let Some(lock) = instance::lock(data)? {
-        return Ok(lock);
+    let end = Instant::now() + Duration::from_secs(30);
+    loop {
+        if let Some(lock) = instance::lock(data)? {
+            return Ok(lock);
+        }
+        // It may be starting, or already stopping: neither answers.
+        let asked = Running::read(data).map(|running| running.ask("quit"));
+        ensure!(
+            Instant::now() < end,
+            say!(
+                "Silene ne s'arrête pas : {asked:?}",
+                "Silene does not stop: {asked:?}"
+            )
+        );
+        std::thread::sleep(Duration::from_millis(200));
     }
-    instance::running(data)?.ask("quit")?;
-    instance::lock_within(data, Duration::from_secs(30))
 }
 
 fn at_login(options: &Options, settings: &Settings, install: &Install) -> Result<AtLogin> {
@@ -382,7 +393,7 @@ fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()
 }
 
 fn serve(settings: Settings) -> Result<()> {
-    let lock = instance::lock_within(&settings.data, Duration::ZERO)?;
+    let lock = instance::lock_alone(&settings.data)?;
     logs::start(&settings.data, settings.log)?;
     let listener = app::listen(&settings, false)?;
     let address = listener.local_addr()?;

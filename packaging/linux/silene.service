@@ -1,0 +1,40 @@
+# Installed disabled. To serve from this computer:
+#   sudo systemctl enable --now silene
+#   sudo silene --data /var/lib/silene open --print
+[Unit]
+Description=Silene, publishes a catalogue
+Documentation=https://github.com/maribakulj/silene-r
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/silene serve
+Environment=SILENE_DATA=/var/lib/silene SILENE_CONFIG=/etc/silene/config.toml
+Restart=on-failure
+
+# A user that exists only while the service runs, and one folder to write in.
+DynamicUser=yes
+StateDirectory=silene
+StateDirectoryMode=0700
+UMask=0077
+
+ProtectHome=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target

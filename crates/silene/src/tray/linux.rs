@@ -93,14 +93,16 @@ impl Tray for Item {
 pub fn run(runtime: &Handle, app: &Arc<App>) -> Exit {
     runtime.block_on(async {
         let item = Item { app: app.clone() };
+        // `watcher_offline` corrects this while spawning, if need be.
+        app.change(|status| status.icon = true);
         let handle = match item.assume_sni_available(true).spawn().await {
             Ok(handle) => handle,
             Err(error) => {
                 tracing::info!(%error, "no icon on this desktop");
+                app.change(|status| status.icon = false);
                 return app.stopped().await;
             }
         };
-        app.change(|status| status.icon = true);
         let mut watch = app.watch();
         let refresh = async {
             while watch.changed().await.is_ok() {

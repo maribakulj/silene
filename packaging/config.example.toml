@@ -7,6 +7,9 @@
 # Nothing is required. Remove "#: " before a line to enable it, then restart
 # Silene. Each setting is also an environment variable: port is SILENE_PORT,
 # update.url is SILENE_UPDATE_URL.
+#
+# Ce fichier l'emporte sur ce qui est choisi dans la page.
+# This file wins over what is chosen on the page.
 
 # Adresse d'écoute de « silene serve ». Par défaut, cet ordinateur seulement.
 # L'application de bureau n'écoute jamais ailleurs.

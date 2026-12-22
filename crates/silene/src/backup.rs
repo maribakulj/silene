@@ -73,7 +73,25 @@ pub fn keep(data: &Path, config: Option<&Path>, reason: &str) -> Result<PathBuf>
         path = folder(data).join(file_name(reason));
     }
     make(data, config, &path)?;
+    give_to_owner(data, &folder(data))?;
+    give_to_owner(data, &path)?;
     Ok(path)
+}
+
+/// An administrator restores as root what a service reads as its own user.
+#[cfg(unix)]
+fn give_to_owner(data: &Path, path: &Path) -> Result<()> {
+    use std::os::unix::fs::{MetadataExt, chown};
+    let owner = fs::metadata(data)?;
+    if fs::metadata(path)?.uid() == owner.uid() {
+        return Ok(());
+    }
+    chown(path, Some(owner.uid()), Some(owner.gid())).with_context(|| path.display().to_string())
+}
+
+#[cfg(not(unix))]
+fn give_to_owner(_: &Path, _: &Path) -> Result<()> {
+    Ok(())
 }
 
 /// Works while Silene runs. `to` appears only once complete.
@@ -167,6 +185,7 @@ pub fn restore(data: &Path, from: &Path) -> Result<PathBuf> {
             let file = waiting.join(name);
             if file.exists() {
                 fs::rename(file, data.join(name))?;
+                give_to_owner(data, &data.join(name))?;
             }
         }
         Ok(before)

@@ -36,22 +36,14 @@ pub fn lock(data: &Path) -> Result<Option<Lock>> {
     }
 }
 
-/// Waits for a Silene that is stopping.
-pub fn lock_within(data: &Path, limit: Duration) -> Result<Lock> {
-    let end = Instant::now() + limit;
-    loop {
-        if let Some(lock) = lock(data)? {
-            return Ok(lock);
-        }
-        ensure!(
-            Instant::now() < end,
-            say!(
-                "Silene fonctionne encore : quittez-le d'abord.",
-                "Silene is still running: quit it first."
-            )
-        );
-        std::thread::sleep(Duration::from_millis(200));
-    }
+/// For what cannot be done while Silene runs.
+pub fn lock_alone(data: &Path) -> Result<Lock> {
+    lock(data)?.with_context(|| {
+        say!(
+            "Silene fonctionne : quittez-le d'abord.",
+            "Silene is running: quit it first."
+        )
+    })
 }
 
 impl Drop for Lock {
