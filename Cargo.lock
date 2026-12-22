@@ -3498,6 +3498,7 @@ dependencies = [
  "minisign",
  "minisign-verify",
  "open",
+ "rcgen",
  "reqwest",
  "rfd",
  "rusqlite",

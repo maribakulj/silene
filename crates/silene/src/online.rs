@@ -46,9 +46,12 @@ const KEY: &str = "key.pem";
 const ACCOUNT: &str = "account.json";
 /// Browsers then refuse to come back without encryption, for a month.
 const ONLY_ENCRYPTED: &str = "max-age=2592000";
+const HOUR: Duration = Duration::from_secs(60 * 60);
 const LOOK_AGAIN: Duration = Duration::from_secs(12 * 60 * 60);
 /// Another program may leave the port free, or the network come late.
 const TRY_AGAIN: Duration = Duration::from_secs(60);
+/// For the whole conversation with the authority, which may stop answering.
+const CONVERSATION: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 5 * 60 });
 
 /// What is asked for again at each renewal.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -92,6 +95,9 @@ pub struct Front {
     router: Mutex<Option<Router>>,
     /// The certificate changed: the next renewal is another one.
     changed: Notify,
+    /// How often a person decided. What the authority answers to what was
+    /// decided before no longer counts.
+    decided: Mutex<u64>,
 }
 
 type Answers = Arc<Mutex<HashMap<String, String>>>;
@@ -133,6 +139,11 @@ fn now() -> i64 {
     since.map_or(0, |since| since.as_secs().cast_signed())
 }
 
+/// So many seconds, five at least.
+fn seconds(count: i64) -> Duration {
+    Duration::from_secs(u64::try_from(count).unwrap_or(0).max(5))
+}
+
 fn finding(code: &str, blocks: bool, text: String, remedy: String) -> Finding {
     Finding {
         code: code.to_owned(),
@@ -153,6 +164,7 @@ impl Front {
             answers: Answers::default(),
             router: Mutex::default(),
             changed: Notify::new(),
+            decided: Mutex::default(),
         })
     }
 
@@ -188,7 +200,10 @@ impl Front {
             tokio::select! {
                 _ = &mut stop => break,
                 () = self.changed.notified() => {}
-                () = tokio::time::sleep(self.until_next_look()) => self.keep_valid().await,
+                () = tokio::time::sleep(self.until_next_look()) => tokio::select! {
+                    _ = &mut stop => break,
+                    () = self.keep_valid() => {}
+                },
             }
         }
         let doors = std::mem::take(&mut *lock(&self.doors));
@@ -336,6 +351,7 @@ impl Front {
                 ),
             ));
         }
+        let decided = *lock(&self.decided);
         let before = self.state();
         if before.state == OnlineState::Asking {
             return Err(finding(
@@ -355,9 +371,12 @@ impl Front {
                 contact,
                 own: false,
             };
-            let asked = self.check_then_ask(&about).await;
+            let asked = self.check_then_ask(&about, decided).await;
             if let Err(trouble) = &asked {
                 tracing::warn!(code = trouble.code, "no certificate");
+                let Ok(_still) = self.still(decided) else {
+                    return asked;
+                };
                 self.state.send_replace(Online {
                     trouble: Some(trouble.clone()),
                     ..before
@@ -368,17 +387,41 @@ impl Front {
         })
     }
 
-    async fn check_then_ask(&self, about: &About) -> Result<(), Finding> {
+    /// Nothing else can be decided while what it returns is held.
+    fn still(&self, decided: u64) -> Result<MutexGuard<'_, u64>, Finding> {
+        let last = lock(&self.decided);
+        if *last == decided {
+            return Ok(last);
+        }
+        Err(finding(
+            "decided_otherwise",
+            true,
+            say!(
+                "Quelqu'un a retiré ou changé l'adresse entre-temps.",
+                "Someone removed or changed the address meanwhile."
+            ),
+            say!(
+                "Recommencez si vous la voulez toujours.",
+                "Start again if you still want it."
+            ),
+        ))
+    }
+
+    async fn check_then_ask(&self, about: &About, decided: u64) -> Result<(), Finding> {
         let report = domain::check(self, &about.domain).await;
         match report.findings.into_iter().find(|finding| finding.blocks) {
             Some(blocking) => Err(blocking),
-            None => self.ask(about).await,
+            None => self.ask(about, decided).await,
         }
     }
 
-    async fn ask(&self, about: &About) -> Result<(), Finding> {
-        let (chain, key) =
-            order::certificate(&self.settings, &self.folder, about, &self.answers).await?;
+    async fn ask(&self, about: &About, decided: u64) -> Result<(), Finding> {
+        drop(self.still(decided)?);
+        let asked = order::certificate(&self.settings, &self.folder, about, &self.answers);
+        let (chain, key) = tokio::time::timeout(CONVERSATION, asked)
+            .await
+            .unwrap_or_else(|ended| Err(order::unreachable(ended.into())))?;
+        let _still = self.still(decided)?;
         self.take(about, chain.as_bytes(), key.as_bytes())
     }
 
@@ -417,11 +460,15 @@ impl Front {
             contact: None,
             own: true,
         };
+        let mut decided = lock(&self.decided);
         self.take(&about, chain, key)
+            .inspect(|()| *decided += 1)
             .inspect_err(|_| self.close_if_off())
     }
 
     pub fn leave(&self) -> Result<()> {
+        let mut decided = lock(&self.decided);
+        *decided += 1;
         match fs::remove_dir_all(&self.folder) {
             Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
             _ => {}
@@ -437,23 +484,29 @@ impl Front {
     }
 
     /// At two thirds of the life of the certificate, whatever that life is. A
-    /// failure is tried again while there is time.
+    /// failure is tried again while there is time, then every hour.
     fn until_next_look(&self) -> Duration {
         let state = self.state();
         let Some(ends) = state.ends else {
             let waits = self.folder.join(ABOUT).exists();
             return if waits { TRY_AGAIN } else { LOOK_AGAIN };
         };
-        let seconds = if state.trouble.is_some() {
-            (ends - now()) / 10
-        } else {
-            self.shown.renewal() - now()
+        let left = ends - now();
+        let Some(trouble) = &state.trouble else {
+            return seconds(self.shown.renewal() - now()).min(LOOK_AGAIN);
         };
-        let least = Duration::from_secs(5);
-        Duration::from_secs(u64::try_from(seconds).unwrap_or(0)).clamp(least, LOOK_AGAIN)
+        if left > 0 {
+            return seconds(left / 10).min(LOOK_AGAIN);
+        }
+        // Too late, and an authority stops listening to whoever fails too often.
+        if trouble.code == "authority_unreachable" {
+            return TRY_AGAIN;
+        }
+        seconds(-left / 10).min(HOUR)
     }
 
     async fn keep_valid(&self) {
+        let decided = *lock(&self.decided);
         let Some(about) = self.about() else {
             return;
         };
@@ -475,11 +528,13 @@ impl Front {
             )));
             return;
         }
-        match self.ask(&about).await {
+        match self.ask(&about, decided).await {
             Ok(()) => tracing::info!("certificate renewed"),
             Err(trouble) => {
                 tracing::error!(code = trouble.code, "the certificate was not renewed");
-                self.trouble(Some(trouble));
+                if let Ok(_still) = self.still(decided) {
+                    self.trouble(Some(trouble));
+                }
             }
         }
     }
@@ -580,4 +635,144 @@ async fn to_https(State(plain): State<Plain>, wanted: Uri) -> Response {
     };
     let rest = wanted.path_and_query().map_or("/", |rest| rest.as_str());
     Redirect::permanent(&format!("{base}{rest}")).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use super::*;
+
+    const DAY: i64 = 24 * 60 * 60;
+
+    /// Takes every connection, and says nothing.
+    fn silent_authority() -> (std::net::TcpListener, String) {
+        let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        (listener, format!("https://127.0.0.1:{port}/directory"))
+    }
+
+    fn front(data: &Path, authority: String) -> Arc<Front> {
+        let settings = OnlineSettings {
+            authority,
+            authority_root: None,
+            http_port: 0,
+            https_port: 0,
+        };
+        Front::new(data, &settings)
+    }
+
+    /// A public address whose certificate is to be renewed.
+    fn keep_one(data: &Path) {
+        let folder = data.join(FOLDER);
+        let name = "catalogue.example.org";
+        let mut about = rcgen::CertificateParams::new([name.to_owned()]).unwrap();
+        let day = |after: i64| time::OffsetDateTime::from_unix_timestamp(now() + after * DAY);
+        about.not_before = day(-80).unwrap();
+        about.not_after = day(10).unwrap();
+        let key = rcgen::KeyPair::generate().unwrap();
+        let chain = about.self_signed(&key).unwrap().pem();
+        let about = About {
+            domain: name.to_owned(),
+            contact: None,
+            own: false,
+        };
+        create_private_dir(&folder).unwrap();
+        fs::write(folder.join(CHAIN), chain).unwrap();
+        fs::write(folder.join(KEY), key.serialize_pem()).unwrap();
+        fs::write(folder.join(ABOUT), serde_json::to_vec(&about).unwrap()).unwrap();
+    }
+
+    async fn within<T>(seconds: u64, what: impl Future<Output = T>) -> T {
+        let limit = Duration::from_secs(seconds);
+        let ended = tokio::time::timeout(limit, what).await;
+        ended.expect("it never ends")
+    }
+
+    #[tokio::test]
+    async fn an_authority_that_says_nothing_is_not_waited_for_for_ever() {
+        let data = tempfile::tempdir().unwrap();
+        keep_one(data.path());
+        let (_open, authority) = silent_authority();
+        let front = front(data.path(), authority);
+        *lock(&front.router) = Some(Router::new());
+        front.resume().unwrap();
+        within(30, front.keep_valid()).await;
+        let state = front.state();
+        assert_eq!(state.state, OnlineState::On);
+        assert_eq!(state.trouble.unwrap().code, "authority_unreachable");
+    }
+
+    #[tokio::test]
+    async fn a_renewal_under_way_does_not_keep_silene_from_stopping() {
+        let data = tempfile::tempdir().unwrap();
+        keep_one(data.path());
+        let (listener, authority) = silent_authority();
+        let front = front(data.path(), authority);
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let run = front.run(Router::new(), stopped);
+        let asked = tokio::task::spawn_blocking(move || (listener.accept(), listener));
+        let stopping = async {
+            let silent = asked.await.unwrap();
+            stop.send(()).unwrap();
+            (Instant::now(), silent)
+        };
+        let ((), (since, _silent)) = within(60, async { tokio::join!(run, stopping) }).await;
+        let waited = since.elapsed();
+        assert!(waited < Duration::from_secs(2), "{waited:?}");
+    }
+
+    #[tokio::test]
+    async fn an_address_taken_away_does_not_come_back() {
+        let data = tempfile::tempdir().unwrap();
+        let (_open, authority) = silent_authority();
+        let front = front(data.path(), authority);
+        front.state.send_modify(|state| {
+            state.state = OnlineState::On;
+            state.domain = Some("catalogue.invalid".into());
+        });
+        let asked = front.clone().obtain("catalogue.invalid", None, true);
+        let asked = asked.unwrap();
+        front.leave().unwrap();
+        assert!(within(60, asked).await.is_err());
+        assert_eq!(front.state(), Online::default());
+    }
+
+    /// The renewal had begun when it was taken away.
+    #[tokio::test]
+    async fn an_address_taken_away_is_not_renewed() {
+        let data = tempfile::tempdir().unwrap();
+        keep_one(data.path());
+        let (_open, authority) = silent_authority();
+        let front = front(data.path(), authority);
+        *lock(&front.router) = Some(Router::new());
+        front.resume().unwrap();
+        let taken_away = async {
+            tokio::task::yield_now().await;
+            front.leave().unwrap();
+        };
+        within(30, async { tokio::join!(front.keep_valid(), taken_away) }).await;
+        assert_eq!(front.state(), Online::default());
+        assert!(!front.folder.exists());
+    }
+
+    #[test]
+    fn a_refusal_is_not_met_with_a_thousand_requests() {
+        let data = tempfile::tempdir().unwrap();
+        let front = front(data.path(), String::new());
+        let wait = |ends: i64, code: &str| {
+            front.state.send_replace(Online {
+                state: OnlineState::On,
+                ends: Some(now() + ends),
+                trouble: Some(finding(code, true, String::new(), String::new())),
+                ..Online::default()
+            });
+            front.until_next_look().as_secs()
+        };
+        assert_eq!(wait(30 * DAY, "closed_from_outside"), LOOK_AGAIN.as_secs());
+        // The certificate has ended: the authority counts the failures.
+        assert_eq!(wait(-30 * DAY, "closed_from_outside"), 60 * 60);
+        // Nobody counts those.
+        assert_eq!(wait(-30 * DAY, "authority_unreachable"), 60);
+    }
 }

@@ -116,7 +116,8 @@ impl Visit {
             settings,
             language,
             asked: form_urlencoded::parse(query.as_bytes()).any(|(n, _)| n == "lang"),
-            path: path.to_owned(),
+            // Two of them at the start would be the address of another site.
+            path: format!("/{}", path.trim_start_matches(['/', '\\'])),
             params: Params(known),
         }
     }
