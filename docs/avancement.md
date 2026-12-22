@@ -7,17 +7,17 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | Lot | État |
 |---|---|
 | R0 Preuves | fait ([rapport](essais/r0-2026-12-22.md)) |
-| R1 Produit vide installable | installation réussie sur six distributions Linux serveur, le bureau Ubuntu, Windows Server 2022 et 2025, Windows 11 ARM et macOS 15 (Apple et Intel) ; macOS 26 à essayer sur Intel, non prouvé sur puce Apple faute de machine |
+| R1 Produit vide installable | installation réussie sur six distributions Linux serveur, le bureau Ubuntu, Windows Server 2022 et 2025, Windows 11 ARM, macOS 15 (Apple et Intel) et macOS 26 sur Intel ; message sans navigateur vu sur les trois systèmes. macOS 26 sur puce Apple non prouvé, faute de machine. Retour en arrière et effacement sous Windows à rejouer après correction |
 | R2 Modèle, dates, politique | fait : sur des dates jamais vues, 155 justes, 1 fausse, 12,4 % d'abstentions ([rapport](essais/r2-dates-2026-12-22.md)) |
 | R3 LIDO, CRM, Linked Art, vocabulaires | fait : aucune perte non signalée, aucune fausse attribution, 489 auteurs sur 499 et toutes les matières face à Yale ([rapport](essais/r3-2026-12-22.md)). LIDO-MC n'a été relu par aucune équipe du ministère |
 | R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) : tous les formats servis ; à 250 000 notices, recherche simple en moins de 304 ms et avec filtres en moins de 486 ms (95 % des cas) |
 | R5 Assistant | écrit ; un navigateur piloté publie dans cinq situations en 5 à 12 clics, 40 parcours sur 40 ([rapport](essais/r5-2026-12-22.md)) ; aucune personne ne l'a encore essayé |
 | R6 Connexion générique | fait ; sur 189 catalogues réels, 18 lus sans démarche et 32 avec une marche à suivre ([rapport](essais/r6-reconnaissance-2026-12-22.md)) |
-| R7 à R9 Profils par métier | treize logiciels certifiés en dix-neuf versions ([liste](certification.md)) ; notices cachées ou supprimées après coup pas encore essayées sur les vrais logiciels ; CollectionSpace, museum-digital et Phraseanet non essayés sur un logiciel installé |
+| R7 à R9 Profils par métier | treize logiciels certifiés en dix-neuf versions ([liste](certification.md)) ; notices changées, cachées et supprimées dans le vrai logiciel : quinze versions vertes sur GitHub, PMB et Omeka S 4.1 corrigés et verts ici, Koha et AtoM à prouver ; CollectionSpace, museum-digital et Phraseanet non essayés sur un logiciel installé |
 | R10 Moteurs de recherche | lecture des index et recherche directe certifiées sur six versions d'Elasticsearch, OpenSearch et Solr |
 | R11 Mode expert, rapprochements | fait, mesuré sur 1 824 notices réelles ([rapport](essais/r11-rapprochements-2026-12-22.md)) ; IdRef et BnF restent à mesurer depuis GitHub |
-| R12 Mise en ligne | écrans joués dans un navigateur, avec un certificat de l'établissement ; obtention jouée sous Linux contre un serveur de certificats d'essai (Pebble) ; service système et catalogues venus de Windows et macOS à prouver en CI |
-| R13 Recette | mesure d'adresses faite ; relecture de sécurité faite, 14 défauts corrigés, le reste en cours ([rapport](essais/r13-securite-2026-12-22.md)) ; comparaison avec l'ancien Silene en cours |
+| R12 Mise en ligne | écrans joués dans un navigateur ; sous le vrai service Linux (Ubuntu 22.04 et 24.04), ports 80 et 443, certificat d'une autorité d'essai (Pebble) et HTTPS prouvés sur GitHub ; la suite du même essai est corrigée et à rejouer. Jamais essayé avec un vrai nom et Let's Encrypt |
+| R13 Recette | mesure d'adresses faite ; relecture de sécurité faite, 14 défauts corrigés par elle et les points ouverts corrigés ensuite, à confirmer sur GitHub ([rapport](essais/r13-securite-2026-12-22.md)) ; comparaison avec l'ancien Silene faite, 71 exigences tenues sur 114, 10 autrement, 24 en partie, 6 non ([rapport](essais/r13-exigences-2026-12-22.md)) ; ses manques sont répartis |
 
 ## Arbitrages
 
@@ -51,6 +51,11 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Les mesures du serveur ne se lisent qu'avec leur propre clé ; la porte publique ne répond qu'aux noms connus de la machine | Un mandataire mal réglé les aurait exposées ; un site visité par le personnel aurait pu lire un catalogue interne |
 | 2026-12-22 | Une proposition dont l'année de mort est exacte et l'année de naissance à 15 ans près est « à vérifier », et non écartée | La règle stricte écartait la bonne personne (Fra Angelico, Claude Lorrain) |
 | 2026-12-22 | Un type, une matière ou une technique ne reçoit un identifiant de l'AAT que de la source ou d'une personne | Quelques mots proches y désignent un procédé et non un objet |
+| 2026-12-22 | Une source sans lecture réussie est signalée au bout de 48 heures, et n'est plus publique au bout de 30 jours ; réglable par source (1, 7, 30 jours, jamais) (en cours) | L'ancien Silene fermait après 24 heures : un petit établissement qui éteint son ordinateur le week-end ou en été perdrait son catalogue |
+| 2026-12-22 | Un catalogue ainsi fermé n'annonce pas ses notices comme supprimées | OAI-PMH n'a qu'un mot, « supprimé », et les portails effaceraient leurs copies |
+| 2026-12-22 | Le code qui ouvre l'administration ne sert qu'au compte qui a lancé Silene | Un autre compte du même ordinateur peut le lire sur la ligne de commande du navigateur |
+| 2026-12-22 | Une personne dont le rôle est un mot propre à l'établissement est cachée, comptée et signalée ; l'administrateur dit ce qu'elle est | Une donatrice prise pour une autrice serait publiée ; un silence priverait de tout auteur |
+| 2026-12-22 | Les licences des bibliothèques sont dans le programme ; leur liste, leurs failles connues et leur origine sont contrôlées chaque nuit | Elles doivent accompagner chaque copie distribuée |
 
 ## Ce qui dépend d'une personne
 
@@ -59,3 +64,4 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 - Un panel d'au moins dix personnes non informaticiennes.
 - Un audit de sécurité indépendant.
 - La fusion vers `main`, les publications de versions et le changement de nom des dépôts.
+- Le signalement privé des failles, à activer dans les réglages du dépôt.
