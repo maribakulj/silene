@@ -177,7 +177,13 @@ fn reconcile(
     let extend = |ids: &[&str]| -> Result<Value, Failure> {
         let extend = json!({"ids": ids, "properties": properties}).to_string();
         let answer = client.post_form(address, &[("extend", &extend)])?.json()?;
-        member(&answer, &["rows"], question.authority).cloned()
+        match member(&answer, &["rows"], question.authority)? {
+            rows @ Value::Object(_) => Ok(rows.clone()),
+            _ => Err(Failure::new(
+                Code::NotUnderstood,
+                question.authority.title(),
+            )),
+        }
     };
     let ids: Vec<&str> = entries.iter().map(|(id, _)| id.as_str()).collect();
     let mut rows = match extend(&ids) {

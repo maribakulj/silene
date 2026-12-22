@@ -736,6 +736,23 @@ fn hostile_answers_give_nothing() {
     hostile(|_| json(format!("[\"{}\"]", "x".repeat(3 << 20))));
 }
 
+/// The second step answers with something else than a table of the entries.
+#[test]
+fn rows_that_are_no_table_are_not_understood() {
+    let bench = empty();
+    let friedrich = person("Caspar David Friedrich", Some("1774"), Some("1840"));
+    fill(&bench, &[work("1", friedrich)]);
+    let topic = first(&bench, Slot::Agent, Authority::Gnd);
+    for rows in ["[]", "[{}]", "\"x\"", "3"] {
+        let server = Server::start(move |r| match r.body.starts_with("queries=") {
+            true => json(fixture("wikidata-agent-queries.json")),
+            false => json(format!("{{\"rows\": {rows}}}")),
+        });
+        let found = ask(&bench, &server.url("/"), &topic, Authority::Wikidata);
+        assert_eq!(found.unwrap_err().code, Code::NotUnderstood, "{rows}");
+    }
+}
+
 #[test]
 fn geonames_answers_are_read() {
     // Constructed after the documentation of the service.
