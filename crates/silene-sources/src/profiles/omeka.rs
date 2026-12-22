@@ -168,13 +168,13 @@ impl OmekaS {
         }
         for (name, (term, values)) in dates_last(terms) {
             for value in values {
-                self.value(&mut out, &name, term, value);
+                self.value(&mut out, &name, term, value, sets);
             }
         }
         out
     }
 
-    fn value(&self, out: &mut SourceRecord, name: &str, term: &str, value: &Value) {
+    fn value(&self, out: &mut SourceRecord, name: &str, term: &str, value: &Value, sets: &Names) {
         if !is_shown(value) {
             out.withhold(SensitiveKind::Other, term);
             return;
@@ -185,12 +185,20 @@ impl OmekaS {
         let kind = text_at(value, "type").unwrap_or_default();
         let lang = text_at(value, "@language").and_then(|l| lang::bcp47(&l));
         if kind.starts_with("resource") {
-            let link = Link {
-                label: text_at(value, "display_title").map(Text::new),
-                record_id: text_at(value, "value_resource_id")
-                    .filter(|_| text_at(value, "value_resource_name").as_deref() == Some("items")),
-                uri: None,
-            };
+            // `display_title` may come from a value kept private, as `o:title`.
+            let id = text_at(value, "value_resource_id");
+            let mut link = Link::default();
+            match text_at(value, "value_resource_name").as_deref() {
+                Some("items") => link.record_id = id,
+                Some("item_sets") => {
+                    link.label = id.and_then(|i| sets.get(&i)).map(|n| Text::new(n.as_str()));
+                }
+                _ => {}
+            }
+            if link == Link::default() {
+                out.not_read(term, "a link to what the site does not name in public");
+                return;
+            }
             let label = || text_at(value, "property_label").map(Text::new);
             out.record.relations.push(match name {
                 "isPartOf" => Relation::PartOf { link },
@@ -288,6 +296,9 @@ impl OmekaClassic {
             &under(&self.root, "api/collections"),
             &Start::default(),
             |row| {
+                if row.get("public") == Some(&Value::Bool(false)) {
+                    return Ok(Vec::new());
+                }
                 let title = elements(row).into_iter().find(|(name, ..)| name == "title");
                 if let (Some(id), Some((_, _, text))) = (text_at(row, "id"), title) {
                     names.insert(id, text.value);
