@@ -9,16 +9,16 @@ Open Silene: its home page says whether the catalogue can be seen, by whom, how 
 | You want to | Do this |
 |---|---|
 | update a catalogue given as a file | **Replace the file**, give the new one. Your choices stay the same |
-| update a catalogue read at an address | nothing: Silene reads it again by itself. **Read again now** if you are in a hurry |
+| update a catalogue read at an address | nothing: Silene reads it again by itself. **Read again now** if you are in a hurry. A record you deleted still shows? **Reading and access**, **Read everything again** |
 | publish some more information, or less | **Change what is published**, **Change** beside **Published information**, tick or untick, **Continue**; after the preview, **Apply** |
 | close the catalogue for a while | **Close to the public**. Nothing is lost, **Reopen to the public** brings it back |
 | withdraw it for good | **Remove**. Your own catalogue is not touched |
+| correct a record | correct it in your software, then have the catalogue read again, or replace the file. Silene does not change records |
 | hide one record at once | **Hide a record**, paste its address, check its title, **Hide now** |
 | add a second one | **Add another catalogue** |
 | show the catalogue beyond this computer | **Change who can see it**; for the Internet, [Putting it online](online.md) |
 | link your makers and your terms to VIAF, ULAN or the AAT | [Linking names and terms](links.md) |
 | keep a safety copy | **Maintenance**, **Make a backup**. On your own computer Silene makes none by itself, except before an update: make one from time to time |
-| correct a record | correct it in your software, then have the catalogue read again, or replace the file. Silene does not change records |
 | go back to that copy | **Maintenance**, **Restore a backup**. The catalogue stays closed until you have looked at **This would become public again** and clicked **Open to the public** |
 
 **The public sees no change until you click Apply.** Information you withdraw is gone from every record the moment you click.

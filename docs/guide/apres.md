@@ -9,16 +9,16 @@ Ouvrez Silene : sa page d'accueil dit si le catalogue est visible, de qui, combi
 | Vous voulez | Faites |
 |---|---|
 | mettre à jour un catalogue donné en fichier | **Remplacer le fichier**, donnez le nouveau. Vos choix restent les mêmes |
-| mettre à jour un catalogue lu à une adresse | rien : Silene le relit seul. **Relire maintenant** si vous êtes pressé |
+| mettre à jour un catalogue lu à une adresse | rien : Silene le relit seul. **Relire maintenant** si vous êtes pressé. Une notice supprimée chez vous se voit encore ? **Lecture et accès**, **Tout relire** |
 | publier une information de plus, ou de moins | **Modifier ce qui est publié**, **Modifier** à côté d'**Informations publiées**, cochez ou décochez, **Continuer** ; après l'aperçu, **Appliquer** |
 | fermer le catalogue un moment | **Fermer au public**. Rien n'est perdu, **Rouvrir au public** le remet |
 | le retirer pour de bon | **Retirer**. Votre propre catalogue n'est pas touché |
+| corriger une fiche | corrigez-la dans votre logiciel, puis faites relire le catalogue, ou remplacez le fichier. Silene ne modifie pas les fiches |
 | cacher une notice tout de suite | **Cacher une notice**, collez son adresse, vérifiez son titre, **Cacher maintenant** |
 | en ajouter un second | **Ajouter un autre catalogue** |
 | montrer le catalogue hors de cet ordinateur | **Changer qui peut le voir** ; pour Internet, [Mettre en ligne](en-ligne.md) |
 | relier vos auteurs et vos termes à IdRef, VIAF ou l'AAT | [Relier les noms et les termes](referentiels.md) |
 | garder une copie de sûreté | **Entretien**, **Faire une sauvegarde**. Sur votre ordinateur, Silene n'en fait pas de lui-même, sauf avant une mise à jour : faites-en une de temps en temps |
-| corriger une fiche | corrigez-la dans votre logiciel, puis faites relire le catalogue, ou remplacez le fichier. Silene ne modifie pas les fiches |
 | revenir à cette copie | **Entretien**, **Remettre une sauvegarde**. Le catalogue reste fermé tant que vous n'avez pas regardé **Voici ce qui redeviendrait public** et cliqué sur **Ouvrir au public** |
 
 **Le public ne voit rien changer tant que vous n'avez pas cliqué sur Appliquer.** Une information retirée disparaît de toutes les notices au moment de votre clic.
