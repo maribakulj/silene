@@ -780,6 +780,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("because.trade", "Métier : {theirs}", "Trade: {theirs}"),
     ("because.within", "Se trouve dans : {theirs}", "Is in: {theirs}"),
     ("because.nearby", "Proche du point que donne votre catalogue", "Close to the point your catalogue gives"),
+    ("because.far_away", "À des centaines de kilomètres du point que donne votre catalogue", "Hundreds of kilometres from the point your catalogue gives"),
     ("because.other_branch", "Rangé ailleurs dans ce référentiel : {theirs}", "Kept elsewhere in this list: {theirs}"),
     ("because.table", "Correspondance exacte dans la table de Silene", "Exact match in Silene’s own table"),
     ("because.parts", "Le terme dit plusieurs choses à la fois, chacune dans la table de Silene", "The term says several things at once, each in Silene’s own table"),
