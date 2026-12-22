@@ -71,6 +71,10 @@ class Desk:
         answer, text = self.ask("POST", path, urllib.parse.urlencode(fields))
         return self.follow(path, answer, text)
 
+    def publish(self, source, preview):
+        seen = re.search('name="seen" value="([^"]+)"', preview)[1]
+        return self.send(f"{source}/publish", seen=seen)
+
     def upload(self, path, name, content):
         return self.send_parts(path, f'name="file"; filename="{name}"', content)
 
@@ -115,7 +119,7 @@ def publish(desk):
     desk.send(f"{source}/fields", ("field", "titles"), ("field", "identifiers"))
     at, page = desk.send(f"{source}/reach", site="Museum", reach="computer")
     assert at.endswith("/preview"), page
-    at, page = desk.send(f"{source}/publish")
+    at, page = desk.publish(source, page)
     assert at.endswith(("/progress", "/done")), page
 
     at, page = desk.send_parts("/admin/new", 'name="typed"', str(PHOTOGRAPHS).encode())
@@ -139,7 +143,7 @@ def publish(desk):
         elif step == "allowed":
             at, page = desk.send(at, allowed="yes")
         elif step == "preview":
-            at, page = desk.send(f"{source}/publish")
+            at, page = desk.publish(source, page)
         elif step in ("progress", "done"):
             return
     raise AssertionError((at, page))

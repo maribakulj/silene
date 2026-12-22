@@ -2,12 +2,12 @@
 //! of them, then the button that publishes, and what follows it.
 
 use super::{
-    draft::{Draft, Found, Step},
+    draft::{Draft, Step},
     looks::{Look, Sample, has_photograph},
     setup::{Shown, short},
     state::{AdminState, Kept},
     values,
-    view::{Page, Posted, Trouble, go, name_of},
+    view::{Page, Posted, Trouble, go, name_of, seen},
 };
 use axum::{
     Router,
@@ -140,6 +140,14 @@ fn is_elsewhere(old: &Source, new: &Source) -> bool {
     (old.kind, &old.address) != (new.kind, &new.address)
 }
 
+/// What the button agrees to. Hiding one more record meanwhile, as this page
+/// may ask, shows nothing more.
+fn agreed(source: &Source, lost: &[String]) -> String {
+    let mut source = source.clone();
+    source.policy.hidden.clear();
+    seen(&(source, lost))
+}
+
 impl Page {
     pub(super) fn preview(
         &self,
@@ -237,6 +245,7 @@ impl Page {
                 .map(|((path, reason), count)| context!(path, reason, count))
                 .collect::<Vec<_>>(),
             changes,
+            seen => agreed(source, &lost),
             lost => self.lost_ones(key, &lost)?,
         })
     }
@@ -421,28 +430,28 @@ impl Page {
 
 async fn publish(Path(key): Path<String>, Posted { page, fields }: Posted) -> Response {
     page.run(move |page| {
-        let draft = page.admin.draft(&key)?.ok_or_else(Trouble::missing)?;
-        if draft.found != Some(Found::Ready) {
-            return go(format!("/admin/s/{key}"));
-        }
-        // Not before every question has its answer, and the preview was shown.
-        let (_, look) = page
+        let (draft, look) = page
             .admin
             .look_a_while(&key, PATIENCE)?
             .ok_or_else(Trouble::missing)?;
         let Look::Ready(sample) = look else {
             return go(format!("/admin/s/{key}"));
         };
+        // Not before every question has its answer, and the preview was shown.
         let next = draft.next(&sample);
         if next != Step::Preview {
             return go(format!("/admin/s/{key}/{}", next.name()));
         }
         let looked = fields.get("looked") == "yes";
         let source = draft.source.as_ref().ok_or_else(Trouble::missing)?;
-        if !looked && !page.lost(source, &sample)?.is_empty() {
+        let lost = page.lost(source, &sample)?;
+        if !looked && !lost.is_empty() {
             let wrong = Some("lost.missing");
             let shown = Shown::default();
             return page.question(&key, Step::Preview, &draft, &sample, &shown, wrong);
+        }
+        if fields.get("seen") != agreed(source, &lost) {
+            return go(format!("/admin/s/{key}/preview"));
         }
         let request = Request {
             allow_lost: looked,

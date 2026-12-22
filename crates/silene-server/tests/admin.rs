@@ -269,7 +269,8 @@ impl Desktop {
 
     /// Sends a form, and gives the page it leads to.
     async fn send(&self, address: &str, body: &str) -> (String, String) {
-        let body = format!("proof={}&{body}", self.proof().await);
+        let shown = self.shown(address).await;
+        let body = format!("proof={}&{shown}&{body}", self.proof().await);
         let reply = ask(&self.private, sending(address, &body)).await;
         assert_eq!(
             reply.status,
@@ -277,6 +278,27 @@ impl Desktop {
             "{address}: {}",
             reply.text
         );
+        self.page(&reply.to).await
+    }
+
+    /// What the page of a form says it shows, for the buttons that agree to it.
+    async fn shown(&self, address: &str) -> String {
+        let source = address.strip_suffix("/publish");
+        let Some(source) = source.filter(|s| s.starts_with("/admin/s/")) else {
+            return String::new();
+        };
+        let (_, page) = self.page(&format!("{source}/preview")).await;
+        let is_there = page.contains(&format!("action=\"{address}\""));
+        is_there
+            .then(|| carried(&page, address))
+            .unwrap_or_default()
+    }
+
+    /// Presses the button of a page that was opened some time ago.
+    async fn press(&self, page: &str, action: &str, more: &str) -> (String, String) {
+        let body = format!("{}&{more}", carried(page, action));
+        let reply = ask(&self.private, sending(action, &body)).await;
+        assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.text);
         self.page(&reply.to).await
     }
 
@@ -375,6 +397,19 @@ impl Desktop {
     }
 }
 
+/// What a browser sends of a form besides what the person fills in.
+fn carried(page: &str, action: &str) -> String {
+    let form = page.split(&format!("action=\"{action}\"")).nth(1);
+    let form = form.unwrap_or_else(|| panic!("{action}: {page}"));
+    let form = form.split("</form>").next().unwrap();
+    let hidden = form.split("type=\"hidden\" name=\"").skip(1);
+    let hidden = hidden.map(|input| {
+        let mut parts = input.split('"');
+        format!("{}={}", parts.next().unwrap(), parts.nth(1).unwrap())
+    });
+    hidden.collect::<Vec<_>>().join("&")
+}
+
 const COLUMNS: &str = "column:Inventory+number=inventory&column:Title=title\
     &column:Artist=creator&column:Description=description&column:Material=material&column:Insurance+value=insurance\
     &column:Public=ignore&who:Public=yes&public_value:Public=yes";
@@ -453,8 +488,8 @@ async fn a_draft_changes_nothing_and_what_it_withdraws_goes_at_once() {
 
     // The file is gone: what is stored has to be filtered without it.
     std::fs::remove_file(desk.data.path().join("uploads/objects/objects.csv")).unwrap();
-    let proof = desk.proof().await;
-    let applied = sending("/admin/s/objects/publish", &format!("proof={proof}"));
+    let body = carried(&page, "/admin/s/objects/publish");
+    let applied = sending("/admin/s/objects/publish", &body);
     ask(&desk.private, applied).await;
     let after = desk.public(records).await.text;
     assert!(!after.contains("Fairlie"), "{after}");
@@ -923,8 +958,8 @@ async fn a_source_asked_at_each_visit_follows_every_change_at_once() {
     // The makers are withdrawn: neither shown nor searched from the answer on.
     let fewer = index_source(&address, true, &whole[..2]);
     desk.import(&fewer).await;
-    let proof = desk.proof().await;
-    ask(&desk.private, sending(publish, &format!("proof={proof}"))).await;
+    let (_, page) = desk.page("/admin/s/objects/preview").await;
+    ask(&desk.private, sending(publish, &carried(&page, publish))).await;
     asked.lock().unwrap().clear();
     let text = desk.public(search).await.text;
     assert!(
@@ -977,8 +1012,8 @@ async fn a_rule_the_stored_records_cannot_answer_closes_the_catalogue() {
     assert_eq!(at, "/admin/s/objects/preview", "{page}");
     std::fs::remove_file(desk.data.path().join("uploads/objects/objects.csv")).unwrap();
 
-    let proof = desk.proof().await;
-    let applied = sending("/admin/s/objects/publish", &format!("proof={proof}"));
+    let body = carried(&page, "/admin/s/objects/publish");
+    let applied = sending("/admin/s/objects/publish", &body);
     ask(&desk.private, applied).await;
     let desk = desk.again();
     let closed = desk.public("/v1/search").await;
@@ -1549,6 +1584,8 @@ async fn going_back_to_older_settings_shows_no_hidden_record() {
     // Another setting, so that there is one to go back to; then it is hidden.
     let titles = index_source(&address, false, &[Field::Titles]);
     desk.import(&titles).await;
+    // Once its only record is hidden, the page has no button.
+    let shown = desk.shown("/admin/s/objects/publish").await;
     desk.send("/admin/s/objects/publish", "").await;
     everywhere(&desk, true).await;
     hide(&desk, "objects_1", "").await;
@@ -1561,7 +1598,7 @@ async fn going_back_to_older_settings_shows_no_hidden_record() {
     // Its source removed, given again under the same key, then gone back to.
     desk.send("/admin/s/objects/remove", "").await;
     desk.import(&titles).await;
-    desk.send("/admin/s/objects/publish", "").await;
+    desk.send("/admin/s/objects/publish", &shown).await;
     desk.page("/admin").await;
     everywhere(&desk, false).await;
     desk.send("/admin/s/objects/remove", "").await;
@@ -1573,7 +1610,7 @@ async fn going_back_to_older_settings_shows_no_hidden_record() {
 
     // Shown again by a person, older settings do not hide it either.
     desk.import(&titles).await;
-    desk.send("/admin/s/objects/publish", "").await;
+    desk.send("/admin/s/objects/publish", &shown).await;
     desk.send("/admin/hidden/show", "id=objects_1").await;
     everywhere(&desk, false).await;
     desk.send("/admin/s/objects/read", "").await;
@@ -2554,4 +2591,22 @@ async fn the_preview_is_of_the_last_file_sent() {
     desk.upload(upload, "new.csv", &table(3)).await;
     let (_, page) = desk.page(preview).await;
     assert!(page.contains("3 objects"), "{page}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_what_the_page_shows_is_published() {
+    let desk = Desktop::new();
+    desk.prepare(20).await;
+    let fields = "/admin/s/objects/fields";
+    let (at, open) = desk.send(fields, "field=titles&field=identifiers").await;
+    assert_eq!(at, "/admin/s/objects/preview");
+    // In another tab, or by someone else.
+    desk.send(fields, FIELDS).await;
+    let (at, page) = desk.press(&open, "/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/s/objects/preview", "{page}");
+    let status = desk.public("/v1/search").await.status;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    let (at, _) = desk.press(&page, "/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/s/objects/done");
+    assert_eq!(desk.total().await, 18);
 }

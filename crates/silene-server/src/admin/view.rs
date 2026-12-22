@@ -13,6 +13,7 @@ use minijinja::{
     Environment, Error, ErrorKind, UndefinedBehavior, Value, context,
     value::{Kwargs, ValueKind},
 };
+use serde::Serialize;
 use silene_sources::failure::{Code, Failure, Lang};
 use std::{collections::BTreeMap, convert::Infallible, sync::LazyLock};
 
@@ -394,6 +395,12 @@ impl Page {
     pub fn refuse(&self, status: StatusCode, key: &'static str) -> Response {
         self.trouble(Trouble::Said(status, key))
     }
+}
+
+/// What a page shows, for its form to say what is agreed to: something may have
+/// changed since the page was drawn.
+pub fn seen(shown: &impl Serialize) -> String {
+    crate::hash_key(&serde_json::to_string(shown).unwrap_or_default())
 }
 
 pub fn go(to: impl AsRef<str>) -> Result<Response, Trouble> {
