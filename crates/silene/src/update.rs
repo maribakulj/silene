@@ -166,9 +166,9 @@ impl Release {
                 )
             })?;
         ensure!(asset.size <= LARGEST_FILE, "{}: too large", asset.url);
+        create_private_dir(&folder(data))?;
         let store = fs::metadata(data.join(backup::STORE)).map_or(0, |about| about.len());
         check_room(fs4::available_space(data)?, store, asset.size)?;
-        create_private_dir(&folder(data))?;
         let extension = match install {
             Install::Windows(_) => "exe",
             Install::Mac(_) => "dmg",
