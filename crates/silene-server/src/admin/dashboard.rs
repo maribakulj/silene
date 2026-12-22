@@ -8,6 +8,7 @@ use super::{
     state::{AdminState, Kept},
     view::{Page, Posted, Trouble, go, name_of},
 };
+use crate::Warning;
 use axum::{
     Router,
     extract::{DefaultBodyLimit, Multipart, Path},
@@ -25,6 +26,7 @@ pub fn router() -> Router<AdminState> {
     Router::new()
         .route("/admin", get(home))
         .route("/admin/pause", post(pause))
+        .route("/admin/contact", post(contact))
         .route("/admin/open", post(open))
         .route("/admin/s/{key}/read", post(read))
         .route("/admin/s/{key}/accept", post(accept))
@@ -161,11 +163,23 @@ async fn home(page: Page) -> Response {
                 begun,
                 url => about.public_url,
                 network => about.reach == super::program::Reach::Network,
+                // Portals ask for it; they cannot come to this computer alone.
+                no_contact => (!about.desktop || about.reach == super::program::Reach::Network)
+                    && admin.0.public.settings().warnings().contains(&Warning::NoContact),
                 at_login => about.at_login,
                 // The page follows a reading by itself.
                 moving => sources.keys().any(|k| admin.progress(k).is_some()),
             },
         )
+    })
+    .await
+}
+
+async fn contact(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        page.admin
+            .change(|p| p.site.contact = fields.some("contact"))?;
+        go("/admin")
     })
     .await
 }

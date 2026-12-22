@@ -403,6 +403,8 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("dashboard.remove", "Retirer", "Remove"),
     ("dashboard.replace", "Remplacer le fichier", "Replace the file"),
     ("dashboard.account", "Changer l’accès", "Change the account"),
+    ("contact.title", "Une adresse e-mail pour les portails", "An e-mail address for portals"),
+    ("contact.text", "Les portails qui reprennent votre catalogue veulent savoir à qui écrire. Elle sera publique.", "Portals that gather your catalogue want to know whom to write to. It will be public."),
     ("dashboard.add", "Ajouter un autre catalogue", "Add another catalogue"),
     ("dashboard.begun", "Commencé, pas encore publié : {name}", "Started, not yet published: {name}"),
     ("dashboard.held", "Le catalogue public reste fermé jusqu’à la prochaine lecture réussie.", "The public catalogue stays closed until a reading succeeds."),

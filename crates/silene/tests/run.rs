@@ -75,6 +75,21 @@ impl Silene {
         (cookie(&answer), page)
     }
 
+    /// Sends a form of the private pages, with the proof that it is theirs.
+    fn post(&self, (cookie, page): &(String, String), path: &str, form: &str) -> Response {
+        let shown = get(&format!("{page}admin/language")).header(COOKIE, cookie);
+        let shown = shown.send().unwrap().text().unwrap();
+        let proof = shown.split("name=\"proof\" value=\"").nth(1).unwrap();
+        let proof = proof.split('"').next().unwrap();
+        client()
+            .post(format!("{page}admin/{path}"))
+            .header(COOKIE, cookie)
+            .header(CONTENT_TYPE, FORM)
+            .body(format!("proof={proof}&{form}"))
+            .send()
+            .unwrap()
+    }
+
     fn quit(mut self) {
         let (ok, text) = output(&self.data, &["quit"]);
         assert!(ok, "{text}");
@@ -113,17 +128,21 @@ fn the_page_opens_with_a_link_that_works_once() {
     let silene = Silene::start(data.path(), &["serve", "--port", "0"]);
     let (link, page) = silene.link();
 
-    let closed = get(&page).send().unwrap();
+    let private = format!("{page}admin/language");
+    let closed = get(&private).send().unwrap();
     assert_eq!(closed.status(), StatusCode::UNAUTHORIZED);
-    assert!(!closed.text().unwrap().contains("Data folder"));
+    assert!(!closed.text().unwrap().contains("proof"));
+    // Nothing is published yet, and that is all a visitor learns.
+    let public = get(&page).send().unwrap();
+    assert_eq!(public.status(), StatusCode::SERVICE_UNAVAILABLE);
 
     let entered = get(&link).send().unwrap();
     assert_eq!(entered.status(), StatusCode::SEE_OTHER);
-    assert_eq!(entered.headers()[LOCATION], "/");
+    assert_eq!(entered.headers()[LOCATION], "/admin");
     let cookie = cookie(&entered);
-    let open = get(&page).header(COOKIE, &cookie).send().unwrap();
+    let open = get(&private).header(COOKIE, &cookie).send().unwrap();
     assert_eq!(open.status(), StatusCode::OK);
-    assert!(open.text().unwrap().contains("Data folder"));
+    assert!(open.text().unwrap().contains("proof"));
 
     assert_eq!(get(&link).send().unwrap().status(), StatusCode::FORBIDDEN);
     silene.quit();
@@ -133,19 +152,12 @@ fn the_page_opens_with_a_link_that_works_once() {
 fn a_backup_downloaded_from_the_page_can_be_restored() {
     let data = tempfile::tempdir().unwrap();
     let silene = Silene::start(data.path(), &["serve", "--port", "0"]);
-    let (cookie, page) = silene.session();
-    let post = |path: &str| {
-        client()
-            .post(format!("{page}{path}"))
-            .header(COOKIE, &cookie)
-    };
-    let changed = post("language")
-        .header(CONTENT_TYPE, FORM)
-        .body("language=fr")
-        .send()
-        .unwrap();
+    let session = silene.session();
+    let changed = silene.post(&session, "language", "language=fr");
     assert_eq!(changed.status(), StatusCode::SEE_OTHER);
-    let archive = post("backup").send().unwrap().bytes().unwrap();
+    let archive = silene.post(&session, "backup", "");
+    assert_eq!(archive.status(), StatusCode::OK);
+    let archive = archive.bytes().unwrap();
     let elsewhere = tempfile::tempdir().unwrap();
     let file = elsewhere.path().join("backup.zip");
     std::fs::write(&file, archive).unwrap();
@@ -168,7 +180,7 @@ fn another_page_of_this_computer_cannot_act() {
     let silene = Silene::start(data.path(), &["serve", "--port", "0"]);
     let (cookie, page) = silene.session();
     let check = client()
-        .post(format!("{page}language"))
+        .post(format!("{page}admin/language"))
         .header(COOKIE, &cookie)
         .header(ORIGIN, "http://127.0.0.1:1")
         .header(CONTENT_TYPE, FORM)
@@ -209,16 +221,10 @@ fn erasing_asks_for_a_word_then_leaves_nothing() {
     let parent = tempfile::tempdir().unwrap();
     let data = parent.path().join("silene");
     let mut silene = Silene::start(&data, &["--background", "--port", "0"]);
-    let (cookie, page) = silene.session();
+    let session = silene.session();
     let erase = |word: &str| {
-        client()
-            .post(format!("{page}erase"))
-            .header(COOKIE, &cookie)
-            .header(CONTENT_TYPE, FORM)
-            .body(format!("word={word}"))
-            .send()
-            .unwrap()
-            .status()
+        let answer = silene.post(&session, "erase", &format!("word={word}"));
+        answer.status()
     };
     assert_eq!(erase("yes"), StatusCode::BAD_REQUEST);
     assert!(data.exists());
