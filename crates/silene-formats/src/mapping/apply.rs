@@ -163,7 +163,7 @@ impl Reading {
 
             Target::Id if r.id.is_empty() => value.clone_into(&mut r.id),
             Target::Id | Target::OtherIdentifier => {
-                let mut id = ids::identify(value, IdentifierKind::Other);
+                let mut id = ids::told(value, IdentifierKind::Other);
                 id.source = (column.target == Target::OtherIdentifier).then(label);
                 r.identifiers.push(id);
             }
@@ -361,7 +361,11 @@ impl Reading {
                 None => self.out.withhold(SensitiveKind::Other, path),
             },
             Target::Latitude | Target::Longitude => {
-                let read = values::degrees(value);
+                let most = match column.target {
+                    Target::Latitude => 90.0,
+                    _ => 180.0,
+                };
+                let read = values::degrees(value).filter(|d| d.abs() <= most);
                 match column.target {
                     _ if read.is_none() => self.out.withhold(SensitiveKind::Other, path),
                     Target::Latitude => self.latitude = read,
@@ -524,11 +528,18 @@ fn between(begin: Option<DateSpan>, end: Option<DateSpan>, shown: Option<DateSpa
         .collect();
     let own = shown.and_then(|d| d.display);
     let display = own.unwrap_or_else(|| Text::new(texts.join(" – ")));
+    let approximate = [&begin, &end].into_iter().flatten().any(|d| d.approximate);
+    let doubted = |d: &DateSpan| d.certainty == Certainty::Uncertain;
+    let doubted = [&begin, &end].into_iter().flatten().any(doubted);
     let mut span = DateSpan::stated(
         Some(display),
         begin.and_then(|d| d.begin),
         end.and_then(|d| d.end),
     );
+    span.approximate = approximate;
+    if doubted {
+        span.certainty = Certainty::Uncertain;
+    }
     // Exchanged or mistaken: only the text is left.
     if let (Some(b), Some(e)) = (span.begin, span.end)
         && b.first_key() > e.last_key()

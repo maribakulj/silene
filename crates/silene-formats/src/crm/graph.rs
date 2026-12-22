@@ -1,3 +1,4 @@
+use crate::lang;
 use silene_model::Text;
 use std::{
     collections::{HashMap, HashSet},
@@ -62,7 +63,7 @@ impl Graph {
     }
 
     pub fn say(&mut self, subject: &str, predicate: &'static str, text: &Text) {
-        let lang = text.lang.clone().filter(|l| is_lang(l));
+        let lang = lang::tag(text).map(str::to_owned);
         self.add(
             subject,
             predicate,
@@ -179,14 +180,4 @@ fn write_object(out: &mut String, object: &Object, name: impl Fn(&mut String, &s
             }
         }
     }
-}
-
-/// Letters first, then letters and digits, in pieces of eight at most.
-fn is_lang(tag: &str) -> bool {
-    let mut parts = tag.split('-');
-    let short = |p: &str| (1..=8).contains(&p.len());
-    parts
-        .next()
-        .is_some_and(|p| (2..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphabetic()))
-        && parts.all(|p| short(p) && p.bytes().all(|b| b.is_ascii_alphanumeric()))
 }

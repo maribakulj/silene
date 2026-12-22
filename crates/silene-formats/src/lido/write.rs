@@ -8,7 +8,7 @@ use super::{
     event::{canonical_event, says_kind},
     values::COMPUTED,
 };
-use crate::{Site, vocab, xml::XmlWriter};
+use crate::{Site, lang, vocab, xml::XmlWriter};
 use silene_model::*;
 use silene_policy::Published;
 use std::borrow::Cow;
@@ -72,7 +72,7 @@ impl Writer {
     fn text(&mut self, name: &'static str, text: &Text) {
         self.0
             .open(name)
-            .attr_opt("xml:lang", text.lang.as_deref())
+            .attr_opt("xml:lang", lang::tag(text))
             .text(&text.value)
             .close();
     }
@@ -225,7 +225,7 @@ impl Writer {
             self.open("lido:titleSet").attr_opt("lido:type", kind);
             self.open("lido:appellationValue")
                 .attr_opt("lido:pref", pref)
-                .attr_opt("xml:lang", title.text.lang.as_deref())
+                .attr_opt("xml:lang", lang::tag(&title.text))
                 .text(&title.text.value);
             self.close();
             self.close();
@@ -348,7 +348,7 @@ impl Writer {
         self.open("lido:objectDescriptionSet")
             .attr_opt("lido:type", kind);
         self.open("lido:descriptiveNoteValue")
-            .attr_opt("xml:lang", text.lang.as_deref())
+            .attr_opt("xml:lang", lang::tag(text))
             .attr_opt("lido:label", label)
             .text(&text.value);
         self.close();
@@ -563,7 +563,7 @@ impl Writer {
             let pref = if i == 0 { PREFERRED } else { ALTERNATIVE };
             self.open("lido:appellationValue")
                 .attr("lido:pref", pref)
-                .attr_opt("xml:lang", name.lang.as_deref())
+                .attr_opt("xml:lang", lang::tag(name))
                 .text(&name.value);
             self.close();
         }

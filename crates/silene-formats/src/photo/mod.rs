@@ -241,7 +241,7 @@ fn notes(from: &Metadata, r: &mut Record) {
         "photoshop:TransmissionReference",
     ] {
         for text in from.texts(name) {
-            let id = ids::identify(&text.value, IdentifierKind::Other);
+            let id = ids::told(&text.value, IdentifierKind::Other);
             r.identifiers.push(id);
         }
     }

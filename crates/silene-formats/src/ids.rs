@@ -136,6 +136,26 @@ pub fn identify(value: &str, otherwise: IdentifierKind) -> Identifier {
     }
 }
 
+/// As [`identify`], for the numbers an institution gives itself: one in eleven
+/// passes for an ISBN or an ISSN, which must then be said or of 13 figures.
+pub fn told(value: &str, otherwise: IdentifierKind) -> Identifier {
+    let id = identify(value, otherwise);
+    let upper = value.to_ascii_uppercase();
+    let said = match id.kind {
+        IdentifierKind::Isbn => id.value.len() == 13 || upper.contains("ISBN"),
+        IdentifierKind::Issn => upper.contains("ISSN"),
+        _ => true,
+    };
+    match said {
+        true => id,
+        false => Identifier {
+            value: value.trim().to_owned(),
+            kind: otherwise,
+            source: None,
+        },
+    }
+}
+
 /// The address of an authority record, when its form names its register:
 /// a web address, or a number after the register's code in parentheses.
 pub fn authority(value: &str) -> Option<String> {
