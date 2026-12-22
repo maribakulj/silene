@@ -4,6 +4,13 @@
 //! of any size is read in bounded memory. A writer takes `Published` records
 //! and nothing else: what the policy withheld cannot reach it.
 
+pub mod dc;
+pub mod ead;
+pub mod ids;
+pub mod lang;
+pub mod marc;
+mod mods;
+mod text;
 pub mod xml;
 
 use silene_model::SourceRecord;
@@ -42,4 +49,11 @@ pub struct Site {
     pub base_url: String,
     /// The institution's name.
     pub name: String,
+}
+
+impl Site {
+    /// The public address of a record.
+    pub fn record_url(&self, id: &str) -> String {
+        format!("{}/records/{id}", self.base_url)
+    }
 }

@@ -28,8 +28,10 @@ silene-sources = { path = "crates/silene-sources" }
 silene-server = { path = "crates/silene-server" }
 
 anyhow = "1"
+encoding_rs = "0.8"
 axum = "0.8"
-quick-xml = "0.43"
+quick-xml = { version = "0.43", features = ["encoding", "escape-html"] }
+unicode-normalization = "0.1"
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
