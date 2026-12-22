@@ -16,7 +16,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | R7 à R9 Profils par métier | treize logiciels certifiés en dix-neuf versions ([liste](certification.md)) ; notices cachées ou supprimées après coup pas encore essayées sur les vrais logiciels ; CollectionSpace, museum-digital et Phraseanet non essayés sur un logiciel installé |
 | R10 Moteurs de recherche | lecture des index et recherche directe certifiées sur six versions d'Elasticsearch, OpenSearch et Solr |
 | R11 Mode expert, rapprochements | réglages avancés et rapprochements écrits ; mesures sur de vraies autorités en cours |
-| R12 Mise en ligne | jouée sous Linux contre un serveur de certificats d'essai (Pebble) ; service système et catalogues venus de Windows et macOS à prouver en CI |
+| R12 Mise en ligne | écrans joués dans un navigateur, avec un certificat de l'établissement ; obtention jouée sous Linux contre un serveur de certificats d'essai (Pebble) ; service système et catalogues venus de Windows et macOS à prouver en CI |
 | R13 Recette | mesure d'adresses faite ; relecture de sécurité et comparaison avec l'ancien Silene en cours |
 
 ## Arbitrages

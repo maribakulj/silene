@@ -2,6 +2,7 @@
 // one: `node run.js [scenario…] [--all | --guide]`. See README.md.
 "use strict";
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
@@ -143,6 +144,8 @@ async function publish(browser, name, { lang, js, phone, guide }) {
     await checkPublic(page, scenario, folder);
     await checkNothingLeaks(server, new URL(page.url()).origin, context.request);
     await dailyPage(person, new URL(page.url()).origin);
+    if (name === "csv") await checkBackups(page, folder);
+    if (name === "csv") await withoutFile(person, server);
     if (scenario.file) await sendAgain(person, new URL(page.url()).origin, scenario);
     if (scenario.link) await linkTerms(person, new URL(page.url()).origin, scenario);
     if (scenario.withdraw) await withdraw(person, new URL(page.url()).origin, scenario, T[lang]);
@@ -171,6 +174,22 @@ async function checkPublic(page, scenario, folder) {
   await page.screenshot({ path: path.join(folder, "public-record.png"), fullPage: true });
   assert(!/\b(None|undefined|null)\b/.test(await page.locator("main").innerText()), "an empty value shows");
   assert((await page.locator("h1").innerText()).toLowerCase().includes(scenario.search.toLowerCase()));
+}
+
+/** The file the person sent leaves this computer only if they ask for it. */
+async function checkBackups(page, folder) {
+  const saved = async (box) => {
+    await page.goto(new URL("/admin/maintenance", page.url()).href);
+    if (box) await page.locator("input[name=files]").check();
+    const [made] = await Promise.all([page.waitForEvent("download"), page.locator("form[action='/admin/backup'] button").click()]);
+    const file = path.join(folder, "backup.zip");
+    await made.saveAs(file);
+    const held = execFileSync("unzip", ["-p", file], { maxBuffer: 1 << 28 });
+    fs.rmSync(file);
+    return held.includes("CANARI");
+  };
+  assert(!(await saved(false)), "a backup holds what is withheld");
+  assert(await saved(true), "the file was asked for");
 }
 
 /** No canary in any public answer, in the log, nor in the store. */
@@ -217,6 +236,16 @@ async function dailyPage(person, origin) {
 }
 
 /** Next month's export: one file, one button, and the catalogue follows. */
+/** As after a move to a server: published, but the file stayed behind. */
+async function withoutFile(person, server) {
+  const { page } = person;
+  fs.rmSync(path.join(server.data, "uploads"), { recursive: true });
+  await page.goto(new URL("/admin", page.url()).href);
+  await person.look("without-file");
+  await person.click(page.locator("form[action$='/change'] button"));
+  await person.look("file-again");
+}
+
 async function sendAgain(person, origin, scenario) {
   const { page } = person;
   await page.goto(`${origin}/admin`);

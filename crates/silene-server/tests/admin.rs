@@ -40,6 +40,7 @@ use tower::ServiceExt;
 struct Desk {
     server: bool,
     online: Mutex<Online>,
+    replaced: Mutex<Option<i64>>,
 }
 
 impl Program for Desk {
@@ -78,9 +79,10 @@ impl Program for Desk {
         Ok(())
     }
     fn replaced_until(&self) -> Option<i64> {
-        None
+        *self.replaced.lock().unwrap()
     }
     fn forget_replaced(&self) -> Said<()> {
+        *self.replaced.lock().unwrap() = None;
         Ok(())
     }
     fn online(&self) -> Online {
@@ -251,9 +253,25 @@ impl Desktop {
     }
 
     async fn upload(&self, address: &str, name: &str, content: &str) -> (String, String) {
+        self.upload_with(address, "", name, content).await
+    }
+
+    /// The person wanted to change what is published.
+    async fn upload_to_change(&self, address: &str, content: &str) -> (String, String) {
+        let change = "--cut\r\nContent-Disposition: form-data; name=\"change\"\r\n\r\n1\r\n";
+        self.upload_with(address, change, "new.csv", content).await
+    }
+
+    async fn upload_with(
+        &self,
+        address: &str,
+        fields: &str,
+        name: &str,
+        content: &str,
+    ) -> (String, String) {
         let proof = self.proof().await;
         let body = format!(
-            "--cut\r\nContent-Disposition: form-data; name=\"proof\"\r\n\r\n{proof}\r\n\
+            "--cut\r\nContent-Disposition: form-data; name=\"proof\"\r\n\r\n{proof}\r\n{fields}\
              --cut\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n\r\n\
              {content}\r\n--cut--\r\n"
         );
@@ -522,6 +540,105 @@ async fn no_name_leaves_before_the_person_has_seen_it_and_agreed() {
     let body = format!("proof={}&with=viaf", desk.proof().await);
     let refused = ask(&desk.private, sending(&format!("{address}/ask"), &body)).await;
     assert!(!refused.status.is_success() && !refused.status.is_redirection());
+}
+
+/// Only its owner can read it: by its rights, or by those of the person's own
+/// folder on Windows.
+fn is_private(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(path).unwrap().permissions().mode() & 0o077 == 0
+    }
+    #[cfg(windows)]
+    {
+        let path = path.to_str().unwrap().replace('\'', "''");
+        let told = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-Command",
+                &format!("(Get-Acl -LiteralPath '{path}').Sddl"),
+            ])
+            .output()
+            .unwrap();
+        let told = String::from_utf8(told.stdout).unwrap();
+        assert!(told.contains("D:"), "{told}");
+        // Everyone, the users of this computer, whoever signed in.
+        !["WD)", "BU)", "AU)"].iter().any(|who| told.contains(who))
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_sent_is_for_its_owner_and_goes_with_its_source() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    let uploads = desk.data.path().join("uploads");
+    let sent = uploads.join("objects/objects.csv");
+    assert!(is_private(&sent));
+    desk.upload("/admin/s/objects/replace", "new.csv", &table(30))
+        .await;
+    assert!(is_private(&sent));
+    assert_eq!(std::fs::read_to_string(&sent).unwrap(), table(30));
+    assert_eq!(
+        std::fs::read_dir(uploads.join("objects")).unwrap().count(),
+        1
+    );
+
+    // What a stopped program was receiving, and a source long gone.
+    std::fs::write(uploads.join("incoming-0.part"), "CANARY").unwrap();
+    std::fs::create_dir(uploads.join("gone")).unwrap();
+    std::fs::write(uploads.join("gone/old.csv"), "CANARY").unwrap();
+    let desk = desk.again();
+    let left = std::fs::read_dir(&uploads).unwrap();
+    let left: Vec<_> = left.map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(left, ["objects"]);
+    desk.send("/admin/s/objects/remove", "").await;
+    assert_eq!(std::fs::read_dir(&uploads).unwrap().count(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_catalogue_without_its_file_stays_published_and_asks_for_it_when_it_changes() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    std::fs::remove_dir_all(desk.data.path().join("uploads")).unwrap();
+    let desk = desk.again();
+    let (_, page) = desk.page("/admin").await;
+    assert!(page.contains("The catalogue stays published"), "{page}");
+    let (_, page) = desk.send("/admin/s/objects/read", "").await;
+    assert!(!page.contains("role=\"alert\""), "{page}");
+    assert_eq!(desk.total().await, 18);
+    let (_, page) = desk.page("/admin/maintenance").await;
+    assert!(!page.contains("name=\"files\""), "there is none: {page}");
+
+    let (at, page) = desk.send("/admin/s/objects/change", "").await;
+    assert_eq!(at, "/admin/s/objects/replace?change=1");
+    assert!(page.contains("name=\"change\"") && page.contains("Send your file again"));
+    let (at, page) = desk
+        .upload_to_change("/admin/s/objects/replace", &table(20))
+        .await;
+    assert_eq!(at, "/admin/s/objects/review", "{page}");
+    assert_eq!(desk.total().await, 18);
+    let (_, page) = desk.page("/admin/maintenance").await;
+    assert!(page.contains("name=\"files\""), "{page}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_copy_of_what_was_replaced_is_told_and_can_be_erased() {
+    let now = std::time::SystemTime::UNIX_EPOCH.elapsed().unwrap();
+    let in_30_days = now.as_secs() as i64 + 30 * 86_400;
+    let desk = Desk {
+        server: true,
+        replaced: Mutex::new(Some(in_30_days)),
+        ..Desk::default()
+    };
+    let desk = Desktop::with(tempfile::tempdir().unwrap(), desk);
+    desk.publish(20).await;
+    for address in ["/admin", "/admin/maintenance"] {
+        let (_, page) = desk.page(address).await;
+        assert!(page.contains("erased by itself in 30 days"), "{page}");
+    }
+    let (_, page) = desk.send("/admin/replaced/erase", "").await;
+    assert!(!page.contains("Silene keeps a copy"), "{page}");
 }
 
 /// The conditions of each question asked.

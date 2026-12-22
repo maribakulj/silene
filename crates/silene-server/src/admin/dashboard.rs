@@ -12,11 +12,12 @@ use super::{
 use crate::Warning;
 use axum::{
     Router,
-    extract::{DefaultBodyLimit, Multipart, Path},
+    extract::{DefaultBodyLimit, Multipart, Path, Query},
     response::Response,
     routing::{get, post},
 };
 use minijinja::{Value, context};
+use serde::Deserialize;
 use silene_sources::{config::Kind, failure::Code, sync::Request};
 use std::{collections::BTreeSet, time::Duration};
 
@@ -53,6 +54,12 @@ impl Page {
         self.say_with(&format!("time.{side}.{unit}"), &[("n", &n.to_string())])
     }
 
+    /// When the copy of what a backup replaced is erased.
+    pub(super) fn replaced(&self) -> Option<String> {
+        let until = self.admin.0.program.replaced_until()?;
+        Some(self.when(until))
+    }
+
     fn card(&self, kept: &Kept) -> Result<Value, Trouble> {
         let admin = &self.admin;
         let source = &kept.source;
@@ -60,7 +67,11 @@ impl Page {
         let outcome = admin.outcome(key)?.unwrap_or_default();
         let state = admin.store().source_state(key)?;
         let reading = admin.progress(key);
-        let failure = outcome.failure.filter(|_| !outcome.settled);
+        let lacks_file = admin.lacks_file(kept);
+        let failure = outcome.failure.filter(|(name, _)| {
+            let told = lacks_file && name == Code::FileMissing.name();
+            !outcome.settled && !told
+        });
         let problem = failure.map(|(name, detail)| {
             let code = code_named(&name);
             let action = match code {
@@ -82,6 +93,7 @@ impl Page {
             name => self.name_of_source(key, kept),
             software => &kept.software,
             file => &kept.file,
+            lacks_file,
             trade => name_of(source.domain),
             records => state.map_or(0, |s| s.records),
             direct => source.connection.options.direct,
@@ -166,6 +178,7 @@ async fn home(page: Page) -> Response {
                 trade => trade.unwrap_or_else(|| "general".to_owned()),
                 sources => cards,
                 begun,
+                replaced => page.replaced(),
                 url => about.public_url,
                 reach => name_of(about.reach),
                 // Portals ask for it; they cannot come to this computer alone.
@@ -249,6 +262,9 @@ async fn keep(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response 
 async fn change(Path(key): Path<String>, Posted { page, fields }: Posted) -> Response {
     page.run(move |page| {
         let kept = page.admin.source(&key)?.ok_or_else(Trouble::missing)?;
+        if page.admin.lacks_file(&kept) {
+            return go(format!("/admin/s/{key}/replace?change=1"));
+        }
         if page.admin.draft(&key)?.is_none() {
             page.admin.set_draft(&key, &Draft::of(&kept))?;
         }
@@ -277,10 +293,26 @@ async fn remove(Path(key): Path<String>, Posted { page, .. }: Posted) -> Respons
     .await
 }
 
-async fn ask_replace(page: Page, Path(key): Path<String>) -> Response {
+#[derive(Deserialize)]
+struct Replacing {
+    /// The person wanted to change what is published.
+    #[serde(default)]
+    change: Option<String>,
+}
+
+async fn ask_replace(
+    page: Page,
+    Path(key): Path<String>,
+    Query(asked): Query<Replacing>,
+) -> Response {
     page.run(move |page| {
         let kept = page.admin.source(&key)?.ok_or_else(Trouble::missing)?;
-        page.show("replace.html", context!(key, file => kept.file))
+        let lacks_file = page.admin.lacks_file(&kept);
+        let change = asked.change.is_some();
+        page.show(
+            "replace.html",
+            context!(key, file => kept.file, lacks_file, change),
+        )
     })
     .await
 }
@@ -288,7 +320,7 @@ async fn ask_replace(page: Page, Path(key): Path<String>) -> Response {
 /// A newer export takes the place of the file, and is read under the same
 /// rules: a new column is not published by itself.
 async fn send_again(page: Page, Path(key): Path<String>, form: Multipart) -> Response {
-    let Received { file, .. } = match receive(&page, form).await {
+    let Received { file, fields } = match receive(&page, form).await {
         Ok(received) => received,
         Err(response) => return response,
     };
@@ -296,10 +328,12 @@ async fn send_again(page: Page, Path(key): Path<String>, form: Multipart) -> Res
         let mut kept = page.admin.source(&key)?.ok_or_else(Trouble::missing)?;
         // Only a file Silene keeps is replaced: never one of the person's own.
         let name = kept.file.clone().ok_or_else(Trouble::missing)?;
+        let change = fields.has("change");
         let Some(file) = file else {
+            let lacks_file = page.admin.lacks_file(&kept);
             return page.show(
                 "replace.html",
-                context!(key, file => kept.file, missing => true),
+                context!(key, file => kept.file, lacks_file, change, missing => true),
             );
         };
         let path = page.admin.uploads(&key).join(name);
@@ -310,7 +344,12 @@ async fn send_again(page: Page, Path(key): Path<String>, form: Multipart) -> Res
             kept.source.connection.address = path.into_owned();
             page.admin.set_source(&kept)?;
         }
-        page.read_now(&key, Request::default())
+        let read = page.read_now(&key, Request::default())?;
+        if !change {
+            return Ok(read);
+        }
+        page.admin.set_draft(&key, &Draft::of(&kept))?;
+        go(format!("/admin/s/{key}/review"))
     })
     .await
 }
