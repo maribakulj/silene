@@ -713,7 +713,10 @@ mod tests {
         }
         let bytes = zip.finish().unwrap().into_inner();
         let mut widest = 0;
-        rows(Cursor::new(bytes), FileKind::Xlsx, "A", &mut |_, cells| {
+        let kind = FileKind::Xlsx;
+        let mut book =
+            Book::open(Cursor::new(bytes), kind, MAX_BOOK_BYTES, MAX_BOOK_CELLS).unwrap();
+        book.rows(Some("A"), &mut |_, _, cells| {
             widest = cells.iter().map(|c| c.0 + 1).max().unwrap_or(0);
             ControlFlow::Continue(())
         })
