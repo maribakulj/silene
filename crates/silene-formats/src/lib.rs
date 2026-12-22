@@ -5,13 +5,18 @@
 //! and nothing else: what the policy withheld cannot reach it.
 
 pub mod dc;
+pub mod detect;
 pub mod ead;
 pub mod ids;
 pub mod lang;
+pub mod mapping;
 pub mod marc;
 mod mods;
+pub mod table;
 mod text;
 pub mod xml;
+
+pub use detect::{FileKind, detect};
 
 use silene_model::SourceRecord;
 use std::ops::ControlFlow;
