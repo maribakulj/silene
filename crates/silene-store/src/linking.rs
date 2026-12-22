@@ -5,7 +5,7 @@
 use crate::{
     EntityKind, Error, Facet, Result, Store,
     index::{entity_code, facet_code},
-    reading::Writer,
+    reading::{Writer, given},
 };
 use rusqlite::{OptionalExtension, Transaction, params};
 use silene_policy::{PublicRecord, Published};
@@ -120,7 +120,7 @@ impl Store {
         scope: Scope<'_>,
         change: &dyn Fn(PublicRecord) -> PublicRecord,
     ) -> Result<u64> {
-        self.write(|tx| {
+        let changed = self.write(|tx| {
             let mut docs: BTreeMap<String, Vec<i64>> = BTreeMap::new();
             match scope {
                 Scope::Source(source) => {
@@ -152,15 +152,15 @@ impl Store {
                 docs.dedup();
                 let mut writer = Writer::new(tx, &source, docs.len() as u64)?;
                 for doc in docs {
-                    let (id, before): (String, String) = tx
+                    let (id, body, held): (String, String, Option<String>) = tx
                         .prepare_cached(
-                            "SELECT d.id, coalesce(h.json, b.json) FROM docs d
+                            "SELECT d.id, b.json, h.json FROM docs d
                              JOIN bodies b USING (doc) LEFT JOIN held h USING (doc)
                              WHERE d.doc = ?1",
                         )?
-                        .query_row([doc], |r| Ok((r.get(0)?, r.get(1)?)))?;
-                    let after = change(PublicRecord::from_store(&before)?);
-                    let after = serde_json::to_string(&after)?;
+                        .query_row([doc], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+                    let before = given(&body, held.as_deref())?;
+                    let after = change(before.clone());
                     if after != before {
                         writer.put(&id, &after)?;
                         changed += 1;
@@ -169,7 +169,9 @@ impl Store {
                 writer.finish(self.now())?;
             }
             Ok(changed)
-        })
+        })?;
+        Self::settle(&self.writer());
+        Ok(changed)
     }
 }
 

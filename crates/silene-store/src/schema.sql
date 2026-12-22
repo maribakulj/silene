@@ -49,8 +49,9 @@ CREATE TABLE media (id TEXT NOT NULL, doc INTEGER NOT NULL, PRIMARY KEY (id, doc
 
 CREATE TABLE bodies (doc INTEGER PRIMARY KEY, json TEXT NOT NULL);
 
--- The records that name others the public cannot see, with those links: read
--- when what they name is published or withdrawn, and by nothing else.
+-- The records that link to others the public cannot see, with those links: read
+-- when the others are published, and by nothing else. A link says there what it
+-- is and the identifier it leads to, never a name.
 CREATE TABLE held (doc INTEGER PRIMARY KEY, json TEXT NOT NULL);
 
 -- Which records name which others, published or not; `target` is a digest of

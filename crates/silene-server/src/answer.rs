@@ -9,12 +9,25 @@ use axum::{
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use silene_store::{Store, parse_rfc3339};
-use std::time::{Duration, SystemTime};
+use std::{
+    hash::{BuildHasher, RandomState},
+    time::{Duration, SystemTime},
+};
+
+tokio::task_local! {
+    /// Of the request being answered: an error repeats it, and so does the log.
+    pub(crate) static REQUEST: String;
+}
+
+pub(crate) fn new_request() -> String {
+    format!("{:016x}", RandomState::new().hash_one(()))
+}
 
 /// What went wrong, for the public: RFC 9457.
 #[derive(Debug, Clone)]
 pub(crate) struct Problem {
     pub status: StatusCode,
+    /// Programs know the error by it, as `code`: it does not change.
     pub title: &'static str,
     pub detail: String,
     /// The parameter at fault.
@@ -83,11 +96,15 @@ impl IntoResponse for Problem {
         let mut body = json!({
             "type": "about:blank",
             "title": self.title,
+            "code": self.title.to_lowercase().replace(' ', "_"),
             "status": self.status.as_u16(),
             "detail": self.detail,
         });
         if let Some(name) = self.parameter {
             body["parameter"] = Value::String(name);
+        }
+        if let Ok(request) = REQUEST.try_with(String::clone) {
+            body["request_id"] = Value::String(request);
         }
         let mut out = (
             self.status,
@@ -151,19 +168,15 @@ pub(crate) fn body(
         .and_then(parse_rfc3339)
         .and_then(|s| u64::try_from(s).ok())
         .map(|s| SystemTime::UNIX_EPOCH + Duration::from_secs(s));
-    let value = |name| asked.get(name).and_then(|v: &HeaderValue| v.to_str().ok());
-    let same = match value(header::IF_NONE_MATCH) {
-        Some(tags) => tags.split(',').any(|t| {
-            let t = t.trim();
-            t == "*" || t.trim_start_matches("W/") == tag.trim_start_matches("W/")
-        }),
-        None => match (updated, value(header::IF_MODIFIED_SINCE)) {
-            (Some(updated), Some(since)) => {
-                httpdate::parse_http_date(since).is_ok_and(|since| since >= updated)
-            }
-            _ => false,
-        },
-    };
+    // A date alone proves nothing: a setting changes an answer without changing
+    // the date of its record, and two changes may fall in one second.
+    let same = asked
+        .get_all(header::IF_NONE_MATCH)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|tags| tags.split(','))
+        .map(str::trim)
+        .any(|t| t == "*" || t.trim_start_matches("W/") == tag.trim_start_matches("W/"));
     let mut out = if same {
         StatusCode::NOT_MODIFIED.into_response()
     } else {

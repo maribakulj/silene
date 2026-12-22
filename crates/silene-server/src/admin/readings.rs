@@ -517,13 +517,19 @@ mod tests {
         fn set_update_daily(&self, _: bool) -> Said<()> {
             no()
         }
-        fn backup(&self, _: bool) -> Said<(String, File)> {
+        fn backup(&self, _: super::super::program::Extras) -> Said<(String, File)> {
             no()
         }
         fn restore(&self, _: &Path) -> Said<()> {
             no()
         }
         fn import(&self, _: &Path) -> Said<()> {
+            no()
+        }
+        fn replaced_until(&self) -> Option<i64> {
+            None
+        }
+        fn forget_replaced(&self) -> Said<()> {
             no()
         }
         fn online(&self) -> Online {

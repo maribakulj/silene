@@ -10,9 +10,15 @@ fn titles(body: &Value) -> Vec<&str> {
 async fn searches() {
     let app = App::full();
     let body = app.get("/v1/search?q=PORT+kervenec").await.json();
-    assert_eq!(body["total"], 4, "{body:#}");
-    // Words in the title come before words somewhere.
-    assert_eq!(titles(&body)[3], "Les Ports de la côte nord");
+    assert_eq!(body["total"], 6, "{body:#}");
+    // Words in the title come before words somewhere: the two series answer
+    // by the title of their fonds.
+    let found = titles(&body);
+    assert!(found[0].contains("ort de Kervenec"), "{found:?}");
+    assert!(
+        found[2..].contains(&"Les Ports de la côte nord"),
+        "{found:?}"
+    );
     let painting = app.get("/v1/search?maker=morel,+adrienne").await.json();
     assert_eq!(titles(&painting), ["Le Port de Kervenec au matin"]);
     let item = &painting["items"][0];
@@ -82,7 +88,10 @@ async fn refuses_what_it_does_not_understand() {
         let reply = app.get(path).await;
         assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{path:.60}");
         assert_eq!(reply.header("content-type"), "application/problem+json");
-        assert_eq!(reply.json()["parameter"], parameter, "{path:.60}");
+        let problem = reply.json();
+        assert_eq!(problem["parameter"], parameter, "{path:.60}");
+        assert_eq!(problem["code"], "invalid_parameter");
+        assert_eq!(problem["request_id"], reply.header("x-request-id"));
     }
     // Hostile text is only text.
     for path in [
@@ -169,8 +178,8 @@ async fn counts_and_suggests() {
         .await
         .json();
     assert_eq!(body["facets"].as_object().unwrap().len(), 2);
-    let source = &body["facets"]["source"][0];
-    assert_eq!(source["value"], "musee");
+    let mut sources = body["facets"]["source"].as_array().unwrap().iter();
+    let source = sources.find(|s| s["value"] == "musee").unwrap();
     assert_eq!(source["label"], "Musée de Kervenec");
     // Who is only a possible maker is not counted as one.
     let all = app.get("/v1/facets?facets=maker").await.json();
@@ -197,8 +206,17 @@ async fn answers_only_what_changed() {
     let same = app.with(path, &[("if-none-match", tag)]).await;
     assert_eq!(same.status, StatusCode::NOT_MODIFIED);
     assert!(same.body.is_empty() && same.header("etag") == tag);
-    let same = app.with(path, &[("if-modified-since", date)]).await;
+    let several = format!("\"other\", {tag}");
+    let same = app.with(path, &[("if-none-match", &several)]).await;
     assert_eq!(same.status, StatusCode::NOT_MODIFIED);
+    // The same record under another name of the catalogue is another answer.
+    app.set(|s| s.site.base_url = "https://elsewhere.example.org".into());
+    for condition in [("if-none-match", tag), ("if-modified-since", date)] {
+        let moved = app.with(path, &[condition]).await;
+        assert_eq!(moved.status, StatusCode::OK, "{condition:?}");
+        assert!(moved.text().contains("elsewhere.example.org"));
+    }
+    app.set(|s| s.site.base_url = BASE.into());
     let mut changed = catalogue::exhibition();
     changed.on_display = Some("Salle 2".into());
     catalogue::incremental(&app.store, "musee", &[changed], &[], 1);
