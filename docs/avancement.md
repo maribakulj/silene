@@ -51,6 +51,10 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Les mesures du serveur ne se lisent qu'avec leur propre clé ; la porte publique ne répond qu'aux noms connus de la machine | Un mandataire mal réglé les aurait exposées ; un site visité par le personnel aurait pu lire un catalogue interne |
 | 2026-12-22 | Une proposition dont l'année de mort est exacte et l'année de naissance à 15 ans près est « à vérifier », et non écartée | La règle stricte écartait la bonne personne (Fra Angelico, Claude Lorrain) |
 | 2026-12-22 | Un type, une matière ou une technique ne reçoit un identifiant de l'AAT que de la source ou d'une personne | Quelques mots proches y désignent un procédé et non un objet |
+| 2026-12-22 | Une source qui ne répond plus est signalée après 48 heures et n'est plus montrée après 30 jours (1, 7, 30 ou jamais, par source). Elle revient seule à la première lecture réussie. Les fichiers envoyés et les sources relues seulement à la demande ne sont pas concernés | Silene ne sait plus ce que l'institution a caché ou retiré ; mais beaucoup éteignent leurs ordinateurs pendant les congés |
+| 2026-12-22 | Quand il ne reste rien à montrer faute de lecture, la porte publique se ferme au lieu d'afficher un catalogue vide | « 0 notice » serait faux, et un moissonneur viderait sa copie |
+| 2026-12-22 | Les vingt derniers réglages sont gardés, sans mot de passe, sans clé ni réseau. Revenir à l'un d'eux montre d'abord ce qui redeviendrait public, et garde les catalogues ajoutés depuis | Une clé retirée ne doit pas revivre ; retirer un catalogue effacerait le fichier envoyé |
+| 2026-12-22 | Rien n'est lu quand il reste moins de 300 Mo ; l'accueil prévient sous 1 Go | Un disque plein arrête tout l'ordinateur, pas seulement Silene |
 
 ## Ce qui dépend d'une personne
 
