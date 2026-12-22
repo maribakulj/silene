@@ -1,8 +1,9 @@
-//! Loads a made-up corpus and measures the store.
+//! Loads a made-up corpus and measures the store, then the server.
 //!
 //! `cargo run --release -p silene-server --example load -- <folder> [records]`
 
 mod corpus;
+mod http;
 
 use corpus::{Random, public, record, word};
 use silene_store::{Facet, Mode, Query, Sort, Store};
@@ -29,7 +30,7 @@ fn fill(store: &Store, count: usize, seed: u64) -> Result<(), Box<dyn std::error
     Ok(())
 }
 
-pub fn report(name: &str, mut times: Vec<f64>) {
+fn report(name: &str, mut times: Vec<f64>) {
     times.sort_by(f64::total_cmp);
     let at = |q: f64| times[((times.len() - 1) as f64 * q).round() as usize];
     println!(
@@ -143,5 +144,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "two harvest pages: {:.1} ms",
         start.elapsed().as_secs_f64() * 1e3
     );
-    Ok(())
+    http::measure(store)
 }
