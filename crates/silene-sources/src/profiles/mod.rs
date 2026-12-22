@@ -100,6 +100,16 @@ fn harvested(connection: &Connection) -> Option<harvested::Server> {
     harvested::server(connection.kind).filter(|_| !own || connection.options.format.is_some())
 }
 
+/// Whether Silene chooses the format, on a first page that costs one request:
+/// not where each record has a request of its own.
+pub fn chooses_format(connection: &Connection) -> bool {
+    let options = &connection.options;
+    harvested(connection).is_some()
+        && options.format.is_none()
+        && !options.check_pages
+        && connection.kind != Kind::MuseumDigital
+}
+
 /// What else an OAI-PMH server offers, the richest first, when nobody named
 /// a format: one of each vocabulary, without the one Silene would choose.
 pub fn other_formats(connection: &Connection, access: &Access<'_>) -> Result<Vec<String>, Failure> {

@@ -43,10 +43,12 @@ mkdir -p "$WORK/seed"
         hidden=0; [ "$title" != "$CANARY" ] || hidden=1
         cat <<XML
 <record><leader>00000nam a2200000   450 </leader>
-<datafield tag="100" ind1=" " ind2=" "><subfield code="a">20260101d2001    m  y0frey50      ba</subfield></datafield>
+<datafield tag="100" ind1=" " ind2=" "><subfield code="a">20260101d190$n    m  y0frey50      ba</subfield></datafield>
 <datafield tag="101" ind1="0" ind2=" "><subfield code="a">fre</subfield></datafield>
-<datafield tag="200" ind1="1" ind2=" "><subfield code="a">$title</subfield><subfield code="f">Anne Martin</subfield></datafield>
-<datafield tag="210" ind1=" " ind2=" "><subfield code="a">Paris</subfield><subfield code="d">200$n</subfield></datafield>
+<datafield tag="200" ind1="1" ind2=" "><subfield code="a">$title</subfield><subfield code="f">Anne Martin$n</subfield></datafield>
+<datafield tag="210" ind1=" " ind2=" "><subfield code="a">Paris</subfield><subfield code="d">190$n</subfield></datafield>
+<datafield tag="371" ind1="1" ind2=" "><subfield code="a">Droits Q.$n</subfield></datafield>
+<datafield tag="700" ind1=" " ind2="1"><subfield code="a">Martin$n</subfield><subfield code="b">Anne</subfield><subfield code="4">070</subfield></datafield>
 <datafield tag="942" ind1=" " ind2=" "><subfield code="n">$hidden</subfield></datafield>
 <datafield tag="977" ind1=" " ind2=" "><subfield code="a">silene</subfield></datafield>
 </record>
@@ -82,12 +84,14 @@ echo flush_all >/dev/tcp/memcached/11211
 service apache2 restart
 service koha-common restart
 SH
-cat >"$WORK/seed/later.pl" <<'PERL'
+{
+    # koha-shell cuts arguments at their spaces.
+    echo "my ( \$one, \$two, \$three, \$changed ) = ( '$ONE', '$TWO', '$THREE', '$CHANGED' );"
+    cat <<'PERL'
 use Modern::Perl;
 use Koha::Script;
 use Koha::Biblios;
 use C4::Biblio qw( ModBiblio DelBiblio );
-my ( $one, $two, $three, $changed ) = @ARGV;
 sub change {
     my ( $title, $tag, $code, $value ) = @_;
     my $biblio = Koha::Biblios->search( { title => $title } )->next or die "no $title";
@@ -101,6 +105,7 @@ my $gone  = Koha::Biblios->search( { title => $three } )->next or die "no $three
 my $error = DelBiblio( $gone->biblionumber );
 die $error if $error;
 PERL
+} >"$WORK/seed/later.pl"
 
 compose() { docker compose -p silene-koha -f "$WORK/ktd/docker-compose-light.yml" -f "$WORK/pinned.yml" "$@"; }
 compose up -d
@@ -111,8 +116,8 @@ done
 compose exec -T koha test -e /ktd_ready || { compose logs --tail 80 >&2; exit 1; }
 compose exec -T koha bash /silene/seed.sh >&2
 wait_for "$URL/cgi-bin/koha/oai.pl?verb=Identify" 180
-later WORK URL ONE TWO THREE CHANGED compose say shows <<'SH'
-compose exec -T koha koha-shell kohadev -c "perl /silene/later.pl '$ONE' '$TWO' '$THREE' '$CHANGED'" >&2
+later WORK URL CHANGED compose say shows <<'SH'
+compose exec -T koha koha-shell kohadev -c "perl /silene/later.pl" >&2
 shows "$URL/cgi-bin/koha/oai.pl?verb=ListRecords&metadataPrefix=marcxml&set=silene" "$CHANGED"
 SH
 tell "SILENE_Q_URL=$URL/" SILENE_Q_SET=silene

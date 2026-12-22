@@ -15,7 +15,7 @@ use url::Url;
 
 /// An incremental reading starts a little before the last one, for records
 /// written while it ran and for clocks that disagree.
-const OVERLAP_SECONDS: i64 = 300;
+pub const OVERLAP_SECONDS: i64 = 300;
 const DAY: i64 = 86_400;
 
 /// What `Identify` says.
@@ -55,6 +55,8 @@ pub struct Oai<'a> {
     pub client: &'a Client,
     /// It may hold a query of its own, as PMB's does.
     pub base: Url,
+    /// How far before the last reading the next one starts.
+    pub overlap: i64,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -269,9 +271,9 @@ impl Oai<'_> {
         let seconds = instant(since)
             .ok_or_else(|| Failure::new(Code::BadConfiguration, "the cursor is not a date"))?;
         Ok(if self.identify()?.day_granularity {
-            rfc3339(seconds - DAY)[..10].to_owned()
+            rfc3339(seconds - DAY.max(self.overlap))[..10].to_owned()
         } else {
-            rfc3339(seconds - OVERLAP_SECONDS)
+            rfc3339(seconds - self.overlap)
         })
     }
 }

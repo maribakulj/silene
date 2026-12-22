@@ -27,8 +27,10 @@ for title in "$ONE" "$TWO" "$THREE" "$CANARY"; do
     : >"$WORK/seed/items/$n/contents"
     cat >"$WORK/seed/items/$n/dublin_core.xml" <<XML
 <dublin_core><dcvalue element="title" qualifier="none">$title</dcvalue>
-<dcvalue element="contributor" qualifier="author">Martin, Anne</dcvalue>
-<dcvalue element="date" qualifier="issued">200$n</dcvalue></dublin_core>
+<dcvalue element="contributor" qualifier="author">Martin$n, Anne</dcvalue>
+<dcvalue element="date" qualifier="issued">190$n</dcvalue>
+<dcvalue element="identifier" qualifier="other">Q.$n</dcvalue>
+<dcvalue element="rights" qualifier="none">Droits Q.$n</dcvalue></dublin_core>
 XML
 done
 chmod -R a+rwX "$WORK/seed"

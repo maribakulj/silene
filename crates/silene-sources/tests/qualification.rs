@@ -8,9 +8,9 @@ mod common;
 mod works;
 use common::{CANARY, quietly};
 use silene_formats::mapping::{Mapping, Proposal, Target};
-use silene_model::Domain;
+use silene_model::{Domain, Event, Participation, Record};
 use silene_policy::Policy;
-use silene_sources::config::{Credential, Kind, Source};
+use silene_sources::config::{Credential, Kind, Part, Source};
 use silene_sources::detect::{Public, State, detect, examine};
 use silene_sources::http::Network;
 use silene_sources::profiles::Access;
@@ -69,6 +69,46 @@ enum Learns {
 }
 use Learns::{Day, Next};
 
+/// What a record says beside its title.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Says {
+    Author,
+    Date,
+    Number,
+    Rights,
+}
+use Says::{Author, Date, Number, Rights};
+const ALL: &[Says] = &[Author, Date, Number, Rights];
+
+/// Which of the values of `tools/qualification/common.sh` for the record `n`
+/// this one has, each where it belongs.
+fn said(record: &Record, n: usize) -> Vec<Says> {
+    let author = format!("Martin{n}, Anne");
+    let number = format!("Q.{n}");
+    let rights = format!("Droits Q.{n}");
+    let year = 1900 + i32::try_from(n).unwrap();
+    let named = |p: &Participation| p.agent.names.iter().any(|name| name.value == author);
+    let dated = |e: &Event| {
+        let span = e.date.as_ref();
+        let years = span.and_then(|d| Some((d.begin?.year, d.end?.year)));
+        years == Some((year, year))
+    };
+    let has = |what: &Says| match what {
+        Author => record.makers().any(named),
+        Date => record.events.iter().any(dated),
+        Number => record.identifiers.iter().any(|i| i.value == number),
+        Rights => {
+            let mut texts = record
+                .rights
+                .iter()
+                .flat_map(|r| [&r.statement, &r.credit])
+                .flatten();
+            texts.any(|t| t.value == rights)
+        }
+    };
+    ALL.iter().copied().filter(has).collect()
+}
+
 /// Public identifiers by title, as a visitor finds them.
 fn found(store: &Store) -> BTreeMap<String, String> {
     let page = store.search(&Query {
@@ -101,6 +141,7 @@ fn qualify(
     kind: Kind,
     domain: Domain,
     public: Public,
+    says: &[Says],
     hidden: Learns,
     deleted: Learns,
 ) {
@@ -145,7 +186,7 @@ fn qualify(
         targets.any(|c| c.target == Target::Visibility)
     });
     policy.unknown_visibility_is_public = public == Public::Ask && !told;
-    let source = Source {
+    let mut source = Source {
         key: "q".to_owned(),
         name: "Q".to_owned(),
         domain,
@@ -162,6 +203,7 @@ fn qualify(
     let clock = Arc::new(move || system() + hands.load(Ordering::SeqCst));
     let store = Store::open_with_clock(folder.join("silene.db"), clock).unwrap();
     store.set_serving(true).unwrap();
+    let mut address = String::new();
     quietly(&secrets, |access| {
         let network = Network {
             timeout_s: 30,
@@ -172,14 +214,28 @@ fn qualify(
             network: &network,
             ..*access
         };
-        let read = || sync(&store, &source, access, Request::default(), &mut |_| ()).unwrap();
-        let first = read();
+        let first = sync(&store, &source, access, Request::default(), &mut |_| ()).unwrap();
         println!("{}", serde_json::to_string(&first).unwrap());
         assert_eq!(first.records, 3, "the public records and no other");
+        // The person says what the institution's own word means.
+        let words: Vec<_> = first.unknown_parts.into_iter().collect();
+        if software == "collectiveaccess" {
+            assert_eq!(words, [("peintre".to_owned(), 1)]);
+            assert!(store.suggest("Martin1", 10).unwrap().is_empty());
+            let author = ("peintre".to_owned(), Part::Author);
+            source.connection.options.parts = [author].into();
+        } else {
+            assert_eq!(words, []);
+        }
+        let read = || sync(&store, &source, access, Request::default(), &mut |_| ()).unwrap();
         assert_eq!(read().records, 3);
 
         let before = found(&store);
         assert_eq!(Vec::from_iter(before.keys()), [THREE, TWO, ONE]);
+        for (n, title) in [ONE, TWO, THREE].into_iter().enumerate() {
+            let record = store.get(&before[title]).unwrap().unwrap().record;
+            assert_eq!(said(&record, n + 1), says, "{record:#?}");
+        }
         let later = env("LATER").expect("SILENE_Q_LATER");
         let done = std::process::Command::new("bash")
             .arg(later)
@@ -201,7 +257,9 @@ fn qualify(
         for title in [ONE, TWO, THREE] {
             let id = &before[title];
             if title == ONE {
-                assert_eq!(store.get(id).unwrap().unwrap().record.titles.len(), 1);
+                let record = store.get(id).unwrap().unwrap().record;
+                assert_eq!(record.titles.len(), 1);
+                address = record.media.iter().map(|m| m.url.as_str()).collect();
             } else {
                 assert_gone(&store, title, id);
             }
@@ -214,8 +272,11 @@ fn qualify(
     for file in std::fs::read_dir(&folder).unwrap() {
         let bytes = std::fs::read(file.unwrap().path()).unwrap();
         let has = |what: &str| bytes.windows(what.len()).any(|w| w == what.as_bytes());
-        for gone in [CANARY, "canary", "iolon", "utbois", "avecin"] {
-            assert!(!has(gone), "{gone}");
+        for gone in [
+            CANARY, "canary", "iolon", "utbois", "avecin", "artin2", "artin3", "artin4",
+        ] {
+            // AtoM never changes an address, and makes it of the first title.
+            assert!(!has(gone) || address.contains(gone), "{gone}");
         }
         titles += usize::from(has(CHANGED));
     }
@@ -224,11 +285,11 @@ fn qualify(
 }
 
 macro_rules! software {
-    ($($name:ident: $id:literal, $kind:ident, $domain:ident, $public:ident, $hidden:ident, $deleted:ident;)*) => {$(
+    ($($name:ident: $id:literal, $kind:ident, $domain:ident, $public:ident, $says:expr, $hidden:ident, $deleted:ident;)*) => {$(
         #[test]
         #[ignore = "needs the software: see .github/workflows/qualification.yml"]
         fn $name() {
-            qualify($id, Kind::$kind, Domain::$domain, Public::$public, $hidden, $deleted);
+            qualify($id, Kind::$kind, Domain::$domain, Public::$public, $says, $hidden, $deleted);
         }
     )*};
 }
@@ -239,7 +300,7 @@ macro_rules! asked_directly {
         #[test]
         #[ignore = "needs the software: see .github/workflows/qualification.yml"]
         fn $name() {
-            qualify($id, Kind::$kind, Domain::Library, Public::Ask, Next, Next);
+            qualify($id, Kind::$kind, Domain::Library, Public::Ask, ALL, Next, Next);
             works::ask_directly(Kind::$kind, &env("URL").expect("SILENE_Q_URL"));
         }
     )*};
@@ -253,14 +314,14 @@ asked_directly! {
 
 // Those that say Day list what changed, and nothing of what went.
 software! {
-    koha: "koha", Koha, Library, Yes, Next, Next;
-    pmb: "pmb", Pmb, Library, Ask, Next, Next;
-    atom: "atom", Atom, Archive, Yes, Day, Day;
-    archivesspace: "archivesspace", Archivesspace, Archive, Yes, Next, Next;
-    collectiveaccess: "collectiveaccess", Collectiveaccess, Museum, Yes, Next, Next;
-    omeka_s: "omeka_s", OmekaS, Museum, Yes, Day, Day;
-    omeka_classic: "omeka_classic", OmekaClassic, Museum, Yes, Day, Day;
-    dspace: "dspace", Dspace, Library, Yes, Day, Day;
-    piwigo: "piwigo", Piwigo, Photo, Yes, Next, Next;
-    resourcespace: "resourcespace", Resourcespace, Photo, Ask, Next, Next;
+    koha: "koha", Koha, Library, Yes, &[Author, Date, Rights], Next, Next;
+    pmb: "pmb", Pmb, Library, Ask, &[Author, Date], Next, Next;
+    atom: "atom", Atom, Archive, Yes, ALL, Day, Day;
+    archivesspace: "archivesspace", Archivesspace, Archive, Yes, ALL, Next, Next;
+    collectiveaccess: "collectiveaccess", Collectiveaccess, Museum, Yes, ALL, Next, Next;
+    omeka_s: "omeka_s", OmekaS, Museum, Yes, ALL, Day, Day;
+    omeka_classic: "omeka_classic", OmekaClassic, Museum, Yes, ALL, Day, Day;
+    dspace: "dspace", Dspace, Library, Yes, ALL, Day, Day;
+    piwigo: "piwigo", Piwigo, Photo, Yes, &[Author, Date], Next, Next;
+    resourcespace: "resourcespace", Resourcespace, Photo, Ask, &[Date], Next, Next;
 }

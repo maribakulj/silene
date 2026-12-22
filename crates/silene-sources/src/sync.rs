@@ -17,7 +17,7 @@ use silene_formats::mapping::suggest;
 use silene_model::{Domain, Media, MediaKind, Point, SourceRecord};
 use silene_policy::{Context, Decision, Field, Refusal};
 use silene_store::{Error, Mode, Reading, Scope, Store, rfc3339};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::time::{Duration, Instant};
 
 const DAY: i64 = 86_400;
@@ -60,6 +60,10 @@ pub struct Report {
     pub withheld: BTreeMap<String, u64>,
     /// The places of a record no field of Silene holds, and how often.
     pub unread: BTreeMap<String, u64>,
+    /// The institution's own words for the part of a person that nobody has
+    /// explained yet, and in how many records: these people are held back.
+    /// See [`crate::config::Options::parts`].
+    pub unknown_parts: BTreeMap<String, u64>,
     /// The photographs of a folder that no copy could be made of: their
     /// records are published without them.
     pub pictures_failed: u64,
@@ -373,10 +377,17 @@ impl Ear<'_> {
         self.note(&id);
         let report = &mut self.at.report;
         report.read += 1;
-        for unread in &record.unread {
-            if report.unread.len() < MAX_PATHS || report.unread.contains_key(&unread.path) {
-                *report.unread.entry(unread.path.clone()).or_default() += 1;
+        let count = |all: &mut BTreeMap<String, u64>, name: &str| {
+            if all.len() < MAX_PATHS || all.contains_key(name) {
+                *all.entry(name.to_owned()).or_default() += 1;
             }
+        };
+        for unread in &record.unread {
+            count(&mut report.unread, &unread.path);
+        }
+        let words: BTreeSet<&str> = record.ties.iter().map(|t| t.word.as_str()).collect();
+        for word in words {
+            count(&mut report.unknown_parts, word);
         }
         let key = &self.source.key;
         let (staged, missing) =

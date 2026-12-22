@@ -7,7 +7,7 @@ JSON="content-type: application/json"
 export ES_JAVA_OPTS="-Xms512m -Xmx512m" OPENSEARCH_JAVA_OPTS="-Xms512m -Xmx512m" JAVA_TOOL_OPTIONS=""
 
 doc() { # NUMBER TITLE PUBLISHED
-    echo "{\"id\":\"b$1\",\"title\":\"$2\",\"author\":\"Anonyme\",\"year\":\"190$1\",\"published\":\"$3\"}"
+    echo "{\"id\":\"b$1\",\"title\":\"$2\",\"author\":\"Martin$1, Anne\",\"year\":\"190$1\",\"inventory\":\"Q.$1\",\"rights\":\"Droits Q.$1\",\"published\":\"$3\"}"
 }
 docs() {
     doc 1 "$ONE" yes; doc 2 "$TWO" yes; doc 3 "$THREE" yes; doc 4 "$CANARY" no

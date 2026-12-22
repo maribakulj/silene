@@ -10,7 +10,7 @@ use crate::files::Files;
 use crate::guard::parse_address;
 use crate::http::{Answer, Client, Network, place, same_site};
 use crate::json::{propose_api, text_at};
-use crate::profiles::{Access, harvested, open, other_formats, root};
+use crate::profiles::{Access, chooses_format, harvested, open, other_formats, root};
 use crate::rows::SAMPLE;
 use crate::software::{Account, Software, Way, of_kind, recognise};
 use crate::{oai, sru};
@@ -117,62 +117,92 @@ impl Detection {
 
 /// Opens a connection and looks at its first records. With an account, this
 /// is where it is tried. The richest format a server announces is not always
-/// one Silene can read: the others are tried, and the one that reads is in
+/// one Silene can read: unless all of its first page reads, the others are
+/// tried. If one reads a larger part of its own, it is in
 /// [`Findings::format`], for [`crate::config::Options::format`].
 pub fn examine(
     connection: &Connection,
     mapping: Option<&Mapping>,
     access: &Access<'_>,
 ) -> Result<Findings, Failure> {
-    let failure = match look(connection, mapping, access) {
+    let whole = chooses_format(connection);
+    let mut best = match look(connection, mapping, access, whole) {
+        Ok((findings, page)) if page.failed == 0 => return Ok(findings),
         Err(f)
-            if matches!(
+            if !matches!(
                 f.code,
                 Code::NothingFound | Code::NotUnderstood | Code::ProtocolError
             ) =>
         {
-            f
+            return Err(f);
         }
-        done => return done,
+        first => first,
     };
     for format in other_formats(connection, access).unwrap_or_default() {
         let mut other = connection.clone();
         other.options.format = Some(format.clone());
-        if let Ok(findings) = look(&other, mapping, access) {
-            return Ok(Findings {
-                format: Some(format),
-                ..findings
-            });
+        let Ok((mut findings, page)) = look(&other, mapping, access, whole) else {
+            continue;
+        };
+        if best.as_ref().is_ok_and(|(_, most)| !page.beats(most)) {
+            continue;
+        }
+        findings.format = Some(format);
+        best = Ok((findings, page));
+        if page.failed == 0 {
+            break;
         }
     }
-    Err(failure)
+    best.map(|(findings, _)| findings)
 }
 
+/// How a first page read.
+#[derive(Debug, Clone, Copy, Default)]
+struct Page {
+    read: usize,
+    failed: usize,
+}
+
+impl Page {
+    /// Whether a larger part of it reads: two formats may cut their pages
+    /// differently.
+    fn beats(&self, other: &Self) -> bool {
+        self.read * (other.read + other.failed) > other.read * (self.read + self.failed)
+    }
+}
+
+/// Reads to the first record, or the whole page that has it.
 fn look(
     connection: &Connection,
     mapping: Option<&Mapping>,
     access: &Access<'_>,
-) -> Result<Findings, Failure> {
+    whole: bool,
+) -> Result<(Findings, Page), Failure> {
     let source = open(connection, mapping, access)?;
     let mut findings = Findings::default();
-    let mut found = false;
+    let mut page = Page::default();
     let mut failed = None;
     let mut bad_pages = 0;
     let result = source.read(&Start::default(), &mut |item| {
         match item {
             Item::Announced(n) => findings.records = findings.records.or(Some(n)),
             Item::Record(record) => {
-                found = true;
-                findings.says_public = record.visibility != Visibility::Unknown;
-                findings.domain = Some(record.record.domain).filter(|d| *d != Domain::General);
+                page.read += 1;
+                let says = record.visibility != Visibility::Unknown;
+                findings.says_public = says && (page.read == 1 || findings.says_public);
+                let domain = Some(record.record.domain).filter(|d| *d != Domain::General);
+                findings.domain = findings.domain.or(domain);
                 // To propose a mapping, more rows are looked at.
                 let rows = source.unmapped().len();
-                if rows == 0 || rows >= SAMPLE {
+                if !whole && (rows == 0 || rows >= SAMPLE) {
                     return Err(Code::Cancelled.into());
                 }
             }
-            Item::Failed { reason, .. } => failed = failed.take().or(Some(reason)),
-            Item::Checkpoint(_) if found => return Err(Code::Cancelled.into()),
+            Item::Failed { reason, .. } => {
+                page.failed += 1;
+                failed = failed.take().or(Some(reason));
+            }
+            Item::Checkpoint(_) if page.read > 0 => return Err(Code::Cancelled.into()),
             Item::Checkpoint(_) if failed.is_some() => {
                 bad_pages += 1;
                 if bad_pages == MAX_BAD_PAGES {
@@ -185,8 +215,8 @@ fn look(
         Ok(())
     });
     match result {
-        Err(f) if !found && bad_pages < MAX_BAD_PAGES => return Err(f),
-        _ if !found => {
+        Err(f) if page.read == 0 && bad_pages < MAX_BAD_PAGES => return Err(f),
+        _ if page.read == 0 => {
             let reason = failed.unwrap_or_else(|| "no record".to_owned());
             return Err(Failure::new(Code::NothingFound, reason));
         }
@@ -203,7 +233,7 @@ fn look(
     // Useful, never decisive.
     findings.collections = source.collections().unwrap_or_default();
     findings.institution = source.institution().unwrap_or_default();
-    Ok(findings)
+    Ok((findings, page))
 }
 
 /// Finds what is at `typed`: a web address, or the path of a file or a folder

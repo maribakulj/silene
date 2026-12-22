@@ -11,6 +11,9 @@ CANARY="CANARY-7731"
 # The three, by words found nowhere else, and what the first one becomes.
 ONE="Silene visible violon" TWO="Silene visible hautbois" THREE="Silene visible clavecin"
 CHANGED="Silene visible basson"
+# Record N, from 1 to 4 with the hidden one, is by "MartinN, Anne", of the year
+# 190N, under the number "Q.N", with the rights "Droits Q.N", for what the
+# software has a place for. qualification.rs compares each of them.
 mkdir -p "$WORK"
 
 say() { printf '[%s] %s\n' "$(basename "$0")" "$*" >&2; }

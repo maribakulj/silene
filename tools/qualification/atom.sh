@@ -8,14 +8,14 @@ git clone -q --depth 1 --branch "v$VERSION" https://github.com/artefactual/atom.
 grep -q "const VERSION = '$VERSION';" "$WORK/atom/apps/qubit/config/qubitConfiguration.class.php"
 mkdir -p "$WORK/seed"
 cat >"$WORK/seed/records.csv" <<CSV
-legacyId,parentId,identifier,title,levelOfDescription,scopeAndContent,publicationStatus,culture
-1,,Q1,$ONE,Fonds,Lettres,Published,en
-2,,Q2,$TWO,Fonds,Lettres,Published,en
-3,,Q3,$THREE,Fonds,Lettres,Published,en
-4,,Q4,$CANARY draft,Fonds,$CANARY,Draft,en
-5,,Q5,$CANARY closed,Fonds,$CANARY,Published,en
+legacyId,parentId,identifier,title,levelOfDescription,scopeAndContent,publicationStatus,culture,accessConditions,eventActors,eventTypes,eventDates,eventStartDates,eventEndDates
+1,,Q.1,$ONE,Fonds,Lettres,Published,en,Droits Q.1,"Martin1, Anne",Creation,1901,1901,1901
+2,,Q.2,$TWO,Fonds,Lettres,Published,en,Droits Q.2,"Martin2, Anne",Creation,1902,1902,1902
+3,,Q.3,$THREE,Fonds,Lettres,Published,en,Droits Q.3,"Martin3, Anne",Creation,1903,1903,1903
+4,,Q.4,$CANARY draft,Fonds,$CANARY,Draft,en,Droits Q.4,"Martin4, Anne",Creation,1904,1904,1904
+5,,Q.5,$CANARY closed,Fonds,$CANARY,Published,en,Droits Q.4,"Martin4, Anne",Creation,1904,1904,1904
 CSV
-sed -n "1p; s/$ONE/$CHANGED/p" "$WORK/seed/records.csv" >"$WORK/seed/changed.csv"
+printf '%s\n' legacyId,identifier,title,culture "1,Q.1,$CHANGED,en" >"$WORK/seed/changed.csv"
 cat >"$WORK/seed/seed.sql" <<'SQL'
 UPDATE setting_i18n si JOIN setting s ON s.id = si.id SET si.value = '0' WHERE s.name = 'oai_authentication_enabled';
 UPDATE setting_i18n si JOIN setting s ON s.id = si.id SET si.value = 'q' WHERE s.name = 'oai_repository_code';
