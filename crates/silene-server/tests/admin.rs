@@ -2541,3 +2541,17 @@ async fn a_catalogue_someone_closed_is_not_opened_by_another_one() {
     desk.send("/admin/open", "").await;
     assert_eq!(desk.total().await, 27);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_preview_is_of_the_last_file_sent() {
+    let desk = Desktop::new();
+    desk.publish(40).await;
+    let (upload, preview) = ("/admin/s/objects/replace", "/admin/s/objects/preview");
+    desk.upload(upload, "new.csv", &table(4)).await;
+    desk.send("/admin/s/objects/change", "").await;
+    let (_, page) = desk.page(preview).await;
+    assert!(page.contains("4 objects"), "{page}");
+    desk.upload(upload, "new.csv", &table(3)).await;
+    let (_, page) = desk.page(preview).await;
+    assert!(page.contains("3 objects"), "{page}");
+}

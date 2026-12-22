@@ -490,6 +490,8 @@ async fn send_again(page: Page, Path(key): Path<String>, form: Multipart) -> Res
         // The former one stays until this one was read.
         let newer = page.admin.newer_file(&kept).filter(|_| path.is_file());
         file.replace(newer.as_ref().unwrap_or(&path))?;
+        // It has the name of the one that waited, not its records.
+        page.admin.0.looks.forget(&key);
         let read = page.read_now(&key, Request::default())?;
         if !change {
             return Ok(read);
