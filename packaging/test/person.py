@@ -144,7 +144,8 @@ class Windows(System):
                 answer = ctypes.windll.shell32.Shell_NotifyIconGetRect(
                     ctypes.byref(wanted), ctypes.byref(place)
                 )
-                if answer == 0:
+                # 1: it is there, behind the arrow.
+                if answer in (0, 1):
                     return f"window {window}, icon {number}, x {place.left} y {place.top}"
                 said.append(f"{window}/{number}: {answer & 0xFFFFFFFF:x}")
         self.why_no_icon = said or "no window"
