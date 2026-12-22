@@ -8,6 +8,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -387,6 +388,9 @@ fn preferences(data: &Path) -> Layer {
 }
 
 pub fn save_preference(data: &Path, change: impl FnOnce(&mut Layer)) -> Result<()> {
+    // Two at once would each forget the other.
+    static ONE_BY_ONE: Mutex<()> = Mutex::new(());
+    let _held = ONE_BY_ONE.lock().unwrap_or_else(PoisonError::into_inner);
     let mut layer = preferences(data);
     change(&mut layer);
     write_whole(&preferences_path(data), toml::to_string(&layer)?.as_bytes())
@@ -492,6 +496,27 @@ mod tests {
         let file = Layer::from_config("port = 2\nlanguage = \"fr\"").unwrap();
         let all = line.over(file);
         assert_eq!((all.port, all.language), (Some(1), Some(Lang::Fr)));
+    }
+
+    #[test]
+    fn two_preferences_saved_at_once_are_both_kept() {
+        let data = tempfile::tempdir().unwrap();
+        for days in 1..100 {
+            let together = std::sync::Barrier::new(2);
+            std::thread::scope(|scope| {
+                scope.spawn(|| {
+                    together.wait();
+                    save_preference(data.path(), |layer| layer.log_days = Some(days)).unwrap();
+                });
+                together.wait();
+                save_preference(data.path(), |layer| layer.network = Some(days % 2 == 0)).unwrap();
+            });
+            let kept = preferences(data.path());
+            assert_eq!(
+                (kept.log_days, kept.network),
+                (Some(days), Some(days % 2 == 0))
+            );
+        }
     }
 
     #[test]
