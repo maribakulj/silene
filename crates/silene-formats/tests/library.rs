@@ -294,6 +294,35 @@ fn damaged_input_never_panics() {
     }
 }
 
+/// Constructed: the code and the word of MARC for an attribution.
+#[test]
+fn an_attributed_name_is_no_plain_one() {
+    let made = |r: &SourceRecord| {
+        let made = r.record.events_of(EventKind::Production).next().unwrap();
+        let of = |p: &Participation| (p.role, p.attribution, p.certainty);
+        made.participations.iter().map(of).collect::<Vec<_>>()
+    };
+    let attributed = (Role::Creator, Attribution::AttributedTo, Certainty::Stated);
+    for role in [
+        "<roleTerm type='code'>att</roleTerm>",
+        "<roleTerm type='text'>attributed name</roleTerm><roleTerm type='code'>att</roleTerm>",
+        "<roleTerm type='text'>Attributed name</roleTerm>",
+    ] {
+        let mods = format!(
+            "<mods xmlns='http://www.loc.gov/mods/v3'><titleInfo><title>T</title></titleInfo>\
+             <name><namePart>Rembrandt</namePart><role>{role}</role></name></mods>"
+        );
+        let read = dc::from_xml(&xml::parse(mods.as_bytes()).unwrap()).unwrap();
+        assert_eq!(made(&read), [attributed], "{role}");
+    }
+    let person: &[u8] = b"1 \x1faRembrandt\x1feattributed name.\x1f4att";
+    let fields: [(&str, &[u8]); 3] = [("001", b"1"), ("245", b"00\x1faT"), ("700", person)];
+    let bytes = iso2709("nam a22 a 4500", &fields);
+    let options = marc::Options::default();
+    let got = all(|sink| marc::read(&bytes[..], &options, sink));
+    assert_eq!(made(&got.unwrap().0[0]), [attributed]);
+}
+
 /// Constructed: a role code that only its institution knows.
 #[test]
 fn an_unknown_role_is_told_with_its_code() {

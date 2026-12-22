@@ -6,7 +6,7 @@ mod relators;
 mod unimarc;
 
 pub use charset::Encoding;
-pub use relators::{by_code as role_of_code, by_term as role_of_term};
+pub use relators::{by_code as role_of_code, by_term as role_of_term, doubtful};
 
 use crate::{ReadError, ReadSummary, Sink, ids, xml, xml::Element};
 use silene_model::*;

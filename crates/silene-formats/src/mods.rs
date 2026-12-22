@@ -119,6 +119,12 @@ fn participations(e: &Element) -> Vec<Participation> {
                 .find(|t| t.attr("type").is_none())
                 .and_then(Element::value)
         });
+        let guess = |w: Option<String>| w.as_deref().and_then(marc::doubtful);
+        if let Some((label, certainty)) = guess(term("code")).or_else(|| guess(word.clone())) {
+            let attributed = Attribution::AttributedTo;
+            roles.push((Role::Creator, Some(label), attributed, certainty));
+            continue;
+        }
         let coded = term("code")
             .or_else(|| word.clone())
             .and_then(|c| marc::role_of_code(&c));
@@ -131,6 +137,8 @@ fn participations(e: &Element) -> Vec<Participation> {
             word.filter(|w| marc::role_of_code(w).is_none())
                 .map(Concept::label)
                 .or(coded.map(|c| c.1)),
+            Attribution::Direct,
+            Certainty::Stated,
         ));
     }
     if roles.is_empty() {
@@ -142,14 +150,18 @@ fn participations(e: &Element) -> Vec<Participation> {
                 Role::Contributor
             },
             None,
+            Attribution::Direct,
+            Certainty::Stated,
         ));
     }
     roles
         .into_iter()
-        .map(|(role, role_label)| Participation {
+        .map(|(role, role_label, attribution, certainty)| Participation {
             agent: agent.clone(),
             role,
             role_label,
+            attribution,
+            certainty,
             ..Participation::default()
         })
         .collect()
