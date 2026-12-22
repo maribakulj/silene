@@ -327,12 +327,12 @@ pub(super) fn read(text: &str) -> Result<Vec<Option<Ruling>>> {
     } else {
         // A spreadsheet may have saved it with semicolons.
         let first = text.lines().next().unwrap_or_default();
-        let delimiter = [b',', b';', b'\t']
-            .into_iter()
-            .find(|d| first.split(char::from(*d)).count() == COLUMNS.len())
+        let delimiter = b",;\t"
+            .iter()
+            .find(|d| first.split(char::from(**d)).count() == COLUMNS.len())
             .ok_or_else(bad)?;
         let mut rows = csv::ReaderBuilder::new()
-            .delimiter(delimiter)
+            .delimiter(*delimiter)
             .flexible(true)
             .from_reader(text.as_bytes());
         let named = rows.headers().map_err(|_| bad())?;
