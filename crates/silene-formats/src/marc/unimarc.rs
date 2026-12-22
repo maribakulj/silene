@@ -355,14 +355,14 @@ fn is_ppn(value: &str) -> bool {
 }
 
 /// The BnF gives its authorities an ARK made of their number and a control
-/// character (the NOID check digit).
+/// character: the NOID check digit, reckoned on the name without the "12148".
 pub(super) fn bnf_ark(number: &str) -> Option<String> {
     const ALPHABET: &str = "0123456789bcdfghjkmnpqrstvwxz";
     if number.len() != 8 || !number.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
     let name = format!("cb{number}");
-    let sum: usize = format!("12148/{name}")
+    let sum: usize = name
         .chars()
         .enumerate()
         .map(|(i, c)| (i + 1) * ALPHABET.find(c).unwrap_or(0))

@@ -11,6 +11,9 @@ pub fn isbn(text: &str) -> Option<String> {
         .or_else(|| text.strip_prefix("ISBN"))
         .unwrap_or(text)
         .trim_start_matches([':', ' ']);
+    // "0801486394 (pbk.) :"
+    let text = text.split_once('(').map_or(text, |(number, _)| number);
+    let text = text.trim_end_matches([':', ' ']);
     let digits: String = text
         .chars()
         .filter(|c| !matches!(c, '-' | ' ' | '\u{2010}'..='\u{2013}'))
@@ -139,6 +142,11 @@ pub fn authority(value: &str) -> Option<String> {
     let value = value.trim();
     if let Some(at) = value.find("http://").or_else(|| value.find("https://")) {
         let iri = value[at..].trim_end_matches([')', '.', ',']);
+        // The page about an authority is not the authority.
+        let iri = match iri.strip_suffix(".html") {
+            Some(bare) if iri.contains("://id.loc.gov/") => bare,
+            _ => iri,
+        };
         return is_web(iri).then(|| iri.to_owned());
     }
     let (register, number) = value.strip_prefix('(')?.split_once(')')?;

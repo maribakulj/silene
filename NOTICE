@@ -46,3 +46,7 @@ unmodified (Silene rewrites their import addresses in memory when it runs)
     copyright W3C, http://www.w3.org/Consortium/Legal/)
   - www.w3.org: XML and XLink schemas, copyright W3C, W3C Software and
     Document License
+- crates/silene-model/tests/data/dates.tsv: dates taken from the open data of
+  eleven institutions; crates/silene-formats/tests/data: catalogue records.
+  The README.md beside them names each source and its licence: Licence Ouverte
+  (Etalab), CC0 1.0 or public domain.

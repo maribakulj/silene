@@ -248,17 +248,17 @@ mod tests {
     fn marc8_puts_accents_after_their_letter() {
         assert_eq!(
             decode(b"\xe2etude g\xe8oz\xf0c", Encoding::Marc8).0,
-            "étude gözç".replace("zç", "zç")
+            "étude gözç"
         );
         assert_eq!(decode(b"\xb5sop \xa1\xc3", Encoding::Marc8).0, "æsop Ł©");
         // Cyrillic, Greek symbol, subscript, then back to ASCII.
         assert_eq!(
             decode(
-                b"\x1b(N0\x1b(B a \x1bga\x1bs H\x1bb2\x1bsO",
+                b"\x1b(NP\x1b(B a \x1bga\x1bs H\x1bb2\x1bsO",
                 Encoding::Marc8
             )
             .0,
-            "\u{43e}".replace('\u{43e}', &MARC8[&(b'N', 0x30)].to_string()) + " a α H₂O"
+            "п a α H₂O"
         );
         // Chinese, three bytes a character.
         assert_eq!(
