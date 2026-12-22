@@ -2,9 +2,10 @@
 
 use crate::{
     Error, Facet, Mode, Result, SourceState, Store,
-    db::{lock, meta, source_state, staging_path},
+    db::{lock, meta, private_file, source_state},
     index::{self, ENTITIES, facet_code, index, pack},
     names::{is_source_key, public_id},
+    staging,
     text::fold,
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
@@ -26,7 +27,10 @@ const PUT: i64 = 1;
 const GONE: i64 = 2;
 
 /// One reading of one source. Dropped without [`Reading::commit`], it leaves
-/// what is published untouched.
+/// what is published untouched, and nothing of itself.
+///
+/// A long one can survive a stopped program: what was staged before the last
+/// [`Reading::checkpoint`] is found again by [`Store::resume`].
 pub struct Reading {
     store: Store,
     source: String,
@@ -35,44 +39,90 @@ pub struct Reading {
     path: PathBuf,
     /// Gone once the reading is ready to be applied.
     staged: Option<Connection>,
+    /// Whether the last checkpoint covers everything staged.
+    covered: bool,
+    kept: bool,
     done: bool,
 }
 
 impl Store {
     /// Starts reading `source`. One reading at a time for each source.
     pub fn begin(&self, source: &str, mode: Mode, policy_revision: u32) -> Result<Reading> {
+        let mut reading = self.reading(source, mode, policy_revision)?;
+        let state = self.source_state(source)?;
+        let older_rules = |s: &SourceState| s.policy_revision != policy_revision;
+        if mode == Mode::Incremental && state.as_ref().is_some_and(older_rules) {
+            return Err(Error::FullNeeded);
+        }
+        staging::remove(&reading.path)?;
+        drop(private_file(&reading.path)?);
+        let staged = staging::open(&reading.path)?;
+        staged.pragma_update(None, "user_version", staging::VERSION)?;
+        staged.execute_batch(
+            "BEGIN;
+             CREATE TABLE items (
+                 seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state INTEGER NOT NULL, json TEXT
+             );
+             CREATE TABLE about (mode TEXT, policy INTEGER, base TEXT, token TEXT, at INTEGER);",
+        )?;
+        staged.execute(
+            "INSERT INTO about (mode, policy, base) VALUES (?1, ?2, ?3)",
+            params![format!("{mode:?}"), policy_revision, base(state)],
+        )?;
+        reading.staged = Some(staged);
+        Ok(reading)
+    }
+
+    /// The reading of `source` that a stopped program or [`Reading::keep`]
+    /// left, as it was at its last checkpoint, with that checkpoint's token.
+    /// `None` when there is none, or when it was made in another mode, under
+    /// other rules, or against another state of the source: it is then deleted.
+    pub fn resume(
+        &self,
+        source: &str,
+        mode: Mode,
+        policy_revision: u32,
+    ) -> Result<Option<(Reading, String)>> {
+        let mut reading = self.reading(source, mode, policy_revision)?;
+        let Some(token) = staging::token(&reading.path, self.now()) else {
+            staging::remove(&reading.path)?;
+            return Ok(None);
+        };
+        let staged = staging::open(&reading.path)?;
+        let state = self.source_state(source)?;
+        let fits: bool = staged.query_row(
+            "SELECT mode = ?1 AND policy = ?2 AND base = ?3 FROM about",
+            params![format!("{mode:?}"), policy_revision, base(state)],
+            |r| r.get(0),
+        )?;
+        if !fits {
+            drop(staged);
+            staging::remove(&reading.path)?;
+            return Ok(None);
+        }
+        staged.execute_batch("BEGIN")?;
+        reading.staged = Some(staged);
+        reading.covered = true;
+        Ok(Some((reading, token)))
+    }
+
+    /// Takes the source; dropping the reading frees it.
+    fn reading(&self, source: &str, mode: Mode, policy_revision: u32) -> Result<Reading> {
         if !is_source_key(source) {
             return Err(Error::BadRequest(format!("source key {source:?}")));
         }
         self.reserve(source)?;
-        // From here, dropping `reading` frees the source.
-        let mut reading = Reading {
+        Ok(Reading {
             store: self.clone(),
             source: source.to_owned(),
             mode,
             policy_revision,
-            path: staging_path(&self.0.path, source),
+            path: staging::path(&self.0.path, source),
             staged: None,
+            covered: false,
+            kept: false,
             done: false,
-        };
-        if mode == Mode::Incremental
-            && self
-                .source_state(source)?
-                .is_some_and(|s| s.policy_revision != policy_revision)
-        {
-            return Err(Error::FullNeeded);
-        }
-        reading.remove_file();
-        let staged = Connection::open(&reading.path)?;
-        staged.execute_batch(
-            "PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA cache_size = -16384;
-             BEGIN;
-             CREATE TABLE items (
-                 seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state INTEGER NOT NULL, json TEXT
-             );",
-        )?;
-        reading.staged = Some(staged);
-        Ok(reading)
+        })
     }
 
     fn reserve(&self, source: &str) -> Result<()> {
@@ -91,14 +141,17 @@ impl Store {
     /// seen leaves a tombstone.
     pub fn forget_source(&self, source: &str) -> Result<()> {
         self.reserve(source)?;
-        let out = self.write(|tx| {
-            let docs = numbers(tx, "SELECT doc FROM docs WHERE source = ?1", source)?;
-            let mut writer = Writer::new(tx, source, docs.len() as u64)?;
-            for doc in docs {
-                writer.remove(doc, true)?;
-            }
-            tx.execute("DELETE FROM sources WHERE key = ?1", [source])?;
-            writer.finish(self.now())
+        let removed = staging::remove(&staging::path(&self.0.path, source));
+        let out = removed.and_then(|()| {
+            self.write(|tx| {
+                let docs = numbers(tx, "SELECT doc FROM docs WHERE source = ?1", source)?;
+                let mut writer = Writer::new(tx, source, docs.len() as u64)?;
+                for doc in docs {
+                    writer.remove(doc, true)?;
+                }
+                tx.execute("DELETE FROM sources WHERE key = ?1", [source])?;
+                writer.finish(self.now())
+            })
         });
         self.release(source);
         out
@@ -152,17 +205,43 @@ impl Reading {
         staged
             .prepare_cached("INSERT OR REPLACE INTO items (id, state, json) VALUES (?1, ?2, ?3)")?
             .execute(params![id, state, json])?;
+        self.covered = false;
         Ok(())
+    }
+
+    /// Makes what is staged durable, together with `token`: where the caller
+    /// goes on from. A program stopped later resumes here; what it staged
+    /// since is discarded.
+    pub fn checkpoint(&mut self, token: &str) -> Result<()> {
+        let staged = self.staged.as_ref().ok_or_else(closed)?;
+        staged.execute(
+            "UPDATE about SET token = ?1, at = ?2",
+            params![token, self.store.now()],
+        )?;
+        staged.execute_batch("COMMIT; BEGIN")?;
+        self.covered = true;
+        Ok(())
+    }
+
+    /// Leaves the reading as it was at its last checkpoint, for a later
+    /// [`Store::resume`]: after a failure that will pass. Without a checkpoint
+    /// nothing is left.
+    pub fn keep(mut self) {
+        self.kept = true;
     }
 
     /// Replaces what the public sees, all at once. After [`Error::Shrunk`] the
     /// reading is still there: it can be applied with `allow_shrink`, or
-    /// dropped. `cursor` is kept as given, for the next incremental reading.
+    /// dropped; after a checkpoint made just before, also kept. `cursor` is kept as given, for the next incremental reading.
     pub fn commit(&mut self, cursor: Option<String>, allow_shrink: bool) -> Result<SourceState> {
         if self.done {
             return Err(closed());
         }
         if let Some(staged) = self.staged.take() {
+            if !self.covered {
+                // What follows the checkpoint can no longer be told apart.
+                staged.execute("UPDATE about SET token = NULL", [])?;
+            }
             staged.execute_batch("COMMIT")?;
         }
         let path = self
@@ -184,7 +263,6 @@ impl Reading {
         drop(db);
         if applied.is_ok() {
             self.done = true;
-            self.remove_file();
         }
         applied
     }
@@ -244,19 +322,28 @@ impl Reading {
         )?;
         source_state(tx, source)?.ok_or_else(closed)
     }
-
-    fn remove_file(&self) {
-        // Absent most of the time; if it stays, the next opening removes it.
-        let _ = std::fs::remove_file(&self.path);
-    }
 }
 
 impl Drop for Reading {
     fn drop(&mut self) {
+        // Closing takes back what follows the last checkpoint.
         self.staged = None;
-        self.remove_file();
+        let left =
+            self.kept && !self.done && staging::token(&self.path, self.store.now()).is_some();
+        if !left {
+            // If a file stays, the next opening removes it.
+            let _ = staging::remove(&self.path);
+        }
         self.store.release(&self.source);
     }
+}
+
+/// The state of the source a reading is compared with. If it is another one
+/// later (a restored backup), "unchanged" no longer means anything.
+fn base(state: Option<SourceState>) -> String {
+    state
+        .map(|s| format!("{} {}", s.last_success.unwrap_or_default(), s.records))
+        .unwrap_or_default()
 }
 
 fn closed() -> Error {

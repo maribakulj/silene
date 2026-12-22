@@ -1,6 +1,6 @@
 //! The file: opening it, its schema, its connections, its backup.
 
-use crate::{Clock, Error, Result, SourceState, rfc3339, system_clock};
+use crate::{Clock, Error, Result, SourceState, rfc3339, staging, system_clock};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
@@ -46,14 +46,10 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// `store.db` → `store.db.lock`.
-fn beside(path: &Path, suffix: &str) -> PathBuf {
+pub(crate) fn beside(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(suffix);
     PathBuf::from(name)
-}
-
-pub(crate) fn staging_path(path: &Path, source: &str) -> PathBuf {
-    beside(path, &format!(".reading-{source}"))
 }
 
 impl Store {
@@ -72,7 +68,7 @@ impl Store {
             std::fs::TryLockError::Error(e) => Error::Io(e),
         })?;
         drop(private_file(&path)?);
-        remove_interrupted(&path)?;
+        staging::clean(&path, clock())?;
 
         let mut db = Connection::open(&path)?;
         db.busy_timeout(Duration::from_secs(10))?;
@@ -335,27 +331,12 @@ impl Drop for Reader<'_> {
 
 /// Opens or creates a file only its owner can read, where the system knows
 /// owners. SQLite gives its companion files the same rights.
-fn private_file(path: &Path) -> Result<File> {
+pub(crate) fn private_file(path: &Path) -> Result<File> {
     let mut options = std::fs::OpenOptions::new();
     options.read(true).write(true).create(true).truncate(false);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     Ok(options.open(path)?)
-}
-
-/// Readings a crash cut short: their files say nothing of use.
-fn remove_interrupted(path: &Path) -> Result<()> {
-    let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
-        return Ok(());
-    };
-    let prefix = format!("{}.reading-", name.to_string_lossy());
-    for entry in std::fs::read_dir(folder)? {
-        let entry = entry?;
-        if entry.file_name().to_string_lossy().starts_with(&prefix) {
-            std::fs::remove_file(entry.path())?;
-        }
-    }
-    Ok(())
 }
 
 fn migrate(db: &mut Connection) -> Result<()> {
