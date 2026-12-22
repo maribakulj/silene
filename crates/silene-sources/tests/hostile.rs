@@ -1,9 +1,10 @@
 //! Servers that do harm, on purpose or not.
 
 mod common;
-use common::{Reply, Request as Asked, Server, client, ok, only_reads, quick, status};
-use silene_sources::config::Kind;
+use common::{Reply, Request as Asked, Server, client, ok, only_reads, quick, quietly, status};
+use silene_sources::config::{Kind, NoSecrets};
 use silene_sources::connector::{Item, Start};
+use silene_sources::detect::detect;
 use silene_sources::failure::{Code, Failure};
 use silene_sources::http::Network;
 use silene_sources::json::{Api, PageStyle, Size};
@@ -340,6 +341,23 @@ fn a_server_that_gives_shorter_pages_than_asked_is_read_to_its_end() {
         .unwrap();
         assert_eq!(read, expected);
     }
+}
+
+#[test]
+fn a_site_that_answers_the_same_everywhere_is_left_soon() {
+    let server = Server::start(|_| {
+        ok(
+            "text/xml",
+            "<OAI-PMH><Identify><repositoryName>A</repositoryName>\
+             <baseURL>http://x/</baseURL></Identify></OAI-PMH>",
+        )
+    });
+    let found = quietly(&NoSecrets, |access| {
+        detect(&format!("{}/catalogue/", server.address), false, access)
+    });
+    assert!(found.connection.is_none() || !found.failures.is_empty());
+    let asked = server.requests().len();
+    assert!((24..50).contains(&asked), "{asked} requests");
 }
 
 /// Every test server refuses these when it stops.

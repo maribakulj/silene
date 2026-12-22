@@ -25,6 +25,9 @@ use url::Url;
 /// takes a few more.
 const MAX_REQUESTS: usize = 24;
 const MAX_TIME: Duration = Duration::from_secs(20);
+/// Reading a few records of what answered takes several requests: a site that
+/// answers the same everywhere is not read at each address.
+const MAX_TRIES: usize = 3;
 /// After so many pages asking for a person, the site has made itself clear.
 const MAX_WALLS: usize = 3;
 const AT_ONCE: usize = 3;
@@ -499,7 +502,8 @@ fn remote(
 
     let mut left = probes(&bases, found.software);
     left.truncate(MAX_REQUESTS.saturating_sub(found.requests));
-    for batch in left.chunks(AT_ONCE) {
+    let mut tries = 0;
+    'probes: for batch in left.chunks(AT_ONCE) {
         if started.elapsed() > MAX_TIME || found.walls() >= MAX_WALLS {
             break;
         }
@@ -523,6 +527,10 @@ fn remote(
             let Some(connection) = connection.filter(|c| c.address != tried) else {
                 continue;
             };
+            if tries == MAX_TRIES {
+                break 'probes;
+            }
+            tries += 1;
             found.evidence.push(place(&url));
             found.version = found.version.take().or_else(|| told_version(&answer));
             if found.try_one(connection, access) {
