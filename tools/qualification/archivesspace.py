@@ -1,4 +1,5 @@
-"""Fills a fresh ArchivesSpace through its own interface: archivesspace.py ADDRESS"""
+"""Fills a fresh ArchivesSpace through its own interface: archivesspace.py
+ADDRESS. Then "archivesspace.py ADDRESS later" makes the changes of later.sh."""
 
 import json
 import os
@@ -11,8 +12,8 @@ ASK = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 session = {}
 
 
-def post(path, body):
-    request = urllib.request.Request(BASE + path, body, {"Content-Type": "application/json", **session})
+def post(path, body, method="POST"):
+    request = urllib.request.Request(BASE + path, body, {"Content-Type": "application/json", **session}, method=method)
     try:
         with ASK.open(request, timeout=60) as answer:
             return json.load(answer)
@@ -33,9 +34,17 @@ def note(text, publish):
             "subnotes": [{"jsonmodel_type": "note_text", "content": text, "publish": publish}]}
 
 
+if "later" in sys.argv:
+    first = "/repositories/2/resources/"
+    one, two = (post(first + n, None, "GET") for n in "12")
+    make(first + "1", **{**one, "title": os.environ["CHANGED"]})
+    make(first + "2", **{**two, "publish": False})
+    post(first + "3", None, "DELETE")
+    sys.exit()
+
 repository = make("/repositories", repo_code="Q", name="Archives Q", publish=True)
-for n, (title, publish) in enumerate([("Silene visible 1", True), ("Silene visible 2", True),
-                                      ("Silene visible 3", True), (CANARY, False)], 1):
+for n, (title, publish) in enumerate([(os.environ["ONE"], True), (os.environ["TWO"], True),
+                                      (os.environ["THREE"], True), (CANARY, False)], 1):
     resource = make(f"{repository}/resources", title=title, id_0=f"Q{n}", level="fonds", publish=publish,
                     finding_aid_language="fre", finding_aid_script="Latn",
                     lang_materials=[{"language_and_script": {"language": "fre", "script": "Latn"}}],
