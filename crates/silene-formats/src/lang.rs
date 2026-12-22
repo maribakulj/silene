@@ -1,5 +1,6 @@
 //! Language codes and names, from the Library of Congress list of ISO 639-2.
 
+use silene_model::Text;
 use std::{collections::HashMap, sync::LazyLock};
 
 struct Tables {
@@ -63,6 +64,19 @@ static TABLES: LazyLock<Tables> = LazyLock::new(|| {
     }
     t
 });
+
+/// The language of a text, when it has the form `xml:lang` and RDF ask for:
+/// letters first, then letters and digits, in pieces of eight at most.
+pub(crate) fn tag(text: &Text) -> Option<&str> {
+    let tag = text.lang.as_deref()?;
+    let mut parts = tag.split('-');
+    let first = parts.next()?;
+    let sound = (2..=8).contains(&first.len())
+        && first.bytes().all(|b| b.is_ascii_alphabetic())
+        && parts
+            .all(|p| (1..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphanumeric()));
+    sound.then_some(tag)
+}
 
 /// The BCP 47 code of an ISO 639 code, or of a language's name in French,
 /// English or itself. `None` for what is none of these.

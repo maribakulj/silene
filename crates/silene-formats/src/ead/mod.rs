@@ -134,8 +134,9 @@ impl Unit {
 
 enum Frame {
     Unit,
-    /// `ead`, `dsc`, and anything around a finding aid.
-    Around,
+    /// `ead`, `dsc`, and anything around a finding aid; true when marked
+    /// internal.
+    Around(bool),
 }
 
 struct State<'a> {
@@ -149,6 +150,12 @@ struct State<'a> {
     unpublished: Option<String>,
     ids: HashSet<u64>,
     count: usize,
+}
+
+fn is_internal(attrs: &[Attr]) -> bool {
+    attrs
+        .iter()
+        .any(|a| a.name == "audience" && a.value == "internal")
 }
 
 fn is_component(name: &str) -> bool {
@@ -210,7 +217,7 @@ impl<'a> State<'a> {
                     self.aid = None;
                     self.unpublished = None;
                 }
-                self.frames.push(Frame::Around);
+                self.frames.push(Frame::Around(is_internal(&e.attrs)));
             }
             Step::Text(_) => {}
             Step::Close => {
@@ -235,7 +242,7 @@ impl<'a> State<'a> {
     fn is_content(&self, e: &Element) -> bool {
         match self.frames.last() {
             Some(Frame::Unit) => e.name != "dsc",
-            Some(Frame::Around) => {
+            Some(Frame::Around(_)) => {
                 self.units.is_empty() && matches!(e.name.as_str(), "eadheader" | "control")
             }
             None => false,
@@ -293,9 +300,8 @@ impl<'a> State<'a> {
 
     fn open(&mut self, attrs: Vec<Attr>) {
         let parent = self.units.last();
-        let internal = attrs
-            .iter()
-            .any(|a| a.name == "audience" && a.value == "internal");
+        let internal =
+            is_internal(&attrs) || self.frames.iter().any(|f| matches!(f, Frame::Around(true)));
         let above = match parent {
             Some(parent) => parent.hidden.clone(),
             None => self.unpublished.clone(),

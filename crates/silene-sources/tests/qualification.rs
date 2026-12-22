@@ -9,7 +9,7 @@ mod tap;
 #[path = "common/works.rs"]
 mod works;
 use common::{CANARY, quietly};
-use silene_formats::mapping::{Mapping, Proposal, Target};
+use silene_formats::mapping::{Column, Mapping, Proposal, Target};
 use silene_model::{Domain, Event, Participation, Record};
 use silene_policy::Policy;
 use silene_sources::config::{Credential, Kind, Part, Source};
@@ -47,9 +47,11 @@ fn confirmed(proposal: Proposal) -> Mapping {
     let mut mapping = proposal.mapping();
     for column in proposal.columns {
         if column.target == Target::Visibility {
-            mapping
-                .columns
-                .insert(column.path, Target::Visibility.into());
+            let answered = Column {
+                public_values: column.public_values,
+                ..Target::Visibility.into()
+            };
+            mapping.columns.insert(column.path, answered);
         }
     }
     mapping

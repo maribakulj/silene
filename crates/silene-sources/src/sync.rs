@@ -18,7 +18,7 @@ use silene_formats::{mapping::suggest, table::Row};
 use silene_model::{Domain, Media, MediaKind, Point, SourceRecord};
 use silene_policy::{Context, Decision, Field, Refusal};
 use silene_store::{Error, Mode, Reading, Scope, Store, rfc3339};
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 const DAY: i64 = 86_400;
@@ -120,6 +120,9 @@ struct Progress {
     /// The revision of the links its first records were staged with.
     #[serde(default)]
     links: u64,
+    /// The records that could not be read, nor named.
+    #[serde(default)]
+    nameless: u64,
     /// Records came that the public did not have.
     #[serde(default)]
     fresh: bool,
@@ -261,13 +264,10 @@ pub fn sync(
             links,
             reading: &mut reading,
             at: &mut at,
-            seen: HashSet::new(),
-            before: 0,
             last: None,
             told: None,
             progress,
         };
-        ear.before = ear.at.report.read + ear.at.report.gone + ear.at.report.failed;
         let read = connector.read(&start, &mut |item| {
             if source.mapping.is_none() && !connector.unmapped().is_empty() {
                 return Err(Code::MappingNeeded.into());
@@ -275,9 +275,9 @@ pub fn sync(
             ear.hear(item)
         });
         let read = read.and_then(|cursor| ear.learn(whole).map(|()| cursor));
-        let had = ear.before + ear.seen.len() as u64;
         match read {
             Ok(cursor) => {
+                let had = reading.told()? + at.nameless;
                 let report = &at.report;
                 if let Some(announced) = report.announced.filter(|_| report.full)
                     && announced.saturating_sub(had) * MAY_MISS > announced
@@ -378,10 +378,6 @@ struct Ear<'a> {
     links: Links,
     reading: &'a mut Reading,
     at: &'a mut Progress,
-    /// The records of this run, by hash: a list may give one twice.
-    seen: HashSet<u64>,
-    /// How many an interrupted run had.
-    before: u64,
     last: Option<Instant>,
     told: Option<Instant>,
     progress: &'a mut dyn FnMut(&Report),
@@ -400,7 +396,6 @@ impl Ear<'_> {
                 if self.source.policy.hidden.contains(&id) {
                     self.at.left.insert(id.clone());
                 }
-                self.note(&id);
                 self.reading.delete(&id)?;
             }
             Item::Failed { id, reason } => {
@@ -412,11 +407,10 @@ impl Ear<'_> {
                 // It changed and nobody can tell how: it is not shown as it was.
                 match id {
                     Some(id) => {
-                        self.note(&id);
                         self.meet(&id);
                         self.reading.delete(&id)?;
                     }
-                    None => self.note(&format!("\0{}", self.at.report.failed)),
+                    None => self.at.nameless += 1,
                 }
             }
             Item::Announced(n) => self.at.report.announced = Some(n),
@@ -484,15 +478,8 @@ impl Ear<'_> {
         }
     }
 
-    fn note(&mut self, id: &str) {
-        use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
-        let hash = BuildHasherDefault::<DefaultHasher>::default().hash_one(id);
-        self.seen.insert(hash);
-    }
-
     fn record(&mut self, mut record: SourceRecord) -> Result<(), Failure> {
         let id = record.record.id.clone();
-        self.note(&id);
         self.meet(&id);
         let report = &mut self.at.report;
         report.read += 1;

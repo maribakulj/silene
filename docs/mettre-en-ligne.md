@@ -114,7 +114,7 @@ sudo silene restore /var/lib/silene/backups/silene-daily-….zip
 sudo systemctl start silene
 ```
 
-Si la sauvegarde rendait public quelque chose qui ne l'est plus, le site reste fermé jusqu'à votre réponse : ouvrez l'administration, qui en donne la liste. Pour répondre d'avance : `sudo silene restore … --publish`. Les réglages de la machine ne viennent jamais d'une sauvegarde.
+Si la sauvegarde rendait public quelque chose qui ne l'est plus, le site reste fermé jusqu'à votre réponse : ouvrez l'administration, qui en donne la liste. Pour répondre d'avance : `sudo silene restore … --publish`. Une seule question reste posée malgré cela : quelles notices étaient cachées, si le catalogue remplacé est trop abîmé pour le dire. Les réglages de la machine ne viennent jamais d'une sauvegarde.
 
 La commande est lancée par root, mais c'est le service, sous son propre compte, qui touche à son dossier.
 

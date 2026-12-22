@@ -51,6 +51,20 @@ pub fn collection_slug(label: &str) -> String {
     format!("{readable}~{}", digest(source))
 }
 
+/// Whether it has the form of a slug that ends with a digest.
+pub(crate) fn is_collection_slug(text: &str) -> bool {
+    let lower = |b: u8| b.is_ascii_lowercase();
+    text.split_once('~').is_some_and(|(readable, digest)| {
+        readable
+            .bytes()
+            .all(|b| lower(b) || b.is_ascii_digit() || b == b'-')
+            && digest.len() == 16
+            && digest
+                .bytes()
+                .all(|b| lower(b) || (b'2'..=b'7').contains(&b))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,6 +1,6 @@
 //! What an agent did, from the codes of MARC 21 and UNIMARC.
 
-use silene_model::{Concept, Role, Text};
+use silene_model::{Certainty, Concept, Role, Text};
 
 struct Relator {
     marc21: &'static str,
@@ -196,6 +196,18 @@ pub fn by_term(term: &str) -> Option<Role> {
             "joint author" | "co-author" => Some(Role::Creator),
             _ => None,
         })
+}
+
+/// The code or the word for an author given as a guess: its label, and how
+/// much is held of it.
+pub fn doubtful(word: &str) -> Option<(Concept, Certainty)> {
+    let word = word.rsplit('/').next()?.to_lowercase();
+    let (label, certainty) = match word.trim_matches([' ', '.', ',']) {
+        "att" | "attributed name" => ("attributed name", Certainty::Stated),
+        "dub" | "dubious author" => ("dubious author", Certainty::Uncertain),
+        _ => return None,
+    };
+    Some((Concept::label(label), certainty))
 }
 
 #[cfg(test)]

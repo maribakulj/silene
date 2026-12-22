@@ -7,16 +7,16 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | Lot | État |
 |---|---|
 | R0 Preuves | fait ([rapport](essais/r0-2026-12-22.md)) |
-| R1 Produit vide installable | installation, retour en arrière et effacement réussis sur GitHub (passages 51077114233 et 51085351428) : six distributions Linux serveur, le bureau Ubuntu (.deb et AppImage), Windows Server 2022 et 2025, Windows 11 ARM, macOS 15 et 26 sur Intel. macOS 15 sur puce Apple : tout passe sauf l'arrêt quand aucun navigateur ne s'ouvre, corrigé, à rejouer. macOS 26 sur puce Apple non prouvé, faute de machine |
+| R1 Produit vide installable | installation, retour en arrière et effacement réussis sur GitHub ([rapport](essais/r1-2026-12-22.md)) : six distributions Linux serveur, le bureau Ubuntu (.deb et AppImage), Windows Server 2022 et 2025, Windows 11 ARM, macOS 15 et 26 sur Intel. macOS 15 sur puce Apple : tout passe sauf l'arrêt quand aucun navigateur ne s'ouvre, corrigé, à rejouer. macOS 26 sur puce Apple non prouvé, faute de machine |
 | R2 Modèle, dates, politique | fait : sur des dates jamais vues, 155 justes, 1 fausse, 12,4 % d'abstentions ([rapport](essais/r2-dates-2026-12-22.md)) |
 | R3 LIDO, CRM, Linked Art, vocabulaires | fait : aucune perte non signalée, aucune fausse attribution, 489 auteurs sur 499 et toutes les matières face à Yale ([rapport](essais/r3-2026-12-22.md)). LIDO-MC n'a été relu par aucune équipe du ministère |
 | R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) : tous les formats servis ; à 250 000 notices, recherche simple en moins de 304 ms et avec filtres en moins de 486 ms (95 % des cas) |
 | R5 Assistant | écrit ; un navigateur piloté publie dans cinq situations en 5 à 12 clics, 40 parcours sur 40 ([rapport](essais/r5-2026-12-22.md)) ; aucune personne ne l'a encore essayé |
 | R6 Connexion générique | fait ; sur 189 catalogues réels, 18 lus sans démarche et 32 avec une marche à suivre ([rapport](essais/r6-reconnaissance-2026-12-22.md)) |
-| R7 à R9 Profils par métier | treize logiciels certifiés en dix-neuf versions ([liste](certification.md)). Notices changées, cachées et supprimées dans le vrai logiciel, et aucune demande capable d'y écrire : dix-neuf versions et un serveur SRU verts sur GitHub (passage 51093719505). Phraseanet 4.2.5 vert ensuite (passage 51103329329). CollectionSpace 9.0.1 lu une fois en entier à la main, sa construction échoue encore sur GitHub ; museum-digital non essayé sur un logiciel installé |
+| R7 à R9 Profils par métier | quinze logiciels certifiés en vingt et une versions ([liste](certification.md)). Notices changées, cachées et supprimées dans le vrai logiciel, et aucune demande capable d'y écrire : les vingt et une versions et un serveur SRU sont verts sur GitHub dans un même passage (51116950828) ; museum-digital non essayé sur un logiciel installé |
 | R10 Moteurs de recherche | lecture des index et recherche directe certifiées sur six versions d'Elasticsearch, OpenSearch et Solr |
 | R11 Mode expert, rapprochements | fait, mesuré sur 1 824 notices réelles ([rapport](essais/r11-rapprochements-2026-12-22.md)) ; IdRef mesuré depuis GitHub sur 385 notices françaises ; data.bnf.fr non éprouvé |
-| R12 Mise en ligne | écrans joués dans un navigateur ; sous le vrai service Linux, ports 80 et 443, certificat d'une autorité d'essai (Pebble), HTTPS, renouvellement et charge prouvés jusqu'au bout sur Ubuntu 24.04 ; une étape à rejouer sur 22.04. Jamais essayé avec un vrai nom et Let's Encrypt |
+| R12 Mise en ligne | écrans joués dans un navigateur ; sous le vrai service Linux, ports 80 et 443, certificat d'une autorité d'essai (Pebble), HTTPS, renouvellement et charge prouvés jusqu'au bout sur Ubuntu 22.04 et 24.04 ([rapport](essais/r12-2026-12-22.md)). Jamais essayé avec un vrai nom et Let's Encrypt |
 | R13 Recette | mesure d'adresses faite ; relecture de sécurité faite, 14 défauts corrigés par elle et les points ouverts corrigés ensuite, à confirmer sur GitHub ([rapport](essais/r13-securite-2026-12-22.md)) ; comparaison avec l'ancien Silene faite, 71 exigences tenues sur 114, 10 autrement, 24 en partie, 6 non ([rapport](essais/r13-exigences-2026-12-22.md)) ; ses manques sont répartis |
 
 ## Arbitrages
@@ -64,12 +64,18 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Rien n'est lu quand il reste moins de 300 Mo ; l'accueil prévient sous 1 Go | Un disque plein arrête tout l'ordinateur, pas seulement Silene |
 | 2026-12-22 | Une notice cachée une à une le reste après un retour à d'anciens réglages, une sauvegarde remise sur cet ordinateur ou une nouvelle configuration ; seule une personne la montre à nouveau, une par une | Une famille, un ayant droit ou un juge l'a demandé : aucun automatisme ne doit défaire ce geste |
 | 2026-12-22 | Une colonne qui peut dire qui voit une fiche (« Web », « Statut », « Confidentiel ») est proposée comme telle d'après ses valeurs, et ne s'écarte que par une réponse claire | Écartée par défaut, ses lignes « non » étaient publiées |
+| 2026-12-22 | Sur un serveur, un navigateur peut garder son accès 90 jours après chaque visite ; il est listé et se retire. Jamais sur un ordinateur personnel | Celui qui tient le catalogue n'est pas celui qui peut faire un code sur le serveur ; sur un ordinateur, l'icône suffit |
+| 2026-12-22 | Sans clé de signature dans le programme, Silene ne propose pas de chercher les nouvelles versions et donne la page où les prendre | Il ne pourrait croire aucune d'elles, et n'a donc aucune raison de contacter qui que ce soit |
+| 2026-12-22 | Une sauvegarde ne remplace jamais une base que Silene tient encore ouverte | Il en tire la liste des notices cachées une à une ; la croire vide les rendrait publiques |
+| 2026-12-22 | Une lecture s'arrête avant de publier quand une colonne nouvelle, disparue ou une notice cachée qui a changé de numéro peut rendre public ce qui ne l'était pas | Le public garde l'ancienne version, et une personne répond. Une réponse inconnue dans une colonne connue n'arrête rien : elle cache |
 
 ## Ce qui dépend d'une personne
 
 - Comptes de signature Apple et Microsoft, et au nom de qui distribuer.
+- La clé qui signe les mises à jour, à créer et à garder hors de GitHub ([publier](dev/publier.md)). Sans elle, on met à jour à la main.
 - Une institution pilote par métier.
 - Un panel d'au moins dix personnes non informaticiennes.
 - Un audit de sécurité indépendant.
 - La fusion vers `main` (les contrôles planifiés ne partent que de là), les publications de versions et le changement de nom des dépôts.
 - Le signalement privé des failles, à activer dans les réglages du dépôt.
+- La relecture des correspondances et des libellés par un documentaliste, et l'essai avec un lecteur d'écran.

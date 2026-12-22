@@ -90,13 +90,28 @@ fn a_digital_library_on_omeka_s() {
                 "@value": CANARY,
             });
             items[0]["dcterms:provenance"] = serde_json::json!([hidden]);
+            // Links to sets, one whose title is private, one public.
+            let to = |id: u32, title: &str| {
+                serde_json::json!({
+                    "type": "resource:itemset", "property_label": "Relation", "is_public": true,
+                    "value_resource_id": id, "value_resource_name": "item_sets",
+                    "display_title": title,
+                })
+            };
+            items[0]["dcterms:relation"] = serde_json::json!([to(7, CANARY), to(8, "Atlases")]);
             let mut private = items[1].clone();
             private["o:id"] = 99.into();
             private["o:is_public"] = false.into();
             items.as_array_mut().unwrap().push(private);
             json(items)
         }
-        "/api/item_sets" | "/api/sites" => json("[]"),
+        "/api/item_sets" => json(serde_json::json!([
+            {"o:id": 7, "o:is_public": true, "o:title": CANARY,
+             "dcterms:title": [{"is_public": false, "@value": CANARY}]},
+            {"o:id": 8, "o:is_public": true,
+             "dcterms:title": [{"is_public": true, "@value": "Atlases"}]},
+        ])),
+        "/api/sites" => json("[]"),
         _ => status(404),
     });
     let connection = Connection::new(Kind::OmekaS, format!("{}/s/nubis/page/x", server.address));
@@ -114,6 +129,7 @@ fn a_digital_library_on_omeka_s() {
     );
     let withheld = &records[0].sensitive;
     assert!(!withheld.is_empty() && !format!("{:?}", records[0]).contains(CANARY));
+    assert!(format!("{:?}", records[0]).contains("Atlases"));
     assert!(matches!(records[2].visibility, Visibility::Hidden(_)));
     assert_eq!(published(records, Domain::Library).len(), 2);
 }

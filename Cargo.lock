@@ -3572,6 +3572,7 @@ dependencies = [
  "serde",
  "serde_json",
  "silene-model",
+ "unicode-normalization",
 ]
 
 [[package]]

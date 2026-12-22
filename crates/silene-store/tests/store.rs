@@ -391,13 +391,8 @@ fn a_hidden_record_is_brought_back_by_no_reading() {
         assert_eq!(told.as_deref(), Some("-a_1"));
     };
     gone(&b);
-    let files = std::fs::read_dir(b.folder.path()).unwrap();
-    for file in files.map(|f| f.unwrap().path()) {
-        let bytes = std::fs::read(&file).unwrap();
-        let staged = file.to_string_lossy().contains("reading");
-        let text = String::from_utf8_lossy(&bytes).to_lowercase();
-        assert!(staged || !text.contains("zqphare"), "{file:?}");
-    }
+    let telling = telling(&b, "zqphare");
+    assert!(telling.iter().all(|f| f.contains("reading")), "{telling:?}");
     assert_eq!(under_way.commit(None, false).unwrap().records, 2);
     drop(under_way);
     gone(&b);
@@ -1830,4 +1825,22 @@ fn records_are_revised_where_they_stand() {
     let other = b.store.get(&public_id("a", "2")).unwrap().unwrap();
     assert!(revised.updated > other.updated);
     assert_eq!(b.store.revise(Scope::Source("a"), &link).unwrap(), 1);
+}
+
+#[test]
+fn a_collection_with_a_tilde_in_its_name_has_a_name_like_the_others() {
+    let b = Bench::new();
+    let mut r = titled("1", "Un");
+    r.collections = vec![Concept::label("Fonds Léger ~ 1900")];
+    b.full("a", &[r]);
+    let slug = collection_slug("Fonds Léger ~ 1900");
+    assert_eq!(b.store.collections().unwrap()[0].slug, slug);
+    for asked in ["fonds leger ~ 1900", &slug] {
+        let query = Query {
+            filters: vec![(Facet::Collection, vec![asked.to_owned()])],
+            limit: 9,
+            ..Query::default()
+        };
+        assert_eq!(b.ids(query), ["1"], "{asked}");
+    }
 }

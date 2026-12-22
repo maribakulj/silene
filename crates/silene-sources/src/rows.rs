@@ -1,7 +1,7 @@
 //! Records whose fields are the institution's own: a table, an unknown
 //! interface, an index. A mapping a person confirmed makes them ours.
 
-use silene_formats::ids::identify;
+use silene_formats::ids::told;
 use silene_formats::mapping::{Mapping, Target, apply};
 use silene_formats::table::Row;
 use silene_model::{IdentifierKind, SourceRecord};
@@ -120,7 +120,7 @@ impl Mapper {
         let typed = std::mem::replace(&mut out.record.id, number.to_owned());
         let numbers = &mut out.record.identifiers;
         if !typed.is_empty() && !numbers.iter().any(|i| i.value == typed) {
-            numbers.push(identify(&typed, IdentifierKind::Other));
+            numbers.push(told(&typed, IdentifierKind::Other));
         }
         out
     }

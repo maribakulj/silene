@@ -246,7 +246,8 @@ impl Desktop {
     /// A page, once whatever Silene does behind it has ended.
     async fn page(&self, address: &str) -> (String, String) {
         let mut at = address.to_owned();
-        for _ in 0..200 {
+        let started = std::time::Instant::now();
+        while started.elapsed() < Duration::from_secs(60) {
             let reply = ask(&self.private, asking(&at)).await;
             if reply.status == StatusCode::SEE_OTHER {
                 at = reply.to;
@@ -1262,8 +1263,10 @@ fn restore(desk: Desktop, copy: &Path) -> Desktop {
 fn put_back(desk: Desktop, copy: &Path, agreed: bool) -> Desktop {
     let (current, public) = (desk.data.path().join("silene.sqlite"), desk.public);
     drop((public, desk.private));
+    let compare = || admin::restored::compare(desk.data.path(), &current, copy, agreed);
+    assert!(matches!(compare(), Err(silene_store::Error::InUse)));
     let_go(desk.admin, &desk.data);
-    admin::restored::compare(desk.data.path(), &current, copy, agreed).unwrap();
+    compare().unwrap();
     for beside in ["-wal", "-shm"] {
         std::fs::remove_file(current.with_extension(format!("sqlite{beside}"))).ok();
     }
@@ -1736,6 +1739,17 @@ async fn omeka(uri: Uri, _: HeaderMap) -> Response {
     Json(if later { json!([]) } else { json!([item]) }).into_response()
 }
 
+/// A museum's page in a portal of museum-digital, constructed.
+async fn portal(uri: Uri, _: HeaderMap) -> Response {
+    match uri.path() {
+        "/oai" => repository(&uri, 1..=3),
+        "/" => {
+            Html("<a href=\"https://hessen.museum-digital.de/objects\">Objects</a>").into_response()
+        }
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 /// A photo library that asks for a key.
 async fn guarded(uri: Uri, headers: HeaderMap) -> Response {
     photo_library(&uri, &headers, "OAuth CANARY-secret")
@@ -1781,10 +1795,8 @@ async fn only_what_was_tried_is_called_certified() {
     assert!(page.contains("Recognised: Omeka S"), "{page}");
     assert!(page.contains(said), "{page}");
 
-    let (draft, _) = desk.connect(&serve(guarded).await).await;
-    let account = format!("{draft}/account");
-    let (_, page) = desk.send(&account, "secret=CANARY-secret").await;
-    assert!(page.contains("Recognised: Phraseanet"), "{page}");
+    let (_, page) = desk.connect(&serve(portal).await).await;
+    assert!(page.contains("Recognised: museum-digital"), "{page}");
     assert!(!page.contains("Certified"), "{page}");
 }
 

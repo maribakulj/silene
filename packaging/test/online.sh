@@ -21,4 +21,6 @@ if systemctl is-active silene; then exit 1; fi
 docker run --detach --rm --name other public.ecr.aws/docker/library/nginx:alpine
 other=$(docker inspect --format '{{.NetworkSettings.Networks.bridge.IPAddress}}' other)
 sudo python3 packaging/test/online.py "$tools" --other "$other" --from "$@"
-systemd-analyze security --threshold=30 silene --no-pager | tail -1
+# Not --threshold: Ubuntu 22.04 does not know it.
+systemd-analyze security silene --no-pager |
+    awk -F': ' '/Overall exposure/ { print; ok = $2 > 0 && $2 + 0 <= 3 } END { exit !ok }'

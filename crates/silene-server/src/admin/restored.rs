@@ -75,12 +75,16 @@ pub struct Becomes {
 /// `agreed`: nothing is asked, the catalogue is as public as where it was.
 pub fn compare(data: &Path, current: &Path, incoming: &Path, agreed: bool) -> Result<()> {
     let (place, had_one) = (current, current.exists());
-    let current = match had_one {
+    let current = match had_one.then(|| Store::open(current)) {
+        Some(Ok(store)) => Some(store),
+        // It knows what was hidden: nothing is replaced until it is closed.
+        Some(Err(silene_store::Error::InUse)) => return Err(silene_store::Error::InUse),
         // One that cannot be read shows nothing: everything is asked about.
-        true => Store::open(current)
-            .inspect_err(|error| tracing::error!(%error, "what was public cannot be read"))
-            .ok(),
-        false => None,
+        Some(Err(error)) => {
+            tracing::error!(%error, "what was public cannot be read");
+            None
+        }
+        None => None,
     };
     let hidden = match &current {
         Some(store) => Some(store.hidden()?),

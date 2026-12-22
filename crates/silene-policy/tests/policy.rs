@@ -296,6 +296,30 @@ fn scope_and_exclusions() {
 }
 
 #[test]
+fn an_exclusion_holds_however_its_letters_are_written() {
+    let policy = Policy {
+        exclusions: vec![Exclusion {
+            selector: Selector::Collection,
+            values: vec!["Fonds réservé".to_owned()],
+        }],
+        ..with(Field::all())
+    };
+    for written in [
+        "Fonds re\u{301}serve\u{301}",
+        "FONDS  R\u{c9}SERV\u{c9}",
+        "Fonds\u{a0}réservé",
+    ] {
+        let mut s = canary();
+        s.record.collections = vec![Concept::label(written)];
+        assert_eq!(
+            policy.apply(s, &TODAY),
+            Decision::Refuse(Refusal::OutOfScope),
+            "{written}"
+        );
+    }
+}
+
+#[test]
 fn an_ended_licence_hides_the_picture_not_the_record() {
     let until = |expires| {
         let mut s = canary();

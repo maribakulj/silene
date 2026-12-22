@@ -6,6 +6,7 @@ use super::{
 };
 use crate::{
     ReadError, ReadSummary, Sink,
+    text::number,
     vocab::{self, fold},
     xml::{self, Element},
 };
@@ -477,8 +478,7 @@ impl Reader<'_> {
                 let Some(raw) = e.all("measurementValue").find_map(|v| self.walk.value(v)) else {
                     continue;
                 };
-                let value = raw.replace(',', ".").parse::<f64>().ok();
-                let value = value.filter(|v| v.is_finite());
+                let value = number(&raw);
                 let sentence = value.is_none().then(|| Text::new(raw));
                 self.record.dimensions.push(Dimension {
                     kind,
@@ -656,17 +656,15 @@ impl Reader<'_> {
                 self.walk.attrs(id, &["type", "source"]);
                 let value = self.walk.value(id);
                 let address = value.as_deref().and_then(|v| vocab::iri(None, v));
-                // "Bartsch VII.91.77" cites a catalogue: it is no record's key.
+                // "Bartsch VII.91.77" alone cites a catalogue. Beside a title,
+                // "INV 1234" is the number of a work, which may be hidden.
                 let citation = value.as_ref().filter(|v| v.contains(' ')).cloned();
-                if let Some(citation) = citation.filter(|_| address.is_none()) {
+                let alone = label
+                    .as_ref()
+                    .is_none_or(|l| Some(&l.value) == value.as_ref());
+                if let Some(citation) = citation.filter(|_| address.is_none() && alone) {
                     out.push(Link {
-                        label: Some(match &label {
-                            Some(l) => Text::with_lang(
-                                format!("{}, {citation}", l.value),
-                                l.lang.as_deref(),
-                            ),
-                            None => Text::new(citation),
-                        }),
+                        label: Some(Text::new(citation)),
                         uri: uri.clone().filter(|_| ids.len() == 1),
                         record_id: None,
                     });

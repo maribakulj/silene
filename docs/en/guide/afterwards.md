@@ -33,6 +33,12 @@ Two things remain to be done elsewhere. The record is still in your software: hi
 
 **"Silene has not been able to read this catalogue since…"**: your software no longer answers, or refuses the account. The public still sees the last version read, until the date shown; after that the records are put away, because Silene no longer knows what you withdrew on your side. They come back by themselves at the next reading that succeeds.
 
+**"A new column may say who can see a record"**: your sheet has changed, for example with a "Confidential" column. Silene stops before it publishes, and the public keeps the former version. Click **Answer**: the page is the same as the first time. It does the same if such a column disappears. An answer never seen before in a known column stops nothing; the records that hold it stay with you until you answer.
+
+**"… records you have hidden could come back to the public"**: they are no longer under their number, often after a change of software. Look for them on your side, hide them ahead under their new number, then tick **I have checked**. Nothing is published before.
+
+**"Silene no longer knows which records you had hidden"**: you put a backup back in place of a damaged catalogue, and the list could not be read. Most often it can. If a family, a rights holder or a judge asked you for a removal since that backup, hide the record again, then tick **I have hidden these records again, or there were none**. The catalogue stays closed before.
+
 **"These people are not published"**: your software ties people to records with a word Silene does not know. **Say their part** lets you choose, word by word; until you do, it stays silent, because it could be a donor or a former owner.
 
 **"This reading would remove much of what is published"**: Silene found far fewer records than before. It then keeps the former catalogue and asks you, in case the export was incomplete.

@@ -198,7 +198,7 @@ fn identification(e: &Element, out: &mut SourceRecord) {
     match e.name.as_str() {
         "unitid" => {
             let Some(value) = e.value() else { return };
-            let mut id = ids::identify(&value, IdentifierKind::Other);
+            let mut id = ids::told(&value, IdentifierKind::Other);
             if id.kind == IdentifierKind::Other {
                 let called = |i: &Identifier| i.kind == IdentifierKind::CallNumber;
                 let source = e.attr("repositorycode").or(e.attr("type"));
@@ -251,8 +251,10 @@ fn identification(e: &Element, out: &mut SourceRecord) {
                 .all("physdescstructured")
                 .map(|s| joined(s, " "))
                 .collect();
-            let text = if e.elements().next().is_none() {
-                e.text()
+            let written =
+                |n: &Node| matches!(n, Node::Text(t) if t.chars().any(char::is_alphanumeric));
+            let text = if e.children.iter().any(written) {
+                line(e)
             } else if structured {
                 joined(e, " ")
             } else if !sets.is_empty() {

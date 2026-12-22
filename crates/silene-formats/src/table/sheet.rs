@@ -454,16 +454,13 @@ fn ods(
                         cell = Some((times("number-columns-repeated"), typed, String::new()));
                     }
                     "annotation" => hidden += 1,
-                    "p" => {
-                        if let Some((_, _, text)) = &mut cell
-                            && !text.is_empty()
-                        {
-                            text.push('\n');
-                        }
-                    }
-                    "s" => {
+                    "p" | "line-break" | "s" | "tab" if hidden == 0 => {
                         if let Some((_, _, text)) = &mut cell {
-                            text.push(' ');
+                            match e.name.as_str() {
+                                "s" | "tab" => text.push(' '),
+                                _ if text.is_empty() => {}
+                                _ => text.push('\n'),
+                            }
                         }
                     }
                     _ => {}

@@ -339,6 +339,34 @@ fn related_records_are_named_by_their_own_key() {
     assert!(keys.contains(&"DE-MUS-048017/lido/19"), "{keys:?}");
 }
 
+/// Constructed: the works a record names, by a number with a space in it.
+#[test]
+fn a_numbered_work_is_named_by_its_own_record() {
+    let xml = r#"<lido:lido xmlns:lido="http://www.lido-schema.org"><lido:lidoRecID>1</lido:lidoRecID>
+<lido:descriptiveMetadata xml:lang="fr"><lido:objectRelationWrap><lido:relatedWorksWrap>
+<lido:relatedWorkSet><lido:relatedWork><lido:displayObject>Un titre</lido:displayObject>
+<lido:object><lido:objectID>INV 1234</lido:objectID></lido:object></lido:relatedWork></lido:relatedWorkSet>
+<lido:relatedWorkSet><lido:relatedWork>
+<lido:object><lido:objectID>Bartsch VII.91.77</lido:objectID></lido:object></lido:relatedWork></lido:relatedWorkSet>
+</lido:relatedWorksWrap></lido:objectRelationWrap></lido:descriptiveMetadata></lido:lido>"#;
+    let mut links = Vec::new();
+    lido::read(xml.as_bytes(), &mut |r| {
+        for relation in &r.record.relations {
+            let link = relation.link();
+            links.push((link.record_id.clone(), link.label.clone().map(|l| l.value)));
+        }
+        ControlFlow::Continue(())
+    })
+    .unwrap();
+    let text = |t: &str| Some(t.to_owned());
+    // The first waits for "INV 1234" to be published; the other cites a book.
+    let wanted = [
+        (text("INV 1234"), text("Un titre")),
+        (None, text("Bartsch VII.91.77")),
+    ];
+    assert_eq!(links, wanted);
+}
+
 /// Read as a kind, a bound or a flag of the record, not as text: the place of
 /// each and what became of it.
 const INTERPRETED: &[(&str, &str)] = &[
@@ -543,4 +571,19 @@ fn everything_the_model_holds_comes_back() {
 #[test]
 fn what_is_written_reads_back_the_same() {
     check_round_trip(samples().into_iter().map(|s| s.read));
+}
+
+#[test]
+fn a_language_that_is_no_code_is_not_written() {
+    let mut read = SourceRecord::default();
+    read.record.id = "1".to_owned();
+    for (words, lang) in [("Vue", "français"), ("View", "en_US"), ("Vista", "es-MX")] {
+        read.record.titles.push(Title {
+            text: Text::with_lang(words, Some(lang)),
+            kind: TitleKind::Alternative,
+        });
+    }
+    let xml = lido::write(&publish(read), &site());
+    assert!(xml.contains("Vue") && xml.contains("xml:lang=\"es-MX\""));
+    assert!(!xml.contains("français") && !xml.contains("en_US"), "{xml}");
 }

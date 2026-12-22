@@ -2,6 +2,20 @@
 
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
+/// "31,5" and "31.5". A comma before three figures ("1,200") is a decimal one
+/// here and a thousand there: no number.
+pub(crate) fn number(text: &str) -> Option<f64> {
+    let text = text.trim();
+    if let Some((whole, rest)) = text.split_once(',')
+        && rest.len() == 3
+        && !whole.trim_start_matches(['-', '+', '0']).is_empty()
+    {
+        return None;
+    }
+    let value: f64 = text.replace(',', ".").parse().ok()?;
+    value.is_finite().then_some(value)
+}
+
 /// Lower case, without accents, one space between words, straight quotes.
 pub(crate) fn fold(text: &str) -> String {
     let mut out = String::with_capacity(text.len());

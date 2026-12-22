@@ -1,11 +1,11 @@
 //! Servers that do harm, on purpose or not.
 
 mod common;
-use common::{Reply, Server, client, ok, quick, status};
+use common::{Reply, Request as Asked, Server, client, ok, quick, status};
 use silene_sources::connector::{Item, Start};
 use silene_sources::failure::{Code, Failure};
 use silene_sources::http::Network;
-use silene_sources::json::{Api, PageStyle};
+use silene_sources::json::{Api, PageStyle, Size};
 use silene_sources::oai::Oai;
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -296,4 +296,47 @@ fn a_list_goes_on_after_an_expired_token() {
     let (read, result) = harvest(&server);
     result.unwrap();
     assert_eq!(read, 3, "a, then a and b again");
+}
+
+#[test]
+fn a_server_that_gives_shorter_pages_than_asked_is_read_to_its_end() {
+    let page = |url: &Asked| {
+        let n: usize = url.param("page").unwrap().parse().unwrap();
+        let rows: Vec<String> = (n * 10..25.min(n * 10 + 10))
+            .map(|i| format!("{{\"id\":{i}}}"))
+            .collect();
+        ok("application/json", format!("[{}]", rows.join(",")))
+    };
+    // One that ends well, one that refuses the page after the last, and one
+    // that has a single page whatever it is asked.
+    let capped = Server::start(move |r| page(r));
+    let strict = Server::start(move |r| match r.param("page").as_deref() {
+        Some("0" | "1") => page(r),
+        _ => status(400),
+    });
+    let single = Server::start(|_| ok("application/json", "[{\"id\":1},{\"id\":2}]"));
+    let api = Api {
+        id: "id".into(),
+        paging: PageStyle::Page {
+            param: "page".into(),
+            first: 0,
+            size: Size::new("size", 500),
+        },
+        ..Api::default()
+    };
+    for (server, expected) in [(capped, 25), (strict, 20), (single, 2)] {
+        let mut read = 0;
+        api.read(
+            &server.client(),
+            &server.url("/items"),
+            &Start::default(),
+            |_| Ok(vec![Item::Gone("x".into())]),
+            &mut |item| {
+                read += usize::from(matches!(item, Item::Gone(_)));
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(read, expected);
+    }
 }

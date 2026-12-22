@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # piwigo.sh VERSION: from the official archive, on PHP and MariaDB. The hidden
-# photo is in a private album.
+# photo is in a private album, and a public one is in it as well.
 source "$(dirname "$0")/common.sh"
 VERSION="$1" PORT="${SILENE_Q_PORT:-8451}"
 URL="http://127.0.0.1:$PORT"
@@ -31,6 +31,8 @@ A="$(add "$ONE" "$OPEN" 1)" B="$(add "$TWO" "$OPEN" 2)" C="$(add "$THREE" "$OPEN
 add "$CANARY" "$CLOSED" 4
 # What was just sent waits there until somebody looks.
 call -d method=pwg.images.emptyLounge >/dev/null
+call -d method=pwg.images.setInfo -d "image_id=$A" --data-urlencode "categories=$OPEN;$CLOSED" \
+    -d multiple_value_mode=replace >/dev/null
 later URL WORK TOKEN CLOSED CHANGED A B C call <<'SH'
 call -d method=pwg.images.setInfo -d "image_id=$A" -d "name=$CHANGED" -d single_value_mode=replace
 call -d method=pwg.images.setInfo -d "image_id=$B" -d "categories=$CLOSED" -d multiple_value_mode=replace

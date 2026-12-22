@@ -2,6 +2,7 @@
 
 use crate::json::scalar;
 use serde_json::{Map, Value};
+use silene_formats::xml::html_character;
 use silene_model::{SensitiveKind, SourceRecord};
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -114,23 +115,22 @@ pub(crate) fn plain(html: &str) -> String {
         }
     }
     out.push_str(rest);
-    for (entity, c) in [
-        ("&nbsp;", " "),
-        ("&#160;", " "),
-        ("&lt;", "<"),
-        ("&gt;", ">"),
-        ("&quot;", "\""),
-        ("&#39;", "'"),
-        ("&#039;", "'"),
-        ("&rsquo;", "\u{2019}"),
-        ("&eacute;", "é"),
-        ("&egrave;", "è"),
-        ("&agrave;", "à"),
-        ("&amp;", "&"),
-    ] {
-        out = out.replace(entity, c);
+    let mut read = String::with_capacity(out.len());
+    let mut rest = out.as_str();
+    while let Some(at) = rest.find('&') {
+        read.push_str(&rest[..at]);
+        rest = &rest[at + 1..];
+        let named = rest.split_once(';').filter(|(name, _)| name.len() <= 32);
+        match named.and_then(|(name, after)| Some((html_character(name)?, after))) {
+            Some((character, after)) => {
+                read.push_str(&character);
+                rest = after;
+            }
+            None => read.push('&'),
+        }
     }
-    let lines: Vec<String> = out
+    read.push_str(rest);
+    let lines: Vec<String> = read
         .lines()
         .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
         .filter(|l| !l.is_empty())
@@ -150,6 +150,14 @@ mod tests {
         );
         assert_eq!(plain("haut < 12 cm"), "haut < 12 cm");
         assert_eq!(plain("&amp;lt;"), "&lt;");
+        assert_eq!(
+            plain("Fran&ccedil;ois, l&#x2019;h&ocirc;te d&#146;ici, &#233;tranger &oelig;uvre"),
+            "François, l’hôte d’ici, étranger œuvre"
+        );
+        assert_eq!(
+            plain("R&D; Marks & Spencer &#0; &foo;"),
+            "R&D; Marks & Spencer &#0; &foo;"
+        );
     }
 
     #[test]

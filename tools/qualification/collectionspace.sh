@@ -9,9 +9,13 @@ SITE="http://127.0.0.1:8181" URL="http://127.0.0.1:8181/gateway/core"
 SERVICES="http://127.0.0.1:8180/cspace-services"
 fetch "https://s3-us-west-2.amazonaws.com/cs-public-shared-files/releases/$VERSION/cspace-server-$VERSION.tar.gz" "cspace-$VERSION.tgz"
 fetch "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-$ES-linux-x86_64.tar.gz" "elasticsearch-$ES.tgz"
+# A later one refuses its project files, which name a library twice.
+fetch "https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/apache-maven-3.9.11-bin.tar.gz" "maven-3.9.11.tgz"
 mkdir -p "$WORK/es"
 tar --no-same-owner -xzf "$ARCHIVES/cspace-$VERSION.tgz" -C "$WORK"
 tar --no-same-owner -xzf "$ARCHIVES/elasticsearch-$ES.tgz" -C "$WORK/es" --strip-components=1
+tar --no-same-owner -xzf "$ARCHIVES/maven-3.9.11.tgz" -C "$WORK"
+export PATH="$WORK/apache-maven-3.9.11/bin:$PATH"
 for name in services application; do
     git clone -q --depth 1 --branch "v$VERSION" "https://github.com/collectionspace/$name.git" "$WORK/$name"
 done
@@ -51,7 +55,7 @@ export CATALINA_HOME CSPACE_JEESERVER_HOME="$CATALINA_HOME" CATALINA_PID="$WORK/
 build() { # FOLDER COMMAND…
     local folder="$1"; shift
     say "$folder: $*"
-    (cd "$WORK/$folder" && "$@") >>"$WORK/build.log" 2>&1
+    (cd "$WORK/$folder" && "$@") >"$WORK/build.log" 2>&1 || { tail -n 80 "$WORK/build.log" >&2; exit 1; }
 }
 build services mvn -B -q clean install -DskipTests
 build application mvn -B -q clean install -DskipTests

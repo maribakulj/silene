@@ -285,3 +285,36 @@ fn a_row_of_very_many_fields_is_passed_over_without_delay() {
         );
     }
 }
+
+#[test]
+fn the_words_around_an_element_are_read() {
+    let xml = "<e><o><t>Vue de <i>Paris</i> le soir</t><a>Dupont<d>1900</d></a></o>\
+        <o><t>Rome</t><a>Leroy</a></o></e>";
+    let mut input = Cursor::new(xml.as_bytes());
+    let layout = inspect(&mut input, FileKind::Xml, &Options::default()).unwrap();
+    let mut rows = Vec::new();
+    read(&mut input, &layout, &mut |row| {
+        rows.push(row);
+        ControlFlow::Continue(())
+    })
+    .unwrap();
+    let cell = |name: &str| rows[0].iter().find(|(n, _)| n == name).unwrap().1.clone();
+    assert_eq!(cell("t"), ["Vue de Paris le soir"]);
+    assert_eq!(
+        (cell("a"), cell("a/d")),
+        (vec!["Dupont".to_owned()], vec!["1900".to_owned()])
+    );
+}
+
+#[test]
+fn the_lines_of_a_cell_stay_apart() {
+    let rows = read_ods(
+        "<t:table-row><t:table-cell><p>Titre</p></t:table-cell>\
+         <t:table-cell><p>Auteur</p></t:table-cell></t:table-row>\
+         <t:table-row><t:table-cell><p>Vue de Paris<line-break/>le soir</p></t:table-cell>\
+         <t:table-cell><p>Anne<tab/>Dupont</p></t:table-cell></t:table-row>",
+    );
+    let row = &rows.unwrap()[0];
+    assert_eq!(row[0].1, ["Vue de Paris\nle soir"]);
+    assert_eq!(row[1].1, ["Anne Dupont"]);
+}

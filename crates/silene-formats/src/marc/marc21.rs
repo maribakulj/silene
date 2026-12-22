@@ -409,6 +409,11 @@ fn agent(f: &Field, kind: AgentKind, codes: &str, draft: &mut Draft) {
     // Conferences write the role in $j: $e is there a part of the name.
     for word in f.all(if meeting { "j" } else { "e" }) {
         let word = clean(word);
+        if let Some((label, certainty)) = doubtful(&word) {
+            let label = Some(label);
+            roles.push((Role::Creator, label, Attribution::AttributedTo, certainty));
+            continue;
+        }
         let role = role_of_term(&word).unwrap_or(Role::Other);
         roles.push((
             role,
@@ -419,30 +424,25 @@ fn agent(f: &Field, kind: AgentKind, codes: &str, draft: &mut Draft) {
     }
     let written = !roles.is_empty();
     for code in f.all("4") {
-        match code.rsplit('/').next().unwrap_or(code) {
-            "att" => roles.push((
-                Role::Creator,
-                Some(Concept::label("attributed name")),
-                Attribution::AttributedTo,
-                Certainty::Stated,
-            )),
-            "dub" => roles.push((
-                Role::Creator,
-                Some(Concept::label("dubious author")),
-                Attribution::AttributedTo,
-                Certainty::Uncertain,
-            )),
-            code => match role_of_code(code) {
-                Some((role, label)) => {
-                    // The word and the code usually say the same thing twice.
-                    if !roles.iter().any(|r| written && r.0 == role) {
-                        roles.push((role, Some(label), Attribution::Direct, Certainty::Stated));
-                    }
-                }
-                None => draft
+        let code = code.rsplit('/').next().unwrap_or(code);
+        let (role, label, attribution, certainty) = match (doubtful(code), role_of_code(code)) {
+            (Some((label, certainty)), _) => {
+                (Role::Creator, label, Attribution::AttributedTo, certainty)
+            }
+            (None, Some((role, label))) => (role, label, Attribution::Direct, Certainty::Stated),
+            (None, None) => {
+                draft
                     .out
-                    .not_read(code_place(&f.tag, code), "unknown role code"),
-            },
+                    .not_read(code_place(&f.tag, code), "unknown role code");
+                continue;
+            }
+        };
+        // The word and the code usually say the same thing twice.
+        if !roles
+            .iter()
+            .any(|r| written && (r.0, r.2) == (role, attribution))
+        {
+            roles.push((role, Some(label), attribution, certainty));
         }
     }
     if roles.is_empty() {

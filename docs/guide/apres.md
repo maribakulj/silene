@@ -33,6 +33,12 @@ Deux choses restent à faire ailleurs. La notice est toujours dans votre logicie
 
 **« Silene n'a pas pu relire ce catalogue depuis le… »** : votre logiciel ne répond plus, ou refuse l'accès. Le public voit encore la dernière version lue, jusqu'à la date affichée ; passée cette date, les notices sont mises de côté, car Silene ne sait plus ce que vous avez retiré chez vous. Elles reviennent d'elles-mêmes à la prochaine lecture réussie.
 
+**« Une colonne nouvelle dit peut-être qui peut voir une notice »** : votre tableau a changé, par exemple avec une colonne « Confidentiel ». Silene s'arrête avant de publier, et le public garde l'ancienne version. Cliquez sur **Répondre** : la page est la même que la première fois. Il fait de même si une telle colonne disparaît. Une réponse jamais vue dans une colonne connue n'arrête rien ; les notices qui la portent restent chez vous jusqu'à votre réponse.
+
+**« … notices que vous avez cachées pourraient revenir au public »** : elles ne sont plus sous leur numéro, souvent après un changement de logiciel. Cherchez-les chez vous, cachez-les d'avance sous leur nouveau numéro, puis cochez **J'ai vérifié**. Rien n'est publié avant.
+
+**« Silene ne sait plus quelles notices vous aviez cachées »** : vous avez remis une sauvegarde à la place d'un catalogue abîmé, et la liste n'a pas pu être relue. Elle le peut le plus souvent. Si une famille, un ayant droit ou un juge vous a demandé un retrait depuis cette sauvegarde, cachez de nouveau la notice, puis cochez **J'ai caché ces notices de nouveau, ou il n'y en avait aucune**. Le catalogue reste fermé avant.
+
 **« Ces personnes ne sont pas publiées »** : votre logiciel relie des personnes aux notices par un mot que Silene ne connaît pas. **Dire leur rôle** vous laisse choisir, mot par mot ; tant que ce n'est pas fait, il se tait, car ce pourrait être un donateur ou un ancien propriétaire.
 
 **« Cette lecture ferait disparaître une grande part de ce qui est publié »** : Silene a trouvé beaucoup moins de notices qu’avant. Il garde alors l’ancien catalogue et vous pose la question, au cas où l'export serait incomplet.
