@@ -3,9 +3,12 @@
 use super::*;
 use serde_json::Value;
 use silene_formats::{lido, linked_art::MEDIA_TYPE};
-use silene_model::{Archival, Kind, Link, Relation, Subject, SubjectKind, Text};
+use silene_model::{
+    Agent, Archival, Attribution, EventKind, Kind, Link, Participation, Relation, Role, Subject,
+    SubjectKind, Text,
+};
 use silene_store::{Among, Change};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn all(app: &App) -> Vec<String> {
     let page = app.store.changes(None, None, &Among::default(), None, 500);
@@ -173,6 +176,7 @@ async fn no_form_names_a_record_that_is_not_published() {
     let mut paths = vec![
         "/v1/search?include=record".to_owned(),
         "/v1/export/jsonl".to_owned(),
+        "/v1/export/csv".to_owned(),
         "/v1/export/nt".to_owned(),
         "/v1/export/lido.xml".to_owned(),
         "/oai?verb=ListRecords&metadataPrefix=oai_dc".to_owned(),
@@ -283,9 +287,100 @@ async fn gives_everything_in_one_file() {
     assert_eq!(lido::validate(xml.text()), [""; 0]);
     assert!(xml.text().matches("<lido:lido ").count() > 3);
     assert_eq!(
-        app.get("/v1/export/csv").await.status,
+        app.get("/v1/export/xlsx").await.status,
         StatusCode::NOT_FOUND
     );
+}
+
+/// The rows of a CSV file, by column.
+fn table(text: &str, separator: char) -> Vec<BTreeMap<String, String>> {
+    let mut read = csv::ReaderBuilder::new()
+        .delimiter(separator as u8)
+        .from_reader(text.as_bytes());
+    read.deserialize().map(|row| row.unwrap()).collect()
+}
+
+#[tokio::test]
+async fn gives_a_table_for_a_spreadsheet() {
+    let app = App::full();
+    let rows = async |address: &str, separator: char| {
+        let reply = app.get(address).await;
+        assert_eq!(reply.status, StatusCode::OK, "{address}");
+        assert_eq!(reply.header("content-type"), "text/csv; charset=utf-8");
+        let text = reply.text().strip_prefix('\u{FEFF}').unwrap().to_owned();
+        let read = table(&text, separator);
+        assert!(!read.is_empty(), "{address}");
+        read
+    };
+    let total = |v: Value| v["total"].as_u64().unwrap() as usize;
+    let whole = rows("/v1/export/csv", ',').await;
+    assert_eq!(whole.len(), total(app.get("/v1/search").await.json()));
+
+    // Those a search finds, in its order.
+    let found = app
+        .get("/v1/search?q=kervenec&sort=title&page_size=100")
+        .await;
+    let found = found.json();
+    let given = rows(
+        "/v1/export/csv?q=kervenec&sort=title&separator=semicolon",
+        ';',
+    )
+    .await;
+    let port = given
+        .iter()
+        .find(|r| r["title"] == "Le Port de Kervenec au matin");
+    assert!(port.unwrap()["dimensions"].contains(" cm"), "{port:?}");
+    let ids: Vec<&str> = given.iter().map(|r| r["id"].as_str()).collect();
+    let wanted = found["items"].as_array().unwrap().iter();
+    let wanted: Vec<&str> = wanted.map(|i| i["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, wanted);
+    let lines = app.get("/v1/export/jsonl?q=kervenec").await;
+    assert_eq!(lines.text().lines().count(), wanted.len());
+
+    for wrong in ["?page=2", "?separator=tab", "?qq=x"] {
+        let refused = app.get(&format!("/v1/export/csv{wrong}")).await;
+        assert_eq!(refused.status, StatusCode::BAD_REQUEST, "{wrong}");
+    }
+
+    // The page of results leads to it.
+    let page = app.get("/?q=kervenec&lang=fr").await;
+    let link = "/v1/export/csv?q=kervenec&separator=semicolon";
+    let shown = page.text().replace("&amp;", "&").replace("&#x2f;", "/");
+    assert!(shown.contains(link), "{shown}");
+    let none = app.get("/?q=nothingatall").await;
+    assert!(!none.text().contains("export/csv"));
+}
+
+#[tokio::test]
+async fn a_table_runs_no_formula_and_says_what_is_a_guess() {
+    let app = App::empty();
+    let mut one = catalogue::simple("1", "=HYPERLINK(\"https://example.org\")");
+    one.event_mut(EventKind::Production).participations = vec![
+        Participation {
+            agent: Agent::named("Anne; Martin"),
+            role: Role::Creator,
+            ..Participation::default()
+        },
+        Participation {
+            agent: Agent::named("Rembrandt"),
+            role: Role::Creator,
+            attribution: Attribution::WorkshopOf,
+            ..Participation::default()
+        },
+    ];
+    let many = (2..=250).map(|n| catalogue::simple(&n.to_string(), "Une gravure"));
+    catalogue::full(&app.store, "a", std::iter::once(one).chain(many));
+    app.wait(5);
+    let reply = app.get("/v1/export/csv").await;
+    let text = reply.text().strip_prefix('\u{FEFF}').unwrap();
+    let all = table(text, ',');
+    let one = all.iter().find(|r| r["id"] == "a_1").unwrap();
+    assert!(one["title"].starts_with("'=HYPERLINK"));
+    assert_eq!(one["makers"], "Anne; Martin");
+    assert_eq!(one["attributed"], "Workshop of: Rembrandt");
+    // More than the store gives at once.
+    let found = app.get("/v1/export/csv?q=gravure").await;
+    assert_eq!(found.text().lines().count(), 250);
 }
 
 #[tokio::test(flavor = "multi_thread")]

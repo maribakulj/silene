@@ -111,6 +111,27 @@ pub(crate) const SEARCH: [&str; 21] = [
     "facet_size",
 ];
 
+/// Those that say which records, and in what order.
+pub(crate) const NARROWS: [&str; 17] = [
+    "q",
+    "title",
+    "source",
+    "domain",
+    "kind",
+    "type",
+    "collection",
+    "maker",
+    "subject",
+    "material",
+    "technique",
+    "place",
+    "language",
+    "has_image",
+    "from",
+    "to",
+    "sort",
+];
+
 const SORTS: [(&str, Sort); 5] = [
     ("relevance", Sort::Relevance),
     ("title", Sort::Title),

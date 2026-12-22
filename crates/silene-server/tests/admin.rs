@@ -1429,6 +1429,7 @@ async fn going_back_to_older_settings_shows_no_hidden_record() {
             "/v1/facets",
             "/v1/suggest?q=teap",
             "/v1/export/jsonl",
+            "/v1/export/csv",
             "/v1/export/nt",
             "/v1/export/lido.xml",
             "/oai?verb=ListRecords&metadataPrefix=oai_dc",
@@ -1981,6 +1982,7 @@ async fn shows(desk: &Desktop, record: &str, is_there: bool) {
         "/v1/search?q=teapot",
         "/v1/search?source=objects",
         "/v1/export/jsonl",
+        "/v1/export/csv",
         "/oai?verb=ListRecords&metadataPrefix=oai_dc",
     ] {
         let text = desk.public(address).await.text;

@@ -17,6 +17,7 @@ Open Silene: its home page says whether the catalogue can be seen, by whom, how 
 | correct a record | correct it in your software, then have the catalogue read again, or replace the file. Silene does not change records |
 | hide one record at once | **Hide a record**, paste its address, check its title, **Hide now** |
 | add a second one | **Add another catalogue** |
+| get a list of records in Excel or LibreOffice | search for them on the public page, then **Download these results as a table (CSV)**, below the list: 10,000 records at most. The table only holds what is public |
 | show the catalogue beyond this computer | **Change who can see it**; for the Internet, [Putting it online](online.md) |
 | link your makers and your terms to VIAF, ULAN or the AAT | [Linking names and terms](links.md) |
 | keep a safety copy | **Maintenance**, **Make a backup**. On your own computer Silene makes none by itself, except before an update: make one from time to time |

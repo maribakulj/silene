@@ -2,7 +2,7 @@
 
 **Certifié** veut dire : installé par un programme sur les machines de GitHub, dans la version nommée ici, rempli, puis lu par Silene depuis la seule adresse qu'une personne taperait. Rien n'est dit des autres versions.
 
-Passage de référence, le 22 décembre 2026 : [51103329329](https://github.com/maribakulj/silene-r/actions/runs/51103329329), sur le commit `2a21bc6`. Tous les logiciels du tableau y ont réussi, sur tous les points ci-dessous, sauf CollectionSpace, dont la construction avait échoué. Il a réussi le même jour au passage [51114382967](https://github.com/maribakulj/silene-r/actions/runs/51114382967), sur le commit `98ee140`. Ce second passage a aussi essayé les ensembles cachés : une fiche publique rangée dans un ensemble privé est publiée, et le nom de l'ensemble ne sort pas. C'est vérifié pour Omeka S, Omeka Classic, Piwigo et DSpace.
+Passage de référence, le 22 décembre 2026 : [51116950828](https://github.com/maribakulj/silene-r/actions/runs/51116950828), sur le commit `b6b8077`. Tous les logiciels du tableau y ont réussi, sur tous les points ci-dessous. Les ensembles cachés y sont essayés aussi : une fiche publique rangée dans un ensemble privé est publiée, et le nom de l'ensemble ne sort pas. C'est vérifié pour Omeka S, Omeka Classic, Piwigo et DSpace.
 
 | Logiciel | Versions | Ce que Silene lit | Ce qui était caché, et l'est resté | Une fiche cachée ou supprimée disparaît | Champs comparés |
 |---|---|---|---|---|---|
