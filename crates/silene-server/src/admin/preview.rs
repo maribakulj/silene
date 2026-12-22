@@ -181,15 +181,22 @@ impl Page {
         let mut settled = source.clone();
         self.admin.settle_address(&mut settled)?;
         let changes = old.as_ref().map(|old| {
-            let restricted = |s: &Source| {
-                s.policy.collections.is_some() || !s.connection.options.sets.is_empty()
+            // Every way of publishing only a part of a source.
+            let narrowed = |s: &Source| {
+                let options = &s.connection.options;
+                [
+                    s.policy.collections.is_some() || !options.sets.is_empty(),
+                    options.query.is_some(),
+                    options.newest_only,
+                ]
             };
+            let mut ways = narrowed(&old.source).into_iter().zip(narrowed(source));
             let (a, b) = (&old.source.policy.fields, &source.policy.fields);
             let names = |f: &Field| self.field_label(f, source.domain);
             context! {
                 added => b.difference(a).map(names).collect::<Vec<_>>(),
                 removed => a.difference(b).map(names).collect::<Vec<_>>(),
-                widened => restricted(&old.source) && !restricted(source),
+                widened => ways.any(|(before, now)| before && !now),
                 moved,
                 closes => super::readings::hold(&old.source, &settled).is_some(),
             }

@@ -2824,3 +2824,20 @@ async fn a_file_sent_during_a_reading_takes_its_place() {
     desk.page("/admin").await;
     assert_eq!(desk.total().await, 27);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_source_that_is_no_longer_read_in_part_is_told() {
+    let (address, _) = index().await;
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    desk.send("/admin/expert", "on=1").await;
+    let whole = index_source(&address, false, &[Field::Titles]);
+    let sets = form_urlencoded("sets = ");
+    let part = form_urlencoded("query = \"status:open\"\n") + &sets;
+    desk.import(&whole.replace(&sets, &part)).await;
+    let (at, page) = desk.send("/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/s/objects/done", "{page}");
+    desk.import(&whole).await;
+    let (_, page) = desk.page("/admin/s/objects/preview").await;
+    assert!(page.contains("only part of the source"), "{page}");
+}

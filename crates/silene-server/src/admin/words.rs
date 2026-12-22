@@ -335,7 +335,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("preview.changes", "Le catalogue public ne change pas tant que vous n’avez pas cliqué sur « Appliquer ».", "The public catalogue does not change until you click “Apply”."),
     ("preview.removed", "Ne sera plus publié :", "No longer published:"),
     ("preview.added", "Sera publié en plus :", "Published from now on:"),
-    ("preview.widened", "Jusqu’ici, seules certaines collections étaient publiées. Elles le seraient toutes.", "Until now, only some collections were published. All of them would be."),
+    ("preview.widened", "Jusqu’ici, seule une partie de la source était publiée. Elle le serait en entier.", "Until now, only part of the source was published. All of it would be."),
     ("preview.moved.all", "Les notices gardent leur adresse publique.", "The records keep their public addresses."),
     ("preview.moved.some", "Sur {of} notices regardées, {n} gardent leur adresse publique.", "Of {of} records looked at, {n} keep their public address."),
     ("preview.moved.none", "Les notices changent d’adresse publique, car leurs numéros ont changé. Les liens déjà donnés ne mèneront plus à elles.", "The records change public addresses, because their numbers have changed. Links already given will no longer lead to them."),
