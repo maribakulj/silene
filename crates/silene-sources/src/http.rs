@@ -255,7 +255,6 @@ impl Resolve for GuardedDns {
 /// one host share its patience.
 static PACE: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Mutex::default);
 
-/// A client for one source.
 /// Whether a password may be sent there without anyone reading it.
 pub fn check_secure(address: &Url) -> Result<(), Failure> {
     if address.scheme() != "https" && !is_loopback(address) {
@@ -264,6 +263,7 @@ pub fn check_secure(address: &Url) -> Result<(), Failure> {
     Ok(())
 }
 
+/// A client for one source.
 #[derive(Clone)]
 pub struct Client {
     inner: Inner,
@@ -615,18 +615,21 @@ pub fn failure_of_io(error: std::io::Error) -> Failure {
 
 fn failure_of(error: &reqwest::Error, url: &Url) -> Failure {
     let mut source: Option<&dyn std::error::Error> = Some(error);
-    let mut chain = String::new();
+    let (mut chain, mut last) = (String::new(), String::new());
     while let Some(e) = source {
         if let Some(ours) = e.downcast_ref::<Failure>() {
             return ours.clone();
         }
-        chain.push_str(&e.to_string().to_lowercase());
+        last = e.to_string();
+        chain.push_str(&last.to_lowercase());
         source = e.source();
     }
     let code = if error.is_timeout() {
         Code::Timeout
     } else if chain.contains("certificate") || chain.contains("tls handshake") {
-        Code::TlsInvalid
+        // Expired, another name, an unknown authority: what to correct.
+        let why: String = last.chars().take(300).collect();
+        return Failure::new(Code::TlsInvalid, format!("{}: {why}", host(url)));
     } else {
         Code::Unreachable
     };
