@@ -14,9 +14,8 @@ use axum::{
 };
 use std::{
     collections::HashMap,
-    fmt::Write as _,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
-    sync::{PoisonError, atomic::Ordering},
+    sync::PoisonError,
     time::{Duration, Instant},
 };
 
@@ -129,14 +128,7 @@ async fn watched(
     }
     let status = response.status().as_u16();
     let spent = started.elapsed().as_millis() as u64;
-    *state
-        .0
-        .counters
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .entry((route, status))
-        .or_default() += 1;
-    state.0.spent.fetch_add(spent, Ordering::Relaxed);
+    state.answered(route, status, started.elapsed());
     tracing::info!(target: "silene::access", %method, route, status, milliseconds = spent, request = id);
     response
 }
@@ -515,7 +507,8 @@ pub(crate) async fn healthz() -> &'static str {
 /// operator has to reach it to open it.
 pub(crate) async fn readyz(State(state): State<AppState>) -> Response {
     match ask(&state, |s| Ok(s.serving()?)).await {
-        Ok(_) => "ready\n".into_response(),
+        Ok(true) => "ready\n".into_response(),
+        Ok(false) => (StatusCode::SERVICE_UNAVAILABLE, "closed\n").into_response(),
         Err(_) => (StatusCode::SERVICE_UNAVAILABLE, "not ready\n").into_response(),
     }
 }
@@ -527,34 +520,11 @@ pub(crate) async fn metrics(State(state): State<AppState>, request: Request) -> 
     if !by_key {
         return Problem::not_found().into_response();
     }
-    let sources = match ask(&state, |s| Ok(s.sources()?)).await {
-        Ok(sources) => sources,
-        Err(problem) => return problem.into_response(),
-    };
-    let mut out = String::from("# TYPE silene_requests_total counter\n");
-    let counters = state
-        .0
-        .counters
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .clone();
-    for ((route, status), n) in counters {
-        let _ = writeln!(
-            out,
-            "silene_requests_total{{route=\"{route}\",status=\"{status}\"}} {n}"
-        );
+    let given = state.clone();
+    match ask(&state, move |_| Ok(given.figures()?)).await {
+        Ok(text) => ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], text).into_response(),
+        Err(problem) => problem.into_response(),
     }
-    let _ = write!(
-        out,
-        "# TYPE silene_answer_seconds_total counter\nsilene_answer_seconds_total {}\n\
-         # TYPE silene_published gauge\nsilene_published {}\n# TYPE silene_records gauge\n",
-        state.0.spent.load(Ordering::Relaxed) as f64 / 1e3,
-        u8::from(state.published()),
-    );
-    for (source, records) in sources {
-        let _ = writeln!(out, "silene_records{{source=\"{source}\"}} {records}");
-    }
-    ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], out).into_response()
 }
 
 #[cfg(test)]

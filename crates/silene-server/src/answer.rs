@@ -78,6 +78,15 @@ impl From<silene_store::Error> for Problem {
         match error {
             silene_store::Error::BadRequest(what) => Self::parameter(&what, "Out of bounds."),
             silene_store::Error::TooSlow => Self::busy(),
+            silene_store::Error::SourceClosed => Self {
+                retry_after: Some(24 * 60 * 60),
+                ..Self::new(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "Source closed",
+                    "This catalogue could not be checked for too long. \
+                     It opens again as soon as it can be read.",
+                )
+            },
             // The cause is for the operator's log, not for the public.
             other => {
                 tracing::error!(error = %other, "the store failed");

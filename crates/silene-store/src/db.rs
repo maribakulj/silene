@@ -23,7 +23,7 @@ const READERS: usize = 8;
 const READ_TIME: Duration = Duration::from_secs(10);
 
 /// Applied in order, each in one transaction; the position is the version.
-const MIGRATIONS: &[&str] = &[include_str!("schema.sql")];
+const MIGRATIONS: &[&str] = &[include_str!("schema.sql"), include_str!("closed.sql")];
 
 /// Silene's store. Cheap to clone: every clone is the same store.
 #[derive(Clone)]
@@ -300,6 +300,20 @@ impl Store {
         self.read(|tx| source_state(tx, key))
     }
 
+    /// Every source ever read and not forgotten, closed ones included.
+    pub fn source_states(&self) -> Result<Vec<(String, SourceState)>> {
+        self.read(|tx| {
+            let keys: Vec<String> = tx
+                .prepare_cached("SELECT key FROM sources ORDER BY key")?
+                .query_map([], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            let state = |key: String| Ok(source_state(tx, &key)?.map(|state| (key, state)));
+            keys.into_iter()
+                .filter_map(|key| state(key).transpose())
+                .collect()
+        })
+    }
+
     /// Whether the public can reach what is stored. While it cannot, nothing
     /// is "served", and what is removed leaves no trace.
     pub fn set_serving(&self, serving: bool) -> Result<()> {
@@ -352,7 +366,8 @@ pub(crate) fn meta(tx: &Transaction, key: &str) -> Result<Option<i64>> {
 pub(crate) fn source_state(tx: &Transaction, key: &str) -> Result<Option<SourceState>> {
     Ok(tx
         .query_row(
-            "SELECT records, last_success, cursor, policy_revision FROM sources WHERE key = ?1",
+            "SELECT records, last_success, cursor, policy_revision, closed
+             FROM sources WHERE key = ?1",
             [key],
             |r| {
                 Ok(SourceState {
@@ -360,6 +375,7 @@ pub(crate) fn source_state(tx: &Transaction, key: &str) -> Result<Option<SourceS
                     last_success: r.get::<_, Option<i64>>(1)?.map(rfc3339),
                     cursor: r.get(2)?,
                     policy_revision: r.get(3)?,
+                    closed: r.get(4)?,
                 })
             },
         )

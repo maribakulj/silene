@@ -57,7 +57,8 @@ impl Store {
         let mut reading = self.reading(source, mode, policy_revision)?;
         let state = self.source_state(source)?;
         let older_rules = |s: &SourceState| s.policy_revision != policy_revision;
-        if mode == Mode::Incremental && state.as_ref().is_some_and(older_rules) {
+        let too_little = |s: &SourceState| older_rules(s) || s.closed.is_some();
+        if mode == Mode::Incremental && state.as_ref().is_some_and(too_little) {
             return Err(Error::FullNeeded);
         }
         self.discard(source)?;
@@ -163,9 +164,39 @@ impl Store {
                 let docs = numbers(tx, "SELECT doc FROM docs WHERE source = ?1", source)?;
                 let mut writer = Writer::new(tx, source, docs.len() as u64)?;
                 for doc in docs {
-                    writer.remove(doc, true)?;
+                    writer.remove(doc, Leaves::Trace)?;
                 }
+                writer.tell_away()?;
                 tx.execute("DELETE FROM sources WHERE key = ?1", [source])?;
+                writer.finish(self.now())
+            })?;
+            Self::settle(&self.writer());
+            self.withdrawn();
+            self.sweep(source, &uncited)
+        });
+        self.release(source);
+        out
+    }
+
+    /// Takes a source out of what is public until its next reading, which has
+    /// to be a full one: it could not be read for so long that nobody knows
+    /// what it hides by now. Its records are not told as deleted. When it opens
+    /// again they are all dated anew, for those who listed the changes in the
+    /// meantime, and those that are gone are told.
+    pub fn close_source(&self, source: &str) -> Result<()> {
+        self.reserve(source)?;
+        let out = self.discard(source).and_then(|()| {
+            let uncited = self.write(|tx| {
+                let docs = numbers(tx, "SELECT doc FROM docs WHERE source = ?1", source)?;
+                let mut writer = Writer::new(tx, source, docs.len() as u64)?;
+                for doc in docs {
+                    writer.remove(doc, Leaves::Away)?;
+                }
+                tx.execute(
+                    "UPDATE sources SET closed = records, records = 0, cursor = NULL
+                     WHERE key = ?1 AND closed IS NULL",
+                    [source],
+                )?;
                 writer.finish(self.now())
             })?;
             Self::settle(&self.writer());
@@ -325,7 +356,8 @@ impl Reading {
     ) -> Result<(SourceState, HashSet<String>, bool)> {
         let source = self.source.as_str();
         let count = |sql: &str| -> Result<u64> { Ok(tx.query_row(sql, [], |r| r.get(0))?) };
-        let old = source_state(tx, source)?.map_or(0, |s| s.records);
+        let state = source_state(tx, source)?.unwrap_or_default();
+        let (old, closed_with) = (state.records, state.closed);
         let gone = numbers(
             tx,
             match self.mode {
@@ -345,9 +377,10 @@ impl Reading {
              AND NOT EXISTS (SELECT 1 FROM main.docs d WHERE d.id = i.id)",
         )?;
         let new = old + added - gone.len() as u64;
-        let lost_most = old >= SHRINK_FROM && new * 2 < old;
-        if (lost_most || (new == 0 && old > 0)) && !allow_shrink {
-            return Err(Error::Shrunk { old, new });
+        let had = closed_with.unwrap_or(old);
+        let lost_most = had >= SHRINK_FROM && new * 2 < had;
+        if (lost_most || (new == 0 && had > 0)) && !allow_shrink {
+            return Err(Error::Shrunk { old: had, new });
         }
 
         let replaced = count("SELECT count(*) FROM staged.items WHERE state = 1")? - added;
@@ -355,8 +388,9 @@ impl Reading {
         writer.staged = true;
         let withdrawn = !gone.is_empty();
         for doc in gone {
-            writer.remove(doc, true)?;
+            writer.remove(doc, Leaves::Trace)?;
         }
+        writer.reopening = closed_with.is_some();
         let mut items =
             tx.prepare("SELECT id, json FROM staged.items WHERE state = 1 ORDER BY seq")?;
         let mut items = items.query([])?;
@@ -364,6 +398,9 @@ impl Reading {
             let id: String = item.get(0)?;
             let json: String = item.get(1)?;
             writer.put(&id, &PublicRecord::from_store(&json)?)?;
+        }
+        if closed_with.is_some() {
+            writer.tell_away()?;
         }
         let now = self.store.now();
         let uncited = writer.finish(now)?;
@@ -411,6 +448,17 @@ pub(crate) fn closed() -> Error {
     Error::BadRequest("this reading is over".to_owned())
 }
 
+/// What a record leaves behind where it stood.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Leaves {
+    /// It is written again at once.
+    Nothing,
+    /// A tombstone, if the public had seen it.
+    Trace,
+    /// Its name in `away`, if the public had seen it.
+    Away,
+}
+
 /// Keeps every table in step inside one transaction.
 pub(crate) struct Writer<'a> {
     tx: &'a Transaction<'a>,
@@ -428,6 +476,8 @@ pub(crate) struct Writer<'a> {
     lighter: HashSet<String>,
     /// Whether what a reading staged is about to be published too.
     staged: bool,
+    /// Whether the source was closed until this change.
+    reopening: bool,
     /// The records that appeared, are gone, or have another title.
     moved: HashSet<String>,
     /// What [`Writer::named`] answered lately.
@@ -478,6 +528,7 @@ impl<'a> Writer<'a> {
             uncited: HashSet::new(),
             lighter: HashSet::new(),
             staged: false,
+            reopening: false,
             moved: HashSet::new(),
             names: HashMap::new(),
         })
@@ -554,12 +605,13 @@ impl<'a> Writer<'a> {
             .query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()?;
         let title = match before {
-            Some((doc, _)) => Some(self.remove(doc, false)?),
+            Some((doc, _)) => Some(self.remove(doc, Leaves::Nothing)?),
             None => None,
         };
         if title.is_none_or(|before| before.as_ref() != record.title()) {
             self.moved.insert(id.to_owned());
         }
+        let seen = before.is_some_and(|b| b.1) || self.reopening && self.was_away(id)?;
         // A record keeps its number: the parts of an archive keep their order.
         self.tx
             .prepare_cached(
@@ -571,7 +623,7 @@ impl<'a> Writer<'a> {
                 id,
                 self.source,
                 changed,
-                self.serving || before.is_some_and(|b| b.1),
+                self.serving || seen,
                 of.title_key,
                 of.years.map(|y| y.0),
                 of.years.map(|y| y.1),
@@ -622,9 +674,29 @@ impl<'a> Writer<'a> {
         ids.map(|id| target(&public_id(self.source, id))).collect()
     }
 
-    /// Takes a record out of every table, and gives the title it had; `gone`
-    /// leaves a tombstone if the public had seen it.
-    fn remove(&mut self, doc: i64, gone: bool) -> Result<Option<Text>> {
+    fn was_away(&self, id: &str) -> Result<bool> {
+        let mut find = self
+            .tx
+            .prepare_cached("SELECT 1 FROM away WHERE source = ?1 AND id = ?2")?;
+        Ok(find.exists([self.source, id])?)
+    }
+
+    /// Tells as deleted the records put away that are not published again.
+    fn tell_away(&mut self) -> Result<()> {
+        let no = self.commit()?;
+        self.tx.execute(
+            "INSERT OR REPLACE INTO tombstones (id, source, collections, changed)
+             SELECT id, source, collections, ?2 FROM away
+             WHERE source = ?1 AND id NOT IN (SELECT id FROM docs)",
+            params![self.source, no],
+        )?;
+        self.tx
+            .execute("DELETE FROM away WHERE source = ?1", [self.source])?;
+        Ok(())
+    }
+
+    /// Takes a record out of every table, and gives the title it had.
+    fn remove(&mut self, doc: i64, leaves: Leaves) -> Result<Option<Text>> {
         let changed = self.commit()?;
         type Row = (String, bool, String, Option<String>, Option<String>);
         let (id, served, json, full, parent): Row = self
@@ -647,11 +719,11 @@ impl<'a> Writer<'a> {
                 .prepare_cached("DELETE FROM links WHERE target = ?1 AND doc = ?2")?
                 .execute(params![target, doc])?;
         }
-        if gone {
+        if leaves != Leaves::Nothing {
             self.moved.insert(id.clone());
         }
         let of = index(self.source, &record);
-        if gone && served {
+        if leaves != Leaves::Nothing && served {
             let collection = facet_code(Facet::Collection);
             let collections: Vec<&str> = of
                 .terms
@@ -659,17 +731,21 @@ impl<'a> Writer<'a> {
                 .filter(|t| t.kind == collection)
                 .map(|t| t.key.as_str())
                 .collect();
-            self.tx
-                .prepare_cached(
-                    "INSERT OR REPLACE INTO tombstones (id, source, collections, changed)
-                     VALUES (?1, ?2, ?3, ?4)",
-                )?
-                .execute(params![
-                    id,
-                    self.source,
-                    serde_json::to_string(&collections)?,
-                    changed
-                ])?;
+            let collections = serde_json::to_string(&collections)?;
+            if leaves == Leaves::Away {
+                self.tx
+                    .prepare_cached(
+                        "INSERT OR REPLACE INTO away (source, id, collections) VALUES (?1, ?2, ?3)",
+                    )?
+                    .execute([self.source, &id, &collections])?;
+            } else {
+                self.tx
+                    .prepare_cached(
+                        "INSERT OR REPLACE INTO tombstones (id, source, collections, changed)
+                         VALUES (?1, ?2, ?3, ?4)",
+                    )?
+                    .execute(params![id, self.source, collections, changed])?;
+            }
         }
         for (_, term) in self.count(of.terms, -1)? {
             self.tx
