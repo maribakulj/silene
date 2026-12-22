@@ -101,7 +101,7 @@ Si vous gardez les données, Silene les retrouve le jour où vous le réinstalle
 | Linux, bureau | `~/.local/share/silene` | `/usr/bin/silene` ou l'AppImage |
 | Linux, service | `/var/lib/silene` | `/usr/bin/silene` |
 
-L'application de bureau n'écoute que sur `127.0.0.1`, port 7453, ou un autre port libre s'il est pris. Les journaux sont dans `logs/`, un fichier par jour, gardés quatorze jours sauf autre choix ; ils ne contiennent ni adresse, ni chemin, ni code, et peuvent être transmis tels quels.
+L'application de bureau n'écoute que sur `127.0.0.1`, port 7453, ou un autre port libre s'il est pris. Les journaux sont dans `logs/`, un fichier par jour, gardés quatorze jours sauf autre choix, et de 50 Mo au plus, puis autant pour les seules erreurs ; ils ne contiennent ni adresse, ni chemin, ni code, et peuvent être transmis tels quels.
 
 Réglages : `config.toml` dans le dossier des données, ou `/etc/silene/config.toml` pour le service. [Le modèle commenté](../packaging/config.example.toml) donne chaque réglage et sa variable d'environnement.
 
