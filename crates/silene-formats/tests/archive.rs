@@ -118,6 +118,22 @@ fn conditions_of_access_go_down_the_tree() {
 }
 
 #[test]
+fn a_closed_unit_is_not_named_by_the_open_ones_below_it() {
+    let aid = AID.replace(
+        "<c03><did><unittitle>Sous les fermées</unittitle></did></c03>",
+        "<c03><did><unittitle>Sous les fermées</unittitle></did>
+           <accessrestrict><p>Librement communicable.</p></accessrestrict></c03>",
+    );
+    let records = read(aid.as_bytes()).unwrap();
+    assert!(hidden(titled(&records, "Fermées")));
+    let below = titled(&records, "Sous les fermées");
+    assert!(!hidden(below));
+    let said = format!("{:?}", below.record);
+    assert!(said.contains("Lettres"), "{said}");
+    assert!(!said.contains("\"Fermées\""), "{said}");
+}
+
+#[test]
 fn refuses_what_it_cannot_judge_or_must_not_expand() {
     let late = AID.replace(
         "</dsc>",

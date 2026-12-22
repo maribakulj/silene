@@ -71,6 +71,7 @@ fn stamp() -> String {
 /// A backup Silene makes for itself, before it changes the data. `files`: they
 /// are about to be replaced too.
 pub fn keep(data: &Path, config: Option<&Path>, files: bool, reason: &str) -> Result<PathBuf> {
+    refuse_links(data)?;
     create_private_dir(&folder(data))?;
     let mut path = folder(data).join(file_name(reason));
     while path.exists() {
@@ -173,15 +174,54 @@ fn give_all_to_owner(data: &Path, path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The service writes in its folder what it wants, links included: root, who
+/// may read and write everywhere, must not follow one out of it.
+#[cfg(unix)]
+fn refuse_links(data: &Path) -> Result<()> {
+    use std::os::unix::fs::MetadataExt;
+    if !crate::config::is_root() || fs::metadata(data)?.uid() == 0 {
+        return Ok(());
+    }
+    let mut folders = vec![data.to_owned()];
+    while let Some(folder) = folders.pop() {
+        for path in entries(&folder)? {
+            let kind = match fs::symlink_metadata(&path) {
+                Ok(found) => found.file_type(),
+                // Silene runs, and its files come and go.
+                Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(error.into()),
+            };
+            ensure!(
+                !kind.is_symlink(),
+                "{}: {}",
+                path.display(),
+                say!(
+                    "ce lien mène hors du dossier de Silene, l'administrateur ne le suivra pas.",
+                    "this link leads out of Silene's folder, the administrator will not follow it."
+                )
+            );
+            if kind.is_dir() {
+                folders.push(path);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn refuse_links(_: &Path) -> Result<()> {
+    Ok(())
+}
+
 /// An administrator restores as root what a service reads as its own user.
 #[cfg(unix)]
 fn give_to_owner(data: &Path, path: &Path) -> Result<()> {
-    use std::os::unix::fs::{MetadataExt, chown};
+    use std::os::unix::fs::{MetadataExt, lchown};
     let owner = fs::metadata(data)?;
-    if fs::metadata(path)?.uid() == owner.uid() {
+    if fs::symlink_metadata(path)?.uid() == owner.uid() {
         return Ok(());
     }
-    chown(path, Some(owner.uid()), Some(owner.gid())).with_context(|| path.display().to_string())
+    lchown(path, Some(owner.uid()), Some(owner.gid())).with_context(|| path.display().to_string())
 }
 
 #[cfg(not(unix))]
@@ -213,6 +253,7 @@ pub fn make(data: &Path, config: Option<&Path>, extras: Extras, to: &Path) -> Re
 }
 
 fn write_archive(data: &Path, config: Option<&Path>, extras: Extras, to: &Path) -> Result<()> {
+    refuse_links(data)?;
     let options = SimpleFileOptions::default().large_file(true);
     let mut archive = ZipWriter::new(create_private_file(to)?);
     archive.start_file(MANIFEST, options)?;
@@ -320,6 +361,7 @@ pub enum Bring {
 /// Replaces the data by those of a backup. Silene must be stopped. What was
 /// there is backed up first; the path of that backup is returned.
 pub fn restore(data: &Path, from: &Path, bring: Bring) -> Result<PathBuf> {
+    refuse_links(data)?;
     let waiting = data.join("backups").join("restoring");
     fs::remove_dir_all(&waiting).ok();
     create_private_dir(&waiting)?;
@@ -743,5 +785,42 @@ mod tests {
         fs::remove_file(data.path().join("thesis.doc")).unwrap();
         erase(data.path()).unwrap();
         assert!(!data.path().exists());
+    }
+
+    /// Only root can play both parts.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn root_follows_no_link_laid_by_the_service() {
+        use std::os::unix::fs::{MetadataExt, chown, symlink};
+        if !crate::config::is_root() {
+            return;
+        }
+        const SERVICE: u32 = 61_234;
+        let outside = tempfile::tempdir().unwrap();
+        let secret = outside.path().join("shadow");
+        fs::write(&secret, "root only").unwrap();
+        let from = folder_with("old");
+        let backup = from.path().join("backup.zip");
+        make(from.path(), None, Extras::default(), &backup).unwrap();
+        for (link, to) in [
+            ("backups", outside.path()),
+            ("config.toml", secret.as_path()),
+            ("uploads", outside.path()),
+        ] {
+            let data = folder_with("new");
+            symlink(to, data.path().join(link)).unwrap();
+            chown(data.path(), Some(SERVICE), None).unwrap();
+            assert!(
+                restore(data.path(), &backup, Bring::Everything).is_err(),
+                "{link}"
+            );
+            assert_eq!(value_in(data.path()), "new", "{link}");
+            assert_ne!(
+                fs::metadata(outside.path()).unwrap().uid(),
+                SERVICE,
+                "{link}"
+            );
+            assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 1, "{link}");
+        }
     }
 }

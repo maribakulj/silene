@@ -205,7 +205,10 @@ pub(crate) struct Inner {
     pub store: Store,
     settings: RwLock<Arc<Settings>>,
     published: AtomicBool,
-    pub workers: Semaphore,
+    /// Rises each time something is withdrawn: an answer begun before then is
+    /// not given after.
+    withdrawals: AtomicU64,
+    pub workers: Arc<Semaphore>,
     pub buckets: Mutex<Buckets>,
     /// Who takes each download under way.
     pub downloads: Mutex<Vec<Who>>,
@@ -222,7 +225,8 @@ impl AppState {
             store,
             settings: RwLock::default(),
             published: AtomicBool::new(published),
-            workers: Semaphore::new(WORKERS),
+            withdrawals: AtomicU64::new(0),
+            workers: Arc::new(Semaphore::new(WORKERS)),
             buckets: Mutex::default(),
             downloads: Mutex::default(),
             counters: Mutex::default(),
@@ -259,6 +263,17 @@ impl AppState {
         self.0.published.load(std::sync::atomic::Ordering::SeqCst)
     }
 
+    /// Ends every answer under way: it may hold what was just withdrawn.
+    pub(crate) fn cut(&self) {
+        self.0
+            .withdrawals
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub(crate) fn withdrawals(&self) -> u64 {
+        self.0.withdrawals.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
     /// Opens or closes the publication. Closed, every public route answers 503.
     /// Blocks on the store.
     pub fn set_published(&self, open: bool) -> silene_store::Result<()> {
@@ -271,6 +286,7 @@ impl AppState {
         // does not count as served.
         if !open {
             set(false);
+            self.cut();
         }
         self.0.store.set_serving(open)?;
         set(open);

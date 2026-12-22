@@ -7,7 +7,9 @@ use super::{
     online::Checked,
     program::Program,
     readings::{Hold, Readings},
+    restored::{self, Before},
     secrets::{self, SecretFile},
+    setup::safe_name,
 };
 use crate::{Access, ApiKey, AppState, Language, Settings, default_formats};
 use serde::{Deserialize, Serialize};
@@ -24,9 +26,9 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
-const ADMIN: &str = "admin";
-const PREFS: &str = "prefs";
-const SOURCES: &str = "source";
+pub(super) const ADMIN: &str = "admin";
+pub(super) const PREFS: &str = "prefs";
+pub(super) const SOURCES: &str = "source";
 const DRAFTS: &str = "draft";
 const OUTCOMES: &str = "reading";
 /// The proxy's address may hold a password: it is kept with the secrets.
@@ -78,7 +80,7 @@ impl Default for SiteInfo {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Key {
     pub name: String,
     pub hash: String,
@@ -95,6 +97,15 @@ pub struct Kept {
     /// The file the person sent, by its own name.
     #[serde(default)]
     pub file: Option<String>,
+}
+
+impl Kept {
+    /// The name of the file, if it can only be in the folder of the source: a
+    /// configuration or a backup may come from anyone.
+    pub(super) fn own_file(&self) -> Option<&str> {
+        let name = self.file.as_deref()?;
+        (safe_name(name) == name).then_some(name)
+    }
 }
 
 /// How a reading ended.
@@ -125,6 +136,7 @@ pub(super) struct Inner {
     pub readings: Readings,
     pub linking: Linking,
     pub checked: Checked,
+    pub before: Mutex<Option<Before>>,
 }
 
 impl AdminState {
@@ -149,9 +161,11 @@ impl AdminState {
             readings: Readings::default(),
             linking: Linking::default(),
             checked: Checked::default(),
+            before: Mutex::new(restored::read(data)?),
             public,
         }));
         admin.settle_files()?;
+        admin.take_restored()?;
         admin.refresh()?;
         Ok(admin)
     }
@@ -160,7 +174,9 @@ impl AdminState {
     /// prepared on another computer, where it had another name.
     fn settle_files(&self) -> silene_store::Result<()> {
         for (key, mut kept) in self.sources()? {
-            let Some(name) = &kept.file else { continue };
+            let Some(name) = kept.own_file() else {
+                continue;
+            };
             let place = self.uploads(&key).join(name);
             let place = place.to_string_lossy();
             if kept.source.connection.address != place {
@@ -270,7 +286,7 @@ impl AdminState {
     /// was withdrawn could still show; closes them otherwise.
     pub(super) fn settle(&self) -> silene_store::Result<()> {
         let prefs = self.lock();
-        let open = prefs.open && prefs.held.is_empty();
+        let open = prefs.open && prefs.held.is_empty() && !self.waits_for_an_answer();
         if self.0.public.published() != open {
             self.0.public.set_published(open)?;
         }

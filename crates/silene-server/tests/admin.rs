@@ -736,6 +736,91 @@ async fn a_catalogue_that_nearly_vanished_waits_for_a_yes() {
     assert_eq!(desk.total().await, 4);
 }
 
+/// Puts a copy of the store in its place, as a restored backup does.
+fn restore(desk: Desktop, copy: &Path) -> Desktop {
+    let (current, public) = (desk.data.path().join("silene.sqlite"), desk.public);
+    drop((public, desk.private));
+    desk.admin.stop();
+    desk.admin.close();
+    admin::restored::compare(desk.data.path(), &current, copy).unwrap();
+    for beside in ["-wal", "-shm"] {
+        std::fs::remove_file(current.with_extension(format!("sqlite{beside}"))).ok();
+    }
+    std::fs::copy(copy, &current).unwrap();
+    Desktop::open(desk.data)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_was_withdrawn_does_not_come_back_with_a_backup() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    let elsewhere = tempfile::tempdir().unwrap();
+    let copy = elsewhere.path().join("copy.sqlite");
+    desk.admin.store().backup_to(&copy).unwrap();
+    let same = restore(desk, &copy);
+    assert_eq!(same.admin.restored().unwrap(), None, "nothing to ask");
+    assert_eq!(same.total().await, 18);
+
+    let desk = same;
+    desk.send("/admin/s/objects/change", "").await;
+    let fewer = "field=titles&field=identifiers";
+    desk.send("/admin/s/objects/fields", fewer).await;
+    desk.send("/admin/s/objects/publish", "").await;
+    desk.page("/admin").await;
+    let records = "/v1/search?include=record&page_size=100";
+    assert!(!desk.public(records).await.text.contains("Fairlie"));
+
+    let desk = restore(desk, &copy).again();
+    let closed = async |desk: &Desktop| {
+        let status = desk.public(records).await.status;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    };
+    closed(&desk).await;
+    let asked = desk.admin.restored().unwrap().unwrap().sources;
+    let [source] = &asked[..] else {
+        panic!("{asked:?}")
+    };
+    let withdrawn = [Field::Descriptions, Field::Makers, Field::Materials];
+    assert!(
+        withdrawn.iter().all(|f| source.fields.contains(f)),
+        "{source:?}"
+    );
+    assert_eq!(source.fields.len(), withdrawn.len(), "{source:?}");
+    assert_eq!((source.records, source.new_records), (18, 18));
+
+    // Neither a reading nor another answer opens it.
+    desk.send("/admin/s/objects/read", "").await;
+    closed(&desk).await;
+    desk.send("/admin/s/objects/change", "").await;
+    desk.send("/admin/s/objects/fields", fewer).await;
+    desk.send("/admin/s/objects/publish", "").await;
+    closed(&desk).await;
+    let asked = desk.admin.restored().unwrap().unwrap().sources;
+    assert!(asked.iter().all(|s| s.fields.is_empty()), "{asked:?}");
+    desk.admin.confirm_restored().unwrap();
+    assert!(!desk.public(records).await.text.contains("Fairlie"));
+    assert_eq!(desk.again().total().await, 18);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_removed_source_does_not_come_back_with_a_backup() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    let elsewhere = tempfile::tempdir().unwrap();
+    let copy = elsewhere.path().join("copy.sqlite");
+    desk.admin.store().backup_to(&copy).unwrap();
+    desk.send("/admin/s/objects/remove", "").await;
+
+    let desk = restore(desk, &copy);
+    let status = desk.public("/v1/search").await.status;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    let asked = desk.admin.restored().unwrap().unwrap().sources;
+    assert_eq!(asked.len(), 1);
+    assert_eq!((asked[0].records, asked[0].fields.len()), (18, 5));
+    desk.admin.confirm_restored().unwrap();
+    assert_eq!(desk.total().await, 18);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_removed_catalogue_is_gone_from_everywhere() {
     let desk = Desktop::new();
@@ -928,4 +1013,32 @@ async fn private_pages_are_not_kept_nor_run_anything_foreign() {
         ask(&desk.private, missing).await.status,
         StatusCode::NOT_FOUND
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_configuration_names_no_file_outside_the_data() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    let outside = desk.data.path().join("mine.txt");
+    std::fs::write(&outside, "mine").unwrap();
+    let (_, text) = desk.page("/admin/expert/configuration.toml").await;
+    for name in ["../../mine.txt", &outside.to_string_lossy()] {
+        let changed = text.replace("file = \"objects.csv\"", &format!("file = \"{name}\""));
+        assert_ne!(changed, text, "{text}");
+        let body = format!("text={}", form_urlencoded(&changed));
+        desk.send("/admin/expert/configuration", &body).await;
+        desk.send("/admin/s/objects/publish", "").await;
+        let proof = desk.proof().await;
+        let body = format!(
+            "--cut\r\nContent-Disposition: form-data; name=\"proof\"\r\n\r\n{proof}\r\n\
+             --cut\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.csv\"\r\n\r\n\
+             theirs\r\n--cut--\r\n"
+        );
+        let request = Request::post("/admin/s/objects/replace")
+            .header(header::CONTENT_TYPE, "multipart/form-data; boundary=cut")
+            .body(Body::from(body))
+            .unwrap();
+        ask(&desk.private, request).await;
+        assert_eq!(std::fs::read_to_string(&outside).unwrap(), "mine", "{name}");
+    }
 }

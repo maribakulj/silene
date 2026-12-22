@@ -1,6 +1,6 @@
 //! XML of no known format: the element that repeats is a row.
 
-use super::{Layout, MAX_COLUMNS, Options, Row, RowSink, malformed};
+use super::{Fields, Layout, MAX_COLUMNS, Options, RowSink, malformed};
 use crate::{
     FileKind, ReadError, ReadSummary,
     xml::{Builder, Doctype, Element, Step, Walker},
@@ -81,8 +81,9 @@ pub(super) fn read(
         if !builder.is_empty() {
             if let Some(done) = builder.push(step)? {
                 position += 1;
-                let mut row = Row::new();
-                flatten("", &done, &mut row);
+                let mut fields = Fields::default();
+                flatten("", &done, &mut fields);
+                let row = fields.row;
                 if row.len() > MAX_COLUMNS {
                     let reason = "more than 4096 fields".to_owned();
                     summary.failed.push((position, reason));
@@ -117,32 +118,16 @@ pub(super) fn read(
 }
 
 /// "titre", "auteur/nom", "auteur/@id".
-fn flatten(path: &str, e: &Element, row: &mut Row) {
-    let mut put = |name: String, value: String| {
-        if value.trim().is_empty() {
-            return;
-        }
-        match row.iter_mut().find(|(n, _)| *n == name) {
-            Some((_, values)) => values.push(value),
-            None => row.push((name, vec![value])),
-        }
-    };
+fn flatten(path: &str, e: &Element, row: &mut Fields) {
     let under = |name: &str| match path.is_empty() {
         true => name.to_owned(),
         false => format!("{path}/{name}"),
     };
     for a in &e.attrs {
-        put(under(&format!("@{}", a.name)), a.value.clone());
+        row.put(&under(&format!("@{}", a.name)), a.value.clone());
     }
     if e.elements().next().is_none() {
-        put(
-            if path.is_empty() {
-                e.name.clone()
-            } else {
-                path.to_owned()
-            },
-            e.text(),
-        );
+        row.put(if path.is_empty() { &e.name } else { path }, e.text());
         return;
     }
     for child in e.elements() {

@@ -23,6 +23,8 @@ const FORMAT: &str = "XML";
 const MAX_DEPTH: usize = 128;
 /// Text and markup kept for one record.
 const MAX_RECORD_BYTES: usize = 32 * 1024 * 1024;
+/// An element weighs a hundred bytes in memory for four in the file.
+const MAX_RECORD_ELEMENTS: usize = 2_000_000;
 
 /// An element with its namespace resolved. Prefixes are gone.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -359,6 +361,7 @@ fn open(start: &BytesStart, scope: &mut Scope) -> Result<Element, ReadError> {
 pub struct Builder {
     open: Vec<Element>,
     size: usize,
+    elements: usize,
 }
 
 impl Builder {
@@ -371,8 +374,9 @@ impl Builder {
         match step {
             Step::Open(e) => {
                 if self.open.is_empty() {
-                    self.size = 0;
+                    (self.size, self.elements) = (0, 0);
                 }
+                self.elements += 1;
                 self.size += e.name.len();
                 self.size += e
                     .attrs
@@ -401,6 +405,9 @@ impl Builder {
         }
         if self.size > MAX_RECORD_BYTES {
             return Err(ReadError::TooLarge("one record of more than 32 MB"));
+        }
+        if self.elements > MAX_RECORD_ELEMENTS {
+            return Err(ReadError::TooLarge("one record of too many elements"));
         }
         Ok(None)
     }
@@ -620,6 +627,13 @@ mod tests {
         ] {
             assert!(parse(bad.as_bytes()).is_err(), "{bad:.60}");
         }
+    }
+
+    #[test]
+    fn a_record_of_very_many_elements_is_refused() {
+        // Eight megabytes of text, and hundreds in memory.
+        let doc = format!("<a>{}</a>", "<b/>".repeat(2_000_001));
+        assert!(matches!(parse(doc.as_bytes()), Err(ReadError::TooLarge(_))));
     }
 
     #[test]

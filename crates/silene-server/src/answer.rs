@@ -111,12 +111,18 @@ pub(crate) async fn ask<T: Send + 'static>(
     state: &AppState,
     work: impl FnOnce(&Store) -> Result<T, Problem> + Send + 'static,
 ) -> Result<T, Problem> {
-    let waited = tokio::time::timeout(Duration::from_secs(5), state.0.workers.acquire()).await;
-    let Ok(Ok(_permit)) = waited else {
+    let place = state.0.workers.clone().acquire_owned();
+    let Ok(Ok(place)) = tokio::time::timeout(Duration::from_secs(5), place).await else {
         return Err(Problem::busy());
     };
     let store = state.store().clone();
-    match tokio::task::spawn_blocking(move || work(&store)).await {
+    let work = move || {
+        // The work goes on when the client leaves: its place is taken until
+        // it ends, not until nobody waits for it.
+        let _place = place;
+        work(&store)
+    };
+    match tokio::task::spawn_blocking(work).await {
         Ok(out) => out,
         Err(error) => {
             tracing::error!(%error, "an answer could not be made");
@@ -178,4 +184,31 @@ pub(crate) fn body(
 
 pub(crate) fn json(asked: &HeaderMap, value: &Value, updated: Option<&str>) -> Response {
     body(asked, "application/json", format!("{value:#}\n"), updated)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Settings;
+
+    #[tokio::test]
+    async fn work_nobody_waits_for_keeps_its_place() {
+        let folder = tempfile::tempdir().expect("folder");
+        let store = Store::open(folder.path().join("s.db")).expect("store");
+        let state = AppState::new(store, Settings::default()).expect("state");
+        let free = state.0.workers.available_permits();
+        let (end, wait) = std::sync::mpsc::channel::<()>();
+        let slow = ask(&state, move |_| {
+            wait.recv().ok();
+            Ok(())
+        });
+        // The client leaves.
+        let left = tokio::time::timeout(Duration::from_millis(200), slow).await;
+        assert!(left.is_err());
+        assert_eq!(state.0.workers.available_permits(), free - 1);
+        end.send(()).expect("still at work");
+        while state.0.workers.available_permits() < free {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }
 }
