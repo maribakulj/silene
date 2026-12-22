@@ -14,6 +14,10 @@
 <h2>{{ t("home.collections") }}</h2>
 <ul class="columns">{% for v in collections %}<li><a href="{{ v.href }}">{{ v.label }}</a> <span class="count">{{ v.count }}</span></li>{% endfor %}</ul>
 </section>{% endif %}
+{% if direct %}<section>
+<h2>{{ t("home.direct") }}</h2>
+<ul class="chips">{% for v in direct %}<li><a href="{{ v.href }}">{{ v.label }}</a></li>{% endfor %}</ul>
+</section>{% endif %}
 {% if items %}<section>
 <h2>{{ t("home.recent") }}</h2>
 <ul class="items">{% for i in items %}{{ m.item(i) }}{% endfor %}</ul>

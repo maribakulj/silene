@@ -144,6 +144,17 @@ pub fn sync(
     };
     let revision = source.policy.revision;
     let key = source.key.as_str();
+    if source.connection.options.direct {
+        // What an earlier copy published has nothing left to correct it.
+        if store.source_state(key)?.is_some() {
+            store.forget_source(key)?;
+        }
+        return Ok(Report {
+            unchanged: true,
+            started: now,
+            ..Report::default()
+        });
+    }
     let connector = open(&source.connection, source.mapping.as_ref(), access)?;
 
     let itself = identity(source);

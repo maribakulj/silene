@@ -23,6 +23,7 @@ use silene_model::{SourceRecord, Visibility};
 use silene_policy::{Context, Policy, PublicRecord, Published, Selector};
 use silene_store::{Facet, FacetValue, Hit, MAX_DEPTH, Page, Query, Sort, rfc3339};
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use url::Url;
@@ -32,6 +33,7 @@ const MAX_VALUES: usize = 1000;
 /// The values the rules were made from are read again after this time.
 const RULES_LAST: Duration = Duration::from_secs(300);
 const MAX_WORDS: usize = 64;
+const MAX_AT_ONCE: usize = 8;
 
 /// The column that answers for each facet: the first that is mapped,
 /// approved, and exact in the engine.
@@ -152,6 +154,17 @@ pub struct Direct {
     years: Option<(Exact, Exact)>,
     keys: Vec<Exact>,
     rules: RwLock<(Instant, Rules)>,
+    /// Questions under way.
+    asked: AtomicUsize,
+}
+
+/// Held while a question is under way.
+struct Turn<'a>(&'a AtomicUsize);
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl std::fmt::Debug for Direct {
@@ -210,6 +223,7 @@ impl Direct {
             years: None,
             keys: Vec::new(),
             rules: RwLock::new((Instant::now(), Rules::default())),
+            asked: AtomicUsize::new(0),
         };
         this.keys = this.key_columns()?;
         this.rules = RwLock::new((Instant::now(), Arc::new(this.read_rules()?)));
@@ -219,6 +233,11 @@ impl Direct {
 
     pub fn key(&self) -> &str {
         &self.source.key
+    }
+
+    /// Whether this is the address of a record of its own, there or not.
+    pub fn names(&self, id: &str) -> bool {
+        direct_record_id(&self.source.key, id).is_some()
     }
 
     /// What a visitor may choose among.
@@ -427,6 +446,15 @@ impl Direct {
         Ok((exact.clone(), yes, no))
     }
 
+    /// A slow engine must not hold up the rest of Silene.
+    fn turn(&self) -> Result<Turn<'_>, Failure> {
+        let turn = Turn(&self.asked);
+        match self.asked.fetch_add(1, Ordering::SeqCst) < MAX_AT_ONCE {
+            true => Ok(turn),
+            false => Err(Code::Busy.into()),
+        }
+    }
+
     fn rules(&self) -> Result<Rules, Failure> {
         {
             let held = self.rules.read().unwrap_or_else(PoisonError::into_inner);
@@ -443,6 +471,7 @@ impl Direct {
     /// Answers a question put to this source alone. Facets it does not have
     /// are left out of the answer; a filter on one is refused.
     pub fn search(&self, query: &Query) -> Result<Page, Failure> {
+        let _turn = self.turn()?;
         let refuse = |what: &str| Err(Failure::new(Code::NotOffered, what));
         if query.offset.saturating_add(query.limit) > MAX_DEPTH {
             return refuse("too far");
@@ -524,6 +553,7 @@ impl Direct {
         let Some(wanted) = direct_record_id(&self.source.key, id) else {
             return Ok(None);
         };
+        let _turn = self.turn()?;
         let rules = self.rules()?;
         let this = |found: Found| -> Result<Option<Published>, Failure> {
             let hits = self.published(found.rows)?.into_iter();

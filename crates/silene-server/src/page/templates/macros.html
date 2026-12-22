@@ -6,14 +6,14 @@
 <label for="q">{{ t("search.label") }}</label>
 <input id="q" name="q" type="search" maxlength="512" value="{{ form.q }}">
 </div>
-<div class="field year">
+{% if form.years %}<div class="field year">
 <label for="from">{{ t("search.from") }}</label>
 <input id="from" name="from" inputmode="numeric" pattern="-?[0-9]{1,6}" title="{{ t('search.year_hint') }}" value="{{ form.from }}">
 </div>
 <div class="field year">
 <label for="to">{{ t("search.to") }}</label>
 <input id="to" name="to" inputmode="numeric" pattern="-?[0-9]{1,6}" title="{{ t('search.year_hint') }}" value="{{ form.to }}">
-</div>
+</div>{% endif %}
 {% if form.sorts %}<div class="field">
 <label for="sort">{{ t("search.sort") }}</label>
 <select id="sort" name="sort">
