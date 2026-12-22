@@ -31,7 +31,7 @@ anyhow = "1"
 axum = "0.8"
 quick-xml = "0.43"
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "gzip", "rustls"] }
-rusqlite = { version = "0.44", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["backup", "bundled", "fallible_uint", "hooks"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
