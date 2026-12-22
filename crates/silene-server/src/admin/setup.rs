@@ -9,7 +9,7 @@ use super::{
     looks::{Look, Sample},
     program::Reach,
     state::AdminState,
-    view::{Fields, PROOF, Page, Posted, Trouble, go},
+    view::{Fields, PROOF, Page, Posted, Trouble, go, name_of},
 };
 use axum::{
     Router,
@@ -60,14 +60,8 @@ pub fn router() -> Router<AdminState> {
         .route("/admin/s/{key}/{step}", get(ask).post(answer))
 }
 
-/// The word the settings use.
-pub fn trade_name(domain: Domain) -> String {
-    let name = serde_json::to_value(domain).unwrap_or_default();
-    name.as_str().unwrap_or_default().to_owned()
-}
-
 fn trade_of(name: &str) -> Option<Domain> {
-    TRADES.into_iter().find(|d| trade_name(*d) == name)
+    TRADES.into_iter().find(|d| name_of(*d) == name)
 }
 
 // The language.
@@ -378,8 +372,8 @@ impl Page {
                 text => self.code(code),
                 code => code.name(),
                 detail,
-                evidence => draft.evidence,
-                software => draft.software,
+                evidence => &draft.evidence,
+                software => &draft.software,
                 again => true,
                 is_file => draft.file.is_some(),
             },
@@ -392,7 +386,7 @@ impl Page {
         match &draft.found {
             Some(Found::NeedsAccount(_)) => self.ask_account(key, draft, None),
             Some(Found::ConfirmInternal) => {
-                self.show("internal.html", context!(key, typed => draft.typed))
+                self.show("internal.html", context!(key, typed => &draft.typed))
             }
             found => {
                 let code = match found {
@@ -409,10 +403,10 @@ impl Page {
                         key,
                         text => self.code(code),
                         code => code.name(),
-                        software => draft.software,
+                        software => &draft.software,
                         advice => id.and_then(|id| finder::advice(id, self.language)),
                         letter => id.and_then(|id| finder::letter(id, self.language)),
-                        evidence => draft.evidence,
+                        evidence => &draft.evidence,
                         is_file => draft.file.is_some(),
                     },
                 )
@@ -430,8 +424,8 @@ impl Page {
             "account.html",
             context! {
                 key,
-                kind,
-                software => draft.software,
+                kind => name_of(kind),
+                software => &draft.software,
                 refused => refused.map(|code| self.code(code)),
                 letter => id.and_then(|id| finder::letter(id, self.language)),
             },
@@ -602,10 +596,10 @@ impl Page {
             key,
             step => step.name(),
             position => position(key, step, draft, sample, changing),
-            trade => trade_name(domain),
-            name => source.name,
-            software => draft.software,
-            file => draft.file,
+            trade => name_of(domain),
+            name => &source.name,
+            software => &draft.software,
+            file => &draft.file,
             exact => sample.whole || draft.records.is_some(),
             records => n,
             changing,
@@ -614,8 +608,8 @@ impl Page {
         };
         let content = match step {
             Step::Trade => context! {
-                trades => TRADES.map(trade_name),
-                chosen => draft.done.contains(&Step::Trade).then(|| trade_name(domain)),
+                trades => TRADES.map(name_of),
+                chosen => draft.done.contains(&Step::Trade).then(|| name_of(domain)),
             },
             Step::Collections => {
                 let sets = &source.connection.options.sets;
@@ -629,7 +623,7 @@ impl Page {
                             || policy.collections.as_ref().is_some_and(|c| c.contains(&shelf.label));
                         context! {
                             id => shelf.key.as_ref().unwrap_or(&shelf.label),
-                            label => shelf.label,
+                            label => &shelf.label,
                             count => shelf.count,
                             on,
                         }

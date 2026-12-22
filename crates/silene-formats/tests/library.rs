@@ -1,6 +1,6 @@
-mod common;
+mod shared;
 
-use common::{all, data, mutate, published, site};
+use shared::{all, data, mutate, published, site};
 use silene_formats::{dc, marc, xml};
 use silene_model::*;
 
@@ -270,7 +270,7 @@ fn a_doubtful_author_is_no_creator_in_dublin_core() {
 #[test]
 #[ignore = "needs xmllint and the official schemas"]
 fn dublin_core_written_is_valid() {
-    common::validate("oai_dc.xsd", &dublin_core());
+    shared::validate("oai_dc.xsd", &dublin_core());
 }
 
 #[test]

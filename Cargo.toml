@@ -28,8 +28,13 @@ silene-sources = { path = "crates/silene-sources" }
 silene-server = { path = "crates/silene-server" }
 
 anyhow = "1"
-encoding_rs = "0.8"
 axum = "0.8"
+calamine = "0.40"
+csv = "1"
+encoding_rs = "0.8"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "webp"] }
+kamadak-exif = "0.6"
+moxcms = "0.8"
 quick-xml = { version = "0.43", features = ["encoding", "escape-html"] }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "gzip", "rustls"] }
 rusqlite = { version = "0.44", features = ["backup", "bundled", "fallible_uint", "hooks"] }
@@ -38,6 +43,7 @@ sha2 = "0.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
+zip = { version = "9.1", default-features = false, features = ["deflate"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
 url = "2"
 uppsala = "0.12.4"

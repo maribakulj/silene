@@ -4,7 +4,7 @@ use super::{
     program::{Program, Reach},
     setup::{LARGEST_UPLOAD, Received, receive},
     state::AdminState,
-    view::{Page, Posted, Trouble, go},
+    view::{Page, Posted, Trouble, go, name_of},
 };
 use axum::{
     Router,
@@ -49,7 +49,7 @@ async fn show(page: Page) -> Response {
                 network => about.reach == Reach::Network,
                 url => about.public_url,
                 update => context! {
-                    state => news.state,
+                    state => name_of(news.state),
                     version => news.version,
                     notes => news.notes,
                     page => news.page,

@@ -4,10 +4,10 @@
 use super::{
     draft::{Draft, Found, Step},
     looks::Sample,
-    setup::{short, trade_name},
+    setup::short,
     state::{AdminState, Kept},
     values,
-    view::{Page, Posted, Trouble, go},
+    view::{Page, Posted, Trouble, go, name_of},
 };
 use axum::{
     Router,
@@ -42,8 +42,7 @@ pub fn router() -> Router<AdminState> {
 }
 
 fn sensitive_name(kind: SensitiveKind) -> String {
-    let name = serde_json::to_value(kind).unwrap_or_default();
-    format!("never.{}", name.as_str().unwrap_or("other"))
+    format!("never.{}", name_of(kind))
 }
 
 /// The figures of a whole sample.
@@ -143,7 +142,7 @@ impl Page {
             refused => figures
                 .refused
                 .iter()
-                .map(|(why, count)| context!(why, count))
+                .map(|(why, count)| context!(why => *why, count => *count))
                 .collect::<Vec<_>>(),
             withheld => counted(withheld),
             never => counted(never),
@@ -225,14 +224,14 @@ async fn review(page: Page, Path(key): Path<String>) -> Response {
         page.show(
             "review.html",
             context! {
-                key,
-                name => source.name,
-                software => draft.software,
+                key => &key,
+                name => &source.name,
+                software => &draft.software,
                 address => if draft.file.is_some() { &draft.file } else { &None },
-                typed => source.connection.address,
-                trade => trade_name(source.domain),
+                typed => &source.connection.address,
+                trade => name_of(source.domain),
                 fields => policy.fields.iter().map(label).collect::<Vec<_>>(),
-                collections => policy.collections,
+                collections => policy.collections.as_ref().map(|c| c.iter().cloned().collect::<Vec<_>>()),
                 sets => source.connection.options.sets.len(),
                 has_columns => source.mapping.is_some(),
                 changed => page.admin.source(&key)?.is_none_or(|old| old.source != *source),
@@ -299,9 +298,9 @@ async fn progress(page: Page, Path(key): Path<String>) -> Response {
         page.show(
             "progress.html",
             context! {
-                key,
-                name => kept.source.name,
-                trade => trade_name(kept.source.domain),
+                key => &key,
+                name => &kept.source.name,
+                trade => name_of(kept.source.domain),
                 read,
                 total,
                 percent => total.map(|t| read * 100 / t),
@@ -339,9 +338,9 @@ async fn done(page: Page, Path(key): Path<String>) -> Response {
         page.show(
             "done.html",
             context! {
-                key,
-                name => kept.source.name,
-                trade => trade_name(kept.source.domain),
+                key => &key,
+                name => &kept.source.name,
+                trade => name_of(kept.source.domain),
                 records => report.records,
                 failed => report.failed,
                 url => about.public_url,

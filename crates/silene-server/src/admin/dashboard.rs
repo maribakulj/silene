@@ -4,9 +4,9 @@
 use super::{
     draft::Draft,
     preview::code_named,
-    setup::{LARGEST_UPLOAD, Received, receive, trade_name},
+    setup::{LARGEST_UPLOAD, Received, receive},
     state::{AdminState, Kept},
-    view::{Page, Posted, Trouble, go},
+    view::{Page, Posted, Trouble, go, name_of},
 };
 use axum::{
     Router,
@@ -72,14 +72,14 @@ impl Page {
         let refused: Vec<Value> = report
             .refused
             .iter()
-            .map(|(why, count)| context!(why, count))
+            .map(|(why, count)| context!(why => why.as_str(), count => *count))
             .collect();
         Ok(context! {
             key,
             name => if source.name.is_empty() { key } else { &source.name },
-            software => kept.software,
-            file => kept.file,
-            trade => trade_name(source.domain),
+            software => &kept.software,
+            file => &kept.file,
+            trade => name_of(source.domain),
             records => state.map_or(0, |s| s.records),
             last => (outcome.ended > 0).then(|| self.when(outcome.ended)),
             next => admin.next_reading(kept).map(|at| self.when(at)),
@@ -130,7 +130,7 @@ async fn home(page: Page) -> Response {
         };
         let mut trades: BTreeSet<String> = sources
             .values()
-            .map(|s| trade_name(s.source.domain))
+            .map(|s| name_of(s.source.domain))
             .collect();
         let trade = trades.pop_first().filter(|_| trades.is_empty());
         page.show(

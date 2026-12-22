@@ -1,6 +1,6 @@
-mod common;
+mod shared;
 
-use common::{all, data, mutate, published, site};
+use shared::{all, data, mutate, published, site};
 use silene_formats::{ReadError, ead, xml};
 use silene_model::*;
 use silene_policy::Published;
@@ -264,7 +264,7 @@ fn one_fonds_a_file() {
 #[test]
 #[ignore = "needs xmllint and the official schemas"]
 fn finding_aids_written_are_valid() {
-    common::validate("ead.xsd", &finding_aids());
+    shared::validate("ead.xsd", &finding_aids());
 }
 
 #[test]

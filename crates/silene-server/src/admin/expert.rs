@@ -5,9 +5,8 @@ use super::{
     draft::{Draft, Found, Step},
     finder,
     preview::code_named,
-    setup::trade_name,
     state::{AdminState, Kept, Key, SiteInfo},
-    view::{Fields, Page, Posted, Trouble, go},
+    view::{Fields, Page, Posted, Trouble, go, name_of},
 };
 use crate::{default_formats, hash_key};
 use axum::{
@@ -111,15 +110,15 @@ async fn source(page: Page, Path(key): Path<String>) -> Response {
         page.show(
             "expert_source.html",
             context! {
-                key,
-                name => source.name,
-                kind => serde_json::to_value(source.connection.kind).unwrap_or_default(),
-                address => source.connection.address,
-                trade => trade_name(source.domain),
-                format => options.format,
+                key => &key,
+                name => &source.name,
+                kind => name_of(source.connection.kind),
+                address => &source.connection.address,
+                trade => name_of(source.domain),
+                format => &options.format,
                 sets => options.sets.join("\n"),
-                index => options.index,
-                query => options.query,
+                index => &options.index,
+                query => &options.query,
                 fields => options.fields.join("\n"),
                 public_field => options.public_when.as_ref().map(|p| &p.field),
                 public_values => options.public_when.as_ref().map(|p| p.values.join("\n")),
@@ -241,6 +240,10 @@ impl Page {
         let formats: Vec<Value> = default_formats()
             .iter()
             .map(|f| context!(name => f.name, label => f.label, on => !without.contains(f.name)))
+            .collect();
+        let keys: Vec<Value> = keys
+            .into_iter()
+            .map(|k| context!(name => k.name, hash => k.hash, per_minute => k.per_minute))
             .collect();
         self.show(
             "access.html",

@@ -65,6 +65,12 @@ templates!(
     "where.html",
 );
 
+/// The word that stands for a plain enum in the settings, and in the pages.
+pub fn name_of(value: impl serde::Serialize) -> String {
+    let name = serde_json::to_value(value).unwrap_or_default();
+    name.as_str().unwrap_or_default().to_owned()
+}
+
 /// Digits by groups of three: "1 234", "1,234".
 pub fn number(language: Language, n: u64) -> String {
     let digits = n.to_string();
@@ -114,8 +120,6 @@ pub fn say(language: Language, key: &str, values: &[(&str, String)]) -> String {
 fn environment() -> Environment<'static> {
     let mut environment = Environment::new();
     environment.set_undefined_behavior(UndefinedBehavior::Chainable);
-    environment.set_trim_blocks(true);
-    environment.set_lstrip_blocks(true);
     for (name, source) in TEMPLATES {
         if let Err(error) = environment.add_template(name, source) {
             tracing::error!(%error, name, "a page template is broken");
@@ -154,8 +158,7 @@ impl Page {
 
     /// `key.{name}` in the words of the trade when they differ.
     pub fn term(&self, key: &str, domain: silene_model::Domain) -> String {
-        let trade = serde_json::to_value(domain).unwrap_or_default();
-        let own = format!("{key}.{}", trade.as_str().unwrap_or_default());
+        let own = format!("{key}.{}", name_of(domain));
         match words::find(self.language, &own) {
             Some(text) => text.to_owned(),
             None => self.say(key),
@@ -250,7 +253,7 @@ impl Page {
         } else {
             "failed.title"
         });
-        let drawn = self.draw("message.html", context!(title, text));
+        let drawn = self.draw("message.html", context!(title => &title, text));
         let page = drawn.unwrap_or_else(|_| title.clone());
         (status, Html(page)).into_response()
     }

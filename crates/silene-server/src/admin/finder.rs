@@ -134,7 +134,7 @@ pub fn set_trade(source: &mut Source, domain: Domain) {
 pub fn columns_page(_: &Page, _: &Source, sample: &Sample) -> Value {
     let guesses: Vec<Value> = sample
         .doubts()
-        .map(|g| context!(column => g.column, target => g.target, examples => g.examples))
+        .map(|g| context!(column => &g.column, target => &g.target, examples => &g.examples))
         .collect();
     context!(guesses)
 }
