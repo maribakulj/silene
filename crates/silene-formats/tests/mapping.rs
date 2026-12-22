@@ -94,6 +94,7 @@ fn columns_are_understood() {
             *cell += 1;
             if sensitive && given.is_none() {
                 score.sensitive_missed += 1;
+                println!("{set} {source}: {} left alone", s.path);
             }
             if sensitive && !right && given.is_some_and(|t| !t.is_sensitive()) {
                 leaked.push(format!("{source}: {} as {:?}", s.path, s.target));
@@ -211,6 +212,138 @@ fn what_may_say_who_sees_a_record_is_asked() {
         let s = column(name, values);
         assert!(!s.asked && s.target != Target::Visibility, "{s:?}");
     }
+}
+
+#[test]
+fn a_sensitive_name_stays_so_in_company() {
+    let names = [
+        "Prix d'achat",
+        "Valeur d'assurance",
+        "Localisation",
+        "Emplacement en réserve",
+        "Donateur",
+        "Nom du donateur",
+        "Adresse",
+        "Téléphone",
+        "Emprunteur",
+        "Commentaire",
+        "État de conservation",
+        "Versicherungswert",
+        "Kaufpreis",
+        "Standort",
+        "Leihgeber",
+        "Bemerkungen",
+        "Insurance value",
+        "Purchase price",
+        "Current location",
+        "Borrower",
+        "Donor",
+        "Vendedor",
+        "Precio",
+        "Ubicación",
+        "Prestatore",
+        "Prezzo",
+        "Collocazione deposito",
+        "Eigenaar",
+        "Standplaats",
+        "Verzekerde waarde",
+        "Créé par",
+        "Modifié par",
+        "Legs",
+    ];
+    let forms = [
+        "{}",
+        "{} 2",
+        "{} (texte)",
+        "{} de l'objet",
+        "Titre {}",
+        "Date {}",
+        "{} du musée",
+        "Musée - {}",
+        "{} code",
+        "Type {}",
+        "{} original",
+        "Note {}",
+        "Numéro {}",
+        "{} xyz",
+    ];
+    for name in names {
+        for form in forms {
+            let path = form.replace("{}", name);
+            let s = column(
+                &path,
+                &["Durand et fils, rue de la Paix", "Martin", "Petit"],
+            );
+            assert!(s.target.is_sensitive(), "{path}: {:?}", s.target);
+            assert!(s.examples.is_empty(), "{path}");
+        }
+    }
+}
+
+#[test]
+fn what_says_who_sees_is_asked_in_company() {
+    let names = [
+        "Publié",
+        "Diffusion",
+        "Visible",
+        "En ligne",
+        "Mise en ligne",
+        "Publiable",
+        "Communicable",
+        "Visibility",
+        "Published",
+        "Freigabe",
+        "Sichtbar",
+        "Publicado",
+        "Visibilité",
+        "Public",
+    ];
+    let forms = [
+        "{}",
+        "{} 2",
+        "Date de {}",
+        "Niveau de {}",
+        "Titre {}",
+        "{} code",
+        "Code {}",
+        "Type de {}",
+        "{} du musée",
+        "Auteur {}",
+        "Image {}",
+        "{} xyz",
+        "Note {}",
+    ];
+    for name in names {
+        for form in forms {
+            let path = form.replace("{}", name);
+            let s = column(&path, &["tout le monde", "restreint", "à voir"]);
+            // "Date de published" is the date of a book.
+            let dated = s.target == Target::PublicationDate;
+            assert!(s.asked || dated || s.target.is_sensitive(), "{path}");
+        }
+    }
+}
+
+#[test]
+fn a_column_of_people_is_not_taken_for_a_title() {
+    let people = [
+        "Jeanne Marie Durand",
+        "Paul Henri Martin",
+        "Anne de La Tour",
+    ];
+    let s = column("Xyz", &people);
+    assert_eq!((s.target, s.confidence), (Target::Ignore, Confidence::None));
+}
+
+#[test]
+fn a_wide_table_is_read_at_once() {
+    let name = |i: usize| format!("Numéro et désignation complémentaire de la zone {i}");
+    let row = |r: usize| (0..200).map(move |i| (name(i), vec![format!("valeur {r} de {i}")]));
+    let rows: Vec<Row> = (0..200).map(|r| row(r).collect()).collect();
+    let start = std::time::Instant::now();
+    assert_eq!(suggest(&rows, None).columns.len(), 200);
+    println!("200 columns: {:?}", start.elapsed());
+    assert!(start.elapsed().as_secs() < 10);
 }
 
 #[test]
