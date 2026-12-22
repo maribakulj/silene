@@ -284,6 +284,12 @@ impl Reading {
         Ok(())
     }
 
+    /// How many records this reading was told of, each counted once.
+    pub fn told(&self) -> Result<u64> {
+        let staged = self.staged.as_ref().ok_or_else(closed)?;
+        Ok(staged.query_row("SELECT count(*) FROM items", [], |r| r.get(0))?)
+    }
+
     /// Makes what is staged durable, together with `token`: where the caller
     /// goes on from. A program stopped later resumes here; what it staged
     /// since is discarded.
