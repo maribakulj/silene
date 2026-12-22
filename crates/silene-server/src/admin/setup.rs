@@ -3,8 +3,7 @@
 //! close the page, or go back, and lose nothing.
 
 use super::{
-    columns,
-    UPLOADS,
+    UPLOADS, columns,
     draft::{Account, Draft, Found, Openness, Step},
     finder,
     looks::{Look, Sample},
@@ -69,7 +68,8 @@ fn trade_of(name: &str) -> Option<Domain> {
 // The language.
 
 async fn languages(page: Page) -> Response {
-    page.run(|page| page.show("language.html", context!())).await
+    page.run(|page| page.show("language.html", context!()))
+        .await
 }
 
 async fn choose_language(Posted { page, fields }: Posted) -> Response {
@@ -92,8 +92,13 @@ async fn choose_language(Posted { page, fields }: Posted) -> Response {
 // Where the catalogue is.
 
 async fn ask_where(page: Page) -> Response {
-    page.run(|page| page.show("where.html", context!(first => page.admin.sources()?.is_empty())))
-        .await
+    page.run(|page| {
+        page.show(
+            "where.html",
+            context!(first => page.admin.sources()?.is_empty()),
+        )
+    })
+    .await
 }
 
 /// What a form with a file in it gave.
@@ -232,13 +237,23 @@ fn safe_name(called: &str) -> String {
     let last = called.rsplit(['/', '\\']).next().unwrap_or_default();
     let clean: String = last
         .chars()
-        .map(|c| if c.is_alphanumeric() || " .-_()".contains(c) { c } else { '_' })
+        .map(|c| {
+            if c.is_alphanumeric() || " .-_()".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     let clean = clean.trim_matches([' ', '.']);
     // The end tells what the file is: a name too long loses its beginning.
     let too_many = clean.chars().count().saturating_sub(80);
     let clean: String = clean.chars().skip(too_many).collect();
-    if clean.is_empty() { "catalogue".to_owned() } else { clean }
+    if clean.is_empty() {
+        "catalogue".to_owned()
+    } else {
+        clean
+    }
 }
 
 impl AdminState {
@@ -248,7 +263,10 @@ impl AdminState {
         let stem = match given.split_once("://") {
             Some((_, rest)) => rest.split('/').next().unwrap_or_default(),
             None => {
-                let last = given.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next();
+                let last = given
+                    .trim_end_matches(['/', '\\'])
+                    .rsplit(['/', '\\'])
+                    .next();
                 let last = last.unwrap_or_default();
                 last.rsplit_once('.').map_or(last, |(stem, _)| stem)
             }
@@ -267,8 +285,17 @@ impl AdminState {
         let base = if key.is_empty() { "catalogue" } else { key }.to_owned();
         let mut taken: BTreeSet<String> = self.sources()?.into_keys().collect();
         taken.extend(self.drafts()?.into_iter().map(|d| d.0));
-        let free = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") });
-        Ok(free.into_iter().find(|k| !taken.contains(k)).unwrap_or(base))
+        let free = (1..).map(|n| {
+            if n == 1 {
+                base.clone()
+            } else {
+                format!("{base}-{n}")
+            }
+        });
+        Ok(free
+            .into_iter()
+            .find(|k| !taken.contains(k))
+            .unwrap_or(base))
     }
 }
 
@@ -286,13 +313,19 @@ async fn folders(page: Page, Query(At { at }): Query<At>) -> Response {
             return Err(Trouble::missing());
         }
         let home = std::env::home_dir().unwrap_or_else(|| PathBuf::from("/"));
-        let at = if at.is_empty() { home.clone() } else { PathBuf::from(at) };
+        let at = if at.is_empty() {
+            home.clone()
+        } else {
+            PathBuf::from(at)
+        };
         let (mut inside, mut files) = (Vec::new(), 0u64);
         let list = std::fs::read_dir(&at);
         let closed = list.is_err();
         for entry in list.into_iter().flatten().flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            let Ok(about) = entry.metadata() else { continue };
+            let Ok(about) = entry.metadata() else {
+                continue;
+            };
             if name.starts_with('.') || name.starts_with('$') {
                 continue;
             }
@@ -323,7 +356,8 @@ async fn folders(page: Page, Query(At { at }): Query<At>) -> Response {
 }
 
 async fn choose_folder(Posted { page, fields }: Posted) -> Response {
-    page.run(move |page| page.begin_with(fields.get("at"))).await
+    page.run(move |page| page.begin_with(fields.get("at")))
+        .await
 }
 
 impl Page {
@@ -346,7 +380,10 @@ impl Page {
     }
 
     /// The draft and its records, or the page that says why there are none.
-    fn sampled(&self, key: &str) -> Result<Result<(Draft, std::sync::Arc<Sample>), Response>, Trouble> {
+    fn sampled(
+        &self,
+        key: &str,
+    ) -> Result<Result<(Draft, std::sync::Arc<Sample>), Response>, Trouble> {
         let quick = Duration::from_millis(1500);
         let Some((draft, look)) = self.admin.look_a_while(key, quick)? else {
             return Err(Trouble::missing());
@@ -355,16 +392,35 @@ impl Page {
             Look::Ready(sample) => Ok((draft, sample)),
             Look::Waiting(since) => {
                 let slow = since > Duration::from_secs(15);
-                Err(self.show("waiting.html", context!(key, slow, file => draft.file, typed => draft.typed))?)
+                Err(self.show(
+                    "waiting.html",
+                    context!(key, slow, file => draft.file, typed => draft.typed),
+                )?)
             }
-            Look::Failed(failure) => Err(self.not_read(key, &draft, failure.code, &failure.detail)?),
+            Look::Failed(failure) => {
+                Err(self.not_read(key, &draft, failure.code, &failure.detail)?)
+            }
             Look::Nothing => Err(self.not_found(key, &draft)?),
         })
     }
 
-    fn not_read(&self, key: &str, draft: &Draft, code: Code, detail: &str) -> Result<Response, Trouble> {
-        let secret = draft.source.as_ref().and_then(|s| s.connection.credential.as_ref());
-        if secret.is_some() && matches!(code, Code::AccessDenied | Code::MissingSecret | Code::InsecureCredentials) {
+    fn not_read(
+        &self,
+        key: &str,
+        draft: &Draft,
+        code: Code,
+        detail: &str,
+    ) -> Result<Response, Trouble> {
+        let secret = draft
+            .source
+            .as_ref()
+            .and_then(|s| s.connection.credential.as_ref());
+        if secret.is_some()
+            && matches!(
+                code,
+                Code::AccessDenied | Code::MissingSecret | Code::InsecureCredentials
+            )
+        {
             return self.ask_account(key, draft, Some(code));
         }
         self.show(
@@ -393,7 +449,10 @@ impl Page {
                     .iter()
                     .map(|s| context!(key => &s.key, label => &s.label, count => s.count))
                     .collect();
-                self.show("choose.html", context!(key, software => &draft.software, shelves))
+                self.show(
+                    "choose.html",
+                    context!(key, software => &draft.software, shelves),
+                )
             }
             Some(Found::ConfirmInternal) => {
                 self.show("internal.html", context!(key, typed => &draft.typed))
@@ -426,7 +485,12 @@ impl Page {
         }
     }
 
-    fn ask_account(&self, key: &str, draft: &Draft, refused: Option<Code>) -> Result<Response, Trouble> {
+    fn ask_account(
+        &self,
+        key: &str,
+        draft: &Draft,
+        refused: Option<Code>,
+    ) -> Result<Response, Trouble> {
         let kind = match draft.found {
             Some(Found::NeedsAccount(kind)) => kind,
             _ => draft.account.unwrap_or(Account::Password),
@@ -562,7 +626,10 @@ async fn letter(page: Page, Path(key): Path<String>) -> Response {
             .ok_or_else(Trouble::missing)?;
         let headers = [
             (header::CONTENT_TYPE, "text/plain; charset=utf-8"),
-            (header::CONTENT_DISPOSITION, "attachment; filename=\"silene.txt\""),
+            (
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=\"silene.txt\"",
+            ),
         ];
         Ok((headers, text).into_response())
     })
@@ -649,7 +716,10 @@ impl Page {
                     .map(|shelf| {
                         let on = all
                             || shelf.key.as_ref().is_some_and(|k| sets.contains(k))
-                            || policy.collections.as_ref().is_some_and(|c| c.contains(&shelf.label));
+                            || policy
+                                .collections
+                                .as_ref()
+                                .is_some_and(|c| c.contains(&shelf.label));
                         context! {
                             id => shelf.key.as_ref().unwrap_or(&shelf.label),
                             label => &shelf.label,
@@ -816,17 +886,22 @@ impl Page {
                     .filter_map(|s| s.key.clone())
                     .collect();
                 let by_label = shelves.iter().all(|s| s.key.is_none());
-                policy.collections = (by_label && !all)
-                    .then(|| picked.iter().map(|s| s.label.clone()).collect());
+                policy.collections =
+                    (by_label && !all).then(|| picked.iter().map(|s| s.label.clone()).collect());
             }
             Step::Columns => return Ok(columns::take(draft, fields)),
             Step::Fields => {
                 let mut chosen: BTreeSet<Field> =
                     fields.all("field").filter_map(Field::from_name).collect();
                 // What the page did not show was not refused.
-                chosen.extend(policy.fields.iter().filter(|f| matches!(f, Field::Extra(_))).cloned().filter(
-                    |f| !sample.fields.iter().any(|p| p.field == *f),
-                ));
+                chosen.extend(
+                    policy
+                        .fields
+                        .iter()
+                        .filter(|f| matches!(f, Field::Extra(_)))
+                        .filter(|f| !sample.fields.iter().any(|p| p.field == **f))
+                        .cloned(),
+                );
                 if chosen.is_empty() {
                     return Ok(Some("fields.missing"));
                 }
@@ -836,9 +911,9 @@ impl Page {
                 let confirmed: BTreeSet<Field> =
                     fields.all("field").filter_map(Field::from_name).collect();
                 let domain = source.domain;
-                policy.fields.retain(|f| {
-                    f.risk(domain) != Risk::Sensitive || confirmed.contains(f)
-                });
+                policy
+                    .fields
+                    .retain(|f| f.risk(domain) != Risk::Sensitive || confirmed.contains(f));
             }
             Step::Allowed => {
                 let yes = fields.get("allowed") == "yes";
@@ -881,7 +956,10 @@ mod tests {
 
     #[test]
     fn names_of_files_are_harmless() {
-        assert_eq!(safe_name("C:\\Users\\Anne\\objets d'art.csv"), "objets d_art.csv");
+        assert_eq!(
+            safe_name("C:\\Users\\Anne\\objets d'art.csv"),
+            "objets d_art.csv"
+        );
         assert_eq!(safe_name("../../etc/passwd"), "passwd");
         assert_eq!(safe_name("<b>.xlsx"), "_b_.xlsx");
         assert_eq!(safe_name(".."), "catalogue");

@@ -282,6 +282,19 @@ fn subjects_of(gate: &mut Gate<'_>, subjects: Vec<Subject>) -> Vec<Subject> {
 }
 
 fn event(gate: &mut Gate<'_>, event: Event) -> Option<Event> {
+    let event = if event.kind == EventKind::Provenance && !gate.policy.allows(&Field::Provenance) {
+        // The names of the owners have a field of their own.
+        let owners = Event {
+            participations: event.participations.clone(),
+            ..Event::new(event.kind)
+        };
+        if owners != event {
+            gate.withheld.insert(Field::Provenance.name());
+        }
+        owners
+    } else {
+        event
+    };
     let Event {
         kind,
         label,
@@ -305,7 +318,7 @@ fn event(gate: &mut Gate<'_>, event: Event) -> Option<Event> {
         | EventKind::Capture => None,
         EventKind::Exhibition => Some(Field::Exhibitions),
         EventKind::Modification => Some(Field::Restorations),
-        EventKind::Provenance => Some(Field::Provenance),
+        EventKind::Provenance => None,
         EventKind::Find => None,
         EventKind::Acquisition => None,
         EventKind::Use | EventKind::Move | EventKind::Destruction | EventKind::Other => {

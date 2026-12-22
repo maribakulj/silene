@@ -21,7 +21,9 @@ fn every_text_exists_in_both_languages() {
         assert!(!french.is_empty() && !english.is_empty(), "{key}");
         let names = |text: &str| -> BTreeSet<String> {
             let parts = text.split('{').skip(1);
-            parts.filter_map(|p| Some(p.split_once('}')?.0.to_owned())).collect()
+            parts
+                .filter_map(|p| Some(p.split_once('}')?.0.to_owned()))
+                .collect()
         };
         assert_eq!(names(french), names(english), "{key}");
     }
@@ -94,8 +96,17 @@ fn no_text_is_left_unused() {
     };
     // Their end is a name.
     let families = [
-        "field.", "why.", "target.", "trade.", "things.", "never.", "refused.", "state.", "time.",
-        "update.", "x.rules.on.",
+        "field.",
+        "why.",
+        "target.",
+        "trade.",
+        "things.",
+        "never.",
+        "refused.",
+        "state.",
+        "time.",
+        "update.",
+        "x.rules.on.",
     ];
     for (key, _, _) in WORDS {
         let stem = key.trim_end_matches(".one").trim_end_matches(".many");
@@ -129,7 +140,7 @@ fn templates_hold_no_text() {
                 _ => {}
             }
         }
-        let text = ["Silene", "(ms)", "/oai", "/docs"]
+        let text = ["Silene", "(ms)", "/oai", "/v1/docs"]
             .iter()
             .fold(text, |text, known| text.replace(known, ""));
         let words: Vec<&str> = text
@@ -142,11 +153,48 @@ fn templates_hold_no_text() {
 
 /// What people who know their trade, and not computing, should never read.
 const JARGON: &[&str] = &[
-    "api", "oai", "oai-pmh", "sru", "json", "xml", "mapping", "schéma", "schema", "token", "jeton",
-    "port", "http", "https", "url", "html", "toml", "sqlite", "proxy", "endpoint", "parser",
-    "metadata", "métadonnée", "métadonnées", "backend", "cache", "cookie", "localhost", "dns",
-    "ssl", "tls", "timeout", "encodage", "encoding", "synchronisation", "sync", "moissonnage",
-    "harvesting", "payload", "string", "null", "regex",
+    "api",
+    "oai",
+    "oai-pmh",
+    "sru",
+    "json",
+    "xml",
+    "mapping",
+    "schéma",
+    "schema",
+    "token",
+    "jeton",
+    "port",
+    "http",
+    "https",
+    "url",
+    "html",
+    "toml",
+    "sqlite",
+    "proxy",
+    "endpoint",
+    "parser",
+    "metadata",
+    "métadonnée",
+    "métadonnées",
+    "backend",
+    "cache",
+    "cookie",
+    "localhost",
+    "dns",
+    "ssl",
+    "tls",
+    "timeout",
+    "encodage",
+    "encoding",
+    "synchronisation",
+    "sync",
+    "moissonnage",
+    "harvesting",
+    "payload",
+    "string",
+    "null",
+    "regex",
 ];
 
 #[test]

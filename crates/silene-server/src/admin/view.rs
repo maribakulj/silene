@@ -100,7 +100,10 @@ pub fn say(language: Language, key: &str, values: &[(&str, String)]) -> String {
     let text = n
         .and_then(|n| {
             let single = n == 1 || (n == 0 && language == Language::French);
-            words::find(language, &format!("{key}.{}", if single { "one" } else { "many" }))
+            words::find(
+                language,
+                &format!("{key}.{}", if single { "one" } else { "many" }),
+            )
         })
         .or_else(|| words::find(language, key));
     let Some(text) = text else {
@@ -216,7 +219,10 @@ impl Page {
     }
 
     pub fn message(&self, title: &str, text: &str) -> Result<Response, Trouble> {
-        self.show("message.html", context!(title => self.say(title), text => self.say(text)))
+        self.show(
+            "message.html",
+            context!(title => self.say(title), text => self.say(text)),
+        )
     }
 
     /// Runs what blocks (the store, the disk, the program) where it may, and
@@ -230,7 +236,10 @@ impl Page {
         match done {
             Ok(Ok(response)) => response,
             Ok(Err(trouble)) => self.trouble(trouble),
-            Err(_) => self.trouble(Trouble::Said(StatusCode::INTERNAL_SERVER_ERROR, "failed.bug")),
+            Err(_) => self.trouble(Trouble::Said(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "failed.bug",
+            )),
         }
     }
 

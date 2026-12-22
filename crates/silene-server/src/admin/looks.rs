@@ -82,7 +82,12 @@ impl Sample {
         }
         let mut shelves: BTreeMap<String, u64> = BTreeMap::new();
         for record in &records {
-            for label in record.record.collections.iter().filter_map(|c| c.first_label()) {
+            for label in record
+                .record
+                .collections
+                .iter()
+                .filter_map(|c| c.first_label())
+            {
                 *shelves.entry(label.to_owned()).or_default() += 1;
             }
         }
@@ -219,7 +224,12 @@ impl AdminState {
             }
             let slots = self.0.looks.lock();
             // Woken at the end of the work, or soon enough if it just ended.
-            drop(self.0.looks.changed.wait_timeout(slots, left.min(Duration::from_millis(300))));
+            drop(
+                self.0
+                    .looks
+                    .changed
+                    .wait_timeout(slots, left.min(Duration::from_millis(300))),
+            );
         }
     }
 
@@ -271,12 +281,9 @@ impl AdminState {
             Kind::File | Kind::Folder => FROM_FILE,
             _ => FROM_WEB,
         };
-        let mut records = silene_sources::profiles::open(
-            &source.connection,
-            source.mapping.as_ref(),
-            &access,
-        )?
-        .sample(wanted)?;
+        let mut records =
+            silene_sources::profiles::open(&source.connection, source.mapping.as_ref(), &access)?
+                .sample(wanted)?;
         for record in &mut records {
             placed(record, source);
         }

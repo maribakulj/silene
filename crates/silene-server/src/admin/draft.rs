@@ -4,12 +4,12 @@
 use super::{looks::Sample, state::Kept};
 use serde::{Deserialize, Serialize};
 use silene_formats::mapping::Proposal;
+use silene_model::Domain;
 use silene_policy::Policy;
 use silene_sources::{
     config::{Connection, Source},
     schedule::Schedule,
 };
-use silene_model::Domain;
 use std::collections::BTreeSet;
 
 /// One question, one screen.
@@ -155,7 +155,10 @@ impl Draft {
             source: Some(kept.source.clone()),
             trade_known: true,
             examined: true,
-            done: Step::ALL.into_iter().filter(|s| *s != Step::Preview).collect(),
+            done: Step::ALL
+                .into_iter()
+                .filter(|s| *s != Step::Preview)
+                .collect(),
             ..Self::default()
         }
     }

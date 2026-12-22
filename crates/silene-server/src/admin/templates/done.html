@@ -12,7 +12,7 @@
 <p>{{ t("done.portals_text") }}</p>
 <dl>
 <div><dt>{{ t("done.harvest") }}</dt><dd><code>{{ url }}/oai</code></dd></div>
-<div><dt>{{ t("done.programs") }}</dt><dd><a href="{{ url }}/docs"><code>{{ url }}/docs</code></a></dd></div>
+<div><dt>{{ t("done.programs") }}</dt><dd><a href="{{ url }}/v1/docs"><code>{{ url }}/v1/docs</code></a></dd></div>
 <div><dt>{{ t("done.formats") }}</dt><dd>{{ formats|join(", ") }}</dd></div>
 </dl>
 {% if desktop %}<p>{{ t("done.portals_reach") }}</p>{% endif %}

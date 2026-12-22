@@ -263,7 +263,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("sensitive.else", "Ce que vous ne confirmez pas reste chez vous.", "What you do not confirm stays with you."),
 
     ("allowed.title", "Tout peut-il être vu ?", "May everything be seen?"),
-    ("allowed.file", "Rien dans {file} n’indique quelles notices sont réservées à votre équipe.", "Nothing in {file} says which records are for your staff only."),
+    ("allowed.file", "Rien dans « {file} » n’indique quelles notices sont réservées à votre équipe.", "Nothing in “{file}” says which records are for your staff only."),
     ("allowed.source", "Rien dans ce catalogue n’indique quelles notices sont réservées à votre équipe.", "Nothing in this catalogue says which records are for your staff only."),
     ("allowed.yes_file", "Ce fichier ne contient que des notices que tout le monde peut voir.", "This file only holds records that anyone may see."),
     ("allowed.yes", "Ce catalogue ne contient que des notices que tout le monde peut voir.", "This catalogue only holds records that anyone may see."),

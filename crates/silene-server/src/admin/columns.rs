@@ -146,7 +146,8 @@ impl Page {
                 .take(if hide { 0 } else { EXAMPLES })
                 .map(|v| super::setup::short(&v, 100))
                 .collect();
-            let row = context!(column => path, target => target.name(), sensitive => hide, examples);
+            let row =
+                context!(column => path, target => target.name(), sensitive => hide, examples);
             match confidence {
                 Confidence::Doubtful => doubtful.push(row),
                 Confidence::None => unknown.push(row),
@@ -163,7 +164,9 @@ impl Page {
             let proposal = draft.proposal.as_ref();
             let chosen = match mapping.map(|m| &m.public_values).filter(|v| !v.is_empty()) {
                 Some(values) => values.clone(),
-                None => proposal.map(|p| p.public_values.clone()).unwrap_or_default(),
+                None => proposal
+                    .map(|p| p.public_values.clone())
+                    .unwrap_or_default(),
             };
             let all: Vec<Value> = values(rows, path)
                 .iter()
@@ -172,7 +175,8 @@ impl Page {
                 .collect();
             context!(column => path, all)
         });
-        let numbered = mapping.is_some_and(|m| m.columns.values().any(|c| numbers_the_rows(c.target)));
+        let numbered =
+            mapping.is_some_and(|m| m.columns.values().any(|c| numbers_the_rows(c.target)));
         context! {
             doubtful, unknown, known, public,
             numbered,
@@ -192,14 +196,15 @@ pub fn take(draft: &mut Draft, fields: &Fields) -> Option<&'static str> {
         };
         let suggested = draft.proposal.as_ref();
         let suggested = suggested.and_then(|p| p.columns.iter().find(|c| c.path == path));
-        let column = mapping.columns.entry(path.to_owned()).or_insert_with(|| {
-            Column {
+        let column = mapping
+            .columns
+            .entry(path.to_owned())
+            .or_insert_with(|| Column {
                 separator: suggested.and_then(|s| s.separator.clone()),
                 language: suggested.and_then(|s| s.language.clone()),
                 unit: suggested.and_then(|s| s.unit.clone()),
                 ..target.into()
-            }
-        });
+            });
         column.target = target;
         // Only the advanced settings ask for the rest.
         if fields.has(&format!("separator:{path}")) {

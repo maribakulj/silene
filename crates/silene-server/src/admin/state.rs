@@ -213,6 +213,8 @@ impl AdminState {
             sources: sources
                 .into_iter()
                 .map(|(key, kept)| (key, kept.source.name))
+                // Nobody was asked to name the only one.
+                .filter(|(_, name)| !name.is_empty())
                 .collect(),
             hosts,
             access: if site.keys_only {
@@ -273,7 +275,11 @@ impl AdminState {
         self.store().state_list(DRAFTS)
     }
 
-    pub(super) fn set_draft(&self, key: &str, draft: &super::draft::Draft) -> silene_store::Result<()> {
+    pub(super) fn set_draft(
+        &self,
+        key: &str,
+        draft: &super::draft::Draft,
+    ) -> silene_store::Result<()> {
         self.store().state_set(DRAFTS, key, draft)
     }
 

@@ -41,7 +41,9 @@ async function answer(person, scenario, t) {
         person.clicks += 2; // the button of the browser, then the file
         await page.locator("#file").setInputFiles(path.join(FIXTURES, scenario.file));
       }
-      return person.click(person.button(t.go));
+      await person.click(person.button(t.go));
+      // The file goes first, then the page follows.
+      return page.waitForURL((url) => !url.pathname.endsWith("/new"));
     case "folder":
       if (!page.url().includes("?")) return person.click(page.getByRole("link", { name: scenario.folder }));
       return person.click(page.locator("main button").first());
@@ -150,16 +152,16 @@ async function checkNothingLeaks(server, origin, request) {
     const answer = await request.get(origin + address, { headers: { cookie: "" } });
     return [answer.status(), await answer.text()];
   };
-  const [status, list] = await read("/api/records?limit=100");
+  const [status, list] = await read("/v1/search?limit=100");
   assert.equal(status, 200, list);
   const ids = JSON.parse(list).results.map((r) => r.id);
   assert(ids.length > 0);
-  const addresses = ["/", "/?q=CANARI", "/api/records?q=CANARI", "/api/facets", "/docs"];
+  const addresses = ["/", "/?q=CANARI", "/v1/search?q=CANARI", "/v1/facets", "/v1/collections", "/v1/suggest?q=CANA"];
   const [, formats] = await read("/oai?verb=ListMetadataFormats");
   for (const [, prefix] of formats.matchAll(/<metadataPrefix>([^<]+)/g)) {
     addresses.push(`/oai?verb=ListRecords&metadataPrefix=${prefix}`);
   }
-  for (const id of ids) addresses.push(`/records/${encodeURIComponent(id)}`, `/api/records/${encodeURIComponent(id)}`);
+  for (const id of ids) addresses.push(`/records/${encodeURIComponent(id)}`, `/v1/records/${encodeURIComponent(id)}`);
   for (const address of addresses) {
     const [, text] = await read(address);
     // The search itself is repeated on its page.
@@ -175,7 +177,7 @@ async function checkNothingLeaks(server, origin, request) {
 /** Closes the catalogue to the public, and reopens it. */
 async function dailyPage(person, origin, scenario) {
   const { page } = person;
-  const status = async () => (await page.request.get(`${origin}/api/records`)).status();
+  const status = async () => (await page.request.get(`${origin}/v1/search`)).status();
   await page.goto(`${origin}/admin`);
   await person.look("dashboard");
   await person.click(page.locator("form[action='/admin/pause'] button"));
@@ -191,7 +193,8 @@ async function main() {
   const words = process.argv.slice(2);
   const names = words.filter((w) => !w.startsWith("--"));
   const all = words.includes("--all");
-  const browser = await chromium.launch();
+  // Without a UTF-8 locale, Chromium cannot open a file whose name has accents.
+  const browser = await chromium.launch({ env: { ...process.env, LC_ALL: "C.UTF-8" } });
   const figures = [];
   const failures = [];
   let turn = 0;

@@ -72,7 +72,8 @@ pub fn hold(old: &Source, new: &Source) -> Option<Hold> {
         (a.kind, &a.address, &a.options) != (b.kind, &b.address, &options)
             || old.mapping != new.mapping
     };
-    if moved || (old.policy.unknown_visibility_is_public && !new.policy.unknown_visibility_is_public)
+    if moved
+        || (old.policy.unknown_visibility_is_public && !new.policy.unknown_visibility_is_public)
     {
         return Some(Hold::Read);
     }
@@ -170,7 +171,10 @@ impl AdminState {
     /// The reading of a source that would empty it waits for the operator.
     fn waits_for(&self, key: &str) -> silene_store::Result<Option<Outcome>> {
         Ok(self.outcome(key)?.filter(|o| {
-            !o.settled && o.failure.as_ref().is_some_and(|f| f.0 == Code::Shrunk.name())
+            !o.settled
+                && o.failure
+                    .as_ref()
+                    .is_some_and(|f| f.0 == Code::Shrunk.name())
         }))
     }
 
@@ -338,7 +342,14 @@ impl AdminState {
         let old = self.source(&key)?;
         if let Some(old) = &old {
             kept.source.policy.revision = old.source.policy.revision;
-            let what = |s: &Source| (s.connection.clone(), s.mapping.clone(), s.policy.clone(), s.domain);
+            let what = |s: &Source| {
+                (
+                    s.connection.clone(),
+                    s.mapping.clone(),
+                    s.policy.clone(),
+                    s.domain,
+                )
+            };
             if what(&kept.source) == what(&old.source) {
                 // Another name, another schedule: the records do not change.
                 self.set_source(&kept)?;
@@ -368,7 +379,9 @@ impl AdminState {
     pub(super) fn withdraw(&self, key: &str) -> Result<(), super::view::Trouble> {
         self.cancel_reading(key);
         self.wait_for_reading(key, Duration::from_secs(60));
-        let credential = self.source(key)?.and_then(|k| k.source.connection.credential);
+        let credential = self
+            .source(key)?
+            .and_then(|k| k.source.connection.credential);
         self.store().forget_source(key)?;
         self.forget_source(key)?;
         self.drop_draft(key)?;

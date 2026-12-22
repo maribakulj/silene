@@ -12,7 +12,10 @@ fn only(record: &Record, fields: BTreeSet<Field>, context: &Context) -> Option<P
         ..Policy::default()
     };
     policy
-        .apply(SourceRecord::new(record.clone(), Visibility::Public), context)
+        .apply(
+            SourceRecord::new(record.clone(), Visibility::Public),
+            context,
+        )
         .published()
 }
 
@@ -158,6 +161,13 @@ mod tests {
             role: Role::PreviousOwner,
             ..Participation::default()
         }];
+        let owned = record.event_mut(EventKind::Provenance);
+        owned.participations = vec![Participation {
+            agent: Agent::named("Mr Owner"),
+            role: Role::PreviousOwner,
+            ..Participation::default()
+        }];
+        owned.descriptions = vec!["Sold in 1920".into()];
         record.event_mut(EventKind::Find).places = vec![Place {
             coordinates: Some((48.5, 2.25)),
             ..Place::named("Here")
@@ -167,7 +177,8 @@ mod tests {
         };
         let of = |f: Field| of_field(&record, &f, &context);
         assert_eq!(of(Field::Titles), ["A cup"]);
-        assert_eq!(of(Field::PreviousOwners), ["Mrs Giver"]);
+        assert_eq!(of(Field::PreviousOwners), ["Mrs Giver", "Mr Owner"]);
+        assert_eq!(of(Field::Provenance), ["Sold in 1920"]);
         assert_eq!(of(Field::FindPlaces), ["Here"]);
         assert_eq!(of(Field::Coordinates), ["48.5, 2.25"]);
         assert!(of(Field::Makers).is_empty());

@@ -106,7 +106,9 @@ impl Layer {
             };
             let value = match key {
                 "port" => toml::Value::Integer(text.parse().with_context(|| name.clone())?),
-                "update.daily" | "network" => toml::Value::Boolean(text.parse().with_context(|| name.clone())?),
+                "update.daily" | "network" => {
+                    toml::Value::Boolean(text.parse().with_context(|| name.clone())?)
+                }
                 _ => toml::Value::String(text),
             };
             match key.split_once('.') {

@@ -128,10 +128,8 @@ async fn home(page: Page) -> Response {
         } else {
             "open"
         };
-        let mut trades: BTreeSet<String> = sources
-            .values()
-            .map(|s| name_of(s.source.domain))
-            .collect();
+        let mut trades: BTreeSet<String> =
+            sources.values().map(|s| name_of(s.source.domain)).collect();
         let trade = trades.pop_first().filter(|_| trades.is_empty());
         page.show(
             "dashboard.html",
@@ -260,7 +258,10 @@ async fn send_again(page: Page, Path(key): Path<String>, form: Multipart) -> Res
         // Only a file Silene keeps is replaced: never one of the person's own.
         let name = kept.file.clone().ok_or_else(Trouble::missing)?;
         let Some(file) = file else {
-            return page.show("replace.html", context!(key, file => kept.file, missing => true));
+            return page.show(
+                "replace.html",
+                context!(key, file => kept.file, missing => true),
+            );
         };
         let path = page.admin.uploads(&key).join(name);
         file.replace(&path)?;

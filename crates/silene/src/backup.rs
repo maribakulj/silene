@@ -35,12 +35,7 @@ const OWN_FILES: [&str; 5] = [
     "silene.lock",
     silene_server::admin::SECRETS,
 ];
-const OWN_FOLDERS: [&str; 4] = [
-    "backups",
-    "logs",
-    "updates",
-    silene_server::admin::UPLOADS,
-];
+const OWN_FOLDERS: [&str; 4] = ["backups", "logs", "updates", silene_server::admin::UPLOADS];
 
 #[derive(Debug, Serialize, Deserialize)]
 struct Manifest {

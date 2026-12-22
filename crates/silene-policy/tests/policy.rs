@@ -98,6 +98,14 @@ fn donors_need_their_own_approval() {
 }
 
 #[test]
+fn owners_can_be_named_without_the_rest_of_their_story() {
+    let json = published(&with([Field::PreviousOwners]), canary());
+    assert!(json.contains("Provenance-"), "{json}");
+    assert!(!json.contains("Provenance-material"), "{json}");
+    assert!(!json.contains("Provenance-place"), "{json}");
+}
+
+#[test]
 fn proposal_leaves_risks_out_in_every_trade() {
     for domain in [
         Domain::Library,

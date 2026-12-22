@@ -36,7 +36,10 @@ pub fn router() -> Router<AdminState> {
         .route("/admin/expert/key", post(add_key))
         .route("/admin/expert/key/remove", post(remove_key))
         .route("/admin/expert/network", get(network).post(change_network))
-        .route("/admin/expert/configuration", get(configuration).post(import))
+        .route(
+            "/admin/expert/configuration",
+            get(configuration).post(import),
+        )
         .route("/admin/expert/configuration.toml", get(export))
         .route("/admin/expert/log", get(log))
 }
@@ -74,7 +77,10 @@ fn lines(text: &str) -> Vec<String> {
 }
 
 fn whole<T: std::str::FromStr>(fields: &Fields, name: &str) -> Result<T, Trouble> {
-    fields.get(name).parse().map_err(|_| invalid("failed.number"))
+    fields
+        .get(name)
+        .parse()
+        .map_err(|_| invalid("failed.number"))
 }
 
 impl AdminState {
@@ -152,7 +158,9 @@ async fn change_source(Path(key): Path<String>, Posted { page, fields }: Posted)
         let mut draft = page.admin.drafted(&key)?;
         let source = draft.source.as_mut().ok_or_else(Trouble::missing)?;
         set_source(source, &fields)?;
-        if let Some(missing) = columns::take(&mut draft, &fields).filter(|_| draft.proposal.is_some()) {
+        if let Some(missing) =
+            columns::take(&mut draft, &fields).filter(|_| draft.proposal.is_some())
+        {
             return Err(invalid(missing));
         }
         draft.done = Step::ALL.into_iter().collect();
@@ -343,7 +351,8 @@ async fn add_key(Posted { page, fields }: Posted) -> Response {
 async fn remove_key(Posted { page, fields }: Posted) -> Response {
     page.run(move |page| {
         let hash = fields.get("key").to_owned();
-        page.admin.change(|p| p.site.keys.retain(|k| k.hash != hash))?;
+        page.admin
+            .change(|p| p.site.keys.retain(|k| k.hash != hash))?;
         go("/admin/expert/access")
     })
     .await
@@ -378,7 +387,11 @@ async fn change_network(Posted { page, fields }: Posted) -> Response {
                 parse_address(&proxy).map(drop).or_else(|failure| {
                     // Unlike a source's, a proxy's address may hold an account.
                     let with_account = silene_sources::failure::Code::SecretInAddress;
-                    if failure.code == with_account { Ok(()) } else { Err(failure) }
+                    if failure.code == with_account {
+                        Ok(())
+                    } else {
+                        Err(failure)
+                    }
                 })?;
                 n.proxy = Some(proxy);
             }
@@ -440,7 +453,10 @@ async fn export(page: Page) -> Response {
         let text = toml::to_string_pretty(&all).map_err(|e| Trouble::Broken(e.to_string()))?;
         let headers = [
             (header::CONTENT_TYPE, "application/toml; charset=utf-8"),
-            (header::CONTENT_DISPOSITION, "attachment; filename=\"silene-sources.toml\""),
+            (
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=\"silene-sources.toml\"",
+            ),
         ];
         Ok((headers, text).into_response())
     })
@@ -452,9 +468,18 @@ async fn import(Posted { page, fields }: Posted) -> Response {
     page.run(move |page| {
         let read: Configuration = toml::from_str(fields.get("text")).map_err(|error| {
             // Where and what, without the line itself.
-            Trouble::Told(format!("{} {}", page.say("configuration.wrong"), error.message()))
+            Trouble::Told(format!(
+                "{} {}",
+                page.say("configuration.wrong"),
+                error.message()
+            ))
         })?;
-        if read.format != FORMAT || !read.sources.iter().all(|k| silene_store::is_source_key(&k.source.key)) {
+        if read.format != FORMAT
+            || !read
+                .sources
+                .iter()
+                .all(|k| silene_store::is_source_key(&k.source.key))
+        {
             return Err(invalid("configuration.unknown"));
         }
         let count = read.sources.len();
@@ -467,7 +492,10 @@ async fn import(Posted { page, fields }: Posted) -> Response {
             }
             move_to(&mut kept.source, address);
             // The account may only be the source's own.
-            kept.source.connection.credential.take_if(|name| *name != key);
+            kept.source
+                .connection
+                .credential
+                .take_if(|name| *name != key);
             let mut draft = Draft::of(&kept);
             draft.found = Some(Found::Ready);
             page.admin.set_draft(&key, &draft)?;

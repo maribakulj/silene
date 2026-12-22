@@ -452,8 +452,8 @@ fn start(
     let public = silene_server::public_router(state.clone());
     let host = Host::new(app.clone());
     host.plug(runtime.handle().clone(), public.clone());
-    let admin = AdminState::new(state, host, &app.settings.data)
-        .map_err(|error| anyhow::anyhow!(error))?;
+    let admin =
+        AdminState::new(state, host, &app.settings.data).map_err(|error| anyhow::anyhow!(error))?;
     admin.start()?;
     let private = silene_server::admin::router(admin.clone());
     let server = runtime.spawn(app.clone().serve(listener, private, public));
