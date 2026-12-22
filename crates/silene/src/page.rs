@@ -46,8 +46,15 @@ fn render(name: &str, values: Value) -> String {
 }
 
 /// Shown to whoever has no session.
-pub fn closed(status: StatusCode, refused: bool) -> Response {
-    let page = render("closed.html", context! { refused });
+pub fn closed(app: &App, headers: &HeaderMap, status: StatusCode) -> Response {
+    let refused = status == StatusCode::FORBIDDEN;
+    // A browser that keeps its access does not say so when it follows a link
+    // from another site.
+    let from_a_link = headers
+        .get("sec-fetch-site")
+        .is_some_and(|site| site == "cross-site");
+    let server = app.browsers.is_some();
+    let page = render("closed.html", context! { refused, server, from_a_link });
     (status, Html(page)).into_response()
 }
 
@@ -94,6 +101,7 @@ async fn enter(
     Code { code }: Code,
 ) -> Response {
     let secure = app.wants_encryption(&headers);
+    let (door, asked) = (app.clone(), headers.clone());
     let exchange = move || {
         let is_ours = || {
             peer.is_some_and(|Extension(ConnectInfo(peer))| {
@@ -109,6 +117,6 @@ async fn enter(
             // The code leaves the address bar and the history.
             ([(header::SET_COOKIE, cookie)], Redirect::to("/admin")).into_response()
         }
-        _ => closed(StatusCode::FORBIDDEN, true),
+        _ => closed(&door, &asked, StatusCode::FORBIDDEN),
     }
 }

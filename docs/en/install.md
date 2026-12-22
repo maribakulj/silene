@@ -62,6 +62,8 @@ Some desktops, GNOME among them, show no icon near the clock. This does no harm:
 
 ## Updating
 
+**For now**, Silene does not look for new versions: the project does not have the key to know them by yet. Download them yourself and install them the way you did the first time; your data stay. **Maintenance** gives the address. What follows applies once that key exists.
+
 Silene contacts nobody without your agreement. In **Maintenance**, **Look for a new version** asks once. **Look every day** asks for you. Nothing is installed until you click **Install**.
 
 Silene then checks that the file really comes from the project, backs up your data, closes, replaces itself and opens again.

@@ -62,6 +62,8 @@ Certains bureaux, dont GNOME, n'affichent pas d'icône près de l'horloge. Ce n'
 
 ## Mettre à jour
 
+**Pour l'instant**, Silene ne cherche pas les nouvelles versions : le projet n'a pas encore la clé qui permet de les reconnaître. Téléchargez-les vous-même et installez-les comme la première fois ; vos données restent. **Entretien** donne l'adresse. Ce qui suit vaudra dès que cette clé existera.
+
 Silene ne contacte personne sans votre accord. Dans **Entretien**, **Chercher une nouvelle version** pose la question une fois. **Regarder chaque jour** la pose à votre place. Rien ne s'installe tant que vous ne cliquez pas sur **Installer**.
 
 Silene vérifie alors que le fichier vient bien du projet, sauvegarde vos données, se ferme, se remplace et se rouvre.
