@@ -17,8 +17,11 @@ pub use apply::{Decision, Refusal, Withheld};
 pub use field::{Field, Risk};
 
 use serde::{Deserialize, Serialize};
-use silene_model::{Cited, Domain, Link, Match, Point, Record, Relation, SubjectKind};
+use silene_model::{Archival, Cited, Domain, Link, Match, Point, Record, SubjectKind};
 use std::collections::BTreeSet;
+
+/// How [`Withheld`] names the links to records that are not published.
+pub const UNPUBLISHED_LINKS: &str = "unpublished_links";
 
 /// A record as the public may see it. Read it as a [`Record`]; there is no way
 /// to change it or to make one outside this crate.
@@ -31,6 +34,30 @@ impl PublicRecord {
     /// store only: a workspace test checks that no other crate calls it.
     pub fn from_store(json: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(json).map(Self)
+    }
+
+    /// The same without the links to records the public cannot `open`, asked by
+    /// the source's own identifier: neither their address nor their name is
+    /// left, for the name of a link is often the title of what is hidden.
+    pub fn linked(mut self, open: impl Fn(&str) -> bool, withheld: &mut Withheld) -> Self {
+        let mut keep = |link: &Link| {
+            let shown = link.record_id.as_deref().is_none_or(&open);
+            if !shown {
+                withheld.insert(UNPUBLISHED_LINKS.to_owned());
+            }
+            shown
+        };
+        let record = &mut self.0;
+        record.relations.retain(|r| keep(r.link()));
+        record.subjects.retain(|s| match &s.kind {
+            SubjectKind::Work { link } => keep(link),
+            _ => true,
+        });
+        if let Some(archival) = &mut record.archival {
+            archival.ancestors.retain(&mut keep);
+        }
+        record.archival.take_if(|a| *a == Archival::default());
+        self
     }
 
     /// Replaces the links the institution validated by those `of` gives. They
@@ -87,34 +114,6 @@ impl Published {
             }
         }
         out
-    }
-
-    /// The same, linked only to the records the public can `open`, asked by
-    /// the source's own identifier. What a link says in words stays.
-    pub fn linked(mut self, open: impl Fn(&str) -> bool) -> Self {
-        let keep = |link: &mut Link| {
-            if link.record_id.as_deref().is_some_and(|id| !open(id)) {
-                link.record_id = None;
-            }
-            *link != Link::default()
-        };
-        let r = &mut self.record.0;
-        r.relations.retain_mut(|relation| match relation {
-            Relation::PartOf { link }
-            | Relation::HasPart { link }
-            | Relation::Reproduces { link }
-            | Relation::ShownIn { link }
-            | Relation::Shows { link }
-            | Relation::Related { link, .. } => keep(link),
-        });
-        r.subjects.retain_mut(|subject| match &mut subject.kind {
-            SubjectKind::Work { link } => keep(link),
-            _ => true,
-        });
-        if let Some(archival) = &mut r.archival {
-            archival.ancestors.retain_mut(keep);
-        }
-        self
     }
 }
 

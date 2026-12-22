@@ -297,6 +297,18 @@ impl Store {
         })
     }
 
+    /// How many records of a source name others that are not published: those
+    /// links stay here.
+    pub fn with_held_links(&self, source: &str) -> Result<u64> {
+        self.read(|tx| {
+            Ok(tx.query_row(
+                "SELECT count(*) FROM held JOIN docs USING (doc) WHERE source = ?1",
+                [source],
+                |r| r.get(0),
+            )?)
+        })
+    }
+
     pub fn serving(&self) -> Result<bool> {
         self.read(|tx| meta(tx, "serving").map(|v| v == Some(1)))
     }

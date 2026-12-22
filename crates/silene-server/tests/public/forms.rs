@@ -197,7 +197,8 @@ async fn no_form_names_a_record_that_is_not_published() {
     }
     let linked = app.get("/v1/search?q=kervenec&include=record").await;
     assert!(linked.text().contains("\"record_id\": \"shown\""));
-    assert!(linked.text().contains("Une gravure"));
+    // Nor by its name, which can be its title.
+    assert!(!linked.text().contains("Une gravure"));
 }
 
 #[tokio::test]

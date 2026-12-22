@@ -4,7 +4,7 @@ use crate::{
     AppState, Settings, answer,
     answer::{Problem, ask},
     direct, download,
-    formats::{MANIFEST, Writer, checked, outgoing, write_tree},
+    formats::{MANIFEST, Writer, checked, write_tree},
     guard::Who,
     linked_art, openapi,
     params::{self, Params, address, search},
@@ -178,23 +178,19 @@ fn list(
 }
 
 /// `include=record` gives the whole records in a list.
-fn whole(params: &Params) -> Result<bool, Problem> {
+fn include(params: &Params) -> Result<(), Problem> {
     match params.one("include")? {
-        None => Ok(false),
-        Some("record") => Ok(true),
+        None | Some("record") => Ok(()),
         Some(_) => Err(Problem::parameter("include", "Only `record`.")),
     }
 }
 
 /// The records of a page as others receive them.
-fn ready(store: &Store, settings: &Settings, whole: bool, mut page: Page) -> Result<Page, Problem> {
+fn ready(settings: &Settings, mut page: Page) -> Page {
     for hit in &mut page.hits {
-        hit.item = match whole {
-            true => outgoing(store, settings, &hit.item)?,
-            false => hit.item.absolute(&settings.site.base_url),
-        };
+        hit.item = hit.item.absolute(&settings.site.base_url);
     }
-    Ok(page)
+    page
 }
 
 async fn search_records(
@@ -205,12 +201,12 @@ async fn search_records(
     let settings = state.settings();
     let allowed: Vec<&str> = params::SEARCH.into_iter().chain(["include"]).collect();
     let params = Params::read(&query.unwrap_or_default(), &allowed)?;
-    let whole = whole(&params)?;
+    include(&params)?;
     let query = search(&params)?;
     let page = params.page()?;
     let given = settings.clone();
     let found = ask(&state, move |s| {
-        ready(s, &given, whole, direct::search(s, &given, &query)?)
+        Ok(ready(&given, direct::search(s, &given, &query)?))
     })
     .await?;
     let facets = facets_value(&settings, &found.facets);
@@ -377,7 +373,7 @@ fn present(store: &Store, settings: &Settings, id: &str) -> Result<Published, Pr
     match store.change(id)? {
         None => Err(Problem::not_found()),
         Some(Change::Deleted { .. }) => Err(gone()),
-        Some(Change::Present(item)) => Ok(outgoing(store, settings, &item)?),
+        Some(Change::Present(item)) => Ok(item.absolute(&settings.site.base_url)),
     }
 }
 
@@ -418,7 +414,7 @@ pub(crate) async fn in_form(
         Writer::Tree(write) => {
             let store = state.store().clone();
             download::stream(state, who, format.mime, move |out| {
-                write_tree(write, store.tree(item), &store, &settings, out)
+                write_tree(write, store.tree(item), &settings, out)
             })
         }
     }
@@ -483,7 +479,9 @@ async fn export(
         .ok_or_else(Problem::not_found)?;
     let store = state.store().clone();
     let mut out = download::stream(&state, who, export.mime, move |out| {
-        let items = store.records().map(|i| outgoing(&store, &settings, &i?));
+        let items = store
+            .records()
+            .map(|i| Ok(i?.absolute(&settings.site.base_url)));
         let items = items.filter(|i| i.as_ref().map_or(true, |i| format.fits(i)));
         checked(items, |items| (export.write)(items, &settings.site, out))
     })?;
@@ -514,13 +512,11 @@ async fn parts(
 ) -> Answer {
     let params = Params::read(&query.unwrap_or_default(), &PAGING)?;
     let (page, size) = params.page()?;
-    let whole = whole(&params)?;
+    include(&params)?;
     let (of, settings) = (id.clone(), state.settings());
     let given = settings.clone();
     let found = ask(&state, move |s| match s.change(&of)? {
-        Some(Change::Present(_)) => {
-            ready(s, &given, whole, s.children(&of, (page - 1) * size, size)?)
-        }
+        Some(Change::Present(_)) => Ok(ready(&given, s.children(&of, (page - 1) * size, size)?)),
         Some(Change::Deleted { .. }) => Err(gone()),
         None => Err(Problem::not_found()),
     })
@@ -544,13 +540,13 @@ async fn entity(
 ) -> Answer {
     let params = Params::read(&query.unwrap_or_default(), &PAGING)?;
     let (page, size) = params.page()?;
-    let whole = whole(&params)?;
+    include(&params)?;
     let (of, settings) = (id.clone(), state.settings());
     let given = settings.clone();
     let (entity, found) = ask(&state, move |s| {
         let entity = s.entity(&of)?.ok_or_else(Problem::not_found)?;
         let found = s.citing(&of, (page - 1) * size, size)?;
-        Ok((entity, ready(s, &given, whole, found)?))
+        Ok((entity, ready(&given, found)))
     })
     .await?;
     Ok(list(
