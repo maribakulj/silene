@@ -37,6 +37,7 @@ fn main() {
         secrets: &NoSecrets,
         cancel: &Cancel::default(),
         today: None,
+        folders: None,
     };
     let found = open(&connection, None, &access)
         .and_then(|c| c.look(n.parse().unwrap_or(3)))

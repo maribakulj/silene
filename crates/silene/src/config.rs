@@ -30,7 +30,7 @@ pub const DOWNLOADS: &str = "https://github.com/maribakulj/silene-r/releases";
 const UPDATE_KEY: &str = include_str!("../../../packaging/update.pub");
 
 /// Every key of `config.toml`; documented in `packaging/config.example.toml`.
-const KEYS: [&str; 22] = [
+const KEYS: [&str; 23] = [
     "address",
     "port",
     "public_url",
@@ -39,6 +39,7 @@ const KEYS: [&str; 22] = [
     "log",
     "log_days",
     "browser",
+    "folders",
     "proxies",
     "metrics",
     "metrics_key",
@@ -77,6 +78,8 @@ pub struct Layer {
     pub browser: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub proxies: Option<String>,
+    #[serde(skip_serializing)]
+    pub folders: Option<Vec<PathBuf>>,
     #[serde(skip_serializing)]
     pub metrics: Option<SocketAddr>,
     #[serde(skip_serializing)]
@@ -140,6 +143,7 @@ impl Layer {
             log_days: self.log_days.or(below.log_days),
             browser: self.browser.or(below.browser),
             proxies: self.proxies.or(below.proxies),
+            folders: self.folders.or(below.folders),
             metrics: self.metrics.or(below.metrics),
             metrics_key: self.metrics_key.or(below.metrics_key),
             metrics_key_file: self.metrics_key_file.or(below.metrics_key_file),
@@ -177,6 +181,11 @@ impl Layer {
                 "update.daily" | "backup.daily" | "network" => {
                     toml::Value::Boolean(text.parse().with_context(|| name.clone())?)
                 }
+                // As in PATH: a colon between them, or a semicolon on Windows.
+                "folders" => std::env::split_paths(&text)
+                    .map(|folder| folder.to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+                    .into(),
                 _ => toml::Value::String(text),
             };
             match key.split_once('.') {
@@ -236,6 +245,8 @@ pub struct Settings {
     pub browser: Option<PathBuf>,
     /// Those whose word is taken for the address of a visitor.
     pub proxies: Vec<Network>,
+    /// On a server, the only folders the page may offer to read.
+    pub folders: Vec<PathBuf>,
     /// On a server only.
     pub metrics: Option<Metrics>,
     pub online: OnlineSettings,
@@ -271,6 +282,17 @@ impl OnlineSettings {
     pub fn is_public_authority(&self) -> bool {
         self.authority == AUTHORITY
     }
+}
+
+fn absolute(folders: Vec<PathBuf>) -> Result<Vec<PathBuf>> {
+    if let Some(folder) = folders.iter().find(|folder| !folder.is_absolute()) {
+        let folder = folder.display();
+        bail!(say!(
+            "folders : écrivez le chemin entier de {folder}",
+            "folders: write the whole path of {folder}"
+        ));
+    }
+    Ok(folders)
 }
 
 fn networks(text: &str) -> Result<Vec<Network>> {
@@ -335,6 +357,7 @@ impl Settings {
             browser: all.browser,
             proxies: networks(all.proxies.as_deref().unwrap_or("127.0.0.0/8, ::1"))
                 .context("proxies")?,
+            folders: absolute(all.folders.unwrap_or_default())?,
             metrics: match all.metrics {
                 Some(address) => Some(Metrics {
                     address,
@@ -481,6 +504,13 @@ mod tests {
         assert!(Layer::from_config("prot = 80").is_err());
         assert!(Layer::from_config("[update]\ndayly = true").is_err());
         assert!(Layer::from_config("address = \"somewhere\"").is_err());
+    }
+
+    #[test]
+    fn a_folder_is_named_by_its_whole_path() {
+        assert!(absolute(vec!["export".into()]).is_err());
+        let whole = std::env::temp_dir();
+        assert_eq!(absolute(vec![whole.clone()]).unwrap(), [whole]);
     }
 
     #[test]

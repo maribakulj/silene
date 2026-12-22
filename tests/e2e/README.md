@@ -20,7 +20,12 @@ catalogue, les réglages avancés ; en sombre à 320 px, puis sur un ordinateur.
 qui ne répond plus depuis 3 puis 40 jours (la date de la dernière lecture est
 reculée dans la base, avec `python3`), le retour à d'anciens réglages.
 
-`online` transporte un catalogue vers un serveur, puis le met en ligne avec un
+`changes` donne des fichiers qui ne ressemblent plus au premier : une colonne
+nouvelle qui dit peut-être qui peut voir une notice, une réponse nouvelle dans une
+telle colonne, sa disparition, des numéros changés sous des notices cachées, un
+catalogue qui déménage.
+
+`online` choisit d'abord un dossier du serveur, puis transporte un catalogue vers un serveur, puis le met en ligne avec un
 certificat donné. Cette seconde moitié demande que le nom `catalogue.example.org`
 mène à cet ordinateur (`127.0.0.1 catalogue.example.org` dans `/etc/hosts`) ;
 sinon elle est sautée, et le dit.

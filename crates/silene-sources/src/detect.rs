@@ -6,7 +6,7 @@
 use crate::config::{Connection, Kind, under, with_query};
 use crate::connector::{Collection, Item, Start};
 use crate::failure::{Code, Failure, Lang};
-use crate::files::Files;
+use crate::files::{Files, located};
 use crate::guard::parse_address;
 use crate::http::{Answer, Client, Network, place, same_site};
 use crate::json::{propose_api, text_at};
@@ -283,6 +283,7 @@ pub fn detect(typed: &str, internal: bool, access: &Access<'_>) -> Detection {
 }
 
 fn local(path: &Path, access: &Access<'_>, found: &mut Detection) -> Result<(), Failure> {
+    located(path, access.folders)?;
     let kind = if path.is_dir() {
         Kind::Folder
     } else {

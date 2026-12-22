@@ -45,6 +45,20 @@
 # Program that opens the page, instead of the default browser.
 #: browser = "/usr/bin/firefox"
 
+# Sur un serveur, les dossiers où un logiciel de gestion dépose ses exports ou
+# ses photographies : la page les propose, avec ce qu'ils contiennent, et Silene
+# n'en lit aucun autre. Le service doit pouvoir les lire ; il ne voit pas /home.
+# Si tout le monde ne peut pas lire le dossier, « systemctl edit silene » donne
+# au service le groupe qui le peut : [Service] SupplementaryGroups=ce-groupe.
+# Dans la variable SILENE_FOLDERS, « : » les sépare, ou « ; » sous Windows.
+# On a server, the folders where a collection software leaves its exports or its
+# photographs: the page offers them, with what they hold, and Silene reads no
+# other. The service must be able to read them; it does not see /home. If not
+# everyone may read the folder, "systemctl edit silene" gives the service the
+# group that may: [Service] SupplementaryGroups=that-group. In the variable
+# SILENE_FOLDERS, ":" separates them, or ";" on Windows.
+#: folders = ["/srv/export"]
+
 # Les serveurs mandataires dont on croit X-Forwarded-For, séparés par des
 # virgules. Par défaut, cet ordinateur.
 # The reverse proxies whose X-Forwarded-For is believed, separated by commas.

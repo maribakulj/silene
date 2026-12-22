@@ -40,6 +40,10 @@ exports.online = async ({ context, language, person: sit }) => {
   const library = await koha.start();
   const desk = await silene.start();
   const machine = await silene.start({ server: true, settings });
+  const exported = path.join(folder, "exports", "nightly");
+  fs.mkdirSync(exported, { recursive: true });
+  fs.copyFileSync(path.join(__dirname, "fixtures/museum objects.xlsx"), path.join(exported, "catalogue.xlsx"));
+  const nightly = await silene.start({ server: true, settings: { SILENE_FOLDERS: path.dirname(exported) } });
   try {
     const browser = await context();
     const page = await browser.newPage();
@@ -62,11 +66,27 @@ exports.online = async ({ context, language, person: sit }) => {
     const transfer = path.join(folder, "transfer.zip");
     await file.saveAs(transfer);
 
+    // It reads no folder but those its keeper named.
+    await page.goto(nightly.link());
+    await person.click(page.locator(`main button[value=${language}]`));
+    const folders = page.locator("a[href='/admin/folder']");
+    await person.click(folders);
+    await person.look("server-folder");
+    assert.equal(await page.getByRole("link", { name: /Dossier au-dessus|Folder above/ }).count(), 0);
+    await person.click(page.getByRole("link", { name: "nightly" }));
+    await person.look("server-folder-inside");
+    await person.click(page.locator("main button").first());
+    await page.waitForURL((url) => url.pathname.startsWith("/admin/s/") && url.pathname.split("/").length > 4);
+    assert(!page.url().includes("exports"), "no place in an address");
+
     // The server speaks of ports to whoever looks after it.
     person.simple = false;
     await page.goto(machine.link());
     await person.click(page.locator(`main button[value=${language}]`));
     await person.look("server-new");
+    await person.click(folders);
+    await person.look("server-folder-none");
+    await page.goBack();
     await person.click(page.locator("a[href$='#take']"));
     await page.locator("#take").evaluate((e) => (e.open = true));
     await person.look("server");
@@ -131,6 +151,7 @@ exports.online = async ({ context, language, person: sit }) => {
     library.stop();
     await desk.stop();
     await machine.stop();
+    await nightly.stop();
     fs.rmSync(folder, { recursive: true, force: true });
   }
 };

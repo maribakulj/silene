@@ -20,7 +20,7 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader, Cursor, Read};
 use std::ops::ControlFlow;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const MAX_FILES: usize = 200_000;
@@ -41,6 +41,7 @@ pub struct Files {
     client: Option<Client>,
     cancel: crate::http::Cancel,
     today: Option<Point>,
+    folders: Option<Vec<PathBuf>>,
     table: table::Options,
     mapper: Mapper,
     /// The files of the folder that can be a photograph: by their place, in
@@ -57,6 +58,25 @@ struct Seen {
     size: u64,
     /// In milliseconds.
     written: u64,
+}
+
+/// Where a file or a folder really is, links followed, if Silene may read it:
+/// see [`Access::folders`].
+pub fn located(chosen: &Path, folders: Option<&[PathBuf]>) -> Result<PathBuf, Failure> {
+    let named = folders.unwrap_or_default();
+    let climbs = chosen.components().any(|c| c == Component::ParentDir);
+    // Of another place nothing is said, not even whether it exists.
+    if folders.is_some() && (climbs || !named.iter().any(|f| chosen.starts_with(f))) {
+        return Err(Code::FolderNotNamed.into());
+    }
+    let place = chosen
+        .canonicalize()
+        .map_err(|_| Failure::new(Code::FileMissing, chosen.to_string_lossy()))?;
+    let mut real = named.iter().filter_map(|f| f.canonicalize().ok());
+    if folders.is_some() && !real.any(|f| place.starts_with(f)) {
+        return Err(Code::FolderNotNamed.into());
+    }
+    Ok(place)
 }
 
 /// For the operator's eyes.
@@ -90,6 +110,7 @@ impl Files {
             connection: connection.clone(),
             cancel: access.cancel.clone(),
             today: access.today,
+            folders: access.folders.map(<[_]>::to_vec),
             table: connection.options.table.clone().unwrap_or_default(),
             mapper: Mapper::new(mapping),
             places: OnceCell::new(),
@@ -100,9 +121,7 @@ impl Files {
     /// The files, the most recent last: for a record that several hold, the
     /// last one read wins.
     fn look(&self) -> Result<Vec<(PathBuf, Seen)>, Failure> {
-        let chosen = self.connection.path();
-        let missing = |_| Failure::new(Code::FileMissing, self.connection.address.clone());
-        let root = chosen.canonicalize().map_err(missing)?;
+        let root = located(&self.connection.path(), self.folders.as_deref())?;
         let mut found = Vec::new();
         if self.connection.kind == Kind::File {
             found.push((root.clone(), seen(&root, &root)?));
