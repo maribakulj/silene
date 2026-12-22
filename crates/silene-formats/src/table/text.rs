@@ -8,7 +8,7 @@ use crate::{FileKind, ReadError, ReadSummary};
 use encoding_rs::{CoderResult, Decoder, Encoding, UTF_8, UTF_16BE, UTF_16LE, WINDOWS_1252};
 use std::io::{Read, Seek, SeekFrom};
 
-const DELIMITERS: [u8; 4] = [b';', b',', b'\t', b'|'];
+const DELIMITERS: [u8; 4] = *b";,\t|";
 const PREFIX: usize = 256 * 1024;
 
 /// By its mark, or by the zeros of Latin letters in UTF-16. `None` when only
@@ -214,7 +214,7 @@ pub(super) fn inspect(
         .map_while(Result::ok)
         .map(|r| r.iter().map(str::to_owned).collect())
         .collect();
-    debug_assert!(HEADER_WITHIN < SAMPLE);
+    const { assert!(HEADER_WITHIN < SAMPLE) };
     let header_row = options.header_row.unwrap_or_else(|| header_among(&first));
     let header = first
         .get(header_row)

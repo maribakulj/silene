@@ -1,5 +1,7 @@
 //! How well the columns of real and constructed exports are understood.
 
+#![allow(clippy::unwrap_used)]
+
 mod shared;
 
 use shared::data;
