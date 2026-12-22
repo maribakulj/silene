@@ -84,6 +84,11 @@ pub struct Options {
     /// software only gives what is asked for.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub fields: Vec<String>,
+    /// What the institution's own words for the part of a person mean, as it
+    /// said. A person tied by a word that is not here is never published:
+    /// see [`silene_model::Tie`].
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub parts: BTreeMap<String, Part>,
     /// Koha: for a version whose server also gives the records its catalogue
     /// hides, look at the public page of each before publishing it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -102,6 +107,17 @@ pub struct Options {
     /// An unknown JSON API, as [`crate::json::propose_api`] found it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub api: Option<crate::json::Api>,
+}
+
+/// The part of a person in a thing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Part {
+    Author,
+    Contributor,
+    Publisher,
+    /// Not for the public: asked, and answered.
+    Hidden,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

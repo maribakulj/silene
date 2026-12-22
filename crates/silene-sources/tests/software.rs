@@ -8,7 +8,7 @@ use common::{CANARY, Request, Server, json, published, read, status};
 use serde_json::{Value, json as value};
 use silene_formats::mapping::Mapping;
 use silene_model::{Domain, MediaKind, SourceRecord, Visibility};
-use silene_sources::config::{Connection, Credential, Kind, NoSecrets, Secrets};
+use silene_sources::config::{Connection, Credential, Kind, NoSecrets, Part, Secrets};
 use silene_sources::detect::examine;
 use silene_sources::failure::Code;
 use silene_sources::json::propose_api;
@@ -106,12 +106,12 @@ fn collectiveaccess_reads_the_access_codes_again() {
             b("ca_objects.related.preferred_labels.name", &format!("Shown|{CANARY}")),
             b("ca_objects.related.access", "1|0"),
             b("ca_objects.credit_line", "Don de la ville"),
-            // An author who gave it too, a private person, a donor.
+            // An author who gave it too, a private person, a painter.
             b("ca_entities.entity_id", "5|6|7"),
-            b("ca_entities.preferred_labels.displayname", &format!("Martin, Anne|{CANARY}|{CANARY} donor")),
+            b("ca_entities.preferred_labels.displayname", &format!("Martin, Anne|{CANARY}|Leroy, Luc")),
             b("ca_entities.access", "1|0|1"),
             b("ca_objects_x_entities.entity_id", "5|5|6|7"),
-            b("ca_objects_x_entities.type_id", "author|donor|author|donor"),
+            b("ca_objects_x_entities.type_id", "author|donateur|author|peintre"),
         ]})
     };
     let serve = move |rows: Vec<Value>| {
@@ -142,15 +142,24 @@ fn collectiveaccess_reads_the_access_codes_again() {
         bundle["values"] = value!(parts);
     }
     let server = serve(vec![row]);
-    let connection = connect(Kind::Collectiveaccess, server.address.clone());
+    let mut connection = connect(Kind::Collectiveaccess, server.address.clone());
     let (records, _) = read(&connection, None, &account).unwrap();
     assert_eq!(titles(&records), ["Vase"]);
+    let words: Vec<_> = records[0].ties.iter().map(|t| t.word.clone()).collect();
     let makers: Vec<_> = records[0].record.makers().collect();
     assert_eq!(makers.len(), 1);
     assert_eq!(makers[0].agent.names[0].value, "Martin, Anne");
     let public = published(records, Domain::Museum).join("");
     assert!(public.contains("INV-1") && public.contains("Don de la ville"));
     assert!(!public.contains(CANARY));
+    // Two words are the institution's own: held back, and told by name.
+    assert!(!public.contains("Leroy"));
+    assert_eq!(words, ["donateur", "peintre"]);
+    let parts = [("donateur", Part::Hidden), ("peintre", Part::Author)];
+    connection.options.parts = parts.map(|(w, p)| (w.to_owned(), p)).into();
+    let (records, _) = read(&connection, None, &account).unwrap();
+    assert_eq!(records[0].record.makers().count(), 2);
+    assert!(records[0].ties.is_empty() && records[0].sensitive.len() == 1);
 
     let server = serve(vec![object(2, "0", CANARY)]);
     let connection = connect(Kind::Collectiveaccess, server.address.clone());

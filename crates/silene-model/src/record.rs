@@ -317,12 +317,29 @@ pub struct Unread {
     pub reason: String,
 }
 
+/// A person whose part in the thing is a word of the institution's own.
+/// Nothing public receives it until someone says what the word means: it may
+/// be a donor's.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct Tie {
+    pub word: String,
+    pub agent: Agent,
+}
+
+impl std::fmt::Debug for Tie {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Tie({})", self.word)
+    }
+}
+
 /// What a reader makes of one record of a source, before any policy.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SourceRecord {
     pub record: Record,
     pub visibility: Visibility,
     pub sensitive: Vec<Sensitive>,
+    #[serde(default)]
+    pub ties: Vec<Tie>,
     pub unread: Vec<Unread>,
 }
 

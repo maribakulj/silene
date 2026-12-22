@@ -6,7 +6,7 @@
 //! filter was not applied: the reading stops.
 
 use super::{Access, note, number, root};
-use crate::config::{Connection, Credential, under};
+use crate::config::{Connection, Credential, Part, under};
 use crate::connector::{Connector, Cursor, Item, Paging, Plan, Sink, Start};
 use crate::failure::{Code, Failure};
 use crate::fields::plain;
@@ -16,9 +16,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use silene_model::{
     Agent, Concept, DateSpan, EventKind, IdentifierKind, Link, NoteKind, Participation, Record,
-    Relation, Right, RightScope, Role, SensitiveKind, SourceRecord, Text, Title, Visibility,
+    Relation, Right, RightScope, Role, SensitiveKind, SourceRecord, Text, Tie, Title, Visibility,
 };
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use url::Url;
 
 const PAGE: usize = 100;
@@ -64,6 +64,7 @@ pub struct CollectiveAccess {
     credential: Credential,
     public: BTreeSet<u32>,
     own: Vec<String>,
+    parts: BTreeMap<String, Part>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -101,6 +102,7 @@ impl CollectiveAccess {
             credential,
             public: codes,
             own: options.fields.clone(),
+            parts: options.parts.clone(),
         })
     }
 
@@ -172,7 +174,6 @@ impl CollectiveAccess {
                 ..Right::default()
             });
         }
-        let people = self.people(&found, &mut record);
         for (other, name) in self.related(&found, "ca_objects.related", "object_id", LABEL)? {
             record.relations.push(Relation::Related {
                 link: Link {
@@ -194,21 +195,16 @@ impl CollectiveAccess {
             }
         }
         let mut out = SourceRecord::new(record, Visibility::Public);
-        match people {
-            Ok(others) => {
-                for code in others {
-                    out.withhold(SensitiveKind::Other, format!("ca_entities.{code}"));
-                }
-            }
+        if let Err(why) = self.people(&found, &mut out) {
             // Better no author than another's.
-            Err(why) => out.not_read("ca_entities", why.to_string()),
+            out.not_read("ca_entities", why.to_string());
         }
         Ok(out)
     }
 
-    /// Adds the public people who made the thing or published it. Gives the
-    /// other ties, by their code: a donor is not for the public.
-    fn people(&self, found: &Bundles, record: &mut Record) -> Result<Vec<String>, Failure> {
+    /// Adds the public people. Most institutions name their part in a word of
+    /// their own: only the person can say that one gave the thing.
+    fn people(&self, found: &Bundles, out: &mut SourceRecord) -> Result<(), Failure> {
         let names = self.related(
             found,
             "ca_entities",
@@ -228,23 +224,34 @@ impl CollectiveAccess {
             let detail = "the ties of ca_entities do not line up";
             return Err(Failure::new(Code::NotUnderstood, detail));
         }
-        let mut others = Vec::new();
         for (id, code) in ties.into_iter().zip(codes) {
             let Some((_, name)) = names.iter().find(|(other, _)| other == id) else {
                 continue;
             };
-            let Some((kind, role)) = part(code) else {
-                others.push(code.to_owned());
-                continue;
+            let agent = Agent::named(name.as_str());
+            let (kind, role) = match (self.parts.get(code), part(code)) {
+                (Some(Part::Author), _) => (EventKind::Production, Role::Creator),
+                (Some(Part::Contributor), _) => (EventKind::Production, Role::Contributor),
+                (Some(Part::Publisher), _) => (EventKind::Publication, Role::Publisher),
+                (Some(Part::Hidden), _) => {
+                    out.withhold(SensitiveKind::Other, format!("ca_entities.{code}"));
+                    continue;
+                }
+                (None, Some(known)) => known,
+                (None, None) => {
+                    let word = code.to_owned();
+                    out.ties.push(Tie { word, agent });
+                    continue;
+                }
             };
-            let event = record.event_mut(kind);
+            let event = out.record.event_mut(kind);
             event.participations.push(Participation {
-                agent: Agent::named(name.as_str()),
+                agent,
                 role,
                 ..Participation::default()
             });
         }
-        Ok(others)
+        Ok(())
     }
 
     fn is_public(&self, code: Option<u32>) -> bool {

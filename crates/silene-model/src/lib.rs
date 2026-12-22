@@ -21,5 +21,5 @@ pub use parts::{
 };
 pub use record::{
     Archival, Cited, Domain, Edition, Kind, Link, Record, Relation, Sensitive, SensitiveKind,
-    SourceRecord, Unread, Visibility,
+    SourceRecord, Tie, Unread, Visibility,
 };

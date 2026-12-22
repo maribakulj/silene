@@ -10,7 +10,7 @@ use common::{CANARY, quietly};
 use silene_formats::mapping::{Mapping, Proposal, Target};
 use silene_model::{Domain, Event, Participation, Record};
 use silene_policy::Policy;
-use silene_sources::config::{Credential, Kind, Source};
+use silene_sources::config::{Credential, Kind, Part, Source};
 use silene_sources::detect::{Public, State, detect, examine};
 use silene_sources::http::Network;
 use silene_sources::profiles::Access;
@@ -186,7 +186,7 @@ fn qualify(
         targets.any(|c| c.target == Target::Visibility)
     });
     policy.unknown_visibility_is_public = public == Public::Ask && !told;
-    let source = Source {
+    let mut source = Source {
         key: "q".to_owned(),
         name: "Q".to_owned(),
         domain,
@@ -203,6 +203,7 @@ fn qualify(
     let clock = Arc::new(move || system() + hands.load(Ordering::SeqCst));
     let store = Store::open_with_clock(folder.join("silene.db"), clock).unwrap();
     store.set_serving(true).unwrap();
+    let mut address = String::new();
     quietly(&secrets, |access| {
         let network = Network {
             timeout_s: 30,
@@ -213,10 +214,20 @@ fn qualify(
             network: &network,
             ..*access
         };
-        let read = || sync(&store, &source, access, Request::default(), &mut |_| ()).unwrap();
-        let first = read();
+        let first = sync(&store, &source, access, Request::default(), &mut |_| ()).unwrap();
         println!("{}", serde_json::to_string(&first).unwrap());
         assert_eq!(first.records, 3, "the public records and no other");
+        // The person says what the institution's own word means.
+        let words: Vec<_> = first.unknown_parts.into_iter().collect();
+        if software == "collectiveaccess" {
+            assert_eq!(words, [("peintre".to_owned(), 1)]);
+            assert!(store.suggest("Martin1", 10).unwrap().is_empty());
+            let author = ("peintre".to_owned(), Part::Author);
+            source.connection.options.parts = [author].into();
+        } else {
+            assert_eq!(words, []);
+        }
+        let read = || sync(&store, &source, access, Request::default(), &mut |_| ()).unwrap();
         assert_eq!(read().records, 3);
 
         let before = found(&store);
@@ -246,7 +257,9 @@ fn qualify(
         for title in [ONE, TWO, THREE] {
             let id = &before[title];
             if title == ONE {
-                assert_eq!(store.get(id).unwrap().unwrap().record.titles.len(), 1);
+                let record = store.get(id).unwrap().unwrap().record;
+                assert_eq!(record.titles.len(), 1);
+                address = record.media.iter().map(|m| m.url.as_str()).collect();
             } else {
                 assert_gone(&store, title, id);
             }
@@ -262,7 +275,8 @@ fn qualify(
         for gone in [
             CANARY, "canary", "iolon", "utbois", "avecin", "artin2", "artin3", "artin4",
         ] {
-            assert!(!has(gone), "{gone}");
+            // AtoM never changes an address, and makes it of the first title.
+            assert!(!has(gone) || address.contains(gone), "{gone}");
         }
         titles += usize::from(has(CHANGED));
     }

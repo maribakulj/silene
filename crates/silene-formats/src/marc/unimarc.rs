@@ -433,7 +433,7 @@ fn agent(f: &Field, kind: AgentKind, register: Register, draft: &mut Draft) {
             (_, Some((role, label))) => roles.push((role, Some(label), Attribution::Direct)),
             (_, None) => draft
                 .out
-                .not_read(format!("{}$4", f.tag), "unknown role code"),
+                .not_read(code_place(&f.tag, code), "unknown role code"),
         }
     }
     if roles.is_empty() {
