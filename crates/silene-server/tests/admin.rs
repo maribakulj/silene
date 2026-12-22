@@ -2776,3 +2776,51 @@ async fn a_file_just_sent_is_not_lost_when_the_answers_change() {
     desk.page("/admin").await;
     assert_eq!(desk.again().total().await, 36);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_sent_while_others_are_read_has_its_turn() {
+    let (desk, room) = desk_that_waits();
+    desk.publish(20).await;
+    for other in ["drawings", "maps"] {
+        let step = |name: &str| format!("/admin/s/{other}/{name}");
+        desk.upload("/admin/new", &format!("{other}.csv"), &table(5))
+            .await;
+        desk.send(&step("trade"), "trade=museum").await;
+        desk.send(&step("columns"), COLUMNS).await;
+        desk.send(&step("fields"), FIELDS).await;
+        let (at, page) = desk.send(&step("publish"), "").await;
+        assert_eq!(at, step("done"), "{page}");
+    }
+    // One question is open about a file; another file takes its place.
+    let replace = "/admin/s/objects/replace";
+    let (_, page) = desk.upload(replace, "new.csv", &table(4)).await;
+    assert!(page.contains("/admin/s/objects/accept"), "{page}");
+    let waits = hold(&room);
+    for other in ["drawings", "maps"] {
+        desk.start(&format!("/admin/s/{other}/read"), None).await;
+    }
+    desk.start(replace, Some(&table(40))).await;
+    drop(waits);
+    for _ in 0..200 {
+        if desk.total().await == 46 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(desk.total().await, 46);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_sent_during_a_reading_takes_its_place() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    let (first, second) = (table(20_000), table(30));
+    let replace = "/admin/s/objects/replace";
+    let at_once = async {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        desk.start(replace, Some(&second)).await;
+    };
+    tokio::join!(desk.start(replace, Some(&first)), at_once);
+    desk.page("/admin").await;
+    assert_eq!(desk.total().await, 27);
+}

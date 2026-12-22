@@ -250,6 +250,15 @@ impl AdminState {
         }))
     }
 
+    /// The person has answered what its last reading asked.
+    pub(super) fn settle_question(&self, key: &str) -> silene_store::Result<()> {
+        if let Some(mut outcome) = self.outcome(key)? {
+            outcome.settled = true;
+            self.set_outcome(key, &outcome)?;
+        }
+        Ok(())
+    }
+
     /// When the source is read again by itself.
     pub(super) fn next_reading(&self, kept: &Kept) -> Option<i64> {
         lock(&self.0.readings.scheduler).next(&kept.source.key, &kept.source.schedule)

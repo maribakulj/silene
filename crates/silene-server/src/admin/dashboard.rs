@@ -331,10 +331,7 @@ async fn keep(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response 
             // What is said of the catalogue is about the former file again.
             return page.read_now(&key, Request::default());
         }
-        if let Some(mut outcome) = page.admin.outcome(&key)? {
-            outcome.settled = true;
-            page.admin.set_outcome(&key, &outcome)?;
-        }
+        page.admin.settle_question(&key)?;
         go("/admin")
     })
     .await
@@ -501,11 +498,17 @@ async fn send_again(page: Page, Path(key): Path<String>, form: Multipart) -> Res
             kept.source.connection.address = address.into_owned();
             page.admin.set_source(&kept)?;
         }
+        // One under way reads the file that this one replaces.
+        page.admin.cancel_reading(&key);
+        page.admin.wait_for_reading(&key, Duration::from_secs(60));
         // The former one stays until this one was read.
         let newer = page.admin.newer_file(&kept).filter(|_| path.is_file());
         file.replace(newer.as_ref().unwrap_or(&path))?;
         // It has the name of the one that waited, not its records.
         page.admin.0.looks.forget(&key);
+        // Due at once, should it find no room now.
+        page.admin.settle_question(&key)?;
+        page.admin.read_soon(&key);
         let read = page.read_now(&key, Request::default())?;
         if !change {
             return Ok(read);
