@@ -146,6 +146,7 @@ def publish(desk):
 
 def main():
     program, out = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
+    out.parent.mkdir(exist_ok=True)
     data = Path(tempfile.mkdtemp(prefix="silene-elsewhere-"))
     os.environ |= {"SILENE_DATA": str(data), "SILENE_LANGUAGE": "en"}
 
