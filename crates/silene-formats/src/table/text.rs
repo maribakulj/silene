@@ -5,14 +5,123 @@ use super::{
     malformed, row_of,
 };
 use crate::{FileKind, ReadError, ReadSummary};
-use encoding_rs::{CoderResult, Decoder, Encoding, UTF_8, UTF_16BE, UTF_16LE, WINDOWS_1252};
+use encoding_rs::{
+    CoderResult, Decoder, Encoding, MACINTOSH, UTF_8, UTF_16BE, UTF_16LE, WINDOWS_1252,
+};
 use std::io::{Read, Seek, SeekFrom};
 
 const DELIMITERS: [u8; 4] = *b";,\t|";
 const PREFIX: usize = 256 * 1024;
 
+/// How the letters of a file are written.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Charset {
+    Known(&'static Encoding),
+    /// Code page 850, that of DOS in Western Europe: old software still writes
+    /// it. The letters of page 437 are at the same places.
+    Dos,
+}
+
+/// The upper half of code page 850.
+const DOS: [char; 128] = [
+    'Ç', 'ü', 'é', 'â', 'ä', 'à', 'å', 'ç', 'ê', 'ë', 'è', 'ï', 'î', 'ì', 'Ä', 'Å', //
+    'É', 'æ', 'Æ', 'ô', 'ö', 'ò', 'û', 'ù', 'ÿ', 'Ö', 'Ü', 'ø', '£', 'Ø', '×', 'ƒ', //
+    'á', 'í', 'ó', 'ú', 'ñ', 'Ñ', 'ª', 'º', '¿', '®', '¬', '½', '¼', '¡', '«', '»', //
+    '░', '▒', '▓', '│', '┤', 'Á', 'Â', 'À', '©', '╣', '║', '╗', '╝', '¢', '¥', '┐', //
+    '└', '┴', '┬', '├', '─', '┼', 'ã', 'Ã', '╚', '╔', '╩', '╦', '╠', '═', '╬', '¤', //
+    'ð', 'Ð', 'Ê', 'Ë', 'È', 'ı', 'Í', 'Î', 'Ï', '┘', '┌', '█', '▄', '¦', 'Ì', '▀', //
+    'Ó', 'ß', 'Ô', 'Ò', 'õ', 'Õ', 'µ', 'þ', 'Þ', 'Ú', 'Û', 'Ù', 'ý', 'Ý', '¯', '´', //
+    '\u{ad}', '±', '‗', '¾', '¶', '§', '÷', '¸', '°', '¨', '·', '¹', '³', '²', '■', '\u{a0}',
+];
+
+fn of_dos(byte: u8) -> char {
+    match byte {
+        0..128 => char::from(byte),
+        _ => DOS[usize::from(byte - 128)],
+    }
+}
+
+impl Charset {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Known(encoding) => encoding.name(),
+            Self::Dos => "IBM850",
+        }
+    }
+
+    pub fn for_label(label: &str) -> Option<Self> {
+        let dos = ["ibm850", "cp850", "850", "ibm437", "cp437", "437"];
+        match dos.contains(&label.trim().to_ascii_lowercase().as_str()) {
+            true => Some(Self::Dos),
+            false => Encoding::for_label(label.as_bytes()).map(Self::Known),
+        }
+    }
+}
+
+/// How often each byte above ASCII stands inside a word, in small letters and
+/// in capitals: where an accent is, and hardly a sign.
+struct Inside {
+    small: [u64; 128],
+    capital: [u64; 128],
+    last: [u8; 2],
+}
+
+impl Inside {
+    fn new() -> Self {
+        Self {
+            small: [0; 128],
+            capital: [0; 128],
+            last: [0; 2],
+        }
+    }
+
+    fn see(&mut self, bytes: &[u8]) {
+        for &next in bytes {
+            let [before, byte] = self.last;
+            if byte >= 128 {
+                let at = usize::from(byte - 128);
+                if before.is_ascii_lowercase() && next.is_ascii_lowercase() {
+                    self.small[at] += 1;
+                } else if before.is_ascii_uppercase() && next.is_ascii_uppercase() {
+                    self.capital[at] += 1;
+                }
+            }
+            self.last = [byte, next];
+        }
+    }
+
+    /// The one that makes the most letters of them, each in the case of its
+    /// neighbours. In doubt, that of Windows.
+    fn charset(&self) -> Charset {
+        let score = |charset: Charset| {
+            let mut score = 0;
+            for (byte, (small, capital)) in (128..=255).zip(self.small.iter().zip(&self.capital)) {
+                let c = match charset {
+                    Charset::Dos => of_dos(byte),
+                    Charset::Known(encoding) => {
+                        let one = [byte];
+                        let text = encoding.decode_without_bom_handling(&one).0;
+                        text.chars().next().unwrap_or_default()
+                    }
+                };
+                let sign = matches!(c, '’' | '–' | '\u{ad}');
+                score += small * u64::from(c.is_lowercase() || sign);
+                score += capital * u64::from(c.is_uppercase() || sign);
+            }
+            score
+        };
+        let mut best = Charset::Known(WINDOWS_1252);
+        for other in [Charset::Dos, Charset::Known(MACINTOSH)] {
+            if score(other) > score(best) {
+                best = other;
+            }
+        }
+        best
+    }
+}
+
 /// By its mark, or by the zeros of Latin letters in UTF-16. `None` when only
-/// the rest of the file can tell UTF-8 from Windows-1252, and `Err` for what
+/// the rest of the file can tell UTF-8 from the others, and `Err` for what
 /// is no text.
 fn encoding_of(prefix: &[u8]) -> Result<Option<&'static Encoding>, ()> {
     if let Some((encoding, _)) = Encoding::for_bom(prefix) {
@@ -33,16 +142,23 @@ fn encoding_of(prefix: &[u8]) -> Result<Option<&'static Encoding>, ()> {
 
 /// The start of a file as text; `None` if it is not text.
 pub(crate) fn decode_prefix(prefix: &[u8]) -> Option<String> {
-    let encoding = match encoding_of(prefix).ok()? {
-        Some(encoding) => encoding,
+    let charset = match encoding_of(prefix).ok()? {
+        Some(encoding) => Charset::Known(encoding),
         None => match std::str::from_utf8(prefix) {
-            Ok(_) => UTF_8,
+            Ok(_) => Charset::Known(UTF_8),
             // A character may be cut by the end.
-            Err(e) if e.error_len().is_none() => UTF_8,
-            Err(_) => WINDOWS_1252,
+            Err(e) if e.error_len().is_none() => Charset::Known(UTF_8),
+            Err(_) => {
+                let mut inside = Inside::new();
+                inside.see(prefix);
+                inside.charset()
+            }
         },
     };
-    let text = encoding.decode(prefix).0.into_owned();
+    let text = match charset {
+        Charset::Known(encoding) => encoding.decode(prefix).0.into_owned(),
+        Charset::Dos => prefix.iter().copied().map(of_dos).collect(),
+    };
     let controls = text
         .chars()
         .filter(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t' | '\x0B'))
@@ -95,7 +211,8 @@ fn commonest(text: &str) -> u8 {
 /// Turns any encoding into UTF-8 as it is read.
 pub(super) struct Decoded<R> {
     inner: R,
-    decoder: Decoder,
+    /// None: [`Charset::Dos`].
+    decoder: Option<Decoder>,
     raw: Vec<u8>,
     ready: Vec<u8>,
     at: usize,
@@ -103,10 +220,13 @@ pub(super) struct Decoded<R> {
 }
 
 impl<R: Read> Decoded<R> {
-    pub fn new(inner: R, encoding: &'static Encoding) -> Self {
+    pub fn new(inner: R, charset: Charset) -> Self {
         Self {
             inner,
-            decoder: encoding.new_decoder_with_bom_removal(),
+            decoder: match charset {
+                Charset::Known(encoding) => Some(encoding.new_decoder_with_bom_removal()),
+                Charset::Dos => None,
+            },
             raw: Vec::new(),
             ready: Vec::new(),
             at: 0,
@@ -121,14 +241,18 @@ impl<R: Read> Read for Decoded<R> {
             self.raw.resize(16 * 1024, 0);
             let n = self.inner.read(&mut self.raw)?;
             self.ended = n == 0;
+            self.at = 0;
+            let Some(decoder) = &mut self.decoder else {
+                let text: String = self.raw[..n].iter().copied().map(of_dos).collect();
+                self.ready = text.into_bytes();
+                continue;
+            };
             // Three bytes for one is the worst case.
             self.ready.resize(n * 3 + 16, 0);
             let (result, _, written, _) =
-                self.decoder
-                    .decode_to_utf8(&self.raw[..n], &mut self.ready, self.ended);
+                decoder.decode_to_utf8(&self.raw[..n], &mut self.ready, self.ended);
             debug_assert_eq!(result, CoderResult::InputEmpty);
             self.ready.truncate(written);
-            self.at = 0;
         }
         let n = out.len().min(self.ready.len() - self.at);
         out[..n].copy_from_slice(&self.ready[self.at..self.at + n]);
@@ -162,18 +286,27 @@ fn is_utf8(mut input: impl Read) -> std::io::Result<bool> {
 pub(super) fn encoding_for(
     input: &mut (impl Read + Seek),
     options: &Options,
-) -> Result<&'static Encoding, ReadError> {
+) -> Result<Charset, ReadError> {
     if let Some(label) = &options.encoding {
-        return Encoding::for_label(label.as_bytes())
+        return Charset::for_label(label)
             .ok_or_else(|| malformed(format!("unknown encoding {label}")));
     }
     let mut prefix = Vec::new();
     input.take(PREFIX as u64).read_to_end(&mut prefix)?;
     input.seek(SeekFrom::Start(0))?;
     let found = match encoding_of(&prefix).map_err(|()| malformed("not a text"))? {
-        Some(encoding) => encoding,
-        None if is_utf8(&mut *input)? => UTF_8,
-        None => WINDOWS_1252,
+        Some(encoding) => Charset::Known(encoding),
+        None if is_utf8(&mut *input)? => Charset::Known(UTF_8),
+        None => {
+            input.seek(SeekFrom::Start(0))?;
+            let (mut inside, mut buf) = (Inside::new(), vec![0; 64 * 1024]);
+            loop {
+                match input.read(&mut buf)? {
+                    0 => break inside.charset(),
+                    n => inside.see(&buf[..n]),
+                }
+            }
+        }
     };
     input.seek(SeekFrom::Start(0))?;
     Ok(found)
@@ -234,8 +367,8 @@ pub(super) fn read(
     sink: RowSink,
 ) -> Result<ReadSummary, ReadError> {
     let label = layout.encoding.as_deref().unwrap_or("UTF-8");
-    let encoding = Encoding::for_label(label.as_bytes())
-        .ok_or_else(|| malformed(format!("unknown encoding {label}")))?;
+    let encoding =
+        Charset::for_label(label).ok_or_else(|| malformed(format!("unknown encoding {label}")))?;
     let delimiter = layout.delimiter.and_then(|c| u8::try_from(c).ok());
     let allowance = Allowance::new();
     let mut reader = reader(
@@ -264,4 +397,57 @@ pub(super) fn read(
         }
     }
     Ok(summary)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    fn dos(text: &str) -> Vec<u8> {
+        let one = |c: char| match DOS.iter().position(|d| *d == c) {
+            Some(at) => u8::try_from(at + 128).expect("a byte"),
+            None => u8::try_from(c).expect("ASCII"),
+        };
+        text.chars().map(one).collect()
+    }
+
+    #[test]
+    fn old_files_keep_their_accents() {
+        let options = Options::default();
+        let french =
+            "Cote;Titre;Matière\n1;Église de Créteil, façade;pierre\n2;Fenêtre à meneaux;chêne";
+        let german = "Nummer;Höhe;Länge\n1;Größe;Blüte\n2;MÜHLE;Gemälde";
+        let italian = "Numero;Città\n1;Perché così, virtù\n2;Società";
+        for text in [french, german, italian] {
+            let windows = WINDOWS_1252.encode(text).0.into_owned();
+            let mac: Vec<u8> = MACINTOSH.encode(text).0.into_owned();
+            for (bytes, name) in [
+                (windows, "windows-1252"),
+                (dos(text), "IBM850"),
+                (mac, "macintosh"),
+            ] {
+                if text == italian && name != "windows-1252" {
+                    // Its accents are at the end of words, where a sign may be.
+                    continue;
+                }
+                assert_eq!(decode_prefix(&bytes).as_deref(), Some(text), "{name}");
+                let mut file = Cursor::new(&bytes);
+                let charset = encoding_for(&mut file, &options).expect("a text");
+                assert_eq!(charset.name(), name, "{text}");
+                assert_eq!(Charset::for_label(name), Some(charset));
+                let mut read = String::new();
+                let mut decoded = Decoded::new(Cursor::new(&bytes), charset);
+                decoded.read_to_string(&mut read).expect("read");
+                assert_eq!(read, text);
+            }
+        }
+    }
+
+    #[test]
+    fn signs_of_windows_are_not_taken_for_letters_of_dos() {
+        let text = "Titre;Note\nL’homme à l’œil…;1914–1918\nParis–Lyon;“Cité”\nDušan;30 €";
+        let bytes = WINDOWS_1252.encode(text).0.into_owned();
+        assert_eq!(decode_prefix(&bytes).as_deref(), Some(text));
+    }
 }

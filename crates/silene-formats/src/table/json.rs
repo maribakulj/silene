@@ -167,7 +167,7 @@ pub(super) fn read(
     sink: RowSink,
 ) -> Result<ReadSummary, ReadError> {
     let label = layout.encoding.as_deref().unwrap_or("UTF-8");
-    let encoding = encoding_rs::Encoding::for_label(label.as_bytes())
+    let encoding = text::Charset::for_label(label)
         .ok_or_else(|| malformed(format!("unknown encoding {label}")))?;
     let allowance = Allowance::new();
     let mut input = BufReader::new(allowance.over(text::Decoded::new(input, encoding)));
