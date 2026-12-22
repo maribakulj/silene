@@ -56,8 +56,10 @@ fn left_behind(kept: &Kept) -> Option<&'static str> {
     if connection.credential.is_some() {
         return Some("online.left.account");
     }
-    let is_here = matches!(connection.kind, Kind::File | Kind::Folder);
-    (is_here && kept.file.is_none()).then_some("online.left.folder")
+    if kept.file.is_some() {
+        return Some("online.left.file");
+    }
+    matches!(connection.kind, Kind::File | Kind::Folder).then_some("online.left.folder")
 }
 
 fn shown(finding: &Finding) -> Value {
@@ -91,6 +93,7 @@ async fn show(page: Page) -> Response {
                 context! {
                     left,
                     published => !sources.is_empty(),
+                    sent => admin.has_files()?,
                     // The server could not make them again without the folder.
                     pictures => sources.values().any(|k| k.source.connection.kind == Kind::Folder),
                     letter => page.say_with("x.online.letter", &[("site", &site)]),

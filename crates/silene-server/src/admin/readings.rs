@@ -187,7 +187,10 @@ impl AdminState {
         let now = self.store().now();
         for (key, kept) in self.sources()? {
             let next = lock(&self.0.readings.scheduler).next(&key, &kept.source.schedule);
-            if next.is_some_and(|next| next <= now) && self.waits_for(&key)?.is_none() {
+            if next.is_some_and(|next| next <= now)
+                && self.waits_for(&key)?.is_none()
+                && !self.lacks_file(&kept)
+            {
                 self.read(&key, Request::default());
             }
         }

@@ -20,7 +20,7 @@ C'est une option d'expert, `options.direct` d'une source, tenue par `silene_sour
 
 ## Ce qu'une source directe n'offre pas
 
-La récolte OAI-PMH, les exports complets, les suggestions, les pages des personnes et des lieux, les arborescences, les extraits où les mots sont surlignés, Linked Art, RDF et EAD. Les liens d'une fiche vers une autre perdent leur adresse, car rien ne dit si l'autre est publique. Une facette ne compte qu'une colonne, et une colonne qui réunit plusieurs valeurs dans une même case n'en a pas. Les années ne se cherchent que dans une colonne de nombres ou de dates.
+La récolte OAI-PMH, les exports complets, les suggestions, les pages des personnes et des lieux, les arborescences, les extraits où les mots sont surlignés, Linked Art, RDF et EAD. Les liens d'une fiche vers une autre ne sont pas montrés, ni leur adresse ni leur nom, car rien ne dit si l'autre est publique. Une facette ne compte qu'une colonne, et une colonne qui réunit plusieurs valeurs dans une même case n'en a pas. Les années ne se cherchent que dans une colonne de nombres ou de dates.
 
 ## Conséquences
 

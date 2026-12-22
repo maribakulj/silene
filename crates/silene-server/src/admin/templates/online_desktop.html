@@ -10,7 +10,7 @@
 <h2>{{ t("online.step2") }}</h2>
 {% if published %}<p>{{ t("online.step2_text") }}</p>
 {% if left %}<ul class="lines">{% for l in left %}<li><strong>{{ l.name }}</strong> <span class="why">{{ t(l.why) }}</span></li>{% endfor %}</ul>{% endif %}
-<form class="actions" method="post" action="/admin/backup">{% include "proof.html" %}{% if pictures %}<label class="box"><input type="checkbox" name="pictures" value="1" checked><span>{{ t("online.pictures") }}</span></label>{% endif %}<button>{{ t("online.make") }}</button></form>
+<form class="actions" method="post" action="/admin/backup">{% include "proof.html" %}{% if pictures %}<label class="box"><input type="checkbox" name="pictures" value="1" checked><span>{{ t("online.pictures") }}</span></label>{% endif %}{% if sent %}<label class="box"><input type="checkbox" name="files" value="1"><span>{{ t("backup.files") }}</span></label>{% endif %}<button>{{ t("online.make") }}</button></form>
 {% else %}<p>{{ t("online.step2_none") }}</p>{% endif %}
 <h2>{{ t("online.step3") }}</h2>
 <p>{{ t("online.step3_text") }}</p>

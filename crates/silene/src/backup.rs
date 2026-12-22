@@ -9,7 +9,7 @@
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
 use rusqlite::{Connection, OpenFlags};
@@ -304,7 +304,8 @@ pub fn restore(data: &Path, from: File, origin: Origin, publish: bool) -> Result
         }
         remove_store(data, waiting.join(PICTURES).exists())?;
         for file in entries(&waiting)? {
-            fs::rename(&file, data.join(file.file_name().context("name")?))?;
+            let target = data.join(file.file_name().context("name")?);
+            patiently(|| fs::rename(&file, &target))?;
         }
         Ok(before)
     });
@@ -442,13 +443,40 @@ pub fn erase(data: &Path) -> Result<()> {
     Ok(())
 }
 
+/// How long another program, often an antivirus reading a file just written,
+/// may keep it from being replaced or erased.
+const PATIENCE: Duration = Duration::from_secs(15);
+
+/// Windows refuses to move or erase a file that another program reads.
+fn patiently(mut work: impl FnMut() -> io::Result<()>) -> io::Result<()> {
+    // Access denied, sharing violation, lock violation, folder not empty yet.
+    const BUSY: [i32; 4] = [5, 32, 33, 145];
+    let end = Instant::now() + PATIENCE;
+    loop {
+        match work() {
+            Err(error)
+                if cfg!(windows)
+                    && error
+                        .raw_os_error()
+                        .is_some_and(|code| BUSY.contains(&code))
+                    && Instant::now() < end =>
+            {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            done => return done,
+        }
+    }
+}
+
 /// A file or a folder, if it is there.
 fn remove(path: &Path) -> Result<()> {
-    let removed = if path.is_dir() {
-        fs::remove_dir_all(path)
-    } else {
-        fs::remove_file(path)
-    };
+    let removed = patiently(|| {
+        if path.is_dir() {
+            fs::remove_dir_all(path)
+        } else {
+            fs::remove_file(path)
+        }
+    });
     match removed {
         Err(error) if error.kind() != io::ErrorKind::NotFound => {
             Err(error).with_context(|| path.display().to_string())
@@ -501,6 +529,32 @@ mod tests {
             .unwrap()
             .query_row("SELECT v FROM t", [], |row| row.get(0))
             .unwrap()
+    }
+
+    /// An antivirus reads the file for a moment, and lets nobody erase it.
+    #[cfg(windows)]
+    #[test]
+    fn a_file_another_program_reads_is_waited_for() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let data = folder_with("old");
+        let backup = data.path().join("backup.zip");
+        make(data.path(), None, Extras::default(), &backup).unwrap();
+        let hold = || {
+            let store = data.path().join(STORE);
+            let read = fs::OpenOptions::new().read(true).share_mode(1).open(store);
+            let read = read.unwrap();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(1));
+                drop(read);
+            })
+        };
+        let reader = hold();
+        restore(data.path(), &backup, Bring::Everything).unwrap();
+        reader.join().unwrap();
+        let reader = hold();
+        erase(data.path()).unwrap();
+        assert!(!data.path().join(STORE).exists());
+        reader.join().unwrap();
     }
 
     #[test]

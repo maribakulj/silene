@@ -2,7 +2,7 @@
 
 **Certifié** veut dire : installé par un programme sur les machines de GitHub, dans la version nommée ici, rempli, puis lu par Silene depuis la seule adresse qu'une personne taperait. Rien n'est dit des autres versions.
 
-Passage de référence : [Qualification 51050655308](https://github.com/maribakulj/silene-r/actions/runs/51050655308), le 22 décembre 2026, sur le commit `24c34be`.
+Passages de référence, le 22 décembre 2026 : [51050655308](https://github.com/maribakulj/silene-r/actions/runs/51050655308), sur le commit `24c34be` ; pour DSpace, [51059083470](https://github.com/maribakulj/silene-r/actions/runs/51059083470), sur `7814326`.
 
 | Logiciel | Versions | Ce que Silene lit | Ce qui était caché, et l'est resté |
 |---|---|---|---|
@@ -11,6 +11,7 @@ Passage de référence : [Qualification 51050655308](https://github.com/maribaku
 | AtoM | 2.10.2 | OAI-PMH, Dublin Core | un brouillon, une description interdite aux visiteurs |
 | ArchivesSpace | 4.1.1 | OAI-PMH, EAD | un instrument de recherche, une partie et une note non publiés |
 | CollectiveAccess | 2.0.9, 2.0.12 | son interface, avec un compte | une fiche privée, une fiche privée liée à une fiche publique |
+| DSpace | 8.2, 9.2 | son interface publique | un document retiré |
 | Omeka S | 4.1.1, 4.2.1 | son interface publique | un contenu, une collection et une valeur privés |
 | Omeka Classic | 3.2 | son interface publique, activée | un contenu non public |
 | Piwigo | 16.2.0 | son interface publique | une photo d'un album privé |
@@ -37,9 +38,10 @@ Pour les moteurs de recherche, s'y ajoute l'interrogation directe de 240 fiches 
 
 ## Pas encore certifiés
 
-- **DSpace** : les essais 8.2 et 9.2 ont échoué dans ce passage, faute de reconnaître l'adresse du serveur. C'est corrigé ; ils entreront ici quand ils seront verts.
 - **CollectionSpace, museum-digital, Phraseanet** : aucun essai sur un logiciel installé. Leur lecture est vérifiée sur des réponses enregistrées ou construites.
 
 ## Tenir cette liste
 
 Les essais sont dans `.github/workflows/qualification.yml` et `tools/qualification/`. Ils repassent chaque lundi et à chaque changement de la lecture des sources. L'assistant montre les versions de `CERTIFIED`, dans `crates/silene-sources/src/software.rs`. Un test vérifie que chacune figure dans ce tableau et parmi les essais. Une version n'y entre qu'après un passage vert.
+
+Les archives des fournisseurs sont gardées d'un passage à l'autre : un site en panne ne cache pas un résultat. Chacune doit avoir l'empreinte inscrite dans `tools/qualification/archives.sha256`, gardée ou téléchargée. Koha, AtoM, DSpace et ResourceSpace viennent de leurs dépôts, qui doivent répondre.

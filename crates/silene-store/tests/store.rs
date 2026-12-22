@@ -1256,6 +1256,216 @@ fn a_tree_stands_on_the_levels_that_are_published() {
     );
 }
 
+/// A record whose links name others, as each kind of link does.
+fn linking(to: &[(&str, &str)]) -> Record {
+    let mut r = titled("1", "Le registre");
+    for (id, label) in to {
+        r.relations.push(Relation::Related {
+            link: Link {
+                record_id: Some((*id).to_owned()),
+                label: Some(Text::new(*label)),
+                uri: Some(format!("https://old.example.org/{label}")),
+            },
+            label: Some(Text::new("voir aussi")),
+        });
+    }
+    r
+}
+
+/// The files that hold the word: the store, its journal, what a reading
+/// prepares, and a backup made now.
+fn telling(b: &Bench, word: &str) -> Vec<String> {
+    let copy = b.folder.path().join("copy.db");
+    b.store.backup_to(&copy).unwrap();
+    let files = std::fs::read_dir(b.folder.path()).unwrap();
+    let mut out = Vec::new();
+    for file in files.map(|f| f.unwrap().path()) {
+        let name = file.file_name().unwrap().to_string_lossy().into_owned();
+        // Windows lets nobody read these; they hold no text.
+        if name.ends_with(".lock") || name.ends_with("-shm") {
+            continue;
+        }
+        let bytes = std::fs::read(&file).unwrap().to_ascii_lowercase();
+        if bytes.windows(word.len()).any(|w| w == word.as_bytes()) {
+            out.push(name);
+        }
+    }
+    out
+}
+
+#[test]
+fn a_link_is_public_as_long_as_what_it_names_is() {
+    let b = Bench::new();
+    let all = |hidden: bool| {
+        let mut plain = linking(&[("2", "Zanzibarite")]);
+        plain.relations.push(Relation::Related {
+            link: Link {
+                label: Some(Text::new("Quokka")),
+                ..Link::default()
+            },
+            label: None,
+        });
+        let mut out = vec![plain, titled("3", "Autre")];
+        if !hidden {
+            out.push(titled("2", "Le secret"));
+        }
+        out
+    };
+    // What the source calls the other is in no file, whatever happens.
+    let shown = || {
+        assert_eq!(telling(&b, "zanzibarite"), [""; 0]);
+        let item = b.store.get("a_1").unwrap().unwrap();
+        let named = item.record.relations.iter().map(|r| {
+            assert_eq!(r.link().uri, None);
+            r.link().label.as_ref().unwrap().value.clone()
+        });
+        (named.collect::<Vec<_>>().join(", "), item.updated)
+    };
+    let since = |time| listed(&b, Some(&rfc3339(time)), None, &Among::default());
+    b.full("a", &all(true));
+    assert_eq!(shown(), ("Quokka".to_owned(), rfc3339(NOON + 1)));
+    assert_eq!(b.found("quokka").len(), 1, "said in words, it stays");
+    assert_eq!(b.store.with_held_links("a").unwrap(), 1);
+    // The same again changes nothing.
+    b.wait(100);
+    b.full("a", &all(true));
+    assert_eq!(since(NOON + 100), [""; 0]);
+    // It appears alone, in a reading that does not give the first again.
+    let mut r = b.store.begin("a", Mode::Incremental, 1).unwrap();
+    r.put(&public(titled("2", "Tungsténoïde"))).unwrap();
+    r.commit(None, false).unwrap();
+    drop(r);
+    assert_eq!(shown().0, "Tungsténoïde, Quokka");
+    assert_eq!(shown().1, rfc3339(NOON + 101));
+    assert_eq!(b.store.with_held_links("a").unwrap(), 0);
+    assert_eq!(since(NOON + 100), ["a_1", "a_2"]);
+    assert_eq!(b.found("tungstenoide"), ["2", "1"]);
+    // The link follows its title, and lets the old one go.
+    b.wait(100);
+    let mut r = b.store.begin("a", Mode::Incremental, 1).unwrap();
+    r.put(&public(titled("2", "Le secret"))).unwrap();
+    r.commit(None, false).unwrap();
+    drop(r);
+    assert_eq!(
+        shown(),
+        ("Le secret, Quokka".to_owned(), rfc3339(NOON + 201))
+    );
+    assert_eq!(b.found("tungstenoide"), [""; 0]);
+    assert_eq!(telling(&b, "tungst"), [""; 0]);
+    assert_eq!(b.found("secret").len(), 2);
+    // Read again in the same words, nothing changes.
+    b.wait(1);
+    b.full("a", &all(false));
+    assert_eq!(since(NOON + 202), [""; 0]);
+    // Taken out, then back, then out by a whole reading.
+    b.wait(100);
+    let mut r = b.store.begin("a", Mode::Incremental, 1).unwrap();
+    r.delete("2").unwrap();
+    r.commit(None, false).unwrap();
+    drop(r);
+    assert_eq!(shown(), ("Quokka".to_owned(), rfc3339(NOON + 302)));
+    assert_eq!(since(NOON + 301), ["a_1", "-a_2"]);
+    assert_eq!(telling(&b, "le secret"), [""; 0]);
+    b.full("a", &all(false));
+    assert_eq!(shown().0, "Le secret, Quokka");
+    b.full("a", &all(true));
+    assert_eq!(shown().0, "Quokka");
+    assert_eq!(b.store.integrity_check().unwrap(), [""; 0]);
+    // A revision does not lose what is held.
+    let same = |r: PublicRecord| r.matched(&|_| Vec::new());
+    assert_eq!(b.store.revise(Scope::Source("a"), &same).unwrap(), 0);
+    // Nor what a stopped reading leaves for later.
+    let mut r = b.store.begin("a", Mode::Full, 1).unwrap();
+    for record in all(false) {
+        r.put(&public(record)).unwrap();
+    }
+    r.checkpoint("page 2").unwrap();
+    r.keep();
+    assert_eq!(shown().0, "Quokka");
+    b.full("a", &all(false));
+    assert_eq!(shown().0, "Le secret, Quokka");
+    // The other source has a "2" too: it is not the one named.
+    b.full("b", &[linking(&[("3", "Autre")]), titled("2", "Le leur")]);
+    assert_eq!(b.store.get("b_1").unwrap().unwrap().record.relations, []);
+    b.store.forget_source("a").unwrap();
+    b.store.forget_source("b").unwrap();
+    assert_eq!(telling(&b, "secret"), [""; 0]);
+    assert_eq!(b.store.integrity_check().unwrap(), [""; 0]);
+}
+
+#[test]
+fn links_follow_whatever_the_order_and_the_number() {
+    let b = Bench::new();
+    let many = |of: u32| -> Vec<Record> {
+        let one = |i: u32| {
+            let mut r = linking(&[("top", "Zanzibarite")]);
+            r.id = i.to_string();
+            // Itself, and one that comes later.
+            for id in [i, i + 1] {
+                r.relations.push(Relation::Related {
+                    link: Link {
+                        record_id: Some(id.to_string()),
+                        ..Link::default()
+                    },
+                    label: None,
+                });
+            }
+            r
+        };
+        (0..of).map(one).collect()
+    };
+    let mut all = many(2_100);
+    b.full("a", &all);
+    let links = |id: &str| {
+        let item = b.store.get(id).unwrap().unwrap();
+        item.record.relations.len()
+    };
+    assert_eq!((links("a_0"), links("a_2099")), (2, 1));
+    all.push(titled("top", "Le sommet"));
+    b.full("a", &all);
+    assert_eq!((links("a_0"), links("a_2099")), (3, 2));
+    let found = b.store.search(&Query {
+        text: Some("sommet".to_owned()),
+        ..Query::default()
+    });
+    assert_eq!(found.unwrap().total, 2_101);
+    all.pop();
+    b.full("a", &all);
+    assert_eq!((links("a_0"), links("a_2099")), (2, 1));
+    assert_eq!(b.found("sommet").len(), 0);
+    assert_eq!(b.store.integrity_check().unwrap(), [""; 0]);
+}
+
+#[test]
+fn under_nothing_published_a_record_is_a_root() {
+    let b = Bench::new();
+    let mut file = unit("file", &["fonds", "series"]);
+    file.relations.push(Relation::PartOf {
+        link: Link {
+            record_id: Some("series".to_owned()),
+            label: Some(Text::new("Zanzibarite")),
+            uri: None,
+        },
+    });
+    let at = |above: &[&str]| {
+        let item = b.store.get("a_file").unwrap().unwrap();
+        let named = item.record.links().map(|l| l.record_id.clone().unwrap());
+        assert_eq!(named.collect::<Vec<_>>(), above);
+        item.record.archival.is_some()
+    };
+    let level = |ids: &[&str]| -> Vec<Record> { ids.iter().map(|id| unit(id, &[])).collect() };
+    b.full("a", std::slice::from_ref(&file));
+    assert!(!at(&[]), "not even an empty place in an archive");
+    let mut all = level(&["fonds"]);
+    all.push(file.clone());
+    b.full("a", &all);
+    at(&["fonds"]);
+    assert_eq!(b.store.children("a_fonds", 0, 9).unwrap().total, 1);
+    all.push(unit("series", &["fonds"]));
+    b.full("a", &all);
+    at(&["fonds", "series", "series"]);
+}
+
 #[test]
 fn units_that_hold_each_other_do_not_turn_round() {
     let b = Bench::new();

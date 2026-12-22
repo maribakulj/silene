@@ -13,11 +13,11 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) : tous les formats servis ; à 250 000 notices, recherche simple en moins de 304 ms et avec filtres en moins de 486 ms (95 % des cas) |
 | R5 Assistant | écrit ; un navigateur piloté publie dans cinq situations en 5 à 12 clics, 40 parcours sur 40 ([rapport](essais/r5-2026-12-22.md)) ; aucune personne ne l'a encore essayé |
 | R6 Connexion générique | fait ; sur 189 catalogues réels, 18 lus sans démarche et 32 avec une marche à suivre ([rapport](essais/r6-reconnaissance-2026-12-22.md)) |
-| R7 à R9 Profils par métier | douze logiciels certifiés en dix-sept versions ([liste](certification.md)) ; DSpace corrigé, à rejouer ; notices cachées ou supprimées après coup pas encore essayées sur les vrais logiciels ; CollectionSpace, museum-digital et Phraseanet non essayés sur un logiciel installé |
+| R7 à R9 Profils par métier | treize logiciels certifiés en dix-neuf versions ([liste](certification.md)) ; notices cachées ou supprimées après coup pas encore essayées sur les vrais logiciels ; CollectionSpace, museum-digital et Phraseanet non essayés sur un logiciel installé |
 | R10 Moteurs de recherche | lecture des index et recherche directe certifiées sur six versions d'Elasticsearch, OpenSearch et Solr |
-| R11 Mode expert, rapprochements | réglages avancés et rapprochements écrits ; mesures sur de vraies autorités en cours |
-| R12 Mise en ligne | jouée sous Linux contre un serveur de certificats d'essai (Pebble) ; service système et catalogues venus de Windows et macOS à prouver en CI |
-| R13 Recette | mesure d'adresses faite ; relecture de sécurité et comparaison avec l'ancien Silene en cours |
+| R11 Mode expert, rapprochements | fait, mesuré sur 1 824 notices réelles ([rapport](essais/r11-rapprochements-2026-12-22.md)) ; IdRef et BnF restent à mesurer depuis GitHub |
+| R12 Mise en ligne | écrans joués dans un navigateur, avec un certificat de l'établissement ; obtention jouée sous Linux contre un serveur de certificats d'essai (Pebble) ; service système et catalogues venus de Windows et macOS à prouver en CI |
+| R13 Recette | mesure d'adresses faite ; relecture de sécurité faite, 14 défauts corrigés, le reste en cours ([rapport](essais/r13-securite-2026-12-22.md)) ; comparaison avec l'ancien Silene en cours |
 
 ## Arbitrages
 
@@ -43,9 +43,14 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Le titre du tableau de bord dit qui voit le catalogue ; « en ligne » est réservé à Internet | Sinon on croit publié sur Internet ce que seul cet ordinateur montre |
 | 2026-12-22 | Un lien vers un référentiel n'est jamais posé sans qu'une personne l'ait accepté, un par un, et les mots envoyés sont montrés avant de partir | Un mauvais lien se propage chez les moissonneurs |
 | 2026-12-22 | Le fichier donné par une personne reste entier dans le dossier privé de son ordinateur ; ni sauvegarde ni transfert ne l'emportent sans son accord | Il peut contenir des valeurs d'assurance et des emplacements ; il faut le renvoyer pour changer ce qui est publié ailleurs |
-| 2026-12-22 | Un lien vers une notice non publiée de la même source perd son adresse et son intitulé (en cours) | L'intitulé est souvent le titre de la notice cachée |
+| 2026-12-22 | Un lien vers une notice non publiée de la même source perd son adresse et son intitulé | L'intitulé est souvent le titre de la notice cachée |
 | 2026-12-22 | La recherche rapproche singulier et pluriel par règle, en français et en anglais, les formes exactes d'abord | Pas de dictionnaire à tenir ; 68 groupes faux sur 93 496 mots français |
 | 2026-12-22 | Sans contact donné, OAI-PMH annonce une adresse volontairement invalide et l'administration le signale | La norme exige une adresse ; en inventer une plausible tromperait |
+| 2026-12-22 | Une sauvegarde, un transfert ou une configuration importée n'apporte jamais les réglages de la machine (navigateur, mises à jour, réseau) | Un fichier forgé pouvait faire lancer un programme |
+| 2026-12-22 | Après une restauration ou un transfert, le catalogue reste fermé jusqu'à ce qu'une personne confirme ce qui redeviendrait public | Une ancienne sauvegarde republierait ce qui a été retiré depuis |
+| 2026-12-22 | Les mesures du serveur ne se lisent qu'avec leur propre clé ; la porte publique ne répond qu'aux noms connus de la machine | Un mandataire mal réglé les aurait exposées ; un site visité par le personnel aurait pu lire un catalogue interne |
+| 2026-12-22 | Une proposition dont l'année de mort est exacte et l'année de naissance à 15 ans près est « à vérifier », et non écartée | La règle stricte écartait la bonne personne (Fra Angelico, Claude Lorrain) |
+| 2026-12-22 | Un type, une matière ou une technique ne reçoit un identifiant de l'AAT que de la source ou d'une personne | Quelques mots proches y désignent un procédé et non un objet |
 
 ## Ce qui dépend d'une personne
 

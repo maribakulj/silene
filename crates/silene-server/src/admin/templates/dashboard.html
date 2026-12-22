@@ -29,7 +29,8 @@
 <form method="post" action="/admin/s/{{ s.key }}/change">{% include "proof.html" %}<input type="hidden" name="to" value="account"><button>{{ t("dashboard.account") }}</button></form>
 {% elif s.problem.action == "replace" %}<a class="button" href="/admin/s/{{ s.key }}/replace">{{ t("dashboard.replace") }}</a>
 {% else %}<form method="post" action="/admin/s/{{ s.key }}/read">{% include "proof.html" %}<button data-busy="{{ t('busy.read') }}">{{ t("again") }}</button></form>{% endif %}
-</div></div>{% endif %}
+</div></div>
+{% elif s.lacks_file %}<p class="notice">{{ t("dashboard.lacks_file") }}</p>{% endif %}
 <dl>
 <div><dt>{{ t("dashboard.records") }}</dt><dd>{% if s.direct %}{{ t("dashboard.direct") }}{% else %}{{ t("things." ~ s.trade, n=s.records) }}{% endif %}</dd></div>
 {% if s.last %}<div><dt>{{ t("dashboard.last") }}</dt><dd>{{ s.last }}</dd></div>{% endif %}
@@ -45,6 +46,7 @@
 </section>
 {% endfor %}
 </div>
+{% include "replaced.html" %}
 {% for d in begun %}<p class="notice row"><span>{{ t("dashboard.begun", name=d.name) }}</span> <a class="button second" href="/admin/s/{{ d.key }}">{{ t("dashboard.continue") }}</a></p>{% endfor %}
 {% if no_contact %}<form class="notice" method="post" action="/admin/contact">{% include "proof.html" %}<p class="field"><label for="contact">{{ t("contact.title") }}</label><input type="email" id="contact" name="contact" required autocomplete="email" aria-describedby="contact-help"><span class="help" id="contact-help">{{ t("contact.text") }}</span></p><p><button class="second">{{ t("save") }}</button></p></form>{% endif %}
 {% if desktop and not at_login %}{% include "at_login.html" %}{% endif %}
