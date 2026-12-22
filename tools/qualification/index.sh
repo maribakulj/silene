@@ -25,13 +25,13 @@ AS_OTHER=()
 case "$KIND" in
 elasticsearch | opensearch)
     if [ "$KIND" = elasticsearch ]; then
-        fetch "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-$VERSION-linux-x86_64.tar.gz" "$WORK/server.tgz"
+        fetch "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-$VERSION-linux-x86_64.tar.gz" "$KIND-$VERSION.tgz"
         SECURITY="xpack.security.enabled: false"
     else
-        fetch "https://artifacts.opensearch.org/releases/bundle/opensearch/$VERSION/opensearch-$VERSION-linux-x64.tar.gz" "$WORK/server.tgz"
+        fetch "https://artifacts.opensearch.org/releases/bundle/opensearch/$VERSION/opensearch-$VERSION-linux-x64.tar.gz" "$KIND-$VERSION.tgz"
         SECURITY="plugins.security.disabled: true"
     fi
-    unpack "$WORK/server.tgz"
+    unpack "$ARCHIVES/$KIND-$VERSION.tgz"
     printf '%s\n' "http.port: $PORT" "discovery.type: single-node" \
         "cluster.routing.allocation.disk.threshold_enabled: false" "$SECURITY" \
         >"$WORK/server/config/$KIND.yml"
@@ -45,8 +45,8 @@ elasticsearch | opensearch)
     tell "SILENE_Q_URL=$URL"
     ;;
 solr)
-    fetch "https://archive.apache.org/dist/solr/solr/$VERSION/solr-$VERSION-slim.tgz" "$WORK/server.tgz"
-    unpack "$WORK/server.tgz"
+    fetch "https://archive.apache.org/dist/solr/solr/$VERSION/solr-$VERSION-slim.tgz" "solr-$VERSION-slim.tgz"
+    unpack "$ARCHIVES/solr-$VERSION-slim.tgz"
     # Not in cloud mode, which is the default from Solr 10.
     MODE=()
     [ "${VERSION%%.*}" -lt 10 ] || MODE=(--user-managed)
