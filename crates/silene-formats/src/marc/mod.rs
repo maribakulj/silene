@@ -636,10 +636,24 @@ pub(crate) fn life(text: &str) -> (Option<DateSpan>, Option<DateSpan>) {
     if let Some(t) = text.strip_prefix("died ").or(text.strip_prefix("d. ")) {
         return (None, half(t));
     }
-    // "active 1450-1470" is not a life.
-    match text.split_once('-') {
-        Some((birth, death)) if !death.contains('-') => (half(birth), half(death)),
-        _ => (None, None),
+    let Some((birth, death)) = text.split_once('-').filter(|(_, d)| !d.contains('-')) else {
+        return (None, None);
+    };
+    let years = (half(birth), half(death));
+    let first = |date: &Option<DateSpan>| date.as_ref().and_then(|d| d.begin.or(d.end));
+    match (first(&years.0), first(&years.1)) {
+        // "active 1450-1470" is not a life.
+        (None, _) if birth.chars().any(char::is_alphabetic) => (None, None),
+        // "485-406 B.C.": the era is said once.
+        (Some(b), Some(d)) if d.year <= 0 && b.year > 0 => {
+            let birth = half(&format!("{} B.C.", birth.trim()));
+            match first(&birth).is_some_and(|b| b.first_key() <= d.last_key()) {
+                true => (birth, years.1),
+                false => (None, None),
+            }
+        }
+        (Some(b), Some(d)) if b.first_key() > d.last_key() => (None, None),
+        _ => years,
     }
 }
 
@@ -715,4 +729,31 @@ fn describe(raw: &Raw, draft: &mut Draft, en: &str, fr: &str, kind: Kind) {
         ids: Vec::new(),
         ..Concept::default()
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_life_is_what_the_heading_says() {
+        for (text, birth, death) in [
+            ("1802-1885", Some(1802), Some(1885)),
+            ("1802-", Some(1802), None),
+            ("-1885", None, Some(1885)),
+            ("....-1885", None, Some(1885)),
+            ("?-1885", None, Some(1885)),
+            ("ca. 1802-1885?", Some(1802), Some(1885)),
+            ("active 1450-1470", None, None),
+            ("fl. 1450-1470", None, None),
+            ("en activité 1450-1470", None, None),
+            ("485-406 B.C.", Some(-484), Some(-405)),
+            ("63 B.C.-14 A.D.", Some(-62), Some(14)),
+            ("1885-1802", None, None),
+        ] {
+            let (b, d) = life(text);
+            let year = |s: Option<DateSpan>| s.and_then(|s| s.begin).map(|p| p.year);
+            assert_eq!((year(b), year(d)), (birth, death), "{text}");
+        }
+    }
 }

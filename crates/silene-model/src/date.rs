@@ -395,7 +395,7 @@ fn fold(text: &str) -> String {
             '–' | '—' | '−' | '‑' => '-',
             '’' | 'ʼ' => '\'',
             'ᵉ' => 'e',
-            '[' | ']' => continue,
+            '[' | ']' | '\u{300}'..='\u{36F}' => continue,
             c if c.is_whitespace() => ' ',
             c => c,
         };

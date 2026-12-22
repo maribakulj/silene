@@ -356,6 +356,23 @@ fn open(start: &BytesStart, scope: &mut Scope) -> Result<Element, ReadError> {
     })
 }
 
+/// What HTML writes between "&" and ";": "eacute", "#233", "#xE9".
+pub fn html_character(name: &str) -> Option<String> {
+    let Some(number) = name.strip_prefix('#') else {
+        return resolve_html5_entity(name).map(str::to_owned);
+    };
+    let code = match number.strip_prefix(['x', 'X']) {
+        Some(hex) => u32::from_str_radix(hex, 16),
+        None => number.parse(),
+    };
+    let code = code.ok().filter(|c| *c > 0)?;
+    match u8::try_from(code) {
+        // Browsers read these as Windows does.
+        Ok(byte @ 0x80..=0x9F) => Some(encoding_rs::WINDOWS_1252.decode(&[byte]).0.into_owned()),
+        _ => char::from_u32(code).map(String::from),
+    }
+}
+
 /// Builds element trees from steps, within the size allowed to one record.
 #[derive(Default)]
 pub struct Builder {

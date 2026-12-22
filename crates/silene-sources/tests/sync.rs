@@ -29,6 +29,8 @@ struct Shelf {
     size: Option<u64>,
     /// Answers with errors from this page on.
     breaks_at: Option<usize>,
+    /// Forgets the next token it is given.
+    forgets: std::cell::Cell<bool>,
 }
 
 impl Shelf {
@@ -47,6 +49,9 @@ impl Shelf {
                 let page: usize = token.map_or(0, |t| t.parse().unwrap());
                 if self.breaks_at.is_some_and(|b| page >= b) {
                     return status(500);
+                }
+                if page > 0 && self.forgets.take() {
+                    return ok("text/xml", "<OAI-PMH><error code=\"badResumptionToken\"/></OAI-PMH>");
                 }
                 let all: Vec<String> = self
                     .records
@@ -452,4 +457,28 @@ fn pmb_is_asked_again_for_the_changes_of_a_day() {
     };
     assert_eq!(from(Kind::OaiPmh).as_deref(), Some("2026-12-20T09:55:00Z"));
     assert_eq!(from(Kind::Pmb).as_deref(), Some("2026-12-19T09:55:00Z"));
+}
+
+#[test]
+fn what_was_read_twice_does_not_make_up_for_what_is_missing() {
+    let bench = Bench::new(12);
+    bench.sync();
+    {
+        let mut shelf = bench.shelf.lock().unwrap();
+        (shelf.size, shelf.breaks_at) = (Some(12), Some(1));
+    }
+    let full = Request {
+        full: true,
+        ..Request::default()
+    };
+    assert_eq!(bench.run(full).unwrap_err().code, Code::ServerError);
+    {
+        // The list starts again, and gives 8 of the 12 records it announces.
+        let mut shelf = bench.shelf.lock().unwrap();
+        shelf.breaks_at = None;
+        shelf.forgets.set(true);
+        shelf.records.retain(|id, _| id.as_str() < "oai:t:08");
+    }
+    assert_eq!(bench.run(full).unwrap_err().code, Code::Incomplete);
+    assert_eq!(bench.store.records().count(), 12);
 }

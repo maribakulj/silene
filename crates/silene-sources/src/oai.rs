@@ -287,10 +287,13 @@ pub fn instant(text: &str) -> Option<i64> {
     let base = parse_rfc3339(&format!("{day}T{time}Z"))?;
     let zone = rest.get(8..).unwrap_or("");
     let offset = zone.rfind(['+', '-']).and_then(|at| {
-        let (hours, minutes) = zone
-            .get(at + 1..)?
-            .split_once(':')
-            .unwrap_or((&zone[at + 1..], "0"));
+        // "+01:00", "+0100" or "+01".
+        let digits = zone.get(at + 1..)?;
+        let (hours, minutes) = match digits.split_once(':') {
+            Some(parts) => parts,
+            None if digits.len() == 4 => digits.split_at_checked(2)?,
+            None => (digits, "0"),
+        };
         let seconds = hours.parse::<i64>().ok()? * 3600 + minutes.parse::<i64>().ok()? * 60;
         Some(if zone[at..].starts_with('-') {
             -seconds
@@ -488,7 +491,9 @@ fn without_broken(text: &str) -> Option<(String, Unreadable)> {
                 let id = record
                     .split_once("identifier>")
                     .and_then(|(_, r)| r.split_once('<'))
-                    .map(|(id, _)| id.trim().to_owned());
+                    .and_then(|(id, _)| {
+                        xml::parse(format!("<i>{id}</i>").as_bytes()).ok()?.value()
+                    });
                 broken.push((id, error.to_string()));
             }
         }
@@ -508,6 +513,8 @@ mod tests {
             "2026-12-22T09:22:14Z",
             "2026-12-22T10:22:14+01:00",
             "2026-12-22T04:22:14-05",
+            "2026-12-22T10:22:14+0100",
+            "2026-12-22T04:52:14-0430",
             "2026-12-22 09:22:14",
             "2026-12-22T09:22:14.123Z",
         ] {
@@ -521,7 +528,7 @@ mod tests {
     fn one_broken_record_does_not_hide_the_others() {
         let page = "<OAI-PMH xmlns=\"urn:x\"><ListRecords>\
             <record><header><identifier>a</identifier></header><metadata><t>R&D &nbsp;\u{1} &#x2; 1 &lt; 2 &copy;</t></metadata></record>\
-            <record><header><identifier>b</identifier></header><metadata><t>1 < 2</t></metadata></record>\
+            <record><header><identifier>b&amp;b</identifier></header><metadata><t>1 < 2</t></metadata></record>\
             <record><header><identifier>c</identifier></header><metadata><t>c</t></metadata></record>\
             <resumptionToken>next</resumptionToken></ListRecords></OAI-PMH>";
         let answer = Answer {
@@ -542,7 +549,7 @@ mod tests {
             .unwrap();
         assert_eq!(first.text(), "R&D 1 < 2 &copy;");
         assert_eq!(page.unreadable.len(), 1);
-        assert_eq!(page.unreadable[0].0.as_deref(), Some("b"));
+        assert_eq!(page.unreadable[0].0.as_deref(), Some("b&b"));
         assert_eq!(list.first("resumptionToken").unwrap().text(), "next");
     }
 }

@@ -84,3 +84,17 @@ fn damaged_dates_never_panic() {
         }
     }
 }
+
+#[test]
+fn an_accent_written_apart_changes_nothing() {
+    for (apart, together) in [
+        ("apre\u{300}s 1900", "après 1900"),
+        ("19e sie\u{300}cle", "19e siècle"),
+        ("fe\u{301}vrier 1912", "février 1912"),
+        ("Ma\u{308}rz 1912", "März 1912"),
+    ] {
+        let (a, t) = (DateSpan::parse(apart), DateSpan::parse(together));
+        assert!(t.has_bounds(), "{together}");
+        assert_eq!((a.begin, a.end), (t.begin, t.end), "{together}");
+    }
+}
