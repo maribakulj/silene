@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 
 use crate::access::hex;
 use crate::backup::Origin;
-use crate::config::{Settings, preferences_path, write_whole};
+use crate::config::{DOWNLOADS, Settings, preferences_path, write_whole};
 use crate::install::Install;
 use crate::instance::create_private_dir;
 use crate::{VERSION, backup, say};
@@ -54,8 +54,8 @@ struct Asset {
 pub fn check(settings: &Settings) -> Result<Option<Release>> {
     let Some(key) = &settings.update_key else {
         bail!(say!(
-            "Cette copie de Silene n'a pas de clé de mise à jour : téléchargez les nouvelles versions vous-même.",
-            "This copy of Silene has no update key: download new versions yourself."
+            "Cette copie de Silene ne sait pas chercher de nouvelles versions : téléchargez-les vous-même, sur {DOWNLOADS}",
+            "This copy of Silene cannot look for new versions: download them yourself, at {DOWNLOADS}"
         ));
     };
     let key = PublicKey::from_base64(key).context("update.key")?;

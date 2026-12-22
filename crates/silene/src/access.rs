@@ -113,20 +113,37 @@ impl Access {
     pub fn is_open(&self, headers: &HeaderMap) -> bool {
         let now = Instant::now();
         let sessions = lock(&self.sessions);
-        headers
-            .get_all(header::COOKIE)
-            .iter()
-            .filter_map(|value| value.to_str().ok())
-            .flat_map(|value| value.split(';'))
-            .filter_map(|pair| pair.trim().split_once('='))
-            .filter(|(name, _)| *name == self.cookie)
-            .any(|(_, value)| {
-                let given = fingerprint(value);
-                sessions
-                    .iter()
-                    .any(|(known, end)| *known == given && *end > now)
-            })
+        cookies(headers, &self.cookie).any(|value| {
+            let given = fingerprint(value);
+            sessions
+                .iter()
+                .any(|(known, end)| *known == given && *end > now)
+        })
     }
+
+    /// Closes the session of this browser.
+    pub fn close(&self, headers: &HeaderMap) {
+        for value in cookies(headers, &self.cookie) {
+            let given = fingerprint(value);
+            lock(&self.sessions).retain(|(known, _)| *known != given);
+        }
+    }
+
+    pub fn close_all(&self) {
+        lock(&self.sessions).clear();
+    }
+}
+
+/// The values of the cookies of this name.
+pub fn cookies<'a>(headers: &'a HeaderMap, name: &'a str) -> impl Iterator<Item = &'a str> {
+    headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(';'))
+        .filter_map(|pair| pair.trim().split_once('='))
+        .filter(move |(known, _)| *known == name)
+        .map(|(_, value)| value)
 }
 
 fn code() -> Result<String> {
@@ -145,6 +162,11 @@ pub fn secret() -> Result<String> {
 
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// What is written of a secret on the disk.
+pub fn hashed(text: &str) -> String {
+    hex(&fingerprint(text))
 }
 
 pub fn same_secret(one: &str, other: &str) -> bool {

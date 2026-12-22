@@ -6,7 +6,7 @@
 
 use std::ffi::OsString;
 use std::fs;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use silene_server::Network;
 
 use crate::lang::Lang;
+use crate::metrics::{self, Metrics};
 use crate::{say, service};
 
 /// "SILE" on a telephone keypad.
@@ -22,12 +23,14 @@ pub const PREFERRED_PORT: u16 = 7453;
 const AUTHORITY: &str = "https://acme-v02.api.letsencrypt.org/directory";
 const UPDATE_URL: &str =
     "https://github.com/maribakulj/silene-r/releases/latest/download/silene-update.json";
+/// Where a person downloads Silene.
+pub const DOWNLOADS: &str = "https://github.com/maribakulj/silene-r/releases";
 /// Lines starting with "untrusted comment" aside, empty until the maintainer
 /// has made the key: Silene then says that it cannot update itself.
 const UPDATE_KEY: &str = include_str!("../../../packaging/update.pub");
 
 /// Every key of `config.toml`; documented in `packaging/config.example.toml`.
-const KEYS: [&str; 19] = [
+const KEYS: [&str; 22] = [
     "address",
     "port",
     "public_url",
@@ -37,6 +40,9 @@ const KEYS: [&str; 19] = [
     "log_days",
     "browser",
     "proxies",
+    "metrics",
+    "metrics_key",
+    "metrics_key_file",
     "online.authority",
     "online.authority_root",
     "online.http_port",
@@ -71,6 +77,12 @@ pub struct Layer {
     pub browser: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub proxies: Option<String>,
+    #[serde(skip_serializing)]
+    pub metrics: Option<SocketAddr>,
+    #[serde(skip_serializing)]
+    pub metrics_key: Option<String>,
+    #[serde(skip_serializing)]
+    pub metrics_key_file: Option<PathBuf>,
     #[serde(skip_serializing)]
     pub online: OnlineLayer,
     #[serde(skip_serializing)]
@@ -128,6 +140,9 @@ impl Layer {
             log_days: self.log_days.or(below.log_days),
             browser: self.browser.or(below.browser),
             proxies: self.proxies.or(below.proxies),
+            metrics: self.metrics.or(below.metrics),
+            metrics_key: self.metrics_key.or(below.metrics_key),
+            metrics_key_file: self.metrics_key_file.or(below.metrics_key_file),
             online: OnlineLayer {
                 authority: self.online.authority.or(below.online.authority),
                 authority_root: self.online.authority_root.or(below.online.authority_root),
@@ -221,6 +236,8 @@ pub struct Settings {
     pub browser: Option<PathBuf>,
     /// Those whose word is taken for the address of a visitor.
     pub proxies: Vec<Network>,
+    /// On a server only.
+    pub metrics: Option<Metrics>,
     pub online: OnlineSettings,
     /// `None`: every day on a server, never on a personal computer.
     pub backup_daily: Option<bool>,
@@ -318,6 +335,18 @@ impl Settings {
             browser: all.browser,
             proxies: networks(all.proxies.as_deref().unwrap_or("127.0.0.0/8, ::1"))
                 .context("proxies")?,
+            metrics: match all.metrics {
+                Some(address) => Some(Metrics {
+                    address,
+                    key: all
+                        .metrics_key
+                        .as_deref()
+                        .map(metrics::digest)
+                        .transpose()?,
+                    key_file: all.metrics_key_file,
+                }),
+                None => None,
+            },
             online: OnlineSettings::from(all.online),
             backup_daily: all.backup.daily,
             backup_folder: all.backup.folder,

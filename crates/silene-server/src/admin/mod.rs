@@ -30,8 +30,8 @@ mod view;
 mod words;
 
 pub use program::{
-    About, Authority, DomainReport, Extras, Finding, News, NewsState, Online, OnlineState, Program,
-    Reach, Said,
+    About, Authority, Browser, DomainReport, Extras, Finding, News, NewsState, Online, OnlineState,
+    Program, Reach, Said,
 };
 pub use secrets::FILE as SECRETS;
 pub use state::AdminState;

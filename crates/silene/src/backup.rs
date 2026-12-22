@@ -35,7 +35,7 @@ const FORMAT: u32 = 1;
 const LARGEST_MANIFEST: u64 = 1024 * 1024;
 /// With the store and what goes with it, everything Silene may write in its
 /// folder. Erasing touches nothing else.
-const OWN_FILES: [&str; 7] = [
+const OWN_FILES: [&str; 8] = [
     "config.toml",
     "preferences.toml",
     "instance.json",
@@ -43,6 +43,7 @@ const OWN_FILES: [&str; 7] = [
     silene_server::admin::SECRETS,
     restored::FILE,
     crate::access::MARK,
+    crate::browsers::FILE,
 ];
 const OWN_FOLDERS: [&str; 5] = ["backups", "logs", "updates", UPLOADS, crate::online::FOLDER];
 

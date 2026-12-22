@@ -13,7 +13,7 @@ use crate::{Language, Warning};
 use axum::{
     Router,
     extract::{DefaultBodyLimit, Multipart, Path, Query},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::Response,
     routing::{get, post},
 };
@@ -174,8 +174,8 @@ impl Page {
     }
 }
 
-async fn home(page: Page) -> Response {
-    page.run(|page| {
+async fn home(page: Page, headers: HeaderMap) -> Response {
+    page.run(move |page| {
         let admin = &page.admin;
         let prefs = admin.prefs();
         let sources = admin.sources()?;
@@ -210,6 +210,7 @@ async fn home(page: Page) -> Response {
         // Asked at each visit: nobody here counts what they hold.
         let direct = !admin.0.public.settings().direct.is_empty();
         let about = admin.0.program.about();
+        let browsers = admin.0.program.browsers(&headers);
         let state = if !prefs.open {
             "paused"
         } else if !prefs.held.is_empty() {
@@ -240,6 +241,7 @@ async fn home(page: Page) -> Response {
                 no_contact => about.reach != Reach::Computer
                     && admin.0.public.settings().warnings().contains(&Warning::NoContact),
                 at_login => about.at_login,
+                may_keep => browsers.is_some_and(|all| !all.iter().any(|b| b.here)),
                 // The page follows a reading by itself.
                 moving => sources.keys().any(|k| admin.progress(k).is_some()),
             },
