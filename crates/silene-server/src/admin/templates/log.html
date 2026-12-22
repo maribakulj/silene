@@ -4,5 +4,6 @@
 <p class="where"><a href="/admin/expert">{{ t("back") }}</a></p>
 <h1>{{ t("x.log") }}</h1>
 <p>{{ t("x.log.text") }}</p>
+<form method="post" action="/admin/expert/log">{% include "proof.html" %}<p class="field"><label for="days">{{ t("x.log.days") }}</label><select id="days" name="days">{% for n in choices %}<option value="{{ n }}"{% if n == days %} selected{% endif %}>{{ t("x.source.days", n=n) }}</option>{% endfor %}</select></p><p><button class="second">{{ t("save") }}</button></p></form>
 <pre class="log" tabindex="0" aria-label="{{ t('x.log') }}">{{ text }}</pre>
 {% endblock %}

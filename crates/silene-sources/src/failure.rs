@@ -151,6 +151,9 @@ codes! {
     Store, "store",
         "Silene n'a pas pu écrire sa copie locale.",
         "Silene could not write its local copy.";
+    NoSpace, "no_space",
+        "Il ne reste presque plus de place sur cet ordinateur. Rien n'a été changé. Libérez de la place : Silene reprendra seul.",
+        "There is almost no room left on this computer. Nothing was changed. Free some room: Silene will go on by itself.";
     Shrunk, "shrunk",
         "Cette lecture ferait disparaître une grande part de ce qui est publié. Elle attend votre accord.",
         "This reading would remove much of what is published. It waits for your word.";

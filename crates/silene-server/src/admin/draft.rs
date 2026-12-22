@@ -10,7 +10,7 @@ use silene_sources::{
     config::{Connection, Source},
     schedule::Schedule,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// One question, one screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -21,6 +21,8 @@ pub enum Step {
     Collections,
     /// The columns Silene is not sure of.
     Columns,
+    /// The part of the people whose tie to a thing is a word of theirs.
+    People,
     /// Which information goes out.
     Fields,
     /// A yes for each sensitive one.
@@ -33,10 +35,11 @@ pub enum Step {
 }
 
 impl Step {
-    pub const ALL: [Step; 8] = [
+    pub const ALL: [Step; 9] = [
         Step::Trade,
         Step::Collections,
         Step::Columns,
+        Step::People,
         Step::Fields,
         Step::Sensitive,
         Step::Allowed,
@@ -49,6 +52,7 @@ impl Step {
             Step::Trade => "trade",
             Step::Collections => "collections",
             Step::Columns => "columns",
+            Step::People => "people",
             Step::Fields => "fields",
             Step::Sensitive => "sensitive",
             Step::Allowed => "allowed",
@@ -139,6 +143,9 @@ pub struct Draft {
     pub account: Option<Account>,
     /// How Silene understands the columns, without any value of theirs.
     pub proposal: Option<Proposal>,
+    /// The words the last reading could not explain, and in how many records:
+    /// the few records looked at here may not hold them.
+    pub words: BTreeMap<String, u64>,
     pub done: BTreeSet<Step>,
 }
 
@@ -202,6 +209,7 @@ impl Draft {
                 Step::Collections => self.shelves(sample).len() > 1,
                 // Even what looks sure is seen before it is published.
                 Step::Columns => self.proposal.is_some(),
+                Step::People => !self.ties(sample).is_empty(),
                 Step::Sensitive => sample.fields.iter().any(|f| {
                     source.policy.allows(&f.field)
                         && f.field.risk(source.domain) == silene_policy::Risk::Sensitive
@@ -222,11 +230,40 @@ impl Draft {
         self.shelves.clone()
     }
 
+    /// The words that tie people to things, with the number of records when it
+    /// is known.
+    pub fn ties(&self, sample: &Sample) -> BTreeMap<String, Option<u64>> {
+        let mut out = BTreeMap::new();
+        if let Some(source) = &self.source {
+            let answered = source.connection.options.parts.keys();
+            out.extend(answered.map(|word| (word.clone(), None)));
+        }
+        let mut count = |word: &str, n: u64| {
+            let known = out.entry(word.to_owned()).or_default();
+            *known = (*known).max(Some(n));
+        };
+        self.words.iter().for_each(|(word, n)| count(word, *n));
+        sample
+            .ties
+            .iter()
+            .for_each(|(word, t)| count(word, t.records));
+        out
+    }
+
+    fn asks_about_people(&self, sample: &Sample) -> bool {
+        let parts = self.source.as_ref().map(|s| &s.connection.options.parts);
+        let words = self.ties(sample);
+        parts.is_some_and(|parts| words.keys().any(|word| !parts.contains_key(word)))
+    }
+
     /// The first question without an answer.
     pub fn next(&self, sample: &Sample) -> Step {
         self.steps(sample)
             .into_iter()
-            .find(|s| !self.done.contains(s))
+            .find(|s| match s {
+                Step::People => self.asks_about_people(sample),
+                _ => !self.done.contains(s),
+            })
             .unwrap_or(Step::Preview)
     }
 

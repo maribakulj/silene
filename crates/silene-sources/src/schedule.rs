@@ -19,6 +19,9 @@ pub struct Schedule {
     /// changed misses what the software does not say: some deletions, and
     /// records hidden since.
     pub full_every_hours: u32,
+    /// How long its records are shown when no reading succeeds any more: what
+    /// the source hides or deletes meanwhile is not known. Zero: for ever.
+    pub shown_for_days: u32,
 }
 
 impl Default for Schedule {
@@ -26,11 +29,24 @@ impl Default for Schedule {
         Self {
             every_minutes: 6 * 60,
             full_every_hours: 24,
+            // Many institutions switch their computers off for a long holiday.
+            shown_for_days: 30,
         }
     }
 }
 
 impl Schedule {
+    /// When what was last read with success at `read` is no longer shown.
+    /// `None`: never, or nothing reads this source by itself.
+    pub fn shown_until(&self, read: i64) -> Option<i64> {
+        if self.shown_for_days == 0 || self.every_minutes == 0 {
+            return None;
+        }
+        // Not before the next reading had its chance.
+        let days = i64::from(self.shown_for_days) * 24 * HOUR;
+        Some(read + days.max(self.longest_wait() + HOUR))
+    }
+
     /// From one reading to the next, when all goes well.
     pub fn longest_wait(&self) -> i64 {
         let every = i64::from(self.every_minutes) * MINUTE;
@@ -135,5 +151,12 @@ mod tests {
             ..schedule
         };
         assert_eq!(s.next("a", &manual), None);
+        assert_eq!(manual.shown_until(0), None);
+        let weekly = Schedule {
+            every_minutes: 7 * 24 * 60,
+            shown_for_days: 1,
+            ..Schedule::default()
+        };
+        assert!(weekly.shown_until(0) > Some(7 * 24 * HOUR));
     }
 }
