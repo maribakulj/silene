@@ -78,7 +78,7 @@ impl Store {
              PRAGMA cache_size = -65536; PRAGMA temp_store = MEMORY;",
         )?;
         migrate(&mut db)?;
-        Ok(Self(Arc::new(Inner {
+        let store = Self(Arc::new(Inner {
             path,
             clock,
             writer: Mutex::new(db),
@@ -86,7 +86,9 @@ impl Store {
             returned: Condvar::new(),
             busy: Mutex::default(),
             _lock: lock_file,
-        })))
+        }));
+        store.clean_media()?;
+        Ok(store)
     }
 
     pub fn now(&self) -> i64 {

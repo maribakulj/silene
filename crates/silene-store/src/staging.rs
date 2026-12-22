@@ -1,14 +1,15 @@
 //! The file a reading is prepared in: `store.db.reading-koha.staged`.
 
 use crate::{Result, db::beside};
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags};
 use std::{
+    collections::HashSet,
     io::ErrorKind,
     path::{Path, PathBuf},
 };
 
 /// The shape of the file; one of another shape is not resumed.
-pub(crate) const VERSION: i64 = 1;
+pub(crate) const VERSION: i64 = 2;
 /// A stopped reading is worth resuming this long.
 const KEPT_FOR: i64 = 7 * 86_400;
 
@@ -44,6 +45,17 @@ pub(crate) fn token(path: &Path, now: i64) -> Option<String> {
         |r| r.get(0),
     )
     .ok()
+}
+
+/// The pictures the last checkpoint counts on; none without a reading.
+pub(crate) fn media(path: &Path) -> HashSet<String> {
+    let read = || {
+        let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE).ok()?;
+        let mut ids = db.prepare("SELECT id FROM media").ok()?;
+        let ids = ids.query_map([], |r| r.get(0)).ok()?;
+        ids.collect::<Result<_, _>>().ok()
+    };
+    read().unwrap_or_default()
 }
 
 fn remove_file(path: &Path) -> Result<()> {

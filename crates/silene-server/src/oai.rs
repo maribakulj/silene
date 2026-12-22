@@ -397,7 +397,7 @@ fn write_record(w: &mut XmlWriter, settings: &Settings, format: &Format, change:
     write_header(w, settings, change);
     if let Change::Present(item) = change {
         w.open("metadata");
-        w.raw(without_declaration(&(format.write)(item, &settings.site)));
+        w.raw(without_declaration(&format.give(item, &settings.site)));
         w.close();
     }
     w.close();

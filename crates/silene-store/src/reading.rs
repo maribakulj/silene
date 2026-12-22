@@ -4,6 +4,7 @@ use crate::{
     Error, Facet, Mode, Result, SourceState, Store,
     db::{lock, meta, private_file, source_state},
     index::{self, ENTITIES, facet_code, index, pack},
+    media,
     names::{is_source_key, public_id},
     staging,
     text::fold,
@@ -11,7 +12,7 @@ use crate::{
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use silene_policy::PublicRecord;
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::{BTreeSet, HashMap, HashSet},
     path::PathBuf,
 };
 
@@ -32,15 +33,17 @@ const GONE: i64 = 2;
 /// A long one can survive a stopped program: what was staged before the last
 /// [`Reading::checkpoint`] is found again by [`Store::resume`].
 pub struct Reading {
-    store: Store,
-    source: String,
+    pub(crate) store: Store,
+    pub(crate) source: String,
     mode: Mode,
     policy_revision: u32,
     path: PathBuf,
     /// Gone once the reading is ready to be applied.
-    staged: Option<Connection>,
+    pub(crate) staged: Option<Connection>,
     /// Whether the last checkpoint covers everything staged.
-    covered: bool,
+    pub(crate) covered: bool,
+    /// The pictures this reading made or found.
+    pub(crate) media: HashSet<String>,
     kept: bool,
     done: bool,
 }
@@ -54,7 +57,7 @@ impl Store {
         if mode == Mode::Incremental && state.as_ref().is_some_and(older_rules) {
             return Err(Error::FullNeeded);
         }
-        staging::remove(&reading.path)?;
+        self.discard(source)?;
         drop(private_file(&reading.path)?);
         let staged = staging::open(&reading.path)?;
         staged.pragma_update(None, "user_version", staging::VERSION)?;
@@ -63,6 +66,7 @@ impl Store {
              CREATE TABLE items (
                  seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state INTEGER NOT NULL, json TEXT
              );
+             CREATE TABLE media (id TEXT PRIMARY KEY) WITHOUT ROWID;
              CREATE TABLE about (mode TEXT, policy INTEGER, base TEXT, token TEXT, at INTEGER);",
         )?;
         staged.execute(
@@ -85,7 +89,7 @@ impl Store {
     ) -> Result<Option<(Reading, String)>> {
         let mut reading = self.reading(source, mode, policy_revision)?;
         let Some(token) = staging::token(&reading.path, self.now()) else {
-            staging::remove(&reading.path)?;
+            self.discard(source)?;
             return Ok(None);
         };
         let staged = staging::open(&reading.path)?;
@@ -97,10 +101,11 @@ impl Store {
         )?;
         if !fits {
             drop(staged);
-            staging::remove(&reading.path)?;
+            self.discard(source)?;
             return Ok(None);
         }
         staged.execute_batch("BEGIN")?;
+        reading.media = staging::media(&reading.path);
         reading.staged = Some(staged);
         reading.covered = true;
         Ok(Some((reading, token)))
@@ -120,6 +125,7 @@ impl Store {
             path: staging::path(&self.0.path, source),
             staged: None,
             covered: false,
+            media: HashSet::new(),
             kept: false,
             done: false,
         })
@@ -133,6 +139,14 @@ impl Store {
         }
     }
 
+    /// Removes what a kept reading of the source left.
+    fn discard(&self, source: &str) -> Result<()> {
+        let path = staging::path(&self.0.path, source);
+        let pictures = staging::media(&path);
+        staging::remove(&path)?;
+        self.sweep(source, &pictures)
+    }
+
     fn release(&self, source: &str) {
         lock(&self.0.busy).remove(source);
     }
@@ -141,9 +155,8 @@ impl Store {
     /// seen leaves a tombstone.
     pub fn forget_source(&self, source: &str) -> Result<()> {
         self.reserve(source)?;
-        let removed = staging::remove(&staging::path(&self.0.path, source));
-        let out = removed.and_then(|()| {
-            self.write(|tx| {
+        let out = self.discard(source).and_then(|()| {
+            let uncited = self.write(|tx| {
                 let docs = numbers(tx, "SELECT doc FROM docs WHERE source = ?1", source)?;
                 let mut writer = Writer::new(tx, source, docs.len() as u64)?;
                 for doc in docs {
@@ -151,7 +164,8 @@ impl Store {
                 }
                 tx.execute("DELETE FROM sources WHERE key = ?1", [source])?;
                 writer.finish(self.now())
-            })
+            })?;
+            self.sweep(source, &uncited)
         });
         self.release(source);
         out
@@ -250,21 +264,25 @@ impl Reading {
             .ok_or_else(|| Error::BadRequest("the data folder's name is not Unicode".to_owned()))?;
         let mut db = self.store.writer();
         db.execute("ATTACH DATABASE ?1 AS staged", [path])?;
-        let applied = (|| {
+        let applied: Result<_> = (|| {
             let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            let state = self.apply(&tx, cursor, allow_shrink)?;
+            let applied = self.apply(&tx, cursor, allow_shrink)?;
             tx.commit()?;
-            Ok(state)
+            Ok(applied)
         })();
         db.execute_batch("DETACH DATABASE staged")?;
         // Empties the journal, which still holds what was replaced. A reader in
         // the way only delays it to the next time.
         let _ = db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
         drop(db);
-        if applied.is_ok() {
-            self.done = true;
-        }
-        applied
+        let (state, uncited) = applied?;
+        self.done = true;
+        let mut pictures = std::mem::take(&mut self.media);
+        pictures.extend(uncited);
+        // The reading is applied, whatever becomes of files nobody sees: they
+        // are looked at again at the next opening.
+        let _ = self.store.sweep(&self.source, &pictures);
+        Ok(state)
     }
 
     fn apply(
@@ -272,7 +290,7 @@ impl Reading {
         tx: &Transaction,
         cursor: Option<String>,
         allow_shrink: bool,
-    ) -> Result<SourceState> {
+    ) -> Result<(SourceState, HashSet<String>)> {
         let source = self.source.as_str();
         let count = |sql: &str| -> Result<u64> { Ok(tx.query_row(sql, [], |r| r.get(0))?) };
         let old = source_state(tx, source)?.map_or(0, |s| s.records);
@@ -314,13 +332,14 @@ impl Reading {
             writer.put(&id, &json)?;
         }
         let now = self.store.now();
-        writer.finish(now)?;
+        let uncited = writer.finish(now)?;
         tx.execute(
             "INSERT OR REPLACE INTO sources (key, records, last_success, cursor, policy_revision)
              VALUES (?1, ?2, ?3, ?4, ?5)",
             params![source, new, now, cursor, self.policy_revision],
         )?;
-        source_state(tx, source)?.ok_or_else(closed)
+        let state = source_state(tx, source)?.ok_or_else(closed)?;
+        Ok((state, uncited))
     }
 }
 
@@ -330,6 +349,14 @@ impl Drop for Reading {
         self.staged = None;
         let left =
             self.kept && !self.done && staging::token(&self.path, self.store.now()).is_some();
+        let mut pictures = std::mem::take(&mut self.media);
+        if left {
+            for id in staging::media(&self.path) {
+                pictures.remove(&id);
+            }
+        }
+        // Nothing public depends on it: the next opening does it if this fails.
+        let _ = self.store.sweep(&self.source, &pictures);
         if !left {
             // If a file stays, the next opening removes it.
             let _ = staging::remove(&self.path);
@@ -346,7 +373,7 @@ fn base(state: Option<SourceState>) -> String {
         .unwrap_or_default()
 }
 
-fn closed() -> Error {
+pub(crate) fn closed() -> Error {
     Error::BadRequest("this reading is over".to_owned())
 }
 
@@ -361,6 +388,8 @@ struct Writer<'a> {
     terms: HashMap<(u8, String), Term>,
     /// New (term, record) pairs, written in order: much faster than as they come.
     pairs: Vec<(u32, i64)>,
+    /// Pictures some record no longer cites.
+    uncited: HashSet<String>,
 }
 
 #[derive(Default)]
@@ -388,6 +417,7 @@ impl<'a> Writer<'a> {
             serving: meta(tx, "serving")? == Some(1),
             terms: HashMap::new(),
             pairs: Vec::new(),
+            uncited: HashSet::new(),
         })
     }
 
@@ -432,6 +462,11 @@ impl<'a> Writer<'a> {
         self.tx
             .prepare_cached("INSERT INTO bodies (doc, json) VALUES (?1, ?2)")?
             .execute(params![doc, json])?;
+        for picture in media::cited(&record) {
+            self.tx
+                .prepare_cached("INSERT INTO media (id, doc) VALUES (?1, ?2)")?
+                .execute(params![picture, doc])?;
+        }
         self.tx
             .prepare_cached("INSERT INTO words (rowid, title, body) VALUES (?1, ?2, ?3)")?
             .execute(params![doc, of.title, of.text])?;
@@ -487,6 +522,12 @@ impl<'a> Writer<'a> {
             self.tx
                 .prepare_cached("DELETE FROM doc_terms WHERE term = ?1 AND doc = ?2")?
                 .execute(params![term, doc])?;
+        }
+        for picture in media::cited(&record) {
+            self.tx
+                .prepare_cached("DELETE FROM media WHERE id = ?1 AND doc = ?2")?
+                .execute(params![picture, doc])?;
+            self.uncited.insert(picture.to_owned());
         }
         for table in ["docs", "bodies", "doc_facets"] {
             self.tx
@@ -593,9 +634,9 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
-    /// Dates the change. The date is the second that follows: whoever listed
+    /// Dates the change, and gives the pictures that may no longer be cited. The date is the second that follows: whoever listed
     /// the changes before this one, up to their own present, has not passed it.
-    fn finish(&mut self, now: i64) -> Result<()> {
+    fn finish(mut self, now: i64) -> Result<HashSet<String>> {
         self.flush()?;
         if self.bulk {
             for table in ["words", "term_words"] {
@@ -610,6 +651,6 @@ impl<'a> Writer<'a> {
                 [no, now + 1],
             )?;
         }
-        Ok(())
+        Ok(self.uncited)
     }
 }

@@ -53,6 +53,20 @@ pub struct Published {
     pub updated: String,
 }
 
+impl Published {
+    /// The same, with the addresses of Silene's own pictures (`/media/…`)
+    /// written in full: what leaves for another site must carry them so.
+    pub fn absolute(&self, base_url: &str) -> Self {
+        let mut out = self.clone();
+        for m in &mut out.record.0.media {
+            if m.url.starts_with("/media/") {
+                m.url.insert_str(0, base_url);
+            }
+        }
+        out
+    }
+}
+
 /// Which records of a source go out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "on")]
