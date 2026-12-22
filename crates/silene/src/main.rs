@@ -2,6 +2,7 @@
 //! data. What Silene publishes lives in `silene-server`.
 
 mod access;
+mod account;
 mod app;
 mod backup;
 mod config;
@@ -15,6 +16,7 @@ mod logs;
 mod notice;
 mod online;
 mod page;
+mod service;
 mod tray;
 mod update;
 
@@ -36,7 +38,7 @@ use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 
 use app::{App, Exit};
-use backup::Bring;
+use backup::Origin;
 use config::{Options, Settings};
 use host::Host;
 use install::Install;
@@ -79,17 +81,33 @@ struct CommandLine {
 
 #[derive(Debug, PartialEq)]
 enum Action {
-    Desktop { background: bool },
+    Desktop {
+        background: bool,
+    },
     Serve,
-    Open { print: bool },
+    Open {
+        print: bool,
+    },
     Status,
     Quit,
-    Backup { to: Option<PathBuf>, extras: Extras },
-    Restore { from: PathBuf, bring: Bring },
+    Backup {
+        to: Option<PathBuf>,
+        extras: Extras,
+    },
+    Restore {
+        from: PathBuf,
+        origin: Origin,
+        publish: bool,
+    },
     Online(online::terminal::Wish),
     Doctor,
-    Update { install: bool, undo: bool },
-    UninstallData { yes: bool },
+    Update {
+        install: bool,
+        undo: bool,
+    },
+    UninstallData {
+        yes: bool,
+    },
     Version,
     Help,
 }
@@ -146,11 +164,12 @@ fn read_command_line(arguments: impl IntoIterator<Item = OsString>) -> Result<Co
                 .next()
                 .with_context(|| say!("quel fichier ?", "which file?"))?
                 .into(),
-            bring: if word == "import" {
-                Bring::Catalogue
+            origin: if word == "import" {
+                Origin::Elsewhere
             } else {
-                Bring::Everything
+                Origin::Here
             },
+            publish: flag("publish"),
         },
         "online" => Action::Online(online::terminal::Wish {
             domain: words.next().map(|name| name.string()).transpose()?,
@@ -221,11 +240,14 @@ fn help() -> String {
   silene open [--print]       ouvre la page, ou affiche une adresse à usage unique
   silene status               dit si Silene fonctionne
   silene quit                 arrête Silene
-  silene backup [FICHIER]     sauvegarde les réglages et les données
+  silene backup [FICHIER]     sauvegarde le catalogue et vos réponses
          --pictures           avec les aperçus des photographies
          --files              avec les fichiers envoyés, parties non publiées comprises
-  silene restore FICHIER      remet une sauvegarde en place
-  silene import FICHIER       reprend ici le catalogue préparé sur un autre ordinateur
+  silene restore FICHIER      remet une sauvegarde en place ; ce qui n'était plus
+                              public attend votre accord sur la page privée
+         --publish            sans attendre
+  silene import FICHIER       reprend ici le catalogue préparé sur un autre ordinateur,
+                              avec le même accord et la même option
   silene online [NOM]         sert le catalogue à l'adresse https://NOM, ou dit où il en est
          --contact ADRESSE    où l'autorité peut écrire ; facultatif
          --agree              accepte les conditions de l'autorité qui donne le certificat
@@ -248,11 +270,14 @@ fn help() -> String {
   silene open [--print]       opens the page, or prints an address that works once
   silene status               says whether Silene is running
   silene quit                 stops Silene
-  silene backup [FILE]        backs up the settings and the data
+  silene backup [FILE]        backs up the catalogue and your answers
          --pictures           with the previews of the photographs
          --files              with the files that were sent, unpublished parts included
-  silene restore FILE         puts a backup back
-  silene import FILE          takes over the catalogue prepared on another computer
+  silene restore FILE         puts a backup back; what was no longer public waits
+                              for your agreement on the private page
+         --publish            without waiting
+  silene import FILE          takes over the catalogue prepared on another computer,
+                              with the same agreement and option
   silene online [NAME]        serves the catalogue at https://NAME, or says how it is going
          --contact ADDRESS    where the authority can write; optional
          --agree              agrees to the terms of the authority that gives the certificate
@@ -324,13 +349,33 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
         }
         Action::Quit => drop(quit_running(&data)?),
         Action::Backup { to, extras } => {
+            if to.as_deref() == Some(service::HANDED.as_ref()) {
+                backup::write(&data, extras, service::handed(stdout())?)?;
+                return Ok(ExitCode::SUCCESS);
+            }
             let to = to.unwrap_or_else(|| backup::file_name("").into());
-            backup::make(&data, settings.config.as_deref(), extras, &to)?;
-            println!("{}", to.display());
+            if service::must_do_it(&data)? {
+                service::back_up(&to, extras)?;
+            } else {
+                backup::make(&data, extras, &to)?;
+                println!("{}", to.display());
+            }
         }
-        Action::Restore { from, bring } => {
+        Action::Restore {
+            from,
+            origin,
+            publish,
+        } => {
+            let from = if from == Path::new(service::HANDED) {
+                service::handed(stdin())?
+            } else if service::must_do_it(&data)? {
+                service::restore(&from, origin, publish)?;
+                return Ok(ExitCode::SUCCESS);
+            } else {
+                backup::open(&from)?
+            };
             let _lock = instance::lock_alone(&data)?;
-            let before = backup::restore(&data, &from, bring)?;
+            let before = backup::restore(&data, from, origin, publish)?;
             let before = before.display();
             println!(
                 "{}",
@@ -467,8 +512,9 @@ fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()
             update::relaunch(&install, &settings.data)?;
             done.map(drop)
         }
-        Exit::Restore(from, bring) => {
-            let done = backup::restore(&settings.data, &from, bring);
+        Exit::Restore(from, origin) => {
+            let done = backup::open(&from)
+                .and_then(|file| backup::restore(&settings.data, file, origin, false));
             std::fs::remove_file(&from).ok();
             drop(lock);
             // It opens again either way, on what is there.
@@ -482,10 +528,12 @@ fn serve(options: &Options) -> Result<()> {
     let settings = Settings::load(options)?;
     logs::start(&settings.data, settings.log)?;
     // The same process goes on: a container ends with it.
-    while let Exit::Restore(from, bring) = serve_once(Settings::load(options)?)? {
+    while let Exit::Restore(from, origin) = serve_once(Settings::load(options)?)? {
         let lock = instance::lock_alone(&settings.data)?;
         // It serves again either way, on what is there.
-        if let Err(error) = backup::restore(&settings.data, &from, bring) {
+        let done = backup::open(&from)
+            .and_then(|file| backup::restore(&settings.data, file, origin, false));
+        if let Err(error) = done {
             tracing::error!("nothing was replaced: {error:#}");
         }
         std::fs::remove_file(&from).ok();
@@ -501,14 +549,25 @@ fn serve_once(settings: Settings) -> Result<Exit> {
     let app = App::new(settings, Install::detect()?, None, address)?;
     let runtime = Runtime::new()?;
     let (server, admin) = start(&runtime, &app, listener)?;
-    let (url, code) = (app.url(), app.access.new_code()?);
+    let url = app.url();
     println!(
         "{}",
         say!(
-            "Silene sert sur {address}\nAdresse : {url}/\nCode, valable une fois pendant 30 minutes : {code}\nPour un autre code : silene open --print",
-            "Silene is serving on {address}\nAddress: {url}/\nCode, valid once within 30 minutes: {code}\nFor another code: silene open --print"
+            "Silene sert sur {address}\nAdresse : {url}/\nPour un code d'entrée : silene open --print",
+            "Silene is serving on {address}\nAddress: {url}/\nFor a code to come in: silene open --print"
         )
     );
+    // A journal has more readers than Silene has administrators.
+    if !app.access.is_known() {
+        let code = app.access.new_code()?;
+        println!(
+            "{}",
+            say!(
+                "Premier code, valable une fois pendant 30 minutes : {code}",
+                "First code, valid once within 30 minutes: {code}"
+            )
+        );
+    }
     let ended = runtime.block_on(server);
     let exit = runtime.block_on(app.stopped());
     admin.stop();
@@ -534,6 +593,7 @@ fn start(
     let state = AppState::new(
         store,
         silene_server::Settings {
+            hosts: host::names_of_computer(),
             trusted_proxies: app.settings.proxies.clone(),
             ..Default::default()
         },
@@ -690,7 +750,8 @@ mod tests {
             action("restore a.zip").unwrap(),
             Action::Restore {
                 from: "a.zip".into(),
-                bring: Bring::Everything,
+                origin: Origin::Here,
+                publish: false,
             }
         );
         assert_eq!(

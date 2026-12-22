@@ -3,7 +3,9 @@
 {% block content %}
 <p class="where"><a href="/admin/expert">{{ t("back") }}</a></p>
 <h1>{{ t("x.configuration") }}</h1>
-{% if count is not none %}<p class="notice good" role="status">{{ t("x.imported", n=count) }} <a href="/admin">{{ t("menu.home") }}</a></p>{% endif %}
+{% if count is defined %}<div class="notice good" role="status"><p>{{ t("x.imported", n=count) }} <a href="/admin">{{ t("menu.home") }}</a></p>
+{% if accounts %}<p>{{ t("x.import.accounts", names=accounts) }}</p>{% endif %}
+{% if left %}<p>{{ t("x.import.left", names=left) }}</p>{% endif %}</div>{% endif %}
 <p class="lead">{{ t("x.export.text") }}</p>
 <p><a class="button second" href="/admin/expert/configuration.toml">{{ t("x.export") }}</a></p>
 <form method="post" action="/admin/expert/configuration">

@@ -182,8 +182,11 @@ fn a_backup_downloaded_from_the_page_can_be_restored() {
     let other = tempfile::tempdir().unwrap();
     let (ok, text) = output(other.path(), &restore);
     assert!(ok, "{text}");
-    let kept = std::fs::read_to_string(other.path().join("preferences.toml")).unwrap();
-    assert!(kept.contains("language = \"fr\""));
+    assert!(other.path().join("silene.sqlite").exists());
+    assert!(
+        !other.path().join("preferences.toml").exists(),
+        "a setting of the first computer"
+    );
 }
 
 #[test]
@@ -200,6 +203,10 @@ fn another_page_of_this_computer_cannot_act() {
         .send()
         .unwrap();
     assert_eq!(check.status(), StatusCode::FORBIDDEN);
+    // A name that another site points at this server.
+    let public = |host: &str| get(&page).header(HOST, host).send().unwrap().status();
+    assert_eq!(public("example.org"), StatusCode::MISDIRECTED_REQUEST);
+    assert_eq!(public("localhost"), StatusCode::SERVICE_UNAVAILABLE);
     let quit = client().post(format!("{page}local/quit")).send().unwrap();
     assert_eq!(quit.status(), StatusCode::UNAUTHORIZED);
     silene.quit();

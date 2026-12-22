@@ -34,6 +34,14 @@ pub use state::{Access, ApiKey, AppState, Language, Network, Settings, Warning, 
 use axum::{Router, http::Method, middleware, routing::get};
 use tower_http::compression::CompressionLayer;
 
+/// What the operator's tools read: `/metrics`, for whoever has its key. It is
+/// no part of what the public reaches: the program serves it where it decides.
+pub fn metrics_router(state: AppState) -> Router {
+    Router::new()
+        .route("/metrics", get(guard::metrics))
+        .with_state(state)
+}
+
 /// Every public route, with its protections. It holds no private one: the
 /// administration is another router, served beside it.
 pub fn public_router(state: AppState) -> Router {
@@ -48,7 +56,6 @@ pub fn public_router(state: AppState) -> Router {
     Router::new()
         .route("/healthz", get(guard::healthz))
         .route("/readyz", get(guard::readyz))
-        .route("/metrics", get(guard::metrics))
         .fallback_service(open.with_state(state.clone()))
         .layer(middleware::from_fn_with_state(state.clone(), guard::outer))
         .layer(CompressionLayer::new())

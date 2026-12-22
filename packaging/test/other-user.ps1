@@ -13,6 +13,16 @@ New-Item -ItemType Directory $shared -Force | Out-Null
 icacls $shared /grant "${name}:(OI)(CI)M" | Out-Null
 Copy-Item $Package "$shared\silene.exe"
 
+# Another account like it, whose browser would have a code on its command line.
+$neighbour = 'silene-neighbour'
+New-LocalUser $neighbour -Password $secret | Out-Null
+Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $neighbour
+Start-Process powershell.exe -Credential ([pscredential]::new($neighbour, $secret)) -WorkingDirectory C:\ `
+    -ArgumentList '-NoProfile', '-Command', '"Start-Sleep 900 #CODE-OF-THE-NEIGHBOUR"'
+Start-Sleep 5
+$seen = Get-CimInstance Win32_Process | Where-Object CommandLine -Match '#CODE-OF-THE-NEIGHBOUR'
+if (-not $seen) { throw 'the browser of the neighbour does not run' }
+
 @'
 $ErrorActionPreference = 'Stop'
 trap { "failed: $_"; exit 1 }
@@ -25,6 +35,9 @@ $env:APPDATA = "$env:USERPROFILE\AppData\Roaming"
 $env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 Check (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) "$env:USERNAME is not an administrator"
+$programs = Get-CimInstance Win32_Process
+Check ($programs | Where-Object { $_.ProcessId -eq $PID -and $_.CommandLine }) 'it reads the command lines of its own programs'
+Check (-not ($programs | Where-Object CommandLine -Match '#CODE-OF-THE-NEIGHBOUR')) 'and not those of another account'
 New-Item -ItemType Directory $env:TEMP -Force | Out-Null
 $setup = Start-Process C:\silene-visitor-test\silene.exe '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LOG=C:\silene-visitor-test\setup.log' -Wait -PassThru
 Get-Content C:\silene-visitor-test\setup.log | Select-String 'Dest filename|Exit|error'

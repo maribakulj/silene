@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use silene_server::Network;
 
 use crate::lang::Lang;
-use crate::say;
+use crate::{say, service};
 
 /// "SILE" on a telephone keypad.
 pub const PREFERRED_PORT: u16 = 7453;
@@ -270,7 +270,7 @@ impl Settings {
             .or_else(|| path_from_env("SILENE_DATA"))
         {
             Some(path) => path,
-            None if service_exists() => SERVICE_DATA.into(),
+            None if service_exists() => service::DATA.into(),
             None => default_data_dir()?,
         };
         // The program started at login must find the same folder. Going through
@@ -282,7 +282,7 @@ impl Settings {
             .or_else(|| path_from_env("SILENE_CONFIG"))
             .or_else(|| {
                 let written = PathBuf::from("/etc/silene/config.toml");
-                (data == Path::new(SERVICE_DATA) && written.exists()).then_some(written)
+                (data == Path::new(service::DATA) && written.exists()).then_some(written)
             });
         let config = named.or_else(|| Some(data.join("config.toml")).filter(|path| path.exists()));
         let written = match &config {
@@ -330,7 +330,7 @@ impl Settings {
     }
 }
 
-fn preferences_path(data: &Path) -> PathBuf {
+pub fn preferences_path(data: &Path) -> PathBuf {
     data.join("preferences.toml")
 }
 
@@ -372,12 +372,9 @@ fn path_from_env(name: &str) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-/// The folder systemd gives to the service, as `silene.service` says.
-const SERVICE_DATA: &str = "/var/lib/silene";
-
 /// An administrator who types `sudo silene open` means the service.
 fn service_exists() -> bool {
-    is_root() && Path::new(SERVICE_DATA).exists()
+    service::is_ours_to_run() || (is_root() && Path::new(service::DATA).exists())
 }
 
 /// On Linux, where Silene can be a service of the system.

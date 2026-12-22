@@ -8,6 +8,20 @@ const path = require("node:path");
 const ROOT = path.join(__dirname, "../..");
 const PROGRAM = process.env.SILENE_PROGRAM || path.join(ROOT, "target/debug/silene");
 
+/** Silene starts again with a catalogue it was given, and asks before it opens. */
+exports.broughtBack = async (page, server) => {
+  for (let i = 0; ; i++) {
+    try {
+      await page.goto(server.link());
+      if (new URL(page.url()).pathname === "/admin/restored") return;
+    } catch {
+      // Not ready yet.
+    }
+    if (i > 100) throw new Error(`the catalogue never came: ${page.url()}`);
+    await page.waitForTimeout(200);
+  }
+};
+
 exports.start = async ({ server = false, settings = {} } = {}) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "silene-e2e-"));
   const data = path.join(home, ".silene");
@@ -53,7 +67,9 @@ exports.start = async ({ server = false, settings = {} } = {}) => {
       return all;
     },
     stop: async () => {
-      const ended = new Promise((done) => child.once("exit", done));
+      const gone = () => child.exitCode !== null || child.signalCode !== null;
+      const ended = gone() ? null : new Promise((done) => child.once("exit", done));
+      // On a desktop, another one may have taken its place after a backup.
       if (server) child.kill();
       else run("quit");
       await ended;

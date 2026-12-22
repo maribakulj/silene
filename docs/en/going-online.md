@@ -109,13 +109,17 @@ sudo silene restore /var/lib/silene/backups/silene-daily-….zip
 sudo systemctl start silene
 ```
 
+If the backup would make public something that no longer is, the site stays closed until you answer: open the administration, which lists it. To answer beforehand: `sudo silene restore … --publish`. The settings of the machine never come from a backup.
+
+Root starts the command, but the service touches its folder, under its own account.
+
 What the backup replaces is kept in the same folder for thirty days. The certificate and the address stay in place. On a new machine: install the package, restore, then `sudo silene online` with the name. The passwords of the sources have to be typed again, and the files that were sent have to be given again at the next change; until then, what was published stays so. For a backup that holds them: `sudo silene backup copy.zip --files`.
 
 ## Taking up a catalogue prepared on another computer
 
 In the browser, **Take up a catalogue prepared elsewhere**. Or, with the service stopped, `sudo silene import transfer.zip`. The file can come from Windows, macOS or Linux.
 
-What was published is public on the server at once. A source read from a file or a folder of the other computer keeps its records, but is no longer updated: send the file, or point to a folder of the server. Settings that belong to the other computer, such as its address and port, do not follow.
+Nothing is public before you agree: the administration shows what would become so, source by source. `--publish` agrees beforehand. A source read from a file or a folder of the other computer keeps its records, but is no longer updated: send the file, or point to a folder of the server. Settings that belong to the other computer, such as its address and port, do not follow.
 
 ## Taking the address away
 

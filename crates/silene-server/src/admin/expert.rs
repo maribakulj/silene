@@ -11,7 +11,7 @@ use super::{
 use crate::{default_formats, hash_key};
 use axum::{
     Router,
-    extract::{Path, Query},
+    extract::Path,
     http::{StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -25,7 +25,7 @@ use silene_sources::{
     guard::parse_address,
     http::Network,
 };
-use std::path::PathBuf;
+use std::{collections::BTreeMap, path::PathBuf};
 
 pub fn router() -> Router<AdminState> {
     Router::new()
@@ -250,13 +250,15 @@ fn table(fields: &Fields) -> Result<Option<table::Options>, Trouble> {
     Ok(Some(options).filter(|o| *o != table::Options::default()))
 }
 
-/// The account of a source goes to its own site only: elsewhere, it is asked
-/// for again.
+/// The account of a source goes to its own address only: elsewhere, it is
+/// asked for again.
 fn move_to(source: &mut Source, address: String) {
     let place = |text: &str| parse_address(text).ok().map(|u| u.origin());
     if place(&source.connection.address) != place(&address) {
-        source.connection.credential = None;
         source.connection.internal = false;
+    }
+    if source.connection.address != address {
+        source.connection.credential = None;
     }
     source.connection.address = address;
 }
@@ -421,7 +423,6 @@ async fn change_network(Posted { page, fields }: Posted) -> Response {
 
 /// Everything but the secrets, the keys and what was read.
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Configuration {
     format: u32,
     #[serde(default)]
@@ -430,22 +431,17 @@ struct Configuration {
     contact: Option<String>,
     #[serde(default, rename = "source")]
     sources: Vec<Kept>,
+    /// What this computer decides for itself, its network or its programs: told
+    /// of, never taken.
+    #[serde(flatten, skip_serializing)]
+    others: BTreeMap<String, toml::Value>,
 }
 
 const FORMAT: u32 = 1;
 
-#[derive(Deserialize)]
-struct Asked {
-    #[serde(default)]
-    imported: Option<usize>,
-}
-
-async fn configuration(page: Page, Query(asked): Query<Asked>) -> Response {
-    page.run(move |page| {
-        let count = asked.imported;
-        page.show("configuration.html", context!(count))
-    })
-    .await
+async fn configuration(page: Page) -> Response {
+    page.run(|page| page.show("configuration.html", context!()))
+        .await
 }
 
 async fn export(page: Page) -> Response {
@@ -456,6 +452,7 @@ async fn export(page: Page) -> Response {
             institution: site.name,
             contact: site.contact,
             sources: page.admin.sources()?.into_values().collect(),
+            others: BTreeMap::new(),
         };
         let text = toml::to_string_pretty(&all).map_err(|e| Trouble::Broken(e.to_string()))?;
         let headers = [
@@ -490,24 +487,31 @@ async fn import(Posted { page, fields }: Posted) -> Response {
             return Err(invalid("configuration.unknown"));
         }
         let count = read.sources.len();
+        let mut accounts = Vec::new();
         for mut kept in read.sources {
             let key = kept.source.key.clone();
-            let address = std::mem::take(&mut kept.source.connection.address);
-            match page.admin.source(&key)? {
-                Some(old) => kept.source.connection.address = old.source.connection.address,
-                None => kept.source.connection.credential = None,
+            let old = page.admin.source(&key)?.map(|k| k.source.connection);
+            let file = kept.own_file().map(|f| page.admin.uploads(&key).join(f));
+            let connection = &mut kept.source.connection;
+            if let Some(file) = &file {
+                connection.address = file.to_string_lossy().into_owned();
             }
-            move_to(&mut kept.source, address);
-            if kept.own_file().is_none() {
+            let same = old.filter(|old| old.address == connection.address);
+            let asked = connection.credential.take();
+            if let Some(old) = &same {
+                connection.internal = old.internal;
+                connection.credential = old.credential.clone();
+            }
+            if asked.is_some() && connection.credential.is_none() {
+                accounts.push(key.clone());
+            }
+            if file.is_none() {
                 kept.file = None;
             }
-            // The account may only be the source's own.
-            kept.source
-                .connection
-                .credential
-                .take_if(|name| *name != key);
             let mut draft = Draft::of(&kept);
-            draft.found = Some(Found::Ready);
+            if same.is_none() && file.is_none() {
+                draft.found = Some(Found::ConfirmImported);
+            }
             page.admin.set_draft(&key, &draft)?;
         }
         page.admin.change(|p| {
@@ -516,7 +520,9 @@ async fn import(Posted { page, fields }: Posted) -> Response {
             }
             p.site.contact = read.contact.or(p.site.contact.take());
         })?;
-        go(format!("/admin/expert/configuration?imported={count}"))
+        let left: Vec<String> = read.others.into_keys().collect();
+        let (left, accounts) = (left.join(", "), accounts.join(", "));
+        page.show("configuration.html", context!(count, left, accounts))
     })
     .await
 }

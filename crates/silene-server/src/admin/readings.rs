@@ -588,6 +588,7 @@ mod tests {
             },
             software: None,
             file: None,
+            account: None,
         }
     }
 

@@ -11,18 +11,25 @@ use std::{
     io,
     panic::{AssertUnwindSafe, catch_unwind},
     pin::Pin,
-    sync::PoisonError,
+    sync::{
+        Arc, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
     task::{Context, Poll},
     time::Duration,
 };
-use tokio::{runtime::Handle, sync::mpsc};
+use tokio::{runtime::Handle, sync::mpsc, time::Instant};
 
 const PIECE: usize = 64 * 1024;
-/// Under way at once, for one client and for all.
+/// Under way at once, for one client, for one network and for all.
 const MOST_EACH: usize = 2;
+const MOST_NETWORK: usize = 4;
 const MOST: usize = 6;
-/// A client that takes nothing for so long is let go.
-const PATIENCE: Duration = Duration::from_secs(60);
+/// While this much time is spent waiting for a client, it has to take
+/// [`LEAST`], or it is let go: a place is not held by reading drop by drop.
+/// Before compression, so a telephone far from everything still follows.
+const PATIENCE: Duration = Duration::from_secs(30);
+const LEAST: usize = 512 * 1024;
 
 /// The place a download takes until it ends.
 struct Place(AppState, Who);
@@ -44,7 +51,8 @@ impl Place {
                 )
             });
         }
-        if all.len() >= MOST {
+        let near = all.iter().filter(|w| w.network() == who.network());
+        if all.len() >= MOST || near.count() >= MOST_NETWORK {
             return Err(Problem {
                 retry_after: Some(60),
                 ..Problem::busy()
@@ -87,18 +95,27 @@ impl Since {
 struct Pipe {
     _place: Place,
     since: Since,
-    send: mpsc::Sender<io::Result<Bytes>>,
+    send: mpsc::Sender<Bytes>,
     held: Vec<u8>,
+    /// The time the client has left to take the rest of [`LEAST`].
+    left: Duration,
+    taken: usize,
 }
 
 impl Pipe {
-    fn send(&self, piece: io::Result<Bytes>) -> io::Result<()> {
-        Handle::current().block_on(async {
-            match tokio::time::timeout(PATIENCE, self.send.send(piece)).await {
-                Ok(Ok(())) => Ok(()),
-                _ => Err(io::ErrorKind::BrokenPipe.into()),
-            }
-        })
+    fn send(&mut self, piece: Bytes) -> io::Result<()> {
+        self.taken += piece.len();
+        let started = Instant::now();
+        let sent =
+            Handle::current().block_on(tokio::time::timeout(self.left, self.send.send(piece)));
+        if !matches!(sent, Ok(Ok(()))) {
+            return Err(io::ErrorKind::BrokenPipe.into());
+        }
+        self.left = self.left.saturating_sub(started.elapsed());
+        if self.taken >= LEAST {
+            (self.left, self.taken) = (PATIENCE, 0);
+        }
+        Ok(())
     }
 }
 
@@ -114,11 +131,17 @@ impl io::Write for Pipe {
     fn flush(&mut self) -> io::Result<()> {
         self.since.check()?;
         let piece = std::mem::take(&mut self.held);
-        self.send(Ok(piece.into()))
+        self.send(piece.into())
     }
 }
 
-struct Taken(mpsc::Receiver<io::Result<Bytes>>, Since);
+/// The client's end.
+struct Taken {
+    pieces: mpsc::Receiver<Bytes>,
+    since: Since,
+    /// Set when the writer has given all there is.
+    whole: Arc<AtomicBool>,
+}
 
 impl HttpBody for Taken {
     type Data = Bytes;
@@ -128,12 +151,14 @@ impl HttpBody for Taken {
         mut self: Pin<&mut Self>,
         cx: &mut Context<'_>,
     ) -> Poll<Option<io::Result<Frame<Bytes>>>> {
-        let next = std::task::ready!(self.0.poll_recv(cx));
-        // What waited for the client is not given to it either.
-        Poll::Ready(next.map(|piece| {
-            self.1.check()?;
-            piece.map(Frame::data)
-        }))
+        let next = std::task::ready!(self.pieces.poll_recv(cx));
+        Poll::Ready(match next {
+            // What waited for the client is not given to it either.
+            Some(piece) => Some(self.since.check().map(|()| Frame::data(piece))),
+            // Said once, so that the client knows: it was cut.
+            None if self.whole.swap(true, Ordering::SeqCst) => None,
+            None => Some(Err(io::ErrorKind::BrokenPipe.into())),
+        })
     }
 }
 
@@ -148,24 +173,31 @@ pub(crate) fn stream(
     let place = Place::take(state, who)?;
     let since = Since(state.clone(), state.withdrawals());
     let (send, taken) = mpsc::channel(2);
-    let body = Body::new(Taken(taken, since.clone()));
+    let whole = Arc::new(AtomicBool::new(false));
+    let body = Body::new(Taken {
+        pieces: taken,
+        since: since.clone(),
+        whole: whole.clone(),
+    });
     tokio::task::spawn_blocking(move || {
         let mut pipe = Pipe {
             _place: place,
             since,
             send,
             held: Vec::new(),
+            left: PATIENCE,
+            taken: 0,
         };
         // A writer that panics would else end the answer as if it were whole.
         let done = catch_unwind(AssertUnwindSafe(|| {
             write(&mut pipe).and_then(|()| io::Write::flush(&mut pipe))
         }))
         .unwrap_or_else(|_| Err(io::Error::other("the writer panicked")));
-        if let Err(error) = done {
-            if error.kind() != io::ErrorKind::BrokenPipe {
-                tracing::error!(%error, "a download was cut");
-            }
-            let _ = pipe.send(Err(error));
+        match done {
+            Ok(()) => whole.store(true, Ordering::SeqCst),
+            // The client left, or was too slow.
+            Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {}
+            Err(error) => tracing::error!(%error, "a download was cut"),
         }
     });
     let headers = [

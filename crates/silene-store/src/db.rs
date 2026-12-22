@@ -10,7 +10,10 @@ use std::{
     collections::{HashSet, VecDeque},
     fs::{File, TryLockError},
     path::{Path, PathBuf},
-    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
+    sync::{
+        Arc, Condvar, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicU64, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -37,6 +40,8 @@ pub(crate) struct Inner {
     pub ranked: Mutex<VecDeque<Arc<Ranked>>>,
     /// The sources being read now.
     pub busy: Mutex<HashSet<String>>,
+    /// Rises when a record leaves the public.
+    pub withdrawals: AtomicU64,
     /// Held as long as the store is open: one Silene at a time.
     _lock: Lock,
 }
@@ -109,6 +114,7 @@ impl Store {
             ranked: Mutex::default(),
             returned: Condvar::new(),
             busy: Mutex::default(),
+            withdrawals: AtomicU64::new(0),
             _lock: Lock(lock_file),
         }));
         store.clean_media()?;
@@ -308,6 +314,16 @@ impl Store {
             }
             Ok(())
         })
+    }
+
+    /// Rises each time a record is withdrawn: what was read before then may
+    /// still hold it.
+    pub fn withdrawals(&self) -> u64 {
+        self.0.withdrawals.load(Ordering::SeqCst)
+    }
+
+    pub(crate) fn withdrawn(&self) {
+        self.0.withdrawals.fetch_add(1, Ordering::SeqCst);
     }
 
     /// How many records of a source name others that are not published: those

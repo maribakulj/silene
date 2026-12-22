@@ -1,16 +1,18 @@
 //! The door of the private pages, and what is shown when Silene itself does
 //! not run. All the rest is in `silene-server`.
 
+use std::net::SocketAddr;
 use std::sync::{Arc, LazyLock};
 
-use axum::extract::{Query, State};
+use axum::extract::{ConnectInfo, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::get;
-use axum::{Form, Router};
+use axum::{Extension, Form, Router};
 use minijinja::{Environment, Value, context};
 use serde::Deserialize;
 
+use crate::account;
 use crate::app::App;
 use crate::lang::Lang;
 
@@ -54,8 +56,8 @@ pub fn doorstep(app: Arc<App>) -> Router {
     Router::new()
         .route(
             "/enter",
-            get(|state, headers, Query(code)| enter(state, headers, code))
-                .post(|state, headers, Form(code)| enter(state, headers, code)),
+            get(|state, peer, headers, Query(code)| enter(state, peer, headers, code))
+                .post(|state, peer, headers, Form(code)| enter(state, peer, headers, code)),
         )
         .route(
             "/silene.css",
@@ -84,13 +86,28 @@ struct Code {
     code: String,
 }
 
-async fn enter(State(app): State<Arc<App>>, headers: HeaderMap, Code { code }: Code) -> Response {
-    match app.access.exchange(&code, app.wants_encryption(&headers)) {
-        Some(cookie) => {
+async fn enter(
+    State(app): State<Arc<App>>,
+    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
+    headers: HeaderMap,
+    Code { code }: Code,
+) -> Response {
+    let secure = app.wants_encryption(&headers);
+    let exchange = move || {
+        let is_ours = || {
+            peer.is_some_and(|Extension(ConnectInfo(peer))| {
+                account::is_ours(peer, app.running.local())
+            })
+        };
+        app.access.exchange(&code, is_ours, secure)
+    };
+    // The system may be asked who has connected.
+    match tokio::task::spawn_blocking(exchange).await {
+        Ok(Some(cookie)) => {
             tracing::info!("session opened");
             // The code leaves the address bar and the history.
             ([(header::SET_COOKIE, cookie)], Redirect::to("/admin")).into_response()
         }
-        None => closed(StatusCode::FORBIDDEN, true),
+        _ => closed(StatusCode::FORBIDDEN, true),
     }
 }
