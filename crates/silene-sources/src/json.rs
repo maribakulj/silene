@@ -149,6 +149,20 @@ impl Api {
         set_query(base, &pairs)
     }
 
+    fn is_short(&self, size: &Option<Size>, total: Option<u64>, rows: usize) -> bool {
+        total.is_none() && size.as_ref().is_some_and(|s| (rows as u64) < s.value)
+    }
+
+    /// Whether nothing but the next page can tell that this one is the last.
+    fn may_be_last(&self, total: Option<u64>, rows: usize) -> bool {
+        match &self.paging {
+            PageStyle::Page { size, .. } | PageStyle::Offset { size, .. } => {
+                self.is_short(size, total, rows)
+            }
+            _ => false,
+        }
+    }
+
     /// Where the next page is, `None` at the end.
     fn after(
         &self,
@@ -157,14 +171,13 @@ impl Api {
         body: &Value,
         rows: usize,
         read: u64,
+        longest: usize,
     ) -> Option<String> {
         let total = self.total(answer, body);
         let ended = rows == 0 || total.is_some_and(|t| read >= t);
-        // A server may cap the length asked for: a short page is only the last
-        // one when no total says otherwise.
-        let short = |size: &Option<Size>| {
-            total.is_none() && size.as_ref().is_some_and(|s| (rows as u64) < s.value)
-        };
+        // A server may cap the length asked for: without a total, the last page
+        // is one that is shorter than another was.
+        let short = |size: &Option<Size>| self.is_short(size, total, rows) && rows < longest;
         match &self.paging {
             PageStyle::Single => None,
             PageStyle::Page { size, .. } => (!ended && !short(size))
@@ -206,21 +219,31 @@ impl Api {
         let mut paging = Paging::new();
         loop {
             paging.next(&at_now.page)?;
-            let answer = client.get(&self.page(base, &at_now.page))?;
-            let body = answer.json()?;
-            let rows = self.rows(&body).ok_or_else(|| {
-                Failure::new(
-                    Code::NotUnderstood,
-                    format!("no list at {:?}", self.records),
-                )
-            })?;
+            let page = client
+                .get(&self.page(base, &at_now.page))
+                .and_then(|answer| {
+                    let body = answer.json()?;
+                    let rows = self.rows(&body).ok_or_else(|| {
+                        let detail = format!("no list at {:?}", self.records);
+                        Failure::new(Code::NotUnderstood, detail)
+                    })?;
+                    paging.got(
+                        rows.iter()
+                            .map(|r| text_at(r, &self.id).unwrap_or_else(|| r.to_string())),
+                    )?;
+                    Ok((answer, body))
+                });
+            let (answer, body) = match page {
+                Ok(page) => page,
+                // Past the end, servers refuse, or give the last page again.
+                Err(f) if at_now.may_be_over && is_refusal(f.code) => break,
+                Err(f) => return Err(f),
+            };
+            let rows = self.rows(&body).unwrap_or_default();
             at_now.began = at_now.began.or_else(|| server_time(&answer));
-            paging.got(
-                rows.iter()
-                    .map(|r| text_at(r, &self.id).unwrap_or_else(|| r.to_string())),
-            )?;
             at_now.read += rows.len() as u64;
-            if let Some(total) = self.total(&answer, &body) {
+            let total = self.total(&answer, &body);
+            if let Some(total) = total {
                 sink(Item::Announced(total))?;
             }
             for row in &rows {
@@ -228,7 +251,17 @@ impl Api {
                     sink(item)?;
                 }
             }
-            match self.after(&at_now.page, &answer, &body, rows.len(), at_now.read) {
+            let longest = at_now.longest;
+            at_now.longest = longest.max(rows.len());
+            at_now.may_be_over = self.may_be_last(total, rows.len());
+            match self.after(
+                &at_now.page,
+                &answer,
+                &body,
+                rows.len(),
+                at_now.read,
+                longest,
+            ) {
                 Some(next) => at_now.page = next,
                 None => break,
             }
@@ -245,6 +278,19 @@ struct Position {
     page: String,
     read: u64,
     began: Option<String>,
+    /// The length of the longest page so far.
+    #[serde(default)]
+    longest: usize,
+    /// The page before may have been the last one.
+    #[serde(default)]
+    may_be_over: bool,
+}
+
+fn is_refusal(code: Code) -> bool {
+    matches!(
+        code,
+        Code::NotFound | Code::ProtocolError | Code::NotUnderstood | Code::EndlessPaging
+    )
 }
 
 /// The server's clock, a little early, for the next incremental reading.
@@ -255,8 +301,9 @@ pub(crate) fn server_time(answer: &Answer) -> Option<String> {
 }
 
 fn link_next(header: &str) -> Option<&str> {
-    header.split(',').find_map(|link| {
-        let (address, rest) = link.trim().strip_prefix('<')?.split_once('>')?;
+    // Cut at the addresses: they may hold commas.
+    header.split('<').skip(1).find_map(|link| {
+        let (address, rest) = link.split_once('>')?;
         rest.replace(['"', ' '], "")
             .contains("rel=next")
             .then_some(address)
@@ -578,6 +625,24 @@ mod tests {
         (0..n)
             .map(|i| json!({"objectID": i + 1, "title": "Vase", "date": "1900", "tags": []}))
             .collect()
+    }
+
+    #[test]
+    fn the_next_page_may_have_commas_in_its_address() {
+        for (header, next) in [
+            (
+                "<https://a.example/i?f=a,b&page=1>; rel=\"prev\", <https://a.example/i?f=a,b&page=3>; rel=\"next\"",
+                Some("https://a.example/i?f=a,b&page=3"),
+            ),
+            (
+                "<https://a.example/2>; title=\"b, c\"; rel=next",
+                Some("https://a.example/2"),
+            ),
+            ("<https://a.example/1>; rel=\"first\"", None),
+            ("", None),
+        ] {
+            assert_eq!(link_next(header), next, "{header}");
+        }
     }
 
     #[test]
