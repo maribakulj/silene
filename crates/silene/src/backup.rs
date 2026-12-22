@@ -16,7 +16,7 @@ use rusqlite::{Connection, OpenFlags};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use silene_server::admin::{Extras, UPLOADS, restored};
-use silene_store::Hidden;
+use silene_store::{Hidden, Store};
 use time::OffsetDateTime;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
@@ -91,6 +91,40 @@ pub fn keep(data: &Path, files: bool, reason: &str) -> Result<PathBuf> {
     };
     make(data, extras, &path)?;
     Ok(path)
+}
+
+const UPDATED: &str = "before-update-";
+
+/// Made before another version of Silene takes the data over: without it,
+/// nothing is updated.
+pub fn before_update(data: &Path) -> Result<PathBuf> {
+    keep(data, false, UPDATED)
+}
+
+/// The same when a person installed that version by hand: it is seen when the
+/// data are about to change form.
+pub fn before_opening(data: &Path) -> Result<()> {
+    if !Store::is_older(data.join(STORE))? {
+        return Ok(());
+    }
+    keep_older(data).with_context(|| {
+        say!(
+            "Cette version de Silene doit garder une copie des données avant de les ouvrir : elle ne les a pas touchées. Faites de la place sur le disque et rouvrez-la, ou réinstallez la version d'avant.",
+            "This version of Silene must keep a copy of the data before it opens them: it did not touch them. Make room on the disk and open it again, or install the version before."
+        )
+    })
+}
+
+fn keep_older(data: &Path) -> Result<()> {
+    let changed = |path: &Path| fs::metadata(path).and_then(|about| about.modified());
+    if let Some(last) = named(UPDATED, &folder(data))?.pop()
+        && changed(&last)? >= changed(&data.join(STORE))?
+    {
+        // The version before has just made it.
+        return Ok(());
+    }
+    tracing::info!("the data change form: a backup is made first");
+    before_update(data).map(drop)
 }
 
 const DAILY: &str = "daily-";
@@ -202,16 +236,22 @@ pub fn make_with(to: &Path, write: impl FnOnce(File) -> Result<()>) -> Result<()
 pub fn write(data: &Path, extras: Extras, to: File) -> Result<()> {
     let options = SimpleFileOptions::default().large_file(true);
     let mut archive = ZipWriter::new(to);
+    let store = data.join(STORE);
+    let version = match Store::is_older(&store)? {
+        // Nobody knows which one wrote them, and it must accept them again. One
+        // that is older still will say that it cannot read them.
+        true => Version::new(0, 0, 0),
+        false => Version::parse(VERSION)?,
+    };
     archive.start_file(MANIFEST, options)?;
     serde_json::to_writer(
         &mut archive,
         &Manifest {
             format: FORMAT,
-            version: Version::parse(VERSION)?,
+            version,
             made: stamp(),
         },
     )?;
-    let store = data.join(STORE);
     if store.exists() {
         create_private_dir(&folder(data))?;
         let copy = folder(data).join(format!("{}.sqlite", crate::access::secret()?));

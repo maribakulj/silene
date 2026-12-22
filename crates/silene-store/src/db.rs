@@ -89,6 +89,19 @@ impl Store {
         lock_file.is_ok_and(|file| matches!(file.try_lock(), Err(TryLockError::WouldBlock)))
     }
 
+    /// Whether opening this file would change its form. An older Silene could
+    /// then no longer read it.
+    pub fn is_older(path: impl AsRef<Path>) -> Result<bool> {
+        if !path.as_ref().exists() {
+            return Ok(false);
+        }
+        // Not only to read: a crash may have left a journal to take up.
+        let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        db.busy_timeout(Duration::from_secs(10))?;
+        let found: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        Ok((1..MIGRATIONS.len() as i64).contains(&found))
+    }
+
     pub fn open_with_clock(path: impl AsRef<Path>, clock: Clock) -> Result<Self> {
         let path = std::path::absolute(path)?;
         if let Some(folder) = path.parent() {

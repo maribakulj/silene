@@ -419,6 +419,72 @@ fn doctor_finds_what_is_wrong() {
     assert!(!ok && text.contains("unknown setting: prot"), "{text}");
 }
 
+/// As the version before this one left it.
+fn older(data: &Path) -> i64 {
+    let path = data.join("silene.sqlite");
+    drop(silene_store::Store::open(&path).unwrap());
+    let db = rusqlite::Connection::open(&path).unwrap();
+    db.execute_batch("ALTER TABLE hidden DROP COLUMN met")
+        .unwrap();
+    db.pragma_update(None, "user_version", form(&path) - 1)
+        .unwrap();
+    form(&path)
+}
+
+fn form(store: &Path) -> i64 {
+    let db = rusqlite::Connection::open(store).unwrap();
+    db.query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap()
+}
+
+fn before_update(data: &Path) -> Vec<PathBuf> {
+    let kept = std::fs::read_dir(data.join("backups"))
+        .into_iter()
+        .flatten();
+    kept.map(|entry| entry.unwrap().path())
+        .filter(|path| path.to_string_lossy().contains("silene-before-update-"))
+        .collect()
+}
+
+#[test]
+fn a_version_installed_by_hand_keeps_the_data_as_they_were() {
+    let data = tempfile::tempdir().unwrap();
+    let store = data.path().join("silene.sqlite");
+    let was = older(data.path());
+    for _ in 0..2 {
+        Silene::start(data.path(), &["serve", "--port", "0"]).quit();
+        assert_eq!(before_update(data.path()).len(), 1);
+    }
+    assert_eq!(form(&store), was + 1);
+
+    let backup = &before_update(data.path())[0];
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(backup).unwrap()).unwrap();
+    let kept = data.path().join("kept.sqlite");
+    let mut out = std::fs::File::create(&kept).unwrap();
+    std::io::copy(&mut archive.by_name("silene.sqlite").unwrap(), &mut out).unwrap();
+    assert_eq!(form(&kept), was);
+    // The version that wrote them has a smaller number than this one.
+    let told = std::io::read_to_string(archive.by_name("silene-backup.json").unwrap()).unwrap();
+    assert!(told.contains(r#""version":"0.0.0""#), "{told}");
+}
+
+#[test]
+fn data_that_cannot_be_kept_first_do_not_change() {
+    let data = tempfile::tempdir().unwrap();
+    let was = older(data.path());
+    std::fs::write(data.path().join("backups"), "in the way").unwrap();
+    let mut silene = Silene {
+        process: command(data.path(), &["serve", "--port", "0"])
+            .spawn()
+            .unwrap(),
+        data: data.path().into(),
+    };
+    wait_for("it gives up", || {
+        silene.process.try_wait().unwrap().is_some()
+    });
+    assert_eq!(form(&data.path().join("silene.sqlite")), was);
+}
+
 /// Root runs it on a server, in a folder that the service writes in.
 #[cfg(unix)]
 #[test]

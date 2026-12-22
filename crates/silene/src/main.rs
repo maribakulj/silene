@@ -665,6 +665,7 @@ fn start(
             }
             opened.ok()
         });
+    backup::before_opening(&app.settings.data)?;
     let store = Store::open(app.settings.data.join(backup::STORE))?;
     let state = AppState::new(
         store,
