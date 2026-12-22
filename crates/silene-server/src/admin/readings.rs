@@ -72,6 +72,14 @@ fn is_same(a: &Source, b: &Source) -> bool {
         && a.policy == b.policy
 }
 
+/// Whether `new` may show what `old` withholds.
+pub fn is_looser(old: &Source, new: &Source) -> bool {
+    match (old.connection.options.direct, new.connection.options.direct) {
+        (false, false) => hold(new, old).is_some(),
+        _ => !is_same(old, new),
+    }
+}
+
 /// What stands between the old rules and the new ones for what is already
 /// stored. `None`: the public may go on seeing it until the next reading.
 pub fn hold(old: &Source, new: &Source) -> Option<Hold> {
@@ -481,7 +489,7 @@ impl Drop for Ending<'_> {
 #[cfg(test)]
 mod tests {
     use super::super::program::{
-        About, Authority, DomainReport, News, Online, Program, Reach, Said,
+        About, Authority, DomainReport, Extras, News, Online, Program, Reach, Said,
     };
     use super::*;
     use crate::{AppState, Language, Settings};
@@ -517,7 +525,7 @@ mod tests {
         fn set_update_daily(&self, _: bool) -> Said<()> {
             no()
         }
-        fn backup(&self, _: super::super::program::Extras) -> Said<(String, File)> {
+        fn backup(&self, _: Extras) -> Said<(String, File)> {
             no()
         }
         fn restore(&self, _: &Path) -> Said<()> {

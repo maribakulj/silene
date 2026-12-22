@@ -262,6 +262,11 @@ class Mac(System):
         script = Path(__file__).with_name("menubar.swift")
         return run("swift", script).strip()
 
+    @property
+    def why_no_icon(self):
+        script = Path(__file__).with_name("menubar.swift")
+        return "the menu bar holds\n" + run("swift", script, "all")
+
     def notice(self):
         """Its words belong to the system: only the picture shows them."""
         script = Path(__file__).with_name("menubar.swift")
@@ -463,6 +468,7 @@ class Person:
 def no_browser(person):
     """A computer whose browser does not open: Silene says where to go."""
     say("The browser does not open")
+    person.quit()
     system = person.system
     system.shot = person.shot
     nothing = "where.exe" if os.name == "nt" else shutil.which("true")
@@ -525,6 +531,7 @@ def first_day(person, package):
     try:
         icon = wait("the system shows the icon", system.icon, 60)
     except AssertionError:
+        person.shot("no-icon")
         say(f"No icon: {system.why_no_icon}")
         raise
     check(icon, "where the system says")

@@ -14,6 +14,7 @@ done <<END
 4f2fcb5bca8c85c9cf73ad140fccfc0d2be40bd81ab99879c79b7b8a0b4f70ed pebble
 e93a5aa25ecdf3af2f9fbb2de32b0173e64a2eae81002a4ccfe35fa6f4f60b92 pebble-challtestsrv
 END
+chmod +x "$tools"/pebble*
 sudo apt-get install -y "./$package"
 if systemctl is-active silene; then exit 1; fi
 # Another computer of the network, with a web server of its own.

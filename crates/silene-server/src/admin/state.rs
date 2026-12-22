@@ -7,6 +7,7 @@ use super::{
     online::Checked,
     program::Program,
     readings::{Hold, Readings},
+    restored::{self, Before},
     secrets::{self, SecretFile},
     setup::safe_name,
 };
@@ -25,9 +26,9 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
-const ADMIN: &str = "admin";
-const PREFS: &str = "prefs";
-const SOURCES: &str = "source";
+pub(super) const ADMIN: &str = "admin";
+pub(super) const PREFS: &str = "prefs";
+pub(super) const SOURCES: &str = "source";
 const DRAFTS: &str = "draft";
 const OUTCOMES: &str = "reading";
 /// The proxy's address may hold a password: it is kept with the secrets.
@@ -79,7 +80,7 @@ impl Default for SiteInfo {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Key {
     pub name: String,
     pub hash: String,
@@ -135,6 +136,7 @@ pub(super) struct Inner {
     pub readings: Readings,
     pub linking: Linking,
     pub checked: Checked,
+    pub before: Mutex<Option<Before>>,
 }
 
 impl AdminState {
@@ -159,9 +161,11 @@ impl AdminState {
             readings: Readings::default(),
             linking: Linking::default(),
             checked: Checked::default(),
+            before: Mutex::new(restored::read(data)?),
             public,
         }));
         admin.settle_files()?;
+        admin.take_restored()?;
         admin.refresh()?;
         Ok(admin)
     }
@@ -301,7 +305,7 @@ impl AdminState {
     /// was withdrawn could still show; closes them otherwise.
     pub(super) fn settle(&self) -> silene_store::Result<()> {
         let prefs = self.lock();
-        let open = prefs.open && prefs.held.is_empty();
+        let open = prefs.open && prefs.held.is_empty() && !self.waits_for_an_answer();
         if self.0.public.published() != open {
             self.0.public.set_published(open)?;
         }
