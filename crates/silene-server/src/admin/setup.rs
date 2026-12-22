@@ -1050,7 +1050,7 @@ impl Page {
                 policy.collections =
                     (by_label && !all).then(|| picked.iter().map(|s| s.label.clone()).collect());
             }
-            Step::Columns => return Ok(columns::take(draft, fields)),
+            Step::Columns => return Ok(columns::take(draft, fields, &sample.rows)),
             Step::People => {
                 for (word, part) in fields.all("word").zip(fields.all("part")) {
                     let part = match part {

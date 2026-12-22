@@ -73,6 +73,7 @@ legend { padding: 0; margin-bottom: .5rem; font: 600 1.3rem/1.25 var(--serif); }
 .careful { padding: 1.1rem 1.25rem; background: var(--shade); border-radius: 6px; }
 .careful legend { float: left; width: 100%; }
 .careful legend + * { clear: both; }
+.under { margin-left: 2.1rem; }
 .examples { display: block; color: var(--quiet); font-size: 1rem; }
 .examples span + span::before { content: " · "; }
 .pictures { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }

@@ -149,8 +149,6 @@ async fn source(page: Page, Path(key): Path<String>) -> Response {
                 exclusions,
                 columns => columns::with_options(&draft),
                 targets => page.targets(),
-                public_column => columns::says_public(source),
-                mapped_public => source.mapping.as_ref().map(|m| &m.public_values),
                 in_force => page.admin.source(&key)?.is_some(),
             },
         )
@@ -164,7 +162,7 @@ async fn change_source(Path(key): Path<String>, Posted { page, fields }: Posted)
         let source = draft.source.as_mut().ok_or_else(Trouble::missing)?;
         set_source(source, &fields)?;
         if let Some(missing) =
-            columns::take(&mut draft, &fields).filter(|_| draft.proposal.is_some())
+            columns::write(&mut draft, &fields).filter(|_| draft.proposal.is_some())
         {
             return Err(invalid(missing));
         }
