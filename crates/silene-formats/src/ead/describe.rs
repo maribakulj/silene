@@ -373,11 +373,11 @@ fn origination(e: &Element, r: &mut Record) {
                 let producer = ["creat", "produc", "origin"]
                     .iter()
                     .any(|p| folded.contains(p));
-                let role = marc::role_of_term(word).unwrap_or(if producer {
+                let role = if producer {
                     Role::Creator
                 } else {
-                    Role::Other
-                });
+                    marc::role_of_term(word).unwrap_or(Role::Other)
+                };
                 (role, Some(Concept::label(word)))
             }
         };

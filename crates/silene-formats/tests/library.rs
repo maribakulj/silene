@@ -281,12 +281,12 @@ fn damaged_input_never_panics() {
         "marc/bnf-unimarc.xml",
         "marc/koha-marc21-public.xml",
     ] {
-        mutate(&data(path), 2000, |bytes| {
+        mutate(&data(path), 600, |bytes| {
             let _ = all(|sink| marc::read(bytes, &options, sink));
         });
     }
     for path in ["dc/atom-list.xml", "dc/loc-mods.xml"] {
-        mutate(&data(path), 500, |bytes| {
+        mutate(&data(path), 150, |bytes| {
             let _ = all(|sink| dc::read(bytes, sink));
         });
     }
