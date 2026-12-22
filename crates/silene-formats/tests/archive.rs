@@ -2,7 +2,7 @@
 
 mod shared;
 
-use shared::{all, data, mutate, published, site};
+use shared::{all, data, mutate, published, site, through};
 use silene_formats::{ReadError, ead, xml};
 use silene_model::*;
 use silene_policy::Published;
@@ -287,9 +287,13 @@ fn finding_aids_written_are_valid() {
 
 #[test]
 fn damaged_input_never_panics() {
+    let options = ead::Options {
+        today: Some(Point::year(2026)),
+        fallback_id: None,
+    };
     for sound in [AID.as_bytes().to_vec(), data("ead/ead3-mc00022.xml")] {
         mutate(&sound, 600, |bytes| {
-            let _ = read(bytes);
+            through(|sink| ead::read(bytes, &options, sink));
         });
     }
 }
