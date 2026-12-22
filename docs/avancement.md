@@ -8,13 +8,15 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 |---|---|
 | R0 Preuves | fait ([rapport](essais/r0-2026-12-22.md)) |
 | R1 Produit vide installable | programme, paquets des trois systèmes et essais en CI écrits ; les essais sur machines neuves ne sont pas encore tous verts |
-| R2 Modèle, dates, politique | fait, sauf le rapport sur l'échantillon de dates |
-| R3 LIDO, CRM, Linked Art, vocabulaires | LIDO lu et écrit ; CRM et Linked Art en cours |
+| R2 Modèle, dates, politique | fait : sur des dates jamais vues, 155 justes, 1 fausse, 12,4 % d'abstentions ([rapport](essais/r2-dates-2026-12-22.md)) |
+| R3 LIDO, CRM, Linked Art, vocabulaires | fait : aucune perte non signalée, aucune fausse attribution, 489 auteurs sur 499 et toutes les matières face à Yale ([rapport](essais/r3-2026-12-22.md)). LIDO-MC n'a été relu par aucune équipe du ministère |
 | R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) sauf le branchement de tous les formats |
 | R5 Assistant | en cours |
 | R6 Connexion générique | OAI-PMH, SRU, fichiers, tableurs, API inconnue écrits ; mesure sur cent adresses en cours |
 | R7 à R9 Profils par métier | écrits et essayés sur des réponses enregistrées ou construites ; **aucun n'est encore essayé sur le vrai logiciel**, donc aucun n'est certifié |
-| R10 à R13 | à faire |
+| R10 Moteurs de recherche | lecture des index écrite ; recherche directe à faire |
+| R11 Mode expert, rapprochements | en cours |
+| R12, R13 | à faire |
 
 ## Arbitrages
 
@@ -28,6 +30,10 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Les suppressions ne sont annoncées aux moissonneurs que pour des notices réellement servies | Annoncer les autres révélerait qu'elles existent |
 | 2026-12-22 | L'API refuse un paramètre inconnu, la page publique l'ignore | Un développeur doit voir son erreur ; un visiteur n'a pas à la subir |
 | 2026-12-22 | Un retrait de champ ferme la publication de la source jusqu'à la fin de la relecture | Sinon l'ancienne version resterait servie pendant ce temps |
+| 2026-12-22 | Seule une affirmation simple de la source fait un auteur ; « attribué à » devient une attribution au sens du CRM, « atelier de », « suiveur de » une influence | Dix auteurs que Yale publie dans son Linked Art sont qualifiés dans son propre LIDO : Silene suit le LIDO |
+| 2026-12-22 | « Anonyme » et « inconnu » ne sont jamais une personne partagée entre notices | Ils réuniraient des œuvres sans rapport |
+| 2026-12-22 | Toute colonne d'un tableau est montrée avec de vraies valeurs avant d'être publiée, même quand Silene se dit sûr | Sur des tableaux jamais vus, 79 % des colonnes sont bien proposées et 8 sur 195 l'étaient à tort avec assurance |
+| 2026-12-22 | La vérification des schémas LIDO passe par un dossier temporaire privé, exception à la règle « formats sans disque » | La bibliothèque XSD ne lit ses imports que sur disque |
 
 ## Ce qui dépend d'une personne
 
