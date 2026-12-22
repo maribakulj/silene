@@ -1,262 +1,295 @@
-# Silene en Rust : plan de réécriture et d'ouverture aux musées et galeries
+# Silene : plan de réécriture en Rust, jusqu'à la V1
 
-État au 22 décembre 2026. La décision DR-1 est prise ([ADR 0001](adr/0001-conversion-documentaire-dans-silene-r.md)) ; DR-2 à DR-8 (§9) attendent le mainteneur, et le reste du plan est une proposition. Aucune ligne de Rust n'est écrite. « Silene » désigne le dépôt Python (`maribakulj/silene`, commit `31886a8`), « Silene-R » la réécriture.
+État au 22 décembre 2026. **Silene** désigne ici le nouveau produit, écrit en Rust. L'**ancien Silene** est le code Python (`maribakulj/silene`, commit `31886a8`) ; il deviendra `silene-deprecated` quand la V1 sera livrée. Le dépôt garde le nom `silene-r` jusque-là.
 
-## 1. Ce que le plan propose
+Décidé : Silene se suffit à lui-même ([ADR 0001](adr/0001-silene-autosuffisant.md)). Essayé : les cinq preuves techniques du lot R0 ([résultats](essais/r0-2026-12-22.md)). Le code du produit n'est pas commencé.
 
-Silene-R est un serveur livré en un seul binaire, qui lit les catalogues d'une institution, en garde un miroir local, et n'en publie que ce qu'elle a approuvé. Cette promesse est celle de Silene. Deux choses changent. Le modèle public cesse d'être une notice plate pensée pour le livre et devient une description d'objets, d'événements, d'agents, de lieux et de concepts, alignée sur le CIDOC CRM. Les formats des musées (LIDO en entrée et en sortie, Linked Art et CIDOC CRM en sortie) deviennent des formats de premier rang, au même titre que MARC, EAD et Dublin Core.
+## 1. La V1
 
-L'ordre importe plus que la liste. Porter les 56 000 lignes de Python puis ajouter les musées obligerait à refaire le modèle, la politique de publication, le magasin et l'API une seconde fois. Le plan commence donc par le modèle et par une tranche verticale musée complète (jalon M1), puis reporte sur ce socle ce que Silene fait déjà pour les bibliothèques et les archives.
+### 1.1 Promesse
 
-## 2. Point de départ mesuré
+> J'installe Silene sur mon ordinateur, je lui indique où est ma collection, je vérifie ce qui sera public, et j'obtiens une API documentée.
 
-### 2.1 Ce que Silene sait faire
+La personne qui fait cela travaille dans une bibliothèque, un service d'archives, un musée, une galerie ou une photothèque. Elle ne connaît ni terminal, ni fichier de configuration, ni moteur de recherche, ni aucune des normes citées dans ce plan.
 
-Le code compte 56 393 lignes dans `app/` et 2 577 tests. Omeka S 4.1 et 4.2, Koha 25.11, AtoM 2.10.2, OAI-PMH, SRU, Elasticsearch, OpenSearch et Solr sont qualifiés en CI sur de vrais logiciels. La politique de publication (refus par défaut, usages champ par champ, canaris sur toutes les surfaces), les générations atomiques du miroir, les jetons OAI signés et la garde des sorties réseau sont des acquis à reprendre tels quels dans leur comportement.
+### 1.2 La V1 est le produit fini
 
-La V1 n'est pas terminée pour autant. Selon `docs/livraison-v1.md`, ce qui manque tient surtout à des humains : panel d'utilisateurs, corpus réels d'institutions, audit externe, signature des installateurs, validation de la spécification. **La réécriture ne débloque aucun de ces points et les repousse tous**, puisqu'ils devront porter sur le nouveau produit.
+Elle est livrée quand les neuf conditions sont prouvées, pas avant.
 
-### 2.2 Ce que l'importeur LIDO actuel perd
+1. **Installation.** Sur un Windows, un macOS et un Linux neufs, le parcours va du téléchargement à l'API locale sans terminal, sans droits d'administrateur et sans logiciel à ajouter.
+2. **Configuration minimale.** Le parcours standard demande cinq choses : la langue, l'adresse ou le fichier, les collections, les champs à publier, l'accès (privé, partenaires, public). Tout le reste a une valeur par défaut sûre.
+3. **Options avancées.** Tout réglage est accessible dans un mode expert, et par fichier pour un service informatique.
+4. **Connexion.** Chaque logiciel de la liste du §3.3 est reconnu et lu, sur une version réelle installée en CI. Toute autre collection peut entrer par un protocole ou un fichier (§3).
+5. **Cinq métiers.** Une collection réelle de chaque métier est publiée de bout en bout.
+6. **Mise en ligne.** Une institution qui dispose d'un serveur Linux et d'un nom de domaine obtient une adresse publique en HTTPS depuis l'assistant.
+7. **Usage réel.** Au moins 90 % des parcours réussissent sans aide, sur un panel d'au moins dix personnes non développeuses.
+8. **Sûreté.** Un audit indépendant ne laisse aucune faille critique ou élevée, et aucune donnée retenue ne sort par aucune surface.
+9. **Durée.** Mise à jour, retour arrière, sauvegarde, restauration et désinstallation sont exécutés sur les trois systèmes.
 
-L'importeur LIDO (`app/importers/lido.py`) a été passé sur 23 notices réelles de quatre sources : Städel (11), museum-digital Hessen et Westfalen (7), Yale Center for British Art (5). Ce sont les fixtures publiques de Palomar.
+### 1.3 Ce qu'aucune version ne peut promettre
 
-| Information | Présente dans | Conservée dans | Cause |
-|---|---|---|---|
-| Matières et techniques | 16 notices | 0 | cherchées sur l'objet, alors qu'elles sont dans l'événement de production |
-| Bornes de datation (`earliestDate`) | 20 notices | 0 | seul `displayDate` est lu ; quatre dates réduites à une année retrouvent ensuite des bornes à l'analyse du texte |
-| Images | 23 notices | 5 | les types d'image sont des URI de la terminologie LIDO, l'importeur attend des mots anglais |
-| Identifiants de concepts (AAT, GND, Iconclass) | 1 689 `conceptID` | 0 | non lus |
-| Sujets | 678 `subjectConcept` | 0 | non lus |
-| Production chez museum-digital | 5 notices | 0 | « Hergestellt » n'est pas reconnu |
+**Se connecter automatiquement à toute base existante est impossible**, et l'annoncer tromperait les institutions. La seule offre française pour bibliothèques compte 74 solutions distinctes en 2026 selon l'enquête Tosca. Beaucoup de logiciels de musée et de photothèque ne s'ouvrent qu'avec un compte : la documentation de MuseumPlus RIA décrit un accès par identifiant et mot de passe, celle de ResourceSpace des requêtes signées par une clé personnelle. Certains n'ont aucune interface.
 
-Il y a plus grave que la perte : deux notices sur 23 reçoivent une attribution que la source ne fait pas. Un dessin que le Städel dit « fraglich » (douteux) est donné à Rodin, et une aquarelle d'un « follower of » John Varley est donnée à Varley. Le modèle actuel n'a aucun endroit où écrire le doute.
+La V1 promet autre chose, qui se vérifie : **aucune collection exportable n'est laissée sans chemin**, et Silene dit lequel. Quand la connexion directe est impossible, il explique pourquoi et produit la demande à transmettre à l'éditeur ou à l'informatique.
 
-Les dates posent le même problème en amont : `vers 1880`, `1871 - 1874`, `4e quart 19e siècle` et `-0500` restent du texte sans bornes. Aucune œuvre antique ne peut être trouvée par période.
+**Une API sur un ordinateur portable n'est pas en ligne.** Elle s'arrête quand on le ferme. Publier vers l'extérieur demande une machine allumée en permanence et une adresse, que Silene ne peut pas créer à la place de l'institution. L'assistant le dit avant de commencer.
 
-### 2.3 Ce que Palomar a déjà résolu
+## 2. Cinq métiers, un modèle
 
-L'ADR-002 de Silene réserve LIDO riche, Linked Art et CIDOC CRM à un compilateur documentaire en Clojure. Palomar (`maribakulj/Palomar`) répond à cette description et a fait ce travail. Il lit LIDO 1.0 et 1.1, valide contre les XSD officiels, projette vers le CRM 7.1.3 et Linked Art, et rend compte de chaque valeur perdue. Sur 500 objets du Yale Center for British Art comparés au Linked Art que ce musée publie lui-même, il retrouve 480 des 499 auteurs, les 31 influences et 1 004 des 1 027 matières (`docs/eval/ycba.md`).
+| | Bibliothèque | Archives | Musée | Galerie, lieu d'exposition | Photothèque, iconothèque |
+|---|---|---|---|---|---|
+| Unité décrite | édition, exemplaire | unité dans une hiérarchie | objet unique | œuvre présentée, exposition | image, reportage, lot |
+| Structure propre | auteurs, éditeur, ISBN | fonds, séries, cotes | production, acquisition, découverte, restauration | commissariat, dates, lieu, œuvres prêtées | photographe, sujet, personnes montrées, œuvre reproduite, tirages et négatifs |
+| Difficultés | exemplaires masqués | délais de communicabilité | attributions douteuses, dates avant notre ère, mesures par partie | artistes vivants, multiples, dimensions variables | photo et objet photographié confondus, droits multiples, métadonnées dans le fichier |
+| Retenu par défaut | données d'usagers | documents non communicables | assurance, prix, réserve, donateur, lieu de fouille | prix, acheteur, prêteur, conditions de prêt | position GPS, personnes identifiables, contact, licence expirée, usage interdit |
+| Entrées propres | MARC21, UNIMARC | EAD 2002, EAD3 | LIDO | LIDO, CSV, Excel | IPTC, XMP, EXIF, dossier d'images |
+| Sorties propres | Dublin Core, schema.org | EAD 2002, Dublin Core | LIDO, LIDO-MC, Linked Art, CIDOC CRM | Linked Art, LIDO | Dublin Core, Linked Art, manifeste IIIF |
 
-Ses tables de vocabulaire (types d'événements, rôles, qualificatifs d'attribution, sources d'autorité) sont des données EDN, réutilisables sans porter le code. Le dépôt est sous Apache-2.0, mais plusieurs tables reprennent la terminologie LIDO, sous CC BY 4.0 : il faut garder leurs attributions. C'est l'actif le plus précieux du projet, et l'ADR 0001 fixe la façon de s'en servir.
+Une institution peut cumuler les métiers : un musée a souvent une bibliothèque, des archives et une photothèque. Une instance accepte plusieurs sources de métiers différents, pour une seule institution.
 
-## 3. Pourquoi Rust, et ce que Rust n'apportera pas
+**Le modèle** décrit dix entités : objet physique, œuvre visuelle, texte ou édition, image numérique, unité archivistique, agent, lieu, événement, ensemble, concept. Ce sont des types Rust fermés. Le RDF est une sortie calculée, jamais stockée. La photographie d'un tableau, le tableau et le fichier numérique sont trois entités : c'est ce qui permet de ne pas attribuer le tableau au photographe.
 
-Deux raisons tiennent. La première est la **distribution** : une petite institution installe un fichier, sans Python embarqué, ni roues hors ligne, ni environnement virtuel à mettre à jour. Silene consacre environ 7 000 lignes à compenser cette absence (`app/update/`, `app/desktop.py`, `scripts/desktop/`, `scripts/server-archive/`) ; la mise à jour restera à écrire, mais pour un seul fichier. La seconde est la **frontière de publication** : en Rust, un exporteur peut n'accepter que le type `PublicRecord`, que seule la politique de publication sait construire. Une fuite par oubli devient une erreur de compilation. Avec un graphe d'entités à la place d'une notice plate, cette garantie prend beaucoup de valeur.
+Chaque valeur est un énoncé, avec sa langue, son emplacement dans la source et son degré : affirmé, incertain, abandonné ou déduit. « Attribué à », « suiveur de », « d'après » et « anciennement attribué à » sont quatre cas distincts, et aucun ne fait de la personne l'auteur.
 
-Trois raisons souvent invoquées ne tiennent pas ici. Les cibles de performance sont déjà atteintes : sur 250 000 notices à chaud, p95 de 88 ms en recherche simple et de 201 ms avec facettes, pour des cibles de 500 ms et 1 s. Les facettes à froid, lentes (environ 3 s), dépendent de SQLite, que Silene-R garde. Enfin Python est déjà sûr en mémoire.
+Une date garde son texte et des bornes en années signées, donc avant notre ère. Quand la source ne donne pas les bornes, une grammaire fermée les calcule en français et en anglais (« vers », « avant », siècles, quarts de siècle) et les marque comme déduites. Ce qu'elle ne reconnaît pas reste du texte.
 
-Le coût est réel : des mois de comportements durcis par des revues successives sont à reprendre, et 129 des 146 fichiers de tests importent directement le code Python, donc ne se rejouent pas sur un autre serveur. Le §7 traite ce risque.
+## 3. Se connecter à une collection
 
-## 4. Périmètre
+### 3.1 Quatre chemins, essayés dans l'ordre
 
-### 4.1 Quatre métiers, un modèle
-
-| | Bibliothèque | Archives | Musée | Galerie, lieu d'exposition |
-|---|---|---|---|---|
-| Unité décrite | édition, exemplaire | unité de description dans une hiérarchie | objet unique, naturel ou fabriqué | œuvre présentée, exposition |
-| Structure propre | auteurs, éditeur, ISBN | fonds, séries, communicabilité | événements : production, acquisition, découverte, restauration | commissariat, dates, lieu, œuvres prêtées |
-| Difficultés | exemplaires masqués | délais de communicabilité | attributions douteuses, dates avant notre ère, mesures par partie, provenance | pas de collection propre, artistes vivants, éditions et multiples, œuvres temporelles ou à dimensions variables |
-| Ne doit jamais sortir par défaut | données d'usagers | documents non communicables | valeur d'assurance, prix, localisation en réserve, donateur ou vendeur, lieu exact de fouille ou d'espèce protégée | prix, disponibilité, acheteur, prêteur, conditions de prêt |
-| Entrées | MARC21, UNIMARC, DC | EAD 2002, EAD3, DC | LIDO, CSV | CSV, LIDO |
-| Sorties propres | DC, schema.org | DC, schema.org | LIDO, LIDO-MC, Linked Art, CRM, DC | Linked Art, schema.org |
-
-Une même institution peut relever de plusieurs colonnes : une médiathèque avec un fonds d'estampes, un musée avec une bibliothèque et des archives. Silene-R accepte donc plusieurs sources de métiers différents dans une instance. Une instance reste celle d'une seule institution.
-
-### 4.2 Normes visées
-
-| Norme | Version fixée | Usage |
+| Chemin | Ce que fait la personne | Ce que fait Silene |
 |---|---|---|
-| CIDOC CRM | **7.1.3**, version officielle qui correspond à l'ISO 21127:2023 | référence du modèle, sortie RDF. Les 7.3.2 (mars 2026) et 7.4 (août 2026) sont des brouillons : on ne les suit pas |
-| Linked Art | modèle et API **1.0** | JSON-LD public, points d'accès par entité, liens HAL |
-| LIDO | lecture **1.0 et 1.1**, écriture **1.1** | import, moissonnage, OAI-PMH sortant |
-| LIDO-MC | spécifications du 24 mars 2025 | profil de sortie pour le ministère de la Culture |
-| EODEM | 1.0, profil de LIDO pour les prêts | reconnu en entrée, conditions du prêteur écartées avant stockage |
-| OAI-PMH | 2.0 | entrée et sortie |
-| MARC21, UNIMARC, EAD 2002, EAD3, Dublin Core | ceux de Silene | parité |
+| **1. Logiciel reconnu** | colle l'adresse de son catalogue | reconnaît le logiciel et sa version, trouve l'interface, applique le profil |
+| **2. Logiciel reconnu, accès protégé** | colle l'adresse, puis saisit un compte en lecture seule | explique quel compte demander, avec quels droits, et rédige la demande |
+| **3. Protocole ou API inconnue** | colle l'adresse | essaie OAI-PMH et SRU ; pour une API JSON ou XML, lit un exemple et propose une correspondance que la personne confirme |
+| **4. Fichier** | dépose un export, ou désigne un dossier que Silene surveille | lit CSV, Excel, OpenDocument, XML, JSON, MARC, EAD, LIDO, Dublin Core, images avec métadonnées |
 
-LIDO-MC a un débouché concret. POP moissonne des gisements externes depuis décembre 2025, et Joconde a reçu ainsi 258 152 notices de Paris Musées. Un musée qui installe Silene-R pourrait proposer le même canal, sous réserve de l'accord du ministère, à demander.
+Le quatrième chemin rend la promesse tenable. FileMaker, Access et les logiciels fermés ne se connectent pas, mais exportent. Le dossier surveillé évite de recommencer à la main : un export planifié suffit à tenir l'API à jour.
 
-### 4.3 Hors périmètre
+La reconnaissance ne sonde que l'adresse donnée, avec un nombre de requêtes borné, sans identifiant et sans balayer le réseau. Elle distingue toujours « reconnu », « accessible » et « publiable ».
 
-Silene-R ne rapproche pas les autorités, ne déduit pas d'œuvre abstraite à partir des éditions, n'invente aucun lien entre deux événements et ne propose rien à un curateur : ce travail reste à Palomar. Il n'offre ni SPARQL, ni gestion de collections, ni gestion des prêts ou des ventes, ni génération de manifestes IIIF, ni hébergement multi-institution. EDM, RiC-O, LRMoo et Schematron attendent un partenaire qui les demande.
+### 3.2 Correspondance des champs
+
+Pour un logiciel certifié, le profil fait tout. Ailleurs, Silene lit un échantillon et propose une correspondance d'après les noms des champs en plusieurs langues, leur structure et leurs valeurs : une cote, un ISBN, une date, une mesure se reconnaissent. La personne voit ses propres notices avant et après, et ne tranche que les cas douteux. Un champ inconnu n'est jamais publié sans accord. Tout fonctionne sans IA et sans service distant.
+
+### 3.3 Logiciels certifiés en V1
+
+Règle : **certifié veut dire installé en CI, dans une version nommée, et lu de bout en bout.** Ceux du tableau sont choisis parce qu'ils passent pour librement installables, donc vérifiables sans accord commercial. Leur licence et leur installation en CI se confirment au début de chaque lot.
+
+| Métier | Certifiés en V1 | État dans l'ancien Silene |
+|---|---|---|
+| Bibliothèques | Koha, PMB | Koha acquis, PMB sans profil |
+| Archives | AtoM, ArchivesSpace | AtoM acquis |
+| Musées, galeries | CollectiveAccess, CollectionSpace, museum-digital | CollectiveAccess expérimental |
+| Photothèques | Piwigo, ResourceSpace, Phraseanet | aucun |
+| Bibliothèques numériques, dépôts | Omeka S, Omeka Classic, DSpace | Omeka S acquis |
+| Moteurs de recherche | Elasticsearch, OpenSearch, Solr | acquis |
+
+museum-digital est un service et non un logiciel à installer : sa certification porte sur son interface publique.
+
+**Logiciels commerciaux** (TMS et eMuseum, MuseumPlus, Axiell, Micromusée, Syracuse, Decalog, Orphée, Ligeo, Mnesys, Ajaris, Keepeek…) : ils entrent par les chemins 2, 3 ou 4 dès la V1, sans étiquette « certifié ». Un profil certifié demande un accès de test accordé par l'éditeur ou par une institution cliente. Chaque accès obtenu ajoute un profil, sans changer le produit.
+
+**Mesure.** Avant la V1, la reconnaissance est essayée sur au moins cent adresses publiques réelles, réparties entre les métiers. On publie le taux de chaque chemin et la liste des échecs.
+
+## 4. Ce que Silene publie
+
+| Sortie | Pour qui | Contenu |
+|---|---|---|
+| API JSON `/v1` | développeurs, site web | recherche, notice, facettes, suggestions, collections, documentation OpenAPI |
+| Page de consultation | tout le monde | recherche et notices lisibles dans le navigateur, sur la même API |
+| OAI-PMH | portails | `oai_dc` pour tous, `lido` pour les objets, `ead` pour les archives |
+| Linked Art 1.0 | musées, chercheurs | points d'accès par entité, liens HAL, recherches nommées |
+| CIDOC CRM 7.1.3 | chercheurs | Turtle et N-Triples par notice et en lot |
+| LIDO 1.1, LIDO-MC | Joconde, agrégateurs | par notice et en lot |
+| EAD 2002 | FranceArchives, portails d'archives | un fichier par instrument de recherche |
+| Manifeste IIIF Presentation 3 | visionneuses | construit sur les images que la source publie |
+
+FranceArchives accepte l'EAD et le Dublin Core, et moissonne en OAI-PMH. POP moissonne des gisements externes depuis décembre 2025. Ces deux débouchés restent à confirmer avec chaque équipe.
+
+Tout ce qui sort est calculé depuis la version approuvée de la notice. Un fichier source n'est jamais recopié : le LIDO d'origine peut contenir un prix d'achat, et une image une position GPS.
+
+**Images.** Quand la source publie ses images, Silene donne le lien. Quand elle n'est qu'un dossier de fichiers, il fabrique une vignette et un aperçu, sans métadonnées cachées, et ne sert jamais l'original. Droits sur l'image, droits sur l'œuvre montrée et droits sur la notice sont trois champs distincts.
+
+**Vocabulaires.** Silene livre une table d'alignement des types, matières et techniques les plus courants vers l'AAT, utilisable hors ligne. Il propose, sur demande, des correspondances avec IdRef, VIAF, ULAN, GND, Wikidata et GeoNames. La personne accepte ou refuse, et sa décision est conservée d'une synchronisation à l'autre.
 
 ## 5. Architecture
 
-### 5.1 Modèle
-
-Le noyau décrit neuf entités : objet physique, œuvre visuelle, texte ou édition, unité archivistique, agent, lieu, événement, ensemble (collection, fonds, exposition vue comme groupe d'œuvres), concept. Une notice a une entité principale et porte celles qu'elle mentionne. Ce sont des types Rust fermés, pas un graphe RDF interne : le RDF est une sortie, calculée, jamais stockée.
-
-Chaque valeur est un énoncé, avec sa langue, son emplacement dans la source et son degré : affirmé, incertain ou abandonné. Un auteur porte un rôle et un qualificatif d'attribution. « Attribué à », « suiveur de », « d'après » et « anciennement attribué à » sont quatre cas distincts, et aucun ne fait de la personne l'auteur.
-
-Une date garde son texte d'origine et des bornes en années signées, donc avant notre ère. Les bornes viennent de la source quand elle les donne. Sinon une grammaire fermée, en français et en anglais, les calcule pour les formes courantes (« vers », « avant », « entre », siècles, quarts et moitiés de siècle) et les marque comme déduites. Ce qu'elle ne reconnaît pas reste du texte.
-
-### 5.2 Trajet d'une notice
+### 5.1 Trajet d'une notice
 
 ```text
-source ──lecture──▶ SourceRecord ──politique──▶ PublicRecord ──▶ magasin (SQLite, FTS5)
-                        │                            │                  │
-                   pertes de lecture            champs écartés          ▼
-                                                              API /v1 · Linked Art · CRM
-                                                              LIDO · Dublin Core · OAI-PMH
+source ──lecture──▶ SourceRecord ──politique──▶ PublicRecord ──▶ magasin (SQLite, FTS5) ──▶ sorties
+                        │                            │
+                 valeurs non reprises          champs retenus
 ```
 
-La politique s'applique **avant l'écriture sur disque**, comme aujourd'hui. Tout ce qui sort est calculé depuis `PublicRecord`. En particulier, le LIDO publié est régénéré et jamais recopié depuis la source, dont le XML d'origine peut contenir un prix d'achat ou un nom de vendeur.
+La politique s'applique avant l'écriture sur disque. En Rust, une sortie n'accepte que `PublicRecord`, que seule la politique sait construire : publier un champ retenu par oubli ne compile pas.
 
-Le passage au graphe ouvre une fuite que la notice plate n'avait pas : une page d'agent ou de lieu pourrait révéler qu'une notice non publiée existe. La règle est qu'une entité secondaire n'existe publiquement que si une notice visible la mentionne dans un champ approuvé, et que ses compteurs ne portent que sur ces notices.
+Une page d'agent, de lieu ou de personne photographiée ne doit pas révéler qu'une notice retenue existe. Une entité n'est donc publique que si une notice visible la cite dans un champ approuvé, et ses compteurs ne portent que sur ces notices.
 
-Chaque lecture et chaque écriture rend la liste de ce qu'elle n'a pas su traiter. L'assistant l'affiche avant publication (« 14 champs de votre export ne sont pas repris »). C'est le principe de Palomar, ramené à ce qu'un opérateur peut lire.
+Chaque lecture rend la liste de ce qu'elle n'a pas repris. L'assistant l'affiche avant publication.
 
-### 5.3 Espace de travail
+### 5.2 Un binaire, sept crates
 
-| Crate | Contenu | Reprend |
+| Crate | Contenu |
+|---|---|
+| `silene-model` | entités, énoncés, dates, identifiants |
+| `silene-policy` | visibilité, usages par champ, signaux de risque, `PublicRecord` |
+| `silene-formats` | lecture et écriture des formats, vocabulaires, correspondance des champs |
+| `silene-store` | magasin, générations, recherche, état |
+| `silene-sources` | client HTTP gardé, protocoles, profils, reconnaissance, synchronisation, dossiers surveillés |
+| `silene-server` | API, sorties, administration, assistant, page de consultation |
+| `silene` | binaire, installation, service, mise à jour, sauvegarde |
+
+Les trois premiers n'ont ni réseau, ni disque, ni horloge. `unsafe` est interdit dans nos crates.
+
+### 5.3 Bibliothèques retenues
+
+| Besoin | Choix | Preuve |
 |---|---|---|
-| `silene-model` | entités, énoncés, dates, identifiants, `SourceRecord` | `schemas/` |
-| `silene-policy` | portée, usages par champ, signaux de risque, `PublicRecord` | `publication/`, `query_policy/` |
-| `silene-formats` | lecture et écriture LIDO, MARC, EAD, DC, CSV ; écriture CRM, Linked Art, schema.org ; tables de vocabulaire | `importers/`, `mapping/`, `mappers/` |
-| `silene-store` | magasin SQLite, générations, recherche, tombstones, état | `store/`, `storage/`, `adapters/mirror/` |
-| `silene-sources` | client HTTP gardé, OAI-PMH, SRU, REST, profils, détection, synchronisation | `connectors/`, `sync/`, `network/`, `jobs/` |
-| `silene-server` | API publique, OAI-PMH, administration, assistant | `public_api/`, `oai_provider.py`, `admin_*`, `dashboard/`, `auth/`, `rate_limit/` |
-| `silene` | binaire : `serve`, `import`, `check`, `convert`, `backup`, `update` | `cli.py`, `update/`, `maintenance/` |
+| HTTP, TLS | `axum` 0.8, `tokio`, `reqwest` 0.13 avec rustls | binaire R0 |
+| Magasin | `rusqlite` 0.44, SQLite embarqué | 194 requêtes sur 194 identiques |
+| Pages | `minijinja` 3.1 | 651 pages sur 651 identiques |
+| XML, XSD | `quick-xml` 0.43, `uppsala` 0.12 | 600 verdicts sur 600 identiques à libxml2 |
+| RDF | `oxrdf`, `oxttl` | à prouver en R3 |
+| Tableurs | `calamine` | à prouver en R6 |
+| Images | `image`, `kamadak-exif`, lecteur XMP sur `quick-xml` | à prouver en R9 |
+| Certificats HTTPS | `rustls-acme` ou `instant-acme` | à prouver en R12 |
 
-`silene-model`, `silene-policy` et `silene-formats` n'ont ni réseau, ni disque, ni horloge, ce qui permet de les tester et de les fuzzer seuls. `unsafe` est interdit dans tous nos crates.
+`uppsala` est jeune. La référence libxml2 reste donc dans les tests, et une notice invalide est signalée, jamais refusée pour ce seul motif : les cinq notices du Yale Center essayées sont elles-mêmes invalides.
 
-### 5.4 Bibliothèques
+### 5.4 Pourquoi Rust
 
-Versions relevées sur crates.io le 22 décembre 2026 ; la chaîne disponible est Rust 1.97.
+Deux raisons tiennent : un fichier unique à installer, et une politique de publication garantie par les types. La vitesse n'en est pas une. L'ancien Silene tient déjà ses cibles (recherche en 88 ms et facettes en 201 ms au 95e centile, sur 250 000 notices), et R0 confirme que le temps est dans SQLite.
 
-| Besoin | Choix | Remarque |
+## 6. Installer, régler, mettre en ligne
+
+### 6.1 Installation
+
+| Système | Forme | Premier lancement |
 |---|---|---|
-| HTTP | `axum` 0.8, `tokio` 1.55, `reqwest` 0.13 avec rustls | la garde des destinations se place dans le résolveur et le connecteur |
-| Magasin | `rusqlite` 0.44, SQLite compilé dans le binaire | mêmes requêtes FTS5 que Silene ; écritures sur un fil dédié |
-| XML | `quick-xml` 0.43, en flux | DTD refusées, profondeur et taille bornées |
-| RDF | `oxrdf` 0.3, `oxttl` 0.2 | Linked Art est écrit en types `serde`, pas par conversion RDF |
-| Pages | `minijinja` 3 | vise la reprise des 39 gabarits Jinja ; ils utilisent `.format()` et `.items()`, à vérifier en R0 |
-| Configuration | TOML | `serde_yaml` est abandonné par son auteur, et aucune installation n'est à migrer |
-| Validation XSD | **ouvert** (R0) | voir le risque 1 |
-| Tests | `insta`, `proptest`, `cargo-fuzz`, `testcontainers`, `jsonschema` | |
+| Windows 10 et 11 | installateur par utilisateur | menu Démarrer, icône de notification, navigateur |
+| macOS, Apple et Intel | application dans une image disque | Applications, icône de barre des menus, navigateur |
+| Linux de bureau | `.deb`, `.rpm`, AppImage | menu des applications, navigateur |
+| Serveur Linux | paquet avec service, image OCI | adresse affichée avec un code à usage unique |
 
-Ne sont pas portés : le limiteur Redis, la fenêtre native `pywebview` (le navigateur du système suffit), l'empaquetage Python.
+L'icône sert à ouvrir, arrêter et connaître l'état. La mise à jour est proposée, jamais imposée, précédée d'une sauvegarde et réversible. La désinstallation demande si les données sont gardées. Tout s'installe hors ligne.
 
-### 5.5 API publique
+**Signature.** Sans elle, Windows et macOS affichent un avertissement qui arrête une personne non informaticienne. Elle demande des comptes que seul le mainteneur peut ouvrir.
 
-Silene n'ayant jamais été déployé, `/v1` peut changer de forme. Les routes et leurs règles restent (recherche, notice, facettes, suggestions, collections, schéma, OAI). La notice change : `creators`, aujourd'hui une liste de chaînes, devient une liste d'agents avec rôle, qualificatif et identifiant. `SPECS.md` §9.1 demandait déjà des objets avec nom, rôle et identifiant. Les blocs `museum` et `archive` disparaissent au profit des entités.
+- **Apple** : programme développeur à 99 USD par an, avec une exonération possible pour les organismes à but non lucratif et publics.
+- **Microsoft** : son service de signature est ouvert aux organisations de l'Union européenne, pas aux développeurs individuels, d'après sa documentation. Deux autres voies existent. Un certificat d'organisation coûte 150 à 300 USD par an, et un logiciel nouveau déclenche quand même l'avertissement SmartScreen tant qu'il n'a pas acquis de réputation. Le Microsoft Store signe lui-même les paquets MSIX, sans certificat à acheter. **R1 essaie d'abord le Store** : il faut vérifier que Silene fonctionne dans ce format, avec son icône et son service local. L'installateur classique reste nécessaire aux postes sans Store.
 
-S'y ajoutent des points d'accès Linked Art par type (objets, œuvres visuelles, personnes, groupes, lieux, événements, ensembles, concepts), avec les liens HAL et le format de réponse de recherche de l'API 1.0. Les recherches nommées se limitent d'abord à sept : `objectProducedByAgent`, `objectClassifiedAsConcept`, `objectMadeOfMaterial`, `objectCurrentPlace`, `objectMemberOfSet`, `workRepresentsConcept`, `activityCarriedOutByAgent`. OAI-PMH sert `oai_dc` partout, et `lido` là où la notice est un objet ; ailleurs il répond `cannotDisseminateFormat`.
+### 6.2 Réglages
 
-## 6. Lots
+**Mode simple** : les cinq questions du §1.2, un tableau de bord, des alertes en langage courant.
 
-Chaque lot est une pull request ou une courte série. Il se termine par ses preuves en CI et par un rapport d'écarts. Les tailles sont relatives.
+**Mode expert** : correspondance champ par champ, règles de visibilité, plusieurs sources, fréquence de synchronisation, clés et quotas par partenaire, recherche directe sur Elasticsearch, OpenSearch ou Solr au lieu du magasin local, formats de sortie, vocabulaires, réseau et proxy, journaux et métriques, fichier de configuration, ligne de commande.
 
-### R0. Preuves techniques et décisions (S)
+Passer en mode expert ne change rien à ce qui est publié. Tout l'écran existe en français et en anglais, et vise WCAG 2.2 AA.
 
-Aucun essai Rust n'a été exécuté pour préparer ce plan : la faisabilité repose ici sur la documentation des bibliothèques. R0 la vérifie par cinq essais jetables, chacun avec un résultat écrit : valider les 23 notices et des variantes fautives contre les XSD LIDO 1.0 et 1.1 ; rendre les 39 gabarits ; ouvrir un magasin Silene existant et obtenir les mêmes résultats de recherche ; compiler un binaire pour Linux, Windows et macOS ; lire en flux un LIDO de 200 Mo sous 256 Mo de mémoire. Le mainteneur tranche DR-3, DR-4 et DR-5.
+### 6.3 Mise en ligne
 
-**Sortie :** cinq résultats écrits. Si la validation XSD échoue par toutes les voies, elle passe en CI seulement et le serveur s'en tient à des contrôles de structure.
+L'assistant propose trois portées : cet ordinateur, le réseau de l'établissement, Internet. Pour Internet, il vérifie le nom de domaine, obtient le certificat HTTPS avec accord, teste l'adresse depuis l'extérieur quand c'est possible, et sinon rédige la demande au service informatique. Il n'ouvre jamais un port, un tunnel ou un pare-feu de lui-même. Une configuration préparée sur un poste se transfère vers un serveur par un fichier de sauvegarde.
 
-### R1. Modèle, dates et politique (L)
+## 7. Lots
 
-`silene-model` et `silene-policy`, avec les signaux de risque des quatre métiers.
+Chaque lot se termine par ses preuves en CI. Tailles relatives : S, M, L, XL.
 
-**Sortie :** aucun code hors de `silene-policy` ne peut construire un `PublicRecord` (test de compilation) ; un champ inconnu n'est jamais publié ; la grammaire de dates est évaluée sur un échantillon annoté de datations de Joconde, avec un taux d'erreur et un taux d'abstention publiés séparément.
-
-### R2. LIDO, lecture et écriture (L)
-
-Lecture 1.0 et 1.1, tables de vocabulaire issues de Palomar, compte rendu des pertes, écriture 1.1 puis LIDO-MC, règles de qualité du chapitre 7 des spécifications LIDO-MC.
-
-**Sortie, sur les 23 notices :** matières 16 sur 16, bornes 20 sur 20, images 23 sur 23, aucune attribution que la source ne fait pas, aucune valeur textuelle ni lue ni signalée. Le LIDO écrit est valide contre le XSD 1.1, et le relire redonne le même `PublicRecord`.
-
-### R3. CIDOC CRM et Linked Art (L)
-
-**Sortie :** tout Linked Art est valide contre les schémas JSON 1.0 ; tout triplet respecte domaines et codomaines du CRM 7.1.3 ; sur les 500 paires du Yale Center, Silene-R fait au moins aussi bien que Palomar, et chaque écart avec lui est expliqué dans un fichier versionné.
-
-### R4. Magasin, recherche et API publique (L)
-
-Générations, synchronisation OAI-PMH, recherche, facettes, `/v1`, Linked Art, OAI-PMH sortant, clés et quotas. La configuration se fait par fichier, sans console.
-
-**Jalon M1, tranche verticale musée :** `silene serve` moissonne un entrepôt LIDO réel, applique la politique et sert recherche, Linked Art et LIDO. Les canaris de Silene ne fuient sur aucune surface. **M1 est utile seul et constitue un vrai point d'arrêt** : on y décide de continuer, ou d'en rester à un outil musée à côté du Silene Python.
-
-### R5. Bibliothèques, archives et sources (XL)
-
-Dans l'ordre : fichiers (CSV, MARC, EAD, DC), SRU, Omeka S, Koha, AtoM, CollectiveAccess, puis le mode direct Elasticsearch, OpenSearch et Solr (DR-6).
-
-**Sortie :** les jobs de qualification de Silene passent sur Silene-R avec les mêmes versions de logiciels et le même jeu synthétique. Un profil qui ne passe pas garde le niveau C.
-
-### R6. Administration et assistant (XL)
-
-C'est le plus gros morceau de Silene : 12 107 lignes, dont 3 971 de messages FR et EN. Les gabarits et les messages sont repris, la logique est réécrite. L'assistant gagne le choix du métier, l'aperçu des attributions et des dates, et les alertes propres aux musées et galeries.
-
-**Sortie :** les parcours navigateur et les contrôles d'accessibilité de Silene passent. **Jalon M2 :** parité fonctionnelle, hors éléments écartés au §5.4.
-
-### R7. Galeries et expositions (M)
-
-Exposition comme entité publique (dates, lieu, commissaires, œuvres), prêteur masqué par défaut, éditions et multiples, dimensions variables, droits d'image distincts des droits sur les métadonnées, profil CSV pour lieux sans logiciel métier, reconnaissance d'EODEM.
-
-**Sortie :** une exposition réelle publiée de bout en bout avec un partenaire. Sans partenaire, le lot reste expérimental et l'annonce le dit.
-
-### R8. Distribution (M)
-
-Archives signées et image OCI, service systemd, installateurs Windows et macOS, mise à jour par remplacement du binaire avec retour arrière, SBOM et provenance.
-
-**Sortie :** installation hors ligne sur machine vierge, mise à jour puis retour arrière exécutés en CI. La signature dépend de certificats que seul le mainteneur peut obtenir.
-
-### R9. Recette et bascule (L)
-
-Performance au même banc que Silene, fuzzing prolongé, guides FR et EN. Puis les étapes humaines : panel, audit externe, pilotes dans au moins un musée, une bibliothèque et un service d'archives.
-
-**Jalon M3 :** Silene Python est archivé, après accord explicite du mainteneur.
-
-### Dépendances
-
-```text
-R0 → R1 → R2 → R3 ─┐
-      └──────────→ R4 (M1) → R5 → R6 (M2) → R9 (M3)
-                    └→ R7      R8 en parallèle dès M1
-```
-
-## 7. Comment prouver la parité
-
-Quatre références indépendantes remplacent les tests qui ne se rejouent pas.
-
-1. **Silene comme témoin.** Un harnais HTTP lance les deux serveurs sur les mêmes sources et compare statuts, en-têtes, totaux, ordres et pages OAI. Chaque écart voulu est inscrit dans une liste relue. Les scénarios viennent des tests de sécurité existants, réécrits en boîte noire et classés par exigence de la spécification V1 (SEC, SYN, API, TST).
-2. **Palomar comme oracle.** Ses sorties CRM et Linked Art sur un corpus figé sont versionnées et comparées à isomorphisme de graphe près. Palomar ne tourne pas dans la CI de Silene-R : un script documenté régénère les références.
-3. **Les schémas officiels** : XSD LIDO et OAI-PMH, schémas JSON Linked Art, RDFS du CRM 7.1.3, OpenAPI.
-4. **Une mesure externe** : les 500 objets du Yale Center for British Art, téléchargés à la demande et jamais versionnés, selon les conditions du Centre.
-
-Les corpus d'entrée sont ceux de Palomar (CC0, et cinq notices du Yale Center avec attribution) et les données ouvertes de Joconde. Un corpus réel de galerie manque, et rien ici ne le remplace.
-
-## 8. Risques
-
-| # | Risque | Réponse |
-|---|---|---|
-| 1 | Aucun validateur XSD en Rust pur n'est éprouvé sur LIDO, qui importe GML | essai en premier dans R0 ; repli sur libxml2 lié statiquement et isolé, puis sur une validation en CI seulement |
-| 2 | Réécriture jamais finie, deux produits à moitié | M1 utile seul ; Silene ne reçoit que des correctifs de sécurité pendant la réécriture (DR-4) |
-| 3 | Perte de durcissements acquis | harnais comparatif, liste des exigences avec preuve par exigence, revue indépendante à chaque lot |
-| 4 | Deux lectures de LIDO qui divergent | ADR 0001 : tables à origine unique, écarts versionnés, une correction de vocabulaire se fait dans Palomar |
-| 5 | Affirmer plus que la source | incertitude dans le type, interdiction des déductions entre événements, cas Rodin et Varley en tests permanents |
-| 6 | Fuite par une entité secondaire | règle du §5.2, canaris sur agents, lieux, événements et compteurs |
-| 7 | Pas de pilote musée ou galerie | en chercher un dès M1 ; sans pilote, le support reste « expérimental » |
-
-## 9. Décisions attendues
-
-| # | Question | Recommandation | Si l'on choisit l'inverse |
+| Lot | Contenu | Sortie | Taille |
 |---|---|---|---|
-| **DR-1** | Où vit la conversion LIDO, CRM et Linked Art, que l'ADR-002 confie au compilateur externe ? | **Décidé le 22 décembre 2026 ([ADR 0001](adr/0001-conversion-documentaire-dans-silene-r.md)) : dans Silene-R, limitée à ce que la source affirme**, avec les tables de Palomar et Palomar comme oracle. L'ADR-002 est remplacé pour Silene-R. La spécification exige que Silene marche sans compilateur (PRD-07), et exiger une JVM annule l'intérêt d'un binaire unique | Silene-R appelle Palomar : R2 et R3 fondent, mais tout musée installe Java 21 |
-| **DR-2** | Réécrire tout, ou s'arrêter à M1 ? | décider à M1, pas maintenant | s'engager sur M3 dès aujourd'hui, sans preuve sur un vrai musée |
-| **DR-3** | Rompre le contrat `/v1` ? | oui, rien n'est déployé | deux modèles publics à maintenir |
-| **DR-4** | Que devient Silene pendant ce temps ? | gelé sur `main`, correctifs de sécurité seulement | chaque ajout est à écrire deux fois |
-| **DR-5** | « Galeries » : lieux d'exposition, galeries marchandes, ou les deux ? | les deux pour décrire œuvres et expositions, rien sur la vente | un module commercial, hors de la mission actuelle |
-| **DR-6** | Reprendre le mode direct (Elasticsearch, OpenSearch, Solr) ? | oui, en dernier dans R5 : aucun parcours musée n'en dépend | l'abandonner allège R5, mais renonce à l'usage d'origine de Silene |
-| **DR-7** | Version du CRM ? | 7.1.3 | suivre les brouillons 7.3 et 7.4 oblige à requalifier souvent, et Linked Art 1.0 s'appuie sur 7.1.3 |
-| **DR-8** | Fenêtre de bureau native ? | non, navigateur du système | une dépendance graphique par système d'exploitation |
+| **R0. Preuves** | cinq essais jetables | fait, sauf l'exécution sous Windows et macOS | S |
+| **R1. Produit vide installable** | CI sur les trois systèmes, binaire, premier lancement, icône, mise à jour, désinstallation | un installateur non signé fonctionne sur trois machines neuves de CI | L |
+| **R2. Modèle, dates, politique** | dix entités, énoncés, grammaire de dates, signaux de risque des cinq métiers | rien hors de la politique ne construit `PublicRecord` ; taux d'erreur et d'abstention des dates publiés sur un échantillon annoté | L |
+| **R3. LIDO, CRM, Linked Art, vocabulaires** | lecture 1.0 et 1.1, écriture 1.1 et LIDO-MC, table AAT | critères du §7.1 | XL |
+| **R4. Magasin, recherche, API** | générations, recherche, facettes, `/v1`, OAI-PMH, page de consultation | **M1** : un entrepôt LIDO réel, moissonné et publié | L |
+| **R5. Assistant, mode simple** | installation, connexion, aperçu, publication, tableau de bord | une personne extérieure publie un fichier sans aide | XL |
+| **R6. Connexion générique** | OAI-PMH, SRU, API inconnue, tableurs, XML, JSON, dossier surveillé, correspondance des champs | les quatre chemins du §3.1 marchent sur des données réelles. **M2** : version d'essai publique | XL |
+| **R7. Bibliothèques, archives, dépôts** | MARC, EAD en entrée et en sortie, Koha, PMB, AtoM, ArchivesSpace, Omeka S et Classic, DSpace | chaque profil lu en CI sur le vrai logiciel | XL |
+| **R8. Musées, galeries, expositions** | CollectiveAccess, CollectionSpace, museum-digital, expositions, prêts retenus (EODEM) | idem, et une exposition réelle | L |
+| **R9. Photothèques** | IPTC, XMP, EXIF, dossiers d'images, aperçus, manifestes IIIF, Piwigo, ResourceSpace, Phraseanet | idem ; aucune position GPS ni métadonnée cachée dans un aperçu | L |
+| **R10. Moteurs de recherche** | Elasticsearch, OpenSearch, Solr en direct | qualification de l'ancien Silene rejouée | L |
+| **R11. Mode expert, rapprochements** | réglages du §6.2, référentiels, propositions et décisions conservées | parité avec l'administration de l'ancien Silene, écarts inscrits | L |
+| **R12. Mise en ligne** | serveur, HTTPS, transfert poste vers serveur, sauvegarde, restauration | adresse publique obtenue depuis l'assistant sur un serveur neuf | M |
+| **R13. Recette** | signature, guides, mesure sur cent adresses, performance, panel, audit, pilotes | les neuf conditions du §1.2 : **V1** | L |
 
-DR-1 est tranchée. Les essais de R0 peuvent démarrer ; R1 attend les réponses à DR-3, DR-4 et DR-5.
+```text
+R0 → R1 ──────────────────────────────┐
+  └→ R2 → R3 → R4 (M1) → R5 → R6 (M2) ─┼→ R7, R8, R9, R10 en parallèle → R11 → R12 → R13 (V1)
+```
 
-## 10. Sources
+L'installateur vient en premier parce qu'il porte la promesse, et qu'un produit empaqueté à la fin révèle ses défauts trop tard. M1 et M2 sont des points de contrôle, pas des produits finis.
 
-- Silene : [`docs/livraison-v1.md`](https://github.com/maribakulj/silene/blob/main/docs/livraison-v1.md), [`docs/specs/silene-v1.md`](https://github.com/maribakulj/silene/blob/main/docs/specs/silene-v1.md), [`docs/adr-002-compiler-separation.md`](https://github.com/maribakulj/silene/blob/main/docs/adr-002-compiler-separation.md), [`docs/perf/mirror-250k-2026-12.md`](https://github.com/maribakulj/silene/blob/main/docs/perf/mirror-250k-2026-12.md)
-- Palomar : [ADR 0052](https://github.com/maribakulj/Palomar/blob/main/docs/adr/0052-museum-objects-from-lido.md), [ADR 0054](https://github.com/maribakulj/Palomar/blob/main/docs/adr/0054-who-created-a-museum-object.md), [`docs/eval/ycba.md`](https://github.com/maribakulj/Palomar/blob/main/docs/eval/ycba.md), [`docs/guarantees.md`](https://github.com/maribakulj/Palomar/blob/main/docs/guarantees.md)
-- [Versions du CIDOC CRM et leur statut](https://cidoc-crm.org/versions-of-the-cidoc-crm)
-- [Linked Art API 1.0](https://linked.art/api/1.0/)
-- [Spécifications LIDO-MC, ministère de la Culture, 24 mars 2025](https://www.culture.gouv.fr/Media/medias-creation-rapide/profil-d-application-lido-mc.pdf)
-- [Nouvelle version de POP, 19 décembre 2025](https://www.culture.gouv.fr/Media/medias-creation-rapide/edition-speciale-consacree-a-la-nouvelle-version-de-pop-plateforme-ouverte-du-patrimoine-19-12-20252)
-- [EODEM, présentation par l'ICOM](https://icom-documentation.mini.icom.museum/working-groups/documentation-standards/eodem-home/)
+### 7.1 Critères de R3
+
+L'importeur de l'ancien Silene a été passé sur 23 notices LIDO réelles. Le nouveau doit atteindre :
+
+| Information | Ancien Silene | Exigé |
+|---|---|---|
+| Matières et techniques | 0 notice sur 16 | 16 |
+| Bornes de dates données par la source | 0 sur 20 | 20 |
+| Images | 5 sur 23 | 23 |
+| Sujets | 0 sur 678 | 678 |
+| Attributions que la source ne fait pas | 2 (Rodin, John Varley) | 0 |
+| Valeurs perdues sans être signalées | non mesuré | 0 |
+
+S'y ajoutent la validité contre les schémas officiels LIDO et Linked Art, le respect des domaines et codomaines du CRM, et une comparaison sur 500 objets avec le Linked Art que publie le Yale Center for British Art. Seuils : au moins 480 auteurs sur 499 et 1 004 matières sur 1 027.
+
+## 8. Comment prouver
+
+1. **L'ancien Silene comme témoin.** Les deux serveurs lisent les mêmes sources ; on compare réponses, ordres, totaux et pages OAI. Ses scénarios de sécurité sont réécrits pour fonctionner par HTTP, car 129 de ses 146 fichiers de tests importent le code Python.
+2. **Les vrais logiciels**, lancés en CI dans la version annoncée.
+3. **Les schémas officiels** de LIDO, EAD, OAI-PMH, Linked Art, IIIF, et les classes du CRM.
+4. **Des canaris** : des valeurs secrètes placées dans chaque champ retenu, puis cherchées dans chaque sortie, compteurs et aperçus d'images compris.
+5. **Des personnes.** Une suite de tests verte ne prouve pas qu'une bibliothécaire réussit.
+
+Palomar sert de référence de comparaison pendant R3. Silene n'en dépend ni pour se construire, ni pour fonctionner.
+
+## 9. Hors de la V1
+
+Chaque exclusion a sa raison propre, et peut être contestée.
+
+| Exclu | Raison |
+|---|---|
+| Écrire dans le logiciel source | Silene publie. Une erreur ne doit jamais abîmer un catalogue |
+| Gestion des collections, des prêts, des ventes | c'est le métier des logiciels auxquels Silene se connecte |
+| Lecture directe d'une base SQL | elle contourne les règles de visibilité du logiciel, et ses tables internes changent sans prévenir. L'export suffit |
+| Regrouper les éditions en œuvres | c'est une interprétation que le catalogue ne porte pas, et qu'une erreur rendrait publique |
+| Serveur d'images à haute résolution | besoin de stockage sans rapport avec une installation simple. Les images déjà en IIIF sont reprises |
+| SPARQL | expose à des requêtes sans borne. Les exports RDF permettent de charger un moteur dédié |
+| Plusieurs institutions par instance | un cloisonnement raté mêlerait leurs données. Une instance chacune |
+| Service hébergé par le projet | engage des coûts et une responsabilité que le mainteneur n'a pas décidés |
+| EDM, RiC-O | aucun débouché identifié n'exige que l'institution les produise elle-même. À revoir avec un partenaire |
+
+## 10. Risques
+
+| Risque | Réponse |
+|---|---|
+| Périmètre très large pour un premier produit | M2 mis entre les mains d'utilisateurs avant les profils R7 à R10 ; l'ordre de ces lots suit leurs demandes |
+| Avertissements Windows et macOS | Microsoft Store essayé dès R1, comptes de signature ouverts tôt, réputation acquise pendant M2 |
+| « Automatique » compris comme « universel » | liste publique des logiciels certifiés, taux de reconnaissance publiés, raison donnée à chaque échec |
+| Photo de personne identifiable publiée | personnes retenues par défaut, approbation séparée, alerte propre aux photothèques |
+| Logiciels commerciaux inaccessibles | chemin par fichier dès la V1 ; demandes d'accès pendant R6 |
+| Durcissements de l'ancien Silene perdus | comparaison automatique, preuve par exigence, revue à chaque lot |
+| Pas d'institution pilote | recherche dès M1 ; sans pilote d'un métier, la condition 5 n'est pas remplie et la V1 n'est pas annoncée |
+
+## 11. Décisions
+
+**Prises.** Silene se suffit à lui-même. Le produit s'appelle Silene, l'ancien deviendra `silene-deprecated`. Le but est la V1 complète. « Galeries » inclut les photothèques.
+
+**Retenues par défaut**, à contredire si elles ne conviennent pas : l'API `/v1` peut rompre avec l'ancienne, jamais déployée ; l'ancien Silene ne reçoit plus que des correctifs de sécurité ; le CRM reste en 7.1.3, seule version officielle récente, les 7.3 et 7.4 étant des brouillons ; les galeries marchandes peuvent décrire œuvres et expositions, sans fonction de vente.
+
+**Que seul le mainteneur peut prendre.**
+
+1. Au nom de qui distribuer : une personne ou une organisation. La réponse décide de l'accès au service de signature de Microsoft et à l'exonération d'Apple. À trancher pendant R1.
+2. Trouver une institution pilote par métier. À commencer dès M1.
+3. Qui réalise l'audit indépendant. À décider avant R13.
+
+## 12. Sources
+
+- Ancien Silene : [état de livraison](https://github.com/maribakulj/silene/blob/main/docs/livraison-v1.md), [spécification V1](https://github.com/maribakulj/silene/blob/main/docs/specs/silene-v1.md), [compatibilité](https://github.com/maribakulj/silene/blob/main/docs/compatibility.md), [performance](https://github.com/maribakulj/silene/blob/main/docs/perf/mirror-250k-2026-12.md)
+- Référence de comparaison : [Palomar sur les objets du Yale Center](https://github.com/maribakulj/Palomar/blob/main/docs/eval/ycba.md)
+- Normes : [versions du CIDOC CRM](https://cidoc-crm.org/versions-of-the-cidoc-crm), [API Linked Art 1.0](https://linked.art/api/1.0/), [LIDO-MC](https://www.culture.gouv.fr/Media/medias-creation-rapide/profil-d-application-lido-mc.pdf), [IPTC Photo Metadata](https://iptc.org/standards/photo-metadata/iptc-standard/), [EODEM](https://icom-documentation.mini.icom.museum/working-groups/documentation-standards/eodem-home/)
+- Débouchés : [FranceArchives](https://francearchives.gouv.fr/fr/about), [POP](https://www.culture.gouv.fr/Media/medias-creation-rapide/edition-speciale-consacree-a-la-nouvelle-version-de-pop-plateforme-ouverte-du-patrimoine-19-12-20252)
+- Interfaces : [Piwigo](https://github.com/Piwigo/Piwigo/wiki/Piwigo-Web-API), [ResourceSpace](https://www.resourcespace.com/knowledge-base/api/), [Phraseanet](https://docs.phraseanet.com/4.2/fr/Devel/index.html), [MuseumPlus RIA](https://docs.zetcom.com/framework-public/ws/ws-api-module.html), [DSpace](https://github.com/DSpace/RestContract)
+- Marché : [enquête Tosca 2026, Livres Hebdo](https://www.livreshebdo.fr/article/etude-tosca-consultants-2026-sur-les-logiciels-pour-bibliotheques-lia-simpose-dans-les)
+- Signature : [Apple](https://developer.apple.com/programs/whats-included/), [exonération Apple](https://developer.apple.com/support/fee-waiver/), [options de signature Windows](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options)
