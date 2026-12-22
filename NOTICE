@@ -56,3 +56,9 @@ XML schemas used by the tests of OAI-PMH, unmodified
   simpledc20021212.xsd, Dublin Core Metadata Initiative; xml.xsd, copyright
   W3C, http://www.w3.org/Consortium/Legal/
   Files: crates/silene-server/tests/xsd/*.xsd
+
+Recorded answers of the Deutsche Nationalbibliothek (CC0 1.0), of the
+Bibliothèque nationale de France and of NuBIS, Bibliothèque interuniversitaire
+de la Sorbonne (both Licence Ouverte 2.0, Etalab)
+  Source and changes: see crates/silene-sources/tests/fixtures/README.md
+  Files: crates/silene-sources/tests/fixtures/recorded/*

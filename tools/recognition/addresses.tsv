@@ -10,9 +10,9 @@ http://opac.pkru.ac.th	library		hea.koha-community.org	koha
 http://rochestervtpubliclibrary.com/	library		hea.koha-community.org	koha
 https://alcantara.ifma.edu.br/biblioteca/	library		hea.koha-community.org	koha
 https://library.graa.com/	library		hea.koha-community.org	koha
-https://worthen.kohavt.org	library		hea.koha-community.org	koha
+https://worthen.kohavt.org	library		hea.koha-community.org	aspen
 https://bu.univ-amu.fr/fr/bibliotheques-universitaires/bu-inspe-aix	library		hea.koha-community.org	koha
-https://warren.kohavt.org/	library		hea.koha-community.org	koha
+https://warren.kohavt.org/	library		hea.koha-community.org	aspen
 https://catalogue-delavouet.pikoloco.com/cgi-bin/koha/opac-main.pl	library		wikidata P8768	koha
 https://cat-bib.nimes.fr/cgi-bin/koha/opac-search.pl?idx=&q=&branch_group_limit=branch%3ASC	library	FR	wikidata P8768	koha
 https://sb-fuerstenwalde.lmscloud.net/cgi-bin/koha/opac-main.pl	library	DE	wikidata P8768	koha
@@ -98,7 +98,7 @@ https://archives.nypl.org	archive	US	known users	archivesspace
 https://archivesspace.library.northeastern.edu	archive	US	known users	archivesspace
 https://emuseum.nasher.duke.edu/	museum	US	wikidata P8768	emuseum
 http://emp-web-84.zetcom.ch/eMP/eMuseumPlus	museum	SE	wikidata P8768	museumplus
-https://collection.sciencemuseumgroup.org.uk/	museum	GB	wikidata P8768	emuseum
+https://collection.sciencemuseumgroup.org.uk/	museum	GB	wikidata P8768	
 https://sammlung-online.berlinischegalerie.de/eMP/eMuseumPlus?service=StartPage&lang=en	museum	DE	wikidata P8768	museumplus
 https://emp-web-95.zetcom.ch/eMP/eMuseumPlus	museum	US	wikidata P8768	museumplus
 https://wallacelive.wallacecollection.org/eMP/eMuseumPlus	museum	GB	wikidata P8768	museumplus

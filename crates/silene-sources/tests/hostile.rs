@@ -178,8 +178,7 @@ fn one_host_is_asked_at_a_polite_pace() {
 
 #[test]
 fn what_is_not_the_protocol_is_said_plainly() {
-    let challenge =
-        "<!doctype html><html><script src=\"/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1\"></script></html>";
+    let challenge = "<!doctype html><html><script src=\"/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1\"></script></html>";
     for (reply, expected) in [
         (
             "<!DOCTYPE html><html><body>Catalogue</body></html>",
