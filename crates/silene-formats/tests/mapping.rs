@@ -237,17 +237,7 @@ fn a_yes_opens_only_under_its_own_column() {
 
 /// One row whose columns are the targets, read.
 fn row(cells: &[(Target, &str)]) -> SourceRecord {
-    let column = |t: &Target| {
-        let column = Column {
-            target: *t,
-            separator: None,
-            language: None,
-            unit: None,
-            label: None,
-            public_values: Vec::new(),
-        };
-        (t.name().to_owned(), column)
-    };
+    let column = |t: &Target| (t.name().to_owned(), Column::from(*t));
     let mapping = Mapping {
         columns: cells.iter().map(|(t, _)| column(t)).collect(),
         ..Mapping::default()
