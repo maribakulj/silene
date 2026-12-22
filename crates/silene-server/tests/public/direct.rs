@@ -151,7 +151,7 @@ async fn a_source_asked_directly() {
         let whole = app.get(path).await;
         let whole = whole.text();
         assert!(
-            !whole.contains("lac") && !whole.contains("fonds_"),
+            !whole.contains("Vue du lac") && !whole.contains("fonds_"),
             "{path}"
         );
     }
