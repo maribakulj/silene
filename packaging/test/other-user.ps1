@@ -13,15 +13,8 @@ New-Item -ItemType Directory $shared -Force | Out-Null
 icacls $shared /grant "${name}:(OI)(CI)M" | Out-Null
 Copy-Item $Package "$shared\silene.exe"
 
-# Another account like it, whose browser would have a code on its command line.
-$neighbour = 'silene-neighbour'
-New-LocalUser $neighbour -Password $secret | Out-Null
-Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $neighbour
-Start-Process powershell.exe -Credential ([pscredential]::new($neighbour, $secret)) -WorkingDirectory C:\ `
-    -ArgumentList '-NoProfile', '-Command', '"Start-Sleep 900 #CODE-OF-THE-NEIGHBOUR"'
-Start-Sleep 5
-$seen = Get-CimInstance Win32_Process | Where-Object CommandLine -Match '#CODE-OF-THE-NEIGHBOUR'
-if (-not $seen) { throw 'the browser of the neighbour does not run' }
+# In place of a browser: another account may read its command line.
+'@>"%~dp0link.txt" echo %~1' | Set-Content "$shared\browser.cmd"
 
 @'
 $ErrorActionPreference = 'Stop'
@@ -35,20 +28,25 @@ $env:APPDATA = "$env:USERPROFILE\AppData\Roaming"
 $env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 Check (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) "$env:USERNAME is not an administrator"
-$programs = Get-CimInstance Win32_Process
-Check ($programs | Where-Object { $_.ProcessId -eq $PID -and $_.CommandLine }) 'it reads the command lines of its own programs'
-Check (-not ($programs | Where-Object CommandLine -Match '#CODE-OF-THE-NEIGHBOUR')) 'and not those of another account'
 New-Item -ItemType Directory $env:TEMP -Force | Out-Null
 $setup = Start-Process C:\silene-visitor-test\silene.exe '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LOG=C:\silene-visitor-test\setup.log' -Wait -PassThru
 Get-Content C:\silene-visitor-test\setup.log | Select-String 'Dest filename|Exit|error'
 Check (-not $setup.ExitCode) "the installer ends well ($($setup.ExitCode))"
 $silene = "$env:LOCALAPPDATA\Programs\Silene\silene.exe"
 Check (Test-Path $silene) "installed in $silene"
+$env:SILENE_BROWSER = 'C:\silene-visitor-test\browser.cmd'
 Start-Process "$env:LOCALAPPDATA\Programs\Silene\silene-desktop.exe" '--background'
 foreach ($try in 1..30) { & $silene status; if (-not $LASTEXITCODE) { break }; Start-Sleep 1 }
 Check (-not $LASTEXITCODE) 'Silene answers'
 & $silene doctor
 Check (-not $LASTEXITCODE) 'Silene finds nothing wrong'
+& $silene open
+$tried = 'C:\silene-visitor-test\tried.txt'
+foreach ($try in 1..25) { if (Test-Path $tried) { break }; Start-Sleep 1 }
+$status = Get-Content $tried
+Check ($status -eq '403') "the link is no use to another account ($status)"
+$status = curl.exe -s -o NUL -w '%{http_code}' (Get-Content C:\silene-visitor-test\link.txt).Trim()
+Check ($status -eq '303') "it opens the page for the account of Silene ($status)"
 Start-Process "$env:LOCALAPPDATA\Programs\Silene\unins000.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES', '/ERASEDATA' -Wait
 foreach ($try in 1..30) { if (-not (Test-Path $silene)) { break }; Start-Sleep 1 }
 Check (-not (Test-Path $silene)) 'uninstalled while it was running'
@@ -56,7 +54,15 @@ Check (-not (Test-Path "$env:LOCALAPPDATA\Silene")) 'the data are gone'
 'done'
 '@ | Set-Content "$shared\visit.ps1"
 
-$visit = Start-Process powershell.exe -Credential $credential -LoadUserProfile -WorkingDirectory $shared -PassThru -Wait `
+$visit = Start-Process powershell.exe -Credential $credential -LoadUserProfile -WorkingDirectory $shared -PassThru `
     -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "& $shared\visit.ps1 *> $shared\said.txt"
+while (-not $visit.HasExited -and -not (Get-Content "$shared\link.txt" -ErrorAction Ignore)) { Start-Sleep -Milliseconds 200 }
+if (Test-Path "$shared\link.txt") {
+    $status = curl.exe -s -o NUL -w '%{http_code}' (Get-Content "$shared\link.txt").Trim()
+    # Whole at once: the visitor waits for it.
+    Set-Content "$shared\trying.txt" $status
+    Rename-Item "$shared\trying.txt" 'tried.txt'
+}
+$visit.WaitForExit()
 Get-Content "$shared\said.txt"
 if ((Get-Content "$shared\said.txt") -notcontains 'done') { throw "the visit failed: $($visit.ExitCode)" }

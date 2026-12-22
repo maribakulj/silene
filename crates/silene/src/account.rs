@@ -74,14 +74,49 @@ fn holds(peer: SocketAddr, ours: SocketAddr) -> bool {
         })
 }
 
-/// Windows shows the command line of a program to its own account and to the
-/// administrators only: there is nobody to keep out.
+/// The same question to the tools of Windows: which program holds the
+/// connection, and whether its account is ours.
 #[cfg(windows)]
-fn holds(_: SocketAddr, _: SocketAddr) -> bool {
-    true
+fn holds(peer: SocketAddr, ours: SocketAddr) -> bool {
+    let table = said("netstat.exe", &["-ano", "-p", "TCP"]);
+    let (peer, ours) = (peer.to_string(), ours.to_string());
+    let process = table.lines().find_map(|line| {
+        let columns: Vec<&str> = line.split_whitespace().collect();
+        (columns.len() > 3 && columns[1] == peer && columns[2] == ours)
+            .then(|| columns[columns.len() - 1].to_owned())
+    });
+    let theirs = process.and_then(|process| account(&process));
+    theirs.is_some() && theirs == account(&std::process::id().to_string())
 }
 
-#[cfg(all(test, target_os = "linux"))]
+/// `None` for a process whose account Windows does not tell us.
+#[cfg(windows)]
+fn account(process: &str) -> Option<String> {
+    let filter = format!("PID eq {process}");
+    let line = said("tasklist.exe", &["/V", "/FO", "CSV", "/NH", "/FI", &filter]);
+    // Name, number, session, its number, memory, state, account.
+    let columns: Vec<&str> = line.trim().split("\",\"").collect();
+    let account = columns.get(6).filter(|_| columns[1] == process)?;
+    // A question mark is a letter lost in the encoding of `said`.
+    (account.contains('\\') && !account.contains('?')).then(|| (*account).to_owned())
+}
+
+#[cfg(windows)]
+fn said(tool: &str, words: &[&str]) -> String {
+    use std::os::windows::process::CommandExt;
+    const NO_WINDOW: u32 = 0x0800_0000;
+    let folder = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
+    let tool = std::path::Path::new(&folder).join("System32").join(tool);
+    let done = std::process::Command::new(tool)
+        .args(words)
+        .creation_flags(NO_WINDOW)
+        .output();
+    // In an old encoding, whatever the language: one letter for each byte.
+    let bytes = done.map(|done| done.stdout).unwrap_or_default();
+    bytes.into_iter().map(char::from).collect()
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::net::{TcpListener, TcpStream};
@@ -93,7 +128,11 @@ mod tests {
         let link = TcpStream::connect(ours).unwrap();
         assert!(is_ours(link.local_addr().unwrap(), ours));
         assert!(!is_ours("127.0.0.1:1".parse().unwrap(), ours), "nobody");
+    }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_table_of_the_kernel_is_read() {
         let (from, to) = ("127.0.0.1:40000", "127.0.0.1:7453");
         let (from, to) = (from.parse().unwrap(), to.parse().unwrap());
         let head =
