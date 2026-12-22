@@ -46,9 +46,20 @@ pub struct Column {
     /// For [`Target::Visibility`]: its own values that mean "public".
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub public_values: Vec<String>,
+    /// Those a person saw and did not choose. They hide like any other value;
+    /// but one that is in neither list is new.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub closed_values: Vec<String>,
 }
 
 impl Mapping {
+    /// Whether nobody ever said what this value of a [`Target::Visibility`]
+    /// column means.
+    pub fn is_unanswered(&self, column: &Column, value: &str) -> bool {
+        let mut closed = column.closed_values.iter();
+        !self.opens(column, value) && !closed.any(|v| fold(v) == fold(value))
+    }
+
     /// Whether this value of a [`Target::Visibility`] column means "public".
     /// "Oui" opens under "Publié" and closes under "Confidentiel": a list
     /// made for one column is not lent to another.
@@ -72,6 +83,7 @@ impl From<Target> for Column {
             unit: None,
             label: None,
             public_values: Vec::new(),
+            closed_values: Vec::new(),
         }
     }
 }
@@ -125,9 +137,6 @@ pub struct Suggestion {
 pub struct Proposal {
     pub domain: Domain,
     pub columns: Vec<Suggestion>,
-    /// Those of the only column that seems to say what is public.
-    #[serde(default)]
-    pub public_values: Vec<String>,
 }
 
 impl Proposal {
@@ -146,8 +155,8 @@ impl Proposal {
         let columns = self.columns.iter();
         Mapping {
             domain: self.domain,
-            public_values: self.public_values.clone(),
             columns: columns.map(|s| (s.path.clone(), column(s))).collect(),
+            ..Mapping::default()
         }
     }
 }

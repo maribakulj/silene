@@ -455,16 +455,7 @@ pub fn suggest(rows: &[Row], hint: Option<Domain>) -> Proposal {
         adapt(suggestion, domain);
     }
     settle(&mut columns);
-    let mut deciding = columns.iter().filter(|s| s.target == Target::Visibility);
-    let public_values = match (deciding.next(), deciding.next()) {
-        (Some(only), None) => only.public_values.clone(),
-        _ => Vec::new(),
-    };
-    Proposal {
-        domain,
-        columns,
-        public_values,
-    }
+    Proposal { domain, columns }
 }
 
 /// Names under which "yes" hides, or may.

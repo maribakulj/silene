@@ -9,11 +9,13 @@
 {% if deciding %}<h2>{{ t("columns.who") }}</h2>
 <p>{{ t("columns.who_text") }}</p>
 {% for c in deciding %}{% set at = "w" ~ loop.index %}<fieldset class="boxes careful"><legend>{{ t("columns.from", column=c.column) }}</legend>
-<label class="box"><input type="radio" name="who:{{ c.column }}" value="yes" required{% if c.says %} checked{% endif %}><span>{{ t("columns.who_yes") }}</span></label>
-<div class="under" role="group" aria-label="{{ t('columns.who_yes') }}">{% for v in c["values"] %}<label class="box"><input type="checkbox" name="public_value:{{ c.column }}" value="{{ v.value }}"{% if v.on %} checked{% endif %}><span>{{ v.value }}</span></label>{% endfor %}
+{% if c.gone %}<p>{{ t("columns.gone") }}</p>
+<label class="box"><input type="radio" name="who:{{ c.column }}" value="no" required><span>{{ t("columns.gone_no") }}</span></label><input type="hidden" name="column:{{ c.column }}" value="ignore">
+{% else %}<label class="box"><input type="radio" name="who:{{ c.column }}" value="yes" required{% if c.says %} checked{% endif %}><span>{{ t("columns.who_yes") }}</span></label>
+<div class="under" role="group" aria-label="{{ t('columns.who_yes') }}">{% for v in c["values"] %}<label class="box"><input type="checkbox" name="public_value:{{ c.column }}" value="{{ v.value }}"{% if v.on %} checked{% endif %}><span>{{ v.value }}{% if v.new %} <span class="count">{{ t("columns.new_value") }}</span>{% endif %}</span></label>{% endfor %}
 <p>{{ t("columns.public_text") }}</p></div>
 <label class="box"><input type="radio" name="who:{{ c.column }}" value="no"{% if c.says == false %} checked{% endif %}><span>{{ t("columns.who_no") }}</span></label>
-<p class="field under"><label for="{{ at }}">{{ t("columns.who_else") }}</label>{% include "column_choice.html" %}</p></fieldset>
+<p class="field under"><label for="{{ at }}">{{ t("columns.who_else") }}</label>{% include "column_choice.html" %}</p>{% endif %}</fieldset>
 {% endfor %}{% endif %}
 {% if doubtful %}<fieldset class="careful"><legend>{{ t("columns.doubtful") }}</legend>
 <p>{{ t("columns.doubtful_text") }}</p>

@@ -10,7 +10,7 @@ use crate::connector::{Connector, Cursor, Item, Paging, Plan, Sink, Start};
 use crate::failure::{Code, Failure};
 use crate::http::{Client, check_secure};
 use crate::json::text_at;
-use crate::rows::Mapper;
+use crate::rows::{Mapper, News};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use silene_formats::mapping::Mapping;
@@ -121,6 +121,10 @@ impl Connector for ResourceSpace {
 
     fn unmapped(&self) -> Vec<Row> {
         self.mapper.unmapped()
+    }
+
+    fn news(&self) -> News {
+        self.mapper.news()
     }
 
     fn read(&self, start: &Start, sink: Sink<'_>) -> Result<Cursor, Failure> {

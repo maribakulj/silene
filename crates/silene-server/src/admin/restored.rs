@@ -11,7 +11,7 @@ use silene_policy::Field;
 use silene_sources::{config::Source, http::Network};
 use silene_store::{Hidden, Result, Store};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs, io,
     path::Path,
     sync::{MutexGuard, PoisonError},
@@ -235,9 +235,19 @@ impl AdminState {
             let proxy = prefs.network.proxy.take();
             prefs.network = Network { proxy, ..network };
         })?;
-        for hidden in std::mem::take(&mut before.hidden) {
+        let ours = std::mem::take(&mut before.hidden);
+        for hidden in &ours {
             let reason = hidden.reason.as_deref();
             self.store().hide(&hidden.source, &hidden.record, reason)?;
+        }
+        // The backup may be older than such a record.
+        let known = self.store().hidden()?.into_iter().chain(ours);
+        let mut met: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for hidden in known.filter(|h| h.met) {
+            met.entry(hidden.source).or_default().insert(hidden.record);
+        }
+        for (source, met) in met {
+            self.store().set_met(&source, &met, true)?;
         }
         for count in before.counts.values_mut() {
             let hidden = std::mem::take(&mut count.hidden);

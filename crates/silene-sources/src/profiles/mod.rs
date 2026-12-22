@@ -18,7 +18,7 @@ use crate::files::Files;
 use crate::formats::records;
 use crate::http::{Cancel, Client, Network};
 use crate::json::{Api, text_at};
-use crate::rows::Mapper;
+use crate::rows::{Mapper, News};
 use crate::search::Index;
 use crate::sru::{Found, Reading, Sru};
 use silene_formats::mapping::Mapping;
@@ -247,6 +247,10 @@ impl Connector for JsonSource {
 
     fn unmapped(&self) -> Vec<Row> {
         self.mapper.unmapped()
+    }
+
+    fn news(&self) -> News {
+        self.mapper.news()
     }
 
     fn read(&self, start: &Start, sink: Sink<'_>) -> Result<Cursor, Failure> {

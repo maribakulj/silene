@@ -70,7 +70,9 @@ fn fill_under(policy: &Policy, bench: &Bench, records: &[serde_json::Value]) {
         let record: Record = serde_json::from_value(r.clone()).unwrap();
         let given = SourceRecord::new(record, Visibility::Public);
         match policy.apply(given, &context) {
-            Decision::Publish { record, .. } => reading.put(&record).unwrap(),
+            Decision::Publish { record, .. } => {
+                reading.put(&record).unwrap();
+            }
             Decision::Refuse(why) => panic!("{why:?}"),
         }
     }
@@ -530,6 +532,7 @@ fn read(bench: &Bench, source: &Source, heard: &mut dyn FnMut()) {
     let request = Request {
         full: true,
         allow_shrink: true,
+        ..Request::default()
     };
     sync(&bench.store, source, &access, request, &mut |_| heard()).unwrap();
 }

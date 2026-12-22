@@ -13,7 +13,9 @@
 {% if changes.closes %}<p>{{ t("preview.closes") }}</p>{% endif %}</div>{% endif %}
 {% if patrons %}<p class="notice bad">{{ t("columns.patron") }}</p>{% endif %}
 {% set publish_label = "preview.apply" if changing else "preview.publish" %}
-{% if published %}<form class="actions" method="post" action="/admin/s/{{ key }}/publish">{% include "proof.html" %}<button class="large" data-busy="{{ t('busy.publish') }}">{{ t(publish_label) }}</button><a class="button second" href="/admin/s/{{ key }}/{{ 'review' if changing else 'fields' }}">{{ t("preview.change") }}</a></form>
+{% if lost %}<div class="notice bad"><h2>{{ t("lost.title", n=lost|length) }}</h2>
+{% include "lost.html" %}</div>{% endif %}
+{% if published %}<form class="actions" method="post" action="/admin/s/{{ key }}/publish">{% include "proof.html" %}{% if lost %}{% include "looked.html" %}{% endif %}<button class="large" data-busy="{{ t('busy.publish') }}">{{ t(publish_label) }}</button><a class="button second" href="/admin/s/{{ key }}/{{ 'review' if changing else 'fields' }}">{{ t("preview.change") }}</a></form>
 {% else %}<div class="actions"><a class="button" href="/admin/s/{{ key }}/{{ 'review' if changing else 'fields' }}">{{ t("preview.change") }}</a></div>{% endif %}
 
 <div class="sides">

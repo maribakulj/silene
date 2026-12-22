@@ -38,8 +38,16 @@ pub fn apply(row: &Row, mapping: &Mapping) -> SourceRecord {
         }
     }
     let has = |t| mapping.columns.values().any(|c| c.target == t);
-    // A row whose column of visibility is empty does not say it is public.
-    if has(Target::Visibility) && reading.out.visibility == Visibility::Unknown {
+    // A row where a column of visibility is empty, or missing, does not say it
+    // is public, whatever the others say.
+    let says = |path: &String| {
+        let cells = row.iter().filter(|(name, _)| name == path);
+        let mut cells = cells.flat_map(|(_, cells)| cells);
+        cells.any(|cell| !cell.trim().is_empty())
+    };
+    let mut deciding = mapping.columns.iter();
+    let silent = deciding.any(|(path, c)| c.target == Target::Visibility && !says(path));
+    if silent && !matches!(reading.out.visibility, Visibility::Hidden(_)) {
         reading.out.visibility = Visibility::Hidden("its visibility is not given".to_owned());
     }
     reading.finish(has(Target::Id))

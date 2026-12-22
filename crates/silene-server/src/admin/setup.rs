@@ -26,6 +26,7 @@ use silene_sources::{
     config::{Credential, Part, Source},
     failure::Code,
     guidance,
+    sync::Request,
 };
 use std::{
     collections::BTreeSet,
@@ -689,7 +690,7 @@ async fn account(Path(key): Path<String>, Posted { page, fields }: Posted) -> Re
         page.admin.0.looks.forget(&key);
         let seen = page.admin.look_a_while(&key, PATIENCE)?;
         if nothing_else && matches!(seen, Some((_, Look::Ready(_)))) {
-            page.put(&key, draft)?;
+            page.put(&key, draft, Request::default())?;
             return go("/admin");
         }
         go(format!("/admin/s/{key}"))

@@ -4,7 +4,7 @@
 use super::{
     draft::{Draft, Found, Step},
     looks::{Look, Sample, has_photograph},
-    setup::short,
+    setup::{Shown, short},
     state::{AdminState, Kept},
     values,
     view::{Page, Posted, Trouble, go, name_of},
@@ -23,7 +23,10 @@ use silene_sources::{
     failure::Code,
     sync::{Report, Request, refusal_name},
 };
-use std::{collections::BTreeMap, time::Duration};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    time::Duration,
+};
 
 /// Records shown one after the other.
 const SHOWN: usize = 5;
@@ -94,6 +97,11 @@ impl Figures {
     }
 }
 
+fn is_elsewhere(old: &Source, new: &Source) -> bool {
+    let (old, new) = (&old.connection, &new.connection);
+    (old.kind, &old.address) != (new.kind, &new.address)
+}
+
 impl Page {
     pub(super) fn preview(
         &self,
@@ -123,6 +131,9 @@ impl Page {
             Some(old) => self.moved(&old.source, source, sample, &context)?,
             None => None,
         };
+        let lost = self.lost(source, sample)?;
+        let mut settled = source.clone();
+        self.admin.settle_address(&mut settled)?;
         let changes = old.as_ref().map(|old| {
             let restricted = |s: &Source| {
                 s.policy.collections.is_some() || !s.connection.options.sets.is_empty()
@@ -134,7 +145,7 @@ impl Page {
                 removed => a.difference(b).map(names).collect::<Vec<_>>(),
                 widened => restricted(&old.source) && !restricted(source),
                 moved,
-                closes => super::readings::hold(&old.source, source).is_some(),
+                closes => super::readings::hold(&old.source, &settled).is_some(),
             }
         });
         let counted = |list: BTreeMap<String, u64>| -> Vec<Value> {
@@ -186,7 +197,32 @@ impl Page {
                 .map(|((path, reason), count)| context!(path, reason, count))
                 .collect::<Vec<_>>(),
             changes,
+            lost => self.lost_ones(key, &lost)?,
         })
+    }
+
+    /// The records hidden one by one that are not in the sample, or may not
+    /// be: under another number, they would come back to the public.
+    fn lost(&self, source: &Source, sample: &Sample) -> Result<Vec<String>, Trouble> {
+        let Some(old) = self.admin.source(&source.key)?.map(|kept| kept.source) else {
+            return Ok(Vec::new());
+        };
+        let direct = [&old, source].map(|s| s.connection.options.direct);
+        let context = Context {
+            today: self.admin.today(),
+        };
+        let same = self.moved(&old, source, sample, &context)?;
+        let same = same.is_some_and(|m| m.get_attr("how").is_ok_and(|how| how == "all".into()));
+        let moved = is_elsewhere(&old, source);
+        let hidden = self.admin.store().hidden()?.into_iter();
+        let hidden = hidden.filter(|h| h.source == source.key);
+        let there: BTreeSet<&String> = sample.records.iter().map(|r| &r.record.id).collect();
+        let lost = hidden.filter(|h| match sample.whole && direct == [false; 2] {
+            true => h.met && !there.contains(&h.record),
+            // Of one asked at each visit, nobody knows what it holds.
+            false => moved && !same && (h.met || direct[0]),
+        });
+        Ok(lost.map(|h| h.record).collect())
     }
 
     /// Whether the public addresses still lead to the same records once the
@@ -199,8 +235,7 @@ impl Page {
         sample: &Sample,
         context: &Context,
     ) -> Result<Option<Value>, Trouble> {
-        let place = |s: &Source| (s.connection.kind, s.connection.address.clone());
-        if place(old) == place(new) || old.connection.options.direct {
+        if !is_elsewhere(old, new) || old.connection.options.direct {
             return Ok(None);
         }
         let (mut looked, mut same, mut others) = (0u64, 0u64, 0u64);
@@ -325,8 +360,9 @@ async fn review(page: Page, Path(key): Path<String>) -> Response {
 
 impl Page {
     /// The draft is now what the public sees, once it is read.
-    pub(super) fn put(&self, key: &str, mut draft: Draft) -> Result<(), Trouble> {
+    pub(super) fn put(&self, key: &str, mut draft: Draft, request: Request) -> Result<(), Trouble> {
         let mut source = draft.source.take().ok_or_else(Trouble::missing)?;
+        self.admin.settle_address(&mut source)?;
         self.admin.settle_account(&mut source)?;
         self.admin.put_in_force(Kept {
             source,
@@ -337,13 +373,13 @@ impl Page {
         self.admin.drop_draft(key)?;
         self.admin.drop_other_files(key)?;
         self.admin.0.looks.forget(key);
-        self.admin.read(key, Request::default());
+        self.admin.read(key, request);
         self.admin.wait_for_reading(key, PATIENCE);
         Ok(())
     }
 }
 
-async fn publish(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response {
+async fn publish(Path(key): Path<String>, Posted { page, fields }: Posted) -> Response {
     page.run(move |page| {
         let draft = page.admin.draft(&key)?.ok_or_else(Trouble::missing)?;
         if draft.found != Some(Found::Ready) {
@@ -361,7 +397,18 @@ async fn publish(Path(key): Path<String>, Posted { page, .. }: Posted) -> Respon
         if next != Step::Preview {
             return go(format!("/admin/s/{key}/{}", next.name()));
         }
-        page.put(&key, draft)?;
+        let looked = fields.get("looked") == "yes";
+        let source = draft.source.as_ref().ok_or_else(Trouble::missing)?;
+        if !looked && !page.lost(source, &sample)?.is_empty() {
+            let wrong = Some("lost.missing");
+            let shown = Shown::default();
+            return page.question(&key, Step::Preview, &draft, &sample, &shown, wrong);
+        }
+        let request = Request {
+            allow_lost: looked,
+            ..Request::default()
+        };
+        page.put(&key, draft, request)?;
         after_reading(page, &key)
     })
     .await

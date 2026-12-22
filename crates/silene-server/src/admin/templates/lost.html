@@ -1,0 +1,2 @@
+<ul class="lines">{% for l in lost %}<li>{{ l.record }}{% if l.reason %} <span class="count">{{ l.reason }}</span>{% endif %}</li>{% endfor %}</ul>
+<p>{{ t("lost.text") }} <a href="/admin/hidden">{{ t("hidden.title") }}</a></p>

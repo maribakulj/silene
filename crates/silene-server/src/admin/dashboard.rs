@@ -13,7 +13,7 @@ use crate::{Language, Warning};
 use axum::{
     Router,
     extract::{DefaultBodyLimit, Multipart, Path, Query},
-    http::HeaderMap,
+    http::{HeaderMap, StatusCode},
     response::Response,
     routing::{get, post},
 };
@@ -102,6 +102,8 @@ impl Page {
             let code = code_named(&name);
             let action = match code {
                 Code::Shrunk => "shrunk",
+                Code::HiddenLost => "lost",
+                Code::NewColumn | Code::ColumnGone => "columns",
                 Code::AccessDenied | Code::MissingSecret | Code::InsecureCredentials => "account",
                 Code::Busy | Code::NoSpace | Code::Store => "read",
                 _ if kept.file.is_some() => "replace",
@@ -110,6 +112,10 @@ impl Page {
             context!(text => self.code(code), code => name, detail, action)
         });
         let report = outcome.report.unwrap_or_default();
+        let asks: Vec<Value> = super::columns::unanswered(source, &report)
+            .into_iter()
+            .map(|(column, values)| context!(column, values => values.join(" · ")))
+            .collect();
         let refused: Vec<Value> = report
             .refused
             .iter()
@@ -131,6 +137,10 @@ impl Page {
             reading => reading.map(|p| context!(read => p.report.read, total => p.report.announced)),
             held => admin.prefs().held.contains_key(key),
             problem,
+            asks,
+            lost => self.lost_ones(key, &report.lost)?,
+            // One sent to take the place of the file waits for an answer.
+            newer => admin.newer_file(kept).is_some_and(|file| file.is_file()),
             refused,
             failed => report.failed,
             words => report
@@ -282,10 +292,16 @@ async fn read(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response 
 }
 
 /// Most records have gone, and the person says that it is right.
-async fn accept(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response {
+async fn accept(Path(key): Path<String>, Posted { page, fields }: Posted) -> Response {
     page.run(move |page| {
+        let failure = page.admin.outcome(&key)?.and_then(|o| o.failure);
+        let lost = failure.is_some_and(|f| f.0 == Code::HiddenLost.name());
+        if lost && fields.get("looked") != "yes" {
+            return Err(Trouble::Said(StatusCode::BAD_REQUEST, "lost.missing"));
+        }
         let request = Request {
-            allow_shrink: true,
+            allow_shrink: !lost,
+            allow_lost: lost,
             ..Request::default()
         };
         page.read_now(&key, request)
@@ -309,6 +325,35 @@ async fn keep(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response 
     .await
 }
 
+impl Page {
+    /// The draft of a source in force, with what its last reading met.
+    fn begin_change(&self, key: &str, kept: &Kept) -> Result<(), Trouble> {
+        let mut draft = match self.admin.draft(key)? {
+            Some(draft) => draft,
+            None => Draft::of(kept),
+        };
+        let report = self.admin.outcome(key)?.and_then(|o| o.report);
+        let report = report.unwrap_or_default();
+        draft.words = report.unknown_parts;
+        draft.unanswered = report.unanswered;
+        let newer = self.admin.newer_file(kept).filter(|file| file.is_file());
+        if let Some((file, source)) = newer.zip(draft.source.as_mut()) {
+            // The questions are about the file that waits for the answers.
+            source.connection.address = file.to_string_lossy().into_owned();
+        }
+        Ok(self.admin.set_draft(key, &draft)?)
+    }
+
+    /// The records hidden one by one among `lost`, with what was said of them.
+    pub(super) fn lost_ones(&self, key: &str, lost: &[String]) -> Result<Vec<Value>, Trouble> {
+        let hidden = self.admin.store().hidden()?.into_iter();
+        let hidden = hidden.filter(|h| h.source == key && lost.contains(&h.record));
+        Ok(hidden
+            .map(|h| context!(record => h.record, reason => h.reason))
+            .collect())
+    }
+}
+
 /// Opens the answers of a source in force, in a draft.
 async fn change(Path(key): Path<String>, Posted { page, fields }: Posted) -> Response {
     page.run(move |page| {
@@ -316,16 +361,11 @@ async fn change(Path(key): Path<String>, Posted { page, fields }: Posted) -> Res
         if page.admin.lacks_file(&kept) {
             return go(format!("/admin/s/{key}/replace?change=1"));
         }
-        let mut draft = match page.admin.draft(&key)? {
-            Some(draft) => draft,
-            None => Draft::of(&kept),
-        };
-        let report = page.admin.outcome(&key)?.and_then(|o| o.report);
-        draft.words = report.unwrap_or_default().unknown_parts;
-        page.admin.set_draft(&key, &draft)?;
+        page.begin_change(&key, &kept)?;
         go(match fields.get("to") {
             "account" => format!("/admin/s/{key}/account"),
             "people" => format!("/admin/s/{key}/people"),
+            "columns" => format!("/admin/s/{key}/columns"),
             "expert" => format!("/admin/expert/s/{key}"),
             _ => format!("/admin/s/{key}/review"),
         })
@@ -446,7 +486,7 @@ async fn send_again(page: Page, Path(key): Path<String>, form: Multipart) -> Res
         if !change {
             return Ok(read);
         }
-        page.admin.set_draft(&key, &Draft::of(&kept))?;
+        page.begin_change(&key, &kept)?;
         go(format!("/admin/s/{key}/review"))
     })
     .await
