@@ -129,7 +129,8 @@ jobs:
 
   macos:
     name: Build for macOS
-    runs-on: macos-15
+    # Either kind of Mac builds for both; GitHub has more of these.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     environment: ${{ inputs.sign && 'release' || '' }}
     permissions:
