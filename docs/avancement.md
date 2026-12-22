@@ -64,12 +64,17 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Rien n'est lu quand il reste moins de 300 Mo ; l'accueil prévient sous 1 Go | Un disque plein arrête tout l'ordinateur, pas seulement Silene |
 | 2026-12-22 | Une notice cachée une à une le reste après un retour à d'anciens réglages, une sauvegarde remise sur cet ordinateur ou une nouvelle configuration ; seule une personne la montre à nouveau, une par une | Une famille, un ayant droit ou un juge l'a demandé : aucun automatisme ne doit défaire ce geste |
 | 2026-12-22 | Une colonne qui peut dire qui voit une fiche (« Web », « Statut », « Confidentiel ») est proposée comme telle d'après ses valeurs, et ne s'écarte que par une réponse claire | Écartée par défaut, ses lignes « non » étaient publiées |
+| 2026-12-22 | Sur un serveur, un navigateur peut garder son accès 90 jours après chaque visite ; il est listé et se retire. Jamais sur un ordinateur personnel | Celui qui tient le catalogue n'est pas celui qui peut faire un code sur le serveur ; sur un ordinateur, l'icône suffit |
+| 2026-12-22 | Sans clé de signature dans le programme, Silene ne propose pas de chercher les nouvelles versions et donne la page où les prendre | Il ne pourrait croire aucune d'elles, et n'a donc aucune raison de contacter qui que ce soit |
+| 2026-12-22 | Une sauvegarde ne remplace jamais une base que Silene tient encore ouverte | Il en tire la liste des notices cachées une à une ; la croire vide les rendrait publiques |
 
 ## Ce qui dépend d'une personne
 
 - Comptes de signature Apple et Microsoft, et au nom de qui distribuer.
+- La clé qui signe les mises à jour, à créer et à garder hors de GitHub ([publier](dev/publier.md)). Sans elle, on met à jour à la main.
 - Une institution pilote par métier.
 - Un panel d'au moins dix personnes non informaticiennes.
 - Un audit de sécurité indépendant.
 - La fusion vers `main` (les contrôles planifiés ne partent que de là), les publications de versions et le changement de nom des dépôts.
 - Le signalement privé des failles, à activer dans les réglages du dépôt.
+- La relecture des correspondances et des libellés par un documentaliste, et l'essai avec un lecteur d'écran.
