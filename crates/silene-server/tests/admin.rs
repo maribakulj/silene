@@ -15,7 +15,9 @@ use silene_model::Domain;
 use silene_policy::{Field, Policy};
 use silene_server::{
     AppState, Language, Settings,
-    admin::{self, About, AdminState, News, Program, Reach, Said},
+    admin::{
+        self, About, AdminState, Authority, DomainReport, News, Online, Program, Reach, Said,
+    },
     public_router,
 };
 use silene_sources::{
@@ -66,6 +68,36 @@ impl Program for Desk {
     }
     fn restore(&self, _: &Path) -> Said<()> {
         Ok(())
+    }
+    fn import(&self, _: &Path) -> Said<()> {
+        Ok(())
+    }
+    fn online(&self) -> Online {
+        Online::default()
+    }
+    fn check_domain(&self, domain: &str) -> Said<DomainReport> {
+        Ok(DomainReport {
+            domain: domain.to_owned(),
+            ..DomainReport::default()
+        })
+    }
+    fn authority(&self) -> Said<Authority> {
+        Err("no authority here".to_owned())
+    }
+    fn obtain(&self, _: &str, _: Option<&str>, _: bool) -> Said<()> {
+        Ok(())
+    }
+    fn use_certificate(&self, _: &str, _: &[u8], _: &[u8]) -> Said<()> {
+        Ok(())
+    }
+    fn go_offline(&self) -> Said<()> {
+        Ok(())
+    }
+    fn way_in(&self) -> Said<String> {
+        Ok("http://127.0.0.1:7453/enter?code=1".to_owned())
+    }
+    fn access_request(&self, _: &str) -> String {
+        String::new()
     }
     fn quit(&self) {}
     fn erase(&self) {}

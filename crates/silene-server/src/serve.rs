@@ -6,8 +6,12 @@ use hyper_util::{
     server::graceful::GracefulShutdown,
     service::TowerToHyperService,
 };
-use std::{future::Future, sync::Arc, time::Duration};
-use tokio::{net::TcpListener, sync::Semaphore};
+use std::{future::Future, io, net::SocketAddr, sync::Arc, time::Duration};
+use tokio::{
+    io::{AsyncRead, AsyncWrite},
+    net::{TcpListener, TcpStream},
+    sync::Semaphore,
+};
 
 const CONNECTIONS: usize = 1024;
 /// A client that sends its request by drops is let go.
@@ -20,7 +24,21 @@ pub async fn serve(
     listener: TcpListener,
     router: Router,
     stop: impl Future<Output = ()>,
-) -> std::io::Result<()> {
+) -> io::Result<()> {
+    serve_over(listener, router, stop, |stream| async { Ok(stream) }).await
+}
+
+/// The same over what `open` makes of each connection, such as TLS.
+pub async fn serve_over<S, F>(
+    listener: TcpListener,
+    router: Router,
+    stop: impl Future<Output = ()>,
+    open: impl Fn(TcpStream) -> F,
+) -> io::Result<()>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+    F: Future<Output = io::Result<S>> + Send + 'static,
+{
     let places = Arc::new(Semaphore::new(CONNECTIONS));
     let running = GracefulShutdown::new();
     let mut stop = std::pin::pin!(stop);
@@ -42,19 +60,23 @@ pub async fn serve(
                 continue;
             }
         };
+        // An IPv4 visitor of a socket that serves both is written in IPv6.
+        let peer = SocketAddr::new(peer.ip().to_canonical(), peer.port());
         let service = router
             .clone()
             .layer(axum::Extension(ConnectInfo(peer)))
             .into_service::<hyper::body::Incoming>();
-        let connection = hyper::server::conn::http1::Builder::new()
-            .timer(TokioTimer::new())
-            .header_read_timeout(HEADERS_IN)
-            .max_buf_size(64 * 1024)
-            .serve_connection(TokioIo::new(stream), TowerToHyperService::new(service));
-        let connection = running.watch(connection);
+        let (opening, watcher) = (open(stream), running.watcher());
         tokio::spawn(async move {
             // An error here is the client's: it left, or spoke badly.
-            let _ = connection.await;
+            if let Ok(Ok(stream)) = tokio::time::timeout(HEADERS_IN, opening).await {
+                let connection = hyper::server::conn::http1::Builder::new()
+                    .timer(TokioTimer::new())
+                    .header_read_timeout(HEADERS_IN)
+                    .max_buf_size(64 * 1024)
+                    .serve_connection(TokioIo::new(stream), TowerToHyperService::new(service));
+                let _ = watcher.watch(connection).await;
+            }
             drop(place);
         });
     }
