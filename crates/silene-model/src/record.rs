@@ -84,6 +84,19 @@ pub enum Relation {
     },
 }
 
+impl Relation {
+    pub fn link(&self) -> &Link {
+        match self {
+            Self::PartOf { link }
+            | Self::HasPart { link }
+            | Self::Reproduces { link }
+            | Self::ShownIn { link }
+            | Self::Shows { link }
+            | Self::Related { link, .. } => link,
+        }
+    }
+}
+
 /// What only a publication has.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Edition {
@@ -197,6 +210,19 @@ pub struct Record {
 }
 
 impl Record {
+    /// Every link to another record: levels above, relations, works shown.
+    pub fn links(&self) -> impl Iterator<Item = &Link> {
+        let subjects = self.subjects.iter().filter_map(|s| match &s.kind {
+            SubjectKind::Work { link } => Some(link),
+            _ => None,
+        });
+        self.archival
+            .iter()
+            .flat_map(|a| &a.ancestors)
+            .chain(self.relations.iter().map(Relation::link))
+            .chain(subjects)
+    }
+
     /// The title to show: the preferred one, else the first.
     pub fn title(&self) -> Option<&Text> {
         self.titles

@@ -2,9 +2,11 @@
 //! can be searched, not in the bytes of the file.
 
 use super::*;
-use silene_model::{Domain, Point, SourceRecord};
+use silene_model::{
+    Archival, Domain, Link, Point, Relation, SourceRecord, Subject, SubjectKind, Text,
+};
 use silene_policy::{Context, Field, Policy};
-use silene_store::Mode;
+use silene_store::{Mode, rfc3339};
 use std::collections::BTreeSet;
 
 /// Turns each `CANARY-some-name` into one word found nowhere else.
@@ -55,7 +57,8 @@ fn own(text: &str) -> Vec<String> {
         .collect()
 }
 
-async fn nowhere(app: &App, withheld: &BTreeSet<String>) {
+/// Follows every address from every list, in every form.
+async fn unseen(app: &App, withheld: &BTreeSet<String>) {
     let mut waiting: Vec<String> = [
         "/",
         "/v1/search?include=record",
@@ -110,6 +113,11 @@ async fn nowhere(app: &App, withheld: &BTreeSet<String>) {
         let found = app.get(&format!("/v1/suggest?q={word}")).await.json();
         assert_eq!(found["suggestions"].as_array().unwrap().len(), 0, "{word}");
     }
+}
+
+/// Not in an answer, a search or a file.
+async fn nowhere(app: &App, withheld: &BTreeSet<String>) {
+    unseen(app, withheld).await;
     app.store
         .backup_to(app.folder.path().join("copy.db"))
         .unwrap();
@@ -176,4 +184,106 @@ async fn what_is_withheld_is_nowhere() {
     let withheld = publish(&proposed(9, Domain::Museum));
     assert!(withheld.len() > few.len());
     nowhere(&app, &withheld).await;
+}
+
+/// The name of a link is often the title of what it leads to.
+#[tokio::test]
+async fn a_link_shows_and_hides_with_what_it_names() {
+    let app = App::empty();
+    let link = |id: &str, word: &str| Link {
+        record_id: Some(id.to_owned()),
+        label: Some(Text::new(format!("Dossier {word}"))),
+        uri: Some(format!("https://old.example.org/{word}")),
+    };
+    let work = |id: &str, word: &str| SubjectKind::Work {
+        link: link(id, word),
+    };
+    let mut one = catalogue::painting();
+    one.id = "one".to_owned();
+    one.titles[0].text.value = "zqtitleqz".to_owned();
+    one.archival = Some(Archival {
+        ancestors: vec![link("fonds", "zqaboveqz"), link("series", "zqlevelqz")],
+        ..Archival::default()
+    });
+    one.relations = vec![
+        Relation::PartOf {
+            link: link("series", "zqpartqz"),
+        },
+        Relation::HasPart {
+            link: link("other", "zqholdsqz"),
+        },
+        Relation::Reproduces {
+            link: link("other", "zqcopyqz"),
+        },
+        Relation::ShownIn {
+            link: link("other", "zqshowqz"),
+        },
+        Relation::Shows {
+            link: link("other", "zqworkqz"),
+        },
+        Relation::Related {
+            link: link("other", "zqnearqz"),
+            label: Some(Text::new("zqsideqz")),
+        },
+    ];
+    one.subjects = vec![Subject {
+        kind: work("other", "zqsubjectqz"),
+        depicted: true,
+    }];
+    let words = [
+        "above", "level", "part", "holds", "copy", "show", "work", "near", "side", "subject",
+        "fonds", "series", "other",
+    ];
+    let words: BTreeSet<String> = words.iter().map(|w| format!("zq{w}qz")).collect();
+    let hidden = [
+        ("fonds", "zqfondsqz"),
+        ("series", "zqseriesqz"),
+        ("other", "zqotherqz"),
+    ];
+    let hidden: Vec<_> = hidden
+        .map(|(id, title)| catalogue::simple(id, title))
+        .into();
+    catalogue::full(&app.store, "musee", [one.clone()]);
+    app.wait(60);
+    let id = public_id("musee", &one.id);
+    unseen(&app, &words).await;
+    // Published, withdrawn, published again: the record itself is not read again.
+    for round in 0..2 {
+        let changed = async || {
+            let from = rfc3339(app.time.load(Ordering::SeqCst));
+            app.wait(5);
+            let path = format!("/oai?verb=ListRecords&metadataPrefix=oai_dc&from={from}");
+            app.get(&path).await.text().contains(&id)
+        };
+        catalogue::incremental(&app.store, "musee", &hidden, &[], 1);
+        assert!(changed().await, "round {round}");
+        let told = app.get(&format!("/v1/records/{id}")).await;
+        for word in &words {
+            assert!(hidden_title(word) || told.text().contains(word), "{word}");
+        }
+        let found = app.get("/v1/search?q=zqnearqz").await.json();
+        assert_eq!(found["total"], 1);
+        let page = app.get(&format!("/records/{id}")).await;
+        assert!(page.text().contains("zqfondsqz") && page.text().contains("zqseriesqz"));
+        app.wait(60);
+        catalogue::incremental(&app.store, "musee", &[], &["fonds", "series", "other"], 1);
+        assert!(changed().await, "round {round}");
+        app.wait(60);
+        unseen(&app, &words).await;
+    }
+    // A name the source gives without saying whose stays.
+    one.relations = vec![Relation::Related {
+        link: Link {
+            label: Some(Text::new("zqfreeqz")),
+            ..Link::default()
+        },
+        label: None,
+    }];
+    catalogue::incremental(&app.store, "musee", &[one], &[], 1);
+    let page = app.get(&format!("/records/{id}")).await;
+    assert!(page.text().contains("zqfreeqz"));
+}
+
+fn hidden_title(word: &str) -> bool {
+    ["zqfondsqz", "zqseriesqz", "zqotherqz"].contains(&word)
 }

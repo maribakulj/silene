@@ -56,8 +56,6 @@ pub(crate) struct Indexed {
     pub text_one: String,
     pub title_key: Option<String>,
     pub years: Option<(i32, i32)>,
-    /// The public identifier of the record it is part of.
-    pub above: Vec<String>,
     pub terms: BTreeSet<Term>,
 }
 
@@ -239,7 +237,7 @@ pub(crate) fn name_of(value: &impl serde::Serialize) -> String {
 
 /// The levels a record names above it, the nearest first, by public
 /// identifier: whether they are published or not.
-fn above(source: &str, record: &PublicRecord) -> Vec<String> {
+pub(crate) fn above(source: &str, record: &PublicRecord) -> Vec<String> {
     let parts = record.relations.iter().filter_map(|r| match r {
         Relation::PartOf { link } => Some(link),
         _ => None,
@@ -274,7 +272,6 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
         .map(|t| fold(&t.value).chars().take(64).collect::<String>())
         .filter(|t| !t.is_empty());
     out.years = years(record);
-    out.above = above(source, record);
 
     out.facet(Facet::Source, source, &[]);
     out.facet(Facet::Domain, &name_of(&record.domain), &[]);
@@ -327,15 +324,7 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
             .for_each(|t| out.language(t));
     }
     out.say_all(&record.on_display);
-    for r in &record.relations {
-        let (Relation::PartOf { link }
-        | Relation::HasPart { link }
-        | Relation::Reproduces { link }
-        | Relation::ShownIn { link }
-        | Relation::Shows { link }
-        | Relation::Related { link, .. }) = r;
-        out.link(link);
-    }
+    record.relations.iter().for_each(|r| out.link(r.link()));
     for m in &record.media {
         out.say_all(&m.label);
     }

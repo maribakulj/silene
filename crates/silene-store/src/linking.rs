@@ -154,7 +154,8 @@ impl Store {
                 for doc in docs {
                     let (id, before): (String, String) = tx
                         .prepare_cached(
-                            "SELECT d.id, b.json FROM docs d JOIN bodies b USING (doc)
+                            "SELECT d.id, coalesce(h.json, b.json) FROM docs d
+                             JOIN bodies b USING (doc) LEFT JOIN held h USING (doc)
                              WHERE d.doc = ?1",
                         )?
                         .query_row([doc], |r| Ok((r.get(0)?, r.get(1)?)))?;

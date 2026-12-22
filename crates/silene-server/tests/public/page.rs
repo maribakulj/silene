@@ -85,7 +85,7 @@ async fn an_exhibition_hints_at_nothing_unpublished() {
     let app = App::full();
     let page = read(app.get("/records/musee_expo-2019").await.text());
     assert!(page.contains("Le Port de Kervenec au matin</a>"));
-    assert!(page.contains("Une œuvre prêtée") && !page.contains("not-published"));
+    assert!(!page.contains("Une œuvre prêtée") && !page.contains("not-published"));
     assert!(page.contains("\"startDate\":\"2019-05-04\""));
 }
 

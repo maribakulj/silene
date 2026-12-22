@@ -1,4 +1,4 @@
--- Everything here is public, except `state`, which other modules own.
+-- Everything here is public, except `held`, and `state` which other modules own.
 
 CREATE TABLE meta (key TEXT PRIMARY KEY, value ANY NOT NULL) WITHOUT ROWID;
 INSERT INTO meta (key, value) VALUES ('media_key', randomblob(32));
@@ -48,6 +48,16 @@ CREATE INDEX docs_source ON docs (source);
 CREATE TABLE media (id TEXT NOT NULL, doc INTEGER NOT NULL, PRIMARY KEY (id, doc)) WITHOUT ROWID;
 
 CREATE TABLE bodies (doc INTEGER PRIMARY KEY, json TEXT NOT NULL);
+
+-- The records that name others the public cannot see, with those links: read
+-- when what they name is published or withdrawn, and by nothing else.
+CREATE TABLE held (doc INTEGER PRIMARY KEY, json TEXT NOT NULL);
+
+-- Which records name which others, published or not; `target` is a digest of
+-- the other's public identifier.
+CREATE TABLE links (
+    target INTEGER NOT NULL, doc INTEGER NOT NULL, PRIMARY KEY (target, doc)
+) WITHOUT ROWID;
 
 -- The facet values of each record, packed: counting reads this narrow table
 -- from end to end instead of one row per value.
