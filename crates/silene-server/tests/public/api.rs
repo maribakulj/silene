@@ -153,7 +153,7 @@ async fn gives_records() {
     catalogue::incremental(&app.store, "musee", &[], &["1987.12.3"], 1);
     for path in [
         format!("/v1/records/{id}"),
-        format!("/v1/records/{id}.dc"),
+        format!("/v1/records/{id}.dc.xml"),
         format!("/v1/records/{id}/parts"),
         format!("/records/{id}"),
     ] {
