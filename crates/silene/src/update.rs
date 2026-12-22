@@ -234,6 +234,12 @@ pub fn previous(data: &Path) -> Option<Previous> {
     serde_json::from_slice(&text).ok()
 }
 
+/// Erases the backups of past updates that nobody will go back to.
+pub fn forget_backups(data: &Path) -> Result<()> {
+    let previous = previous(data).map(|previous| previous.backup);
+    backup::forget_updates(data, previous.as_deref(), backup::KEPT)
+}
+
 /// The files that are the program.
 fn program(install: &Install) -> Vec<PathBuf> {
     match install {

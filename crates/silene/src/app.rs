@@ -297,9 +297,12 @@ impl App {
                 {
                     tracing::error!("old logs are still there: {error:#}");
                 }
-                let forgotten = backup::forget_replaced(&settings.data, backup::REPLACED_KEPT);
+                let forgotten = backup::forget_replaced(&settings.data, backup::KEPT);
                 if let Err(error) = forgotten {
                     tracing::error!("what was replaced is still there: {error:#}");
+                }
+                if let Err(error) = update::forget_backups(&settings.data) {
+                    tracing::error!("the backups of old updates are still there: {error:#}");
                 }
             };
             tokio::task::spawn_blocking(tended).await.ok();

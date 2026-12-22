@@ -72,7 +72,7 @@ Silene vérifie alors que le fichier vient bien du projet, sauvegarde vos donné
 
 Avec un `.deb`, un `.rpm` ou le Microsoft Store, Silene ne se remplace pas lui-même. Les deux premiers se mettent à jour en installant le nouveau fichier par-dessus l'ancien ; le Store s'en charge seul.
 
-**Si la nouvelle version ne s'ouvre plus du tout** : réinstallez l'ancienne avec son fichier, puis demandez à votre service informatique de remettre la dernière sauvegarde (voir plus bas). Silene en fait une avant chaque mise à jour qu'il installe lui-même. Pour une version que vous installez à la main, il en fait une quand elle change la forme des données ; sinon, l'ancienne les lit telles quelles.
+**Si la nouvelle version ne s'ouvre plus du tout** : réinstallez l'ancienne avec son fichier, puis demandez à votre service informatique de remettre la dernière sauvegarde (voir plus bas). Silene en fait une avant chaque mise à jour qu'il installe lui-même. Pour une version que vous installez à la main, il en fait une quand elle change la forme des données ; sinon, l'ancienne les lit telles quelles. Ces sauvegardes s'effacent après trente jours, sauf la dernière.
 
 ## Sauvegarder
 

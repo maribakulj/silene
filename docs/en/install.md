@@ -72,7 +72,7 @@ Silene then checks that the file really comes from the project, backs up your da
 
 With a `.deb`, an `.rpm` or the Microsoft Store, Silene does not replace itself. The first two are updated by installing the new file over the old one; the Store does it alone.
 
-**If the new version does not open at all**: install the old one again from its file, then ask your IT department to put the last backup back (`silene restore`). Silene makes one before each update that it installs itself. For a version you install by hand, it makes one when that version changes the form of the data; otherwise the old one reads them as they are.
+**If the new version does not open at all**: install the old one again from its file, then ask your IT department to put the last backup back (`silene restore`). Silene makes one before each update that it installs itself. For a version you install by hand, it makes one when that version changes the form of the data; otherwise the old one reads them as they are. These backups are erased after thirty days, except the last one.
 
 ## Backing up
 

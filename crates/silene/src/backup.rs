@@ -115,6 +115,16 @@ pub fn before_opening(data: &Path) -> Result<()> {
     })
 }
 
+/// Erases those made at least this long ago. The last always stays, and
+/// `undone`, the one that undoing the last update puts back.
+pub fn forget_updates(data: &Path, undone: Option<&Path>, age: Duration) -> Result<()> {
+    let mut made = named(UPDATED, &folder(data))?;
+    made.pop();
+    let undone = undone.and_then(Path::file_name);
+    made.retain(|path| path.file_name() != undone);
+    remove_older(&made, age)
+}
+
 fn keep_older(data: &Path) -> Result<()> {
     let changed = |path: &Path| fs::metadata(path).and_then(|about| about.modified());
     if let Some(last) = named(UPDATED, &folder(data))?.pop()
@@ -168,7 +178,7 @@ pub fn daily_ones(settings: &Settings) -> Result<Vec<PathBuf>> {
 /// What a restored backup replaces: it may hold the files people sent, which
 /// must not stay for ever on a server.
 const REPLACED: &str = "before-restore-";
-pub const REPLACED_KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+pub const KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
 /// The end of the name of a store that no longer reads, kept as it was.
 const DAMAGED: &str = ".damaged";
@@ -178,16 +188,20 @@ pub fn replaced_until(data: &Path) -> Result<Option<i64>> {
     let Some(last) = named(REPLACED, &folder(data))?.pop() else {
         return Ok(None);
     };
-    let ends = OffsetDateTime::from(fs::metadata(last)?.modified()?) + REPLACED_KEPT;
+    let ends = OffsetDateTime::from(fs::metadata(last)?.modified()?) + KEPT;
     Ok(Some(ends.unix_timestamp()))
 }
 
 /// Erases those that were made at least this long ago.
 pub fn forget_replaced(data: &Path, age: Duration) -> Result<()> {
-    for path in named(REPLACED, &folder(data))? {
-        let made = fs::metadata(&path)?.modified()?;
+    remove_older(&named(REPLACED, &folder(data))?, age)
+}
+
+fn remove_older(paths: &[PathBuf], age: Duration) -> Result<()> {
+    for path in paths {
+        let made = fs::metadata(path)?.modified()?;
         if age.is_zero() || made.elapsed().is_ok_and(|elapsed| elapsed >= age) {
-            remove(&path)?;
+            remove(path)?;
         }
     }
     Ok(())
@@ -812,6 +826,36 @@ mod tests {
     }
 
     #[test]
+    fn the_backups_of_past_updates_go_but_the_last() {
+        let data = tempfile::tempdir().unwrap();
+        let kept = folder(data.path());
+        fs::create_dir(&kept).unwrap();
+        let path = |day: u32| kept.join(format!("silene-before-update-2020-01-0{day}-000000.zip"));
+        let days = || {
+            (1..=9)
+                .filter(|day| path(*day).exists())
+                .collect::<Vec<_>>()
+        };
+        for day in 1..=5 {
+            fs::write(path(day), "").unwrap();
+        }
+        fs::write(kept.join("silene-2020-01-01-000000.zip"), "").unwrap();
+        forget_updates(data.path(), None, Duration::from_secs(60)).unwrap();
+        assert_eq!(days(), [1, 2, 3, 4, 5]);
+        for day in 1..=5 {
+            let made =
+                std::time::SystemTime::now() - Duration::from_secs(if day == 4 { 30 } else { 90 });
+            let file = File::options().write(true).open(path(day)).unwrap();
+            file.set_modified(made).unwrap();
+        }
+        forget_updates(data.path(), Some(&path(2)), Duration::from_secs(60)).unwrap();
+        assert_eq!(days(), [2, 4, 5]);
+        forget_updates(data.path(), None, Duration::from_secs(60)).unwrap();
+        assert_eq!(days(), [4, 5]);
+        assert!(kept.join("silene-2020-01-01-000000.zip").exists());
+    }
+
+    #[test]
     fn a_backup_a_day_and_no_more_than_asked() {
         let data = folder_with("kept");
         let mut settings = Settings::load(&crate::config::Options {
@@ -846,10 +890,10 @@ mod tests {
         let old = put_back(data.path(), &backup, Origin::Here).unwrap();
         let last = put_back(data.path(), &backup, Origin::Here).unwrap();
         let file = File::options().write(true).open(&old).unwrap();
-        let before = std::time::SystemTime::now() - REPLACED_KEPT;
+        let before = std::time::SystemTime::now() - KEPT;
         file.set_modified(before).unwrap();
 
-        forget_replaced(data.path(), REPLACED_KEPT).unwrap();
+        forget_replaced(data.path(), KEPT).unwrap();
         assert!(!old.exists() && last.exists());
         let left = replaced_until(data.path()).unwrap().unwrap() - stamp_now();
         assert!((29 * 24 * 60 * 60..=30 * 24 * 60 * 60).contains(&left));
