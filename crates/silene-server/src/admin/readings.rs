@@ -134,6 +134,8 @@ impl AdminState {
     /// Finishes what a stopped program left, then reads on schedule until
     /// [`AdminState::stop`].
     pub fn start(&self) -> silene_store::Result<()> {
+        // Silene may have been stopped for a long time.
+        self.close_silent()?;
         for (key, kept) in &self.sources()? {
             let ended = self.outcome(key)?.map(|o| o.ended);
             // One asked at each visit has to be opened first.
@@ -146,7 +148,8 @@ impl AdminState {
         let admin = self.clone();
         std::thread::spawn(move || {
             while !admin.0.readings.stopping.load(Ordering::Relaxed) {
-                if let Err(error) = admin.read_what_is_due() {
+                let due = admin.close_silent().and_then(|()| admin.read_what_is_due());
+                if let Err(error) = due {
                     tracing::error!(%error, "schedule");
                 }
                 let live = lock(&admin.0.readings.live);
@@ -294,6 +297,8 @@ impl AdminState {
             },
         )?;
         self.release(&kept.source)?;
+        // It may have been closed for want of a reading.
+        self.settle()?;
         if kept.source.connection.options.direct {
             self.open_direct(&kept.source, cancel)?;
         }
@@ -351,6 +356,11 @@ impl AdminState {
     /// they withdraw is gone in a moment, even if the source does not answer.
     fn filter_again(&self, source: &Source) -> silene_store::Result<()> {
         let store = self.store();
+        let state = store.source_state(&source.key)?;
+        if state.is_some_and(|state| state.closed.is_some()) {
+            // Nothing of it is stored, and this is not a reading of it.
+            return Ok(());
+        }
         let set = Set::Source(source.key.clone());
         let among = Among {
             set: Some(&set),
@@ -389,8 +399,10 @@ impl AdminState {
         let outcome = match result {
             Ok(report) => {
                 tracing::info!(source = key, records = report.records, "read");
+                let now = self.store().now();
                 Outcome {
-                    ended: self.store().now(),
+                    ended: now,
+                    succeeded: Some(now),
                     report: Some(report),
                     ..Outcome::default()
                 }
@@ -405,6 +417,7 @@ impl AdminState {
                     failure: Some((failure.code.name().to_owned(), failure.detail)),
                     settled: false,
                     report: before.report,
+                    succeeded: before.succeeded,
                 }
             }
         };

@@ -29,7 +29,10 @@ use silene_store::Store;
 use std::{
     fs::File,
     path::Path,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicI64, Ordering},
+    },
     time::Duration,
 };
 use tempfile::TempDir;
@@ -41,6 +44,7 @@ struct Desk {
     server: bool,
     online: Mutex<Online>,
     replaced: Mutex<Option<i64>>,
+    free: Arc<Mutex<Option<u64>>>,
 }
 
 impl Program for Desk {
@@ -140,6 +144,9 @@ impl Program for Desk {
     fn log(&self) -> String {
         String::new()
     }
+    fn free_space(&self) -> Option<u64> {
+        *self.free.lock().unwrap()
+    }
 }
 
 struct Desktop {
@@ -147,6 +154,8 @@ struct Desktop {
     public: Router,
     private: Router,
     admin: AdminState,
+    /// How far ahead its clock is, in seconds.
+    ahead: Arc<AtomicI64>,
 }
 
 struct Reply {
@@ -187,7 +196,13 @@ impl Desktop {
     }
 
     fn with(data: TempDir, desk: Desk) -> Self {
-        let store = Store::open(data.path().join("silene.sqlite")).unwrap();
+        Self::at(Arc::default(), data, desk)
+    }
+
+    fn at(ahead: Arc<AtomicI64>, data: TempDir, desk: Desk) -> Self {
+        let (real, more) = (silene_store::system_clock(), ahead.clone());
+        let clock = Arc::new(move || real() + more.load(Ordering::Relaxed));
+        let store = Store::open_with_clock(data.path().join("silene.sqlite"), clock).unwrap();
         let state = AppState::new(store, Settings::default()).unwrap();
         let admin = AdminState::new(state.clone(), Arc::new(desk), data.path()).unwrap();
         admin.start().unwrap();
@@ -196,7 +211,12 @@ impl Desktop {
             public: public_router(state),
             private: admin::router(admin.clone()),
             admin,
+            ahead,
         }
+    }
+
+    fn wait(&self, hours: i64) {
+        self.ahead.fetch_add(hours * 3600, Ordering::Relaxed);
     }
 
     fn new() -> Self {
@@ -205,16 +225,21 @@ impl Desktop {
 
     /// Stops, and starts again on the same data.
     fn again(self) -> Self {
+        self.again_on(Desk::default())
+    }
+
+    fn again_on(self, desk: Desk) -> Self {
         let Self {
             data,
             public,
             private,
             admin,
+            ahead,
         } = self;
         drop((public, private));
         admin.stop();
         admin.close();
-        Self::open(data)
+        Self::at(ahead, data, desk)
     }
 
     /// A page, once whatever Silene does behind it has ended.
@@ -477,6 +502,7 @@ async fn a_personal_computer_makes_the_file_that_moves_the_catalogue() {
         admin,
         public,
         private,
+        ..
     } = desk;
     drop((public, private));
     admin.stop();
@@ -665,9 +691,20 @@ type Asked = Arc<Mutex<Vec<String>>>;
 /// An index of two records, one of them not public. It gives both whatever is
 /// asked, as an engine that ignored the rules would.
 async fn index() -> (String, Asked) {
+    let (address, asked, _) = index_that_stops().await;
+    (address, asked)
+}
+
+/// It answers nothing while the flag is up.
+async fn index_that_stops() -> (String, Asked, Arc<AtomicBool>) {
     let asked = Asked::default();
     let log = asked.clone();
+    let stopped = Arc::new(AtomicBool::default());
+    let is_stopped = stopped.clone();
     let answer = move |uri: Uri, body: Bytes| async move {
+        if is_stopped.load(Ordering::Relaxed) {
+            return StatusCode::NOT_FOUND.into_response();
+        }
         let question = String::from_utf8_lossy(&body).into_owned();
         let query = serde_json::from_slice::<serde_json::Value>(&body);
         let query = query.unwrap_or_default()["query"].to_string();
@@ -692,13 +729,13 @@ async fn index() -> (String, Asked) {
             let values = json!([{"key": "yes", "doc_count": 1}, {"key": "no", "doc_count": 1}]);
             out["aggregations"] = json!({"v": {"sum_other_doc_count": 0, "buckets": values}});
         }
-        Json(out)
+        Json(out).into_response()
     };
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = format!("http://{}", listener.local_addr().unwrap());
     let router = Router::new().fallback(answer);
     tokio::spawn(async { axum::serve(listener, router).await.unwrap() });
-    (address, asked)
+    (address, asked, stopped)
 }
 
 fn index_source(address: &str, direct: bool, fields: &[Field]) -> String {
@@ -727,7 +764,12 @@ fn index_source(address: &str, direct: bool, fields: &[Field]) -> String {
         policy,
         schedule: Schedule::default(),
     };
-    let source = toml::Value::try_from(&source).unwrap();
+    configuration(&source)
+}
+
+/// As the form of the expert pages takes it.
+fn configuration(source: &Source) -> String {
+    let source = toml::Value::try_from(source).unwrap();
     let sources = vec![toml::Table::from_iter([("source".to_owned(), source)])];
     let text = toml::Table::from_iter([
         ("format".to_owned(), 1.into()),
@@ -925,7 +967,11 @@ async fn what_was_withdrawn_does_not_come_back_with_a_backup() {
 
     let (at, page) = desk.page("/admin").await;
     assert_eq!(at, "/admin/restored");
-    for text in ["objects.csv", "18 objects, 18 of them absent", "Maker,"] {
+    for text in [
+        "objects.csv",
+        "18 objects, 18 of them not shown this way",
+        "Maker,",
+    ] {
         assert!(page.contains(text), "{text}: {page}");
     }
 
@@ -1325,4 +1371,96 @@ async fn a_configuration_names_no_file_outside_the_data() {
         ask(&desk.private, request).await;
         assert_eq!(std::fs::read_to_string(&outside).unwrap(), "mine", "{name}");
     }
+}
+
+/// The catalogue of two records, one of them not public, read from an index.
+async fn from_index(address: &str) -> Desktop {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    desk.send("/admin/expert", "on=1").await;
+    let whole = [Field::Titles, Field::Identifiers, Field::Makers];
+    desk.import(&index_source(address, false, &whole)).await;
+    let (at, page) = desk.send("/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/s/objects/done", "{page}");
+    desk
+}
+
+/// By every public way, the record is there or it is not. The canary never is.
+async fn shows(desk: &Desktop, record: &str, is_there: bool) {
+    for address in [
+        record,
+        "/?q=teapot",
+        "/v1/search?q=teapot",
+        "/v1/search?source=objects",
+        "/v1/export/jsonl",
+        "/oai?verb=ListRecords&metadataPrefix=oai_dc",
+    ] {
+        let text = desk.public(address).await.text;
+        assert!(!text.contains("CANARY"), "{address}: {text}");
+        // A harvester must not believe that they were all removed.
+        assert!(!text.contains("deleted"), "{address}: {text}");
+        assert_eq!(text.contains("Teapot"), is_there, "{address}: {text}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_source_that_stays_silent_is_told_then_no_longer_shown_until_it_answers() {
+    let (address, _, stopped) = index_that_stops().await;
+    let desk = from_index(&address).await;
+    let read = "/admin/s/objects/read";
+    let since = "has not been able to read this catalogue since";
+    stopped.store(true, Ordering::Relaxed);
+
+    desk.wait(47);
+    let (_, page) = desk.send(read, "").await;
+    assert!(
+        page.contains("role=\"alert\"") && !page.contains(since),
+        "{page}"
+    );
+    desk.wait(2);
+    let (_, page) = desk.send(read, "").await;
+    assert!(page.contains(since), "{page}");
+    assert!(page.contains("no longer be shown from"), "{page}");
+    let found = desk.public("/v1/search?q=teapot").await.text;
+    let found: Value = serde_json::from_str(&found).unwrap();
+    let record = format!("/records/{}", found["items"][0]["id"].as_str().unwrap());
+    shows(&desk, &record, true).await;
+
+    // Silene was stopped as well: closed before the first page.
+    desk.wait(29 * 24);
+    let desk = desk.again();
+    shows(&desk, &record, false).await;
+    let (_, page) = desk.page("/admin").await;
+    assert!(page.contains("Your catalogue is no longer shown"), "{page}");
+    let desk = desk.again();
+    shows(&desk, &record, false).await;
+
+    stopped.store(false, Ordering::Relaxed);
+    let (_, page) = desk.send(read, "").await;
+    assert!(!page.contains(since), "{page}");
+    // A harvester is given the seconds that are over.
+    desk.wait(1);
+    shows(&desk, &record, true).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_sent_and_a_source_shown_for_ever_do_not_grow_old() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    desk.wait(100 * 24);
+    let desk = desk.again();
+    assert_eq!(desk.total().await, 18);
+
+    let (address, _, stopped) = index_that_stops().await;
+    let desk = from_index(&address).await;
+    let setting = |days: u8| form_urlencoded(&format!("shown_for_days = {days}\n"));
+    let source = index_source(&address, false, &[Field::Titles]);
+    assert!(source.contains(&setting(30)));
+    desk.import(&source.replace(&setting(30), &setting(0)))
+        .await;
+    desk.send("/admin/s/objects/publish", "").await;
+    stopped.store(true, Ordering::Relaxed);
+    desk.wait(100 * 24);
+    let desk = desk.again();
+    assert_eq!(desk.total().await, 1);
 }

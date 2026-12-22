@@ -142,6 +142,7 @@ async fn source(page: Page, Path(key): Path<String>) -> Response {
                 direct => can_be_direct(source).then_some(options.direct),
                 every => source.schedule.every_minutes,
                 full => source.schedule.full_every_hours,
+                shown_for => source.schedule.shown_for_days,
                 exclusions,
                 columns => columns::with_options(&draft),
                 targets => page.targets(),
@@ -200,6 +201,7 @@ fn set_source(source: &mut Source, fields: &Fields) -> Result<(), Trouble> {
     options.check_pages = fields.has("check_pages");
     source.schedule.every_minutes = whole(fields, "every")?;
     source.schedule.full_every_hours = whole(fields, "full")?;
+    source.schedule.shown_for_days = whole(fields, "shown_for")?;
     let rules = fields.all("rule_on").zip(fields.all("rule_name"));
     source.policy.exclusions = rules
         .zip(fields.all("rule_values"))

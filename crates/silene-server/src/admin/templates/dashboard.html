@@ -19,6 +19,7 @@
 {% if s.reading %}<p class="notice" role="status">{% if s.reading.total and s.reading.total >= s.reading.read %}{{ t("progress.of", read=number(s.reading.read), total=number(s.reading.total)) }}{% else %}{{ t("progress.read", n=s.reading.read) }}{% endif %}</p>
 {% elif s.problem %}<div class="notice bad" role="alert">
 <p>{{ s.problem.text }}</p>
+{% if s.silent %}<p>{{ t("silent.since", date=s.silent.since) }} {% if s.closed is not none %}{{ t("silent.closed", n=s.closed) }}{% elif s.silent.until %}{{ t("silent.until", date=s.silent.until) }}{% endif %}</p>{% endif %}
 {% if s.held %}<p>{{ t("dashboard.held") }}</p>{% elif s.records %}<p>{{ t("dashboard.kept") }}</p>{% endif %}
 {% if expert %}<p><code>{{ s.problem.code }}</code> {{ s.problem.detail }}</p>{% endif %}
 <div class="actions">

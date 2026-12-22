@@ -18,6 +18,7 @@ mod readings;
 pub mod restored;
 mod secrets;
 mod setup;
+mod silent;
 mod state;
 mod upkeep;
 mod values;

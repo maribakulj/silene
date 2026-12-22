@@ -122,6 +122,8 @@ pub struct Outcome {
     pub failure: Option<(String, String)>,
     /// The operator has answered it.
     pub settled: bool,
+    /// When a reading last succeeded.
+    pub succeeded: Option<i64>,
 }
 
 /// Shared by every private page, and by the readings.
@@ -311,7 +313,10 @@ impl AdminState {
     /// was withdrawn could still show; closes them otherwise.
     pub(super) fn settle(&self) -> silene_store::Result<()> {
         let prefs = self.lock();
-        let open = prefs.open && prefs.held.is_empty() && !self.waits_for_an_answer();
+        let open = prefs.open
+            && prefs.held.is_empty()
+            && !self.waits_for_an_answer()
+            && !self.is_all_silent()?;
         if self.0.public.published() != open {
             self.0.public.set_published(open)?;
         }

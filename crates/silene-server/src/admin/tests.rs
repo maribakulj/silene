@@ -107,6 +107,7 @@ fn no_text_is_left_unused() {
         "open.",
         "because.",
         "links.",
+        "month.",
         "refused.",
         "state.",
         "time.",

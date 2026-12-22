@@ -9,7 +9,7 @@ use super::{
     state::{AdminState, Kept},
     view::{Page, Posted, Trouble, go, name_of},
 };
-use crate::Warning;
+use crate::{Language, Warning};
 use axum::{
     Router,
     extract::{DefaultBodyLimit, Multipart, Path, Query},
@@ -61,6 +61,21 @@ impl Page {
         Some(self.when(until))
     }
 
+    pub(super) fn date(&self, at: i64) -> String {
+        let text = silene_store::rfc3339(at);
+        self.written(text.get(..10).unwrap_or_default())
+    }
+
+    /// "2027-01-21" as "21 janvier 2027".
+    pub(super) fn written(&self, date: &str) -> String {
+        let mut parts = date.split('-');
+        let mut part = || parts.next().unwrap_or_default().trim_start_matches('0');
+        let (year, month, day) = (part(), part(), part());
+        let first = self.language == Language::French && day == "1";
+        let month = self.say(&format!("month.{month}"));
+        format!("{day}{} {month} {year}", if first { "er" } else { "" })
+    }
+
     fn card(&self, kept: &Kept) -> Result<Value, Trouble> {
         let admin = &self.admin;
         let source = &kept.source;
@@ -68,6 +83,15 @@ impl Page {
         let outcome = admin.outcome(key)?.unwrap_or_default();
         let state = admin.store().source_state(key)?;
         let reading = admin.progress(key);
+        let closed = state.as_ref().and_then(|s| s.closed);
+        let silent = admin.silent(kept, &outcome).map(|s| {
+            context! {
+                since => self.date(s.since),
+                until => s.shown_until.map(|at| self.date(at)),
+            }
+        });
+        // Nothing reads it by itself: how old it is matters more.
+        let on_demand = source.schedule.every_minutes == 0;
         let lacks_file = admin.lacks_file(kept);
         let failure = outcome.failure.filter(|(name, _)| {
             let told = lacks_file && name == Code::FileMissing.name();
@@ -95,10 +119,12 @@ impl Page {
             software => &kept.software,
             file => &kept.file,
             lacks_file,
+            closed,
+            silent,
             trade => name_of(source.domain),
             records => state.map_or(0, |s| s.records),
             direct => source.connection.options.direct,
-            last => (outcome.ended > 0).then(|| self.when(outcome.ended)),
+            last => outcome.succeeded.map(|at| if on_demand { self.date(at) } else { self.when(at) }),
             next => admin.next_reading(kept).map(|at| self.when(at)),
             reading => reading.map(|p| context!(read => p.report.read, total => p.report.announced)),
             held => admin.prefs().held.contains_key(key),
@@ -171,6 +197,8 @@ async fn home(page: Page) -> Response {
             "paused"
         } else if !prefs.held.is_empty() {
             "held"
+        } else if admin.is_all_silent()? {
+            "silent"
         } else if total == 0 && !direct {
             "empty"
         } else {

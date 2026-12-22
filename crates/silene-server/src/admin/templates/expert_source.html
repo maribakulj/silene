@@ -34,6 +34,7 @@
 <fieldset><legend>{{ t("x.source.schedule") }}</legend><div class="pair">
 <p class="field"><label for="every">{{ t("x.source.every") }}</label><input id="every" name="every" type="number" min="1" value="{{ every }}" required></p>
 <p class="field"><label for="full">{{ t("x.source.full") }}</label><input id="full" name="full" type="number" min="1" value="{{ full }}" required></p>
+<p class="field"><label for="shown_for">{{ t("x.source.shown_for") }}</label><select id="shown_for" name="shown_for">{% for n in [1, 7, 30, 0] %}<option value="{{ n }}"{% if n == shown_for %} selected{% endif %}>{% if n %}{{ t("x.source.days", n=n) }}{% else %}{{ t("x.source.for_ever") }}{% endif %}</option>{% endfor %}</select></p>
 </div></fieldset>
 <fieldset><legend>{{ t("x.rules") }}</legend>
 <p>{{ t("x.rules.text") }}</p>
