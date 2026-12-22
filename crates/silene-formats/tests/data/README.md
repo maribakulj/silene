@@ -14,10 +14,10 @@
 
 ## `table/columns.tsv`
 
-876 columns of 38 real tables and 12 constructed ones, with the meaning a person gives each
-(several when both are right, `none` when no target fits) and a few of its
-values. The labels are ours, by one person, written before the program was run
-on the set.
+876 columns of 38 real tables and 12 constructed ones, with the meaning a
+person gives each (several when more than one is right, `none` when no target
+fits) and a few of its values. The labels are ours, by one person; those of B, C
+and D were written before the program was run on them.
 
 | Set | Columns | What it is | First reading | Now |
 | --- | --- | --- | --- | --- |
