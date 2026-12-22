@@ -502,8 +502,10 @@ def no_browser(person):
     if os.name != "nt":
         Page(link).enter()
         check(True, "the link still opens the page for the account of Silene")
-    person.quit()
+    person.silene("quit")
+    # Ours to bury: until then, Linux counts it.
     program.wait(30)
+    wait("the program has ended", lambda: system.processes() == 0)
     shutil.rmtree(folder)
 
 

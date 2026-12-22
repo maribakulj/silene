@@ -186,4 +186,21 @@ pub trait Program: Send + Sync + 'static {
 
     /// The last lines of the log.
     fn log(&self) -> String;
+    /// The last errors of the log, newest first: when, in seconds since 1970,
+    /// and what.
+    fn last_errors(&self, _most: usize) -> Vec<(i64, String)> {
+        Vec::new()
+    }
+    /// How many days of log are kept.
+    fn log_days(&self) -> u32 {
+        14
+    }
+    /// Erases at once those that are older.
+    fn set_log_days(&self, _days: u32) -> Said<()> {
+        Ok(())
+    }
+    /// The bytes that Silene can still write where its data are, if known.
+    fn free_space(&self) -> Option<u64> {
+        None
+    }
 }

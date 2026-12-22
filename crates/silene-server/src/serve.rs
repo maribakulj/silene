@@ -213,6 +213,8 @@ where
             drop((place, held));
         });
     }
+    // The port is free at once, for whoever wants it next.
+    drop(listener);
     let _ = tokio::time::timeout(LAST_ANSWERS, running.shutdown()).await;
     Ok(())
 }
@@ -220,6 +222,31 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn the_port_is_free_while_the_last_answers_end() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let slow = || async {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            "done"
+        };
+        let router = Router::new().route("/", axum::routing::get(slow));
+        let stop = tokio_util::sync::CancellationToken::new();
+        let served = tokio::spawn(serve(listener, router, stop.clone().cancelled_owned()));
+        let mut visitor = TcpStream::connect(address).await.unwrap();
+        let ask = b"GET / HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n";
+        visitor.write_all(ask).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        stop.cancel();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!served.is_finished());
+        assert!(TcpStream::connect(address).await.is_err(), "still taken");
+        let mut answer = String::new();
+        visitor.read_to_string(&mut answer).await.unwrap();
+        assert!(answer.ends_with("done"), "{answer}");
+    }
 
     #[tokio::test(start_paused = true)]
     async fn a_client_that_takes_nothing_is_let_go() {
