@@ -1,6 +1,6 @@
 use crate::{
-    Agent, Concept, Dimension, Event, EventKind, Identifier, Media, Note, Participation, Right,
-    Subject, Text, Title, TitleKind,
+    Agent, Concept, DateSpan, Dimension, Event, EventKind, Identifier, Media, Note, Participation,
+    Place, Right, Role, Subject, SubjectKind, Text, Title, TitleKind,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -229,6 +229,70 @@ impl Record {
                 self.events.len() - 1
             });
         &mut self.events[at]
+    }
+}
+
+/// What of a record an authority may know, and where it stands.
+#[derive(Debug)]
+pub enum Cited<'a> {
+    Agent {
+        agent: &'a mut Agent,
+        /// `None`: shown by the work, or the holder.
+        role: Option<Role>,
+        /// What they took part in, and when.
+        event: Option<(EventKind, Option<&'a DateSpan>)>,
+    },
+    Place(&'a mut Place),
+    Type(&'a mut Concept),
+    Material(&'a mut Concept),
+    Technique(&'a mut Concept),
+    Subject(&'a mut Concept),
+}
+
+impl Record {
+    /// Visits every agent, place and term an authority may know.
+    pub fn cited(&mut self, visit: &mut dyn FnMut(Cited<'_>)) {
+        self.types.iter_mut().for_each(|c| visit(Cited::Type(c)));
+        for e in &mut self.events {
+            let event = Some((e.kind, e.date.as_ref()));
+            for p in &mut e.participations {
+                visit(Cited::Agent {
+                    agent: &mut p.agent,
+                    role: Some(p.role),
+                    event,
+                });
+            }
+            e.places.iter_mut().for_each(|p| visit(Cited::Place(p)));
+            let (materials, techniques) = (&mut e.materials, &mut e.techniques);
+            materials.iter_mut().for_each(|c| visit(Cited::Material(c)));
+            techniques
+                .iter_mut()
+                .for_each(|c| visit(Cited::Technique(c)));
+        }
+        let (materials, techniques) = (&mut self.materials, &mut self.techniques);
+        materials.iter_mut().for_each(|c| visit(Cited::Material(c)));
+        techniques
+            .iter_mut()
+            .for_each(|c| visit(Cited::Technique(c)));
+        for s in &mut self.subjects {
+            match &mut s.kind {
+                SubjectKind::Concept { concept } => visit(Cited::Subject(concept)),
+                SubjectKind::Place { place } => visit(Cited::Place(place)),
+                SubjectKind::Agent { agent } => visit(Cited::Agent {
+                    agent,
+                    role: None,
+                    event: None,
+                }),
+                SubjectKind::Period { .. } | SubjectKind::Work { .. } => {}
+            }
+        }
+        if let Some(agent) = &mut self.holder {
+            visit(Cited::Agent {
+                agent,
+                role: None,
+                event: None,
+            });
+        }
     }
 }
 

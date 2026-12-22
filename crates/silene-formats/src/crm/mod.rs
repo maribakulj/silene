@@ -10,7 +10,7 @@ pub(crate) mod terms;
 use crate::{
     Site,
     names::{self, EntityKind},
-    vocab::{Facet, align},
+    vocab::{Facet, align, stated},
 };
 use graph::Graph;
 use silene_model::*;
@@ -106,6 +106,15 @@ struct Writer<'a> {
     item: String,
 }
 
+fn class_of(facet: Facet) -> &'static str {
+    match facet {
+        Facet::Material => "E57_Material",
+        Facet::Unit => "E58_Measurement_Unit",
+        Facet::Language => "E56_Language",
+        _ => "E55_Type",
+    }
+}
+
 impl Writer<'_> {
     fn part(&self, name: &str) -> String {
         format!("{}#{name}", self.id)
@@ -121,20 +130,18 @@ impl Writer<'_> {
 
     /// The node of a concept: the AAT's own when it has it, else ours.
     fn concept(&mut self, facet: Facet, concept: &Concept) -> Option<String> {
-        let class = match facet {
-            Facet::Material => "E57_Material",
-            Facet::Unit => "E58_Measurement_Unit",
-            Facet::Language => "E56_Language",
-            _ => "E55_Type",
+        let aligned = match facet {
+            Facet::Type | Facet::Material | Facet::Technique => stated(concept),
+            _ => align(facet, concept),
         };
-        let aligned = align(facet, concept).and_then(|a| address(&a.iri));
+        let aligned = aligned.and_then(|a| address(&a.iri));
         let own = || Some(self.site.entity_url(&names::concept_id(concept)?));
         let node = aligned.or_else(own)?;
-        self.g.is_a(&node, class);
+        self.g.is_a(&node, class_of(facet));
         for label in &concept.labels {
             self.g.say(&node, "rdfs:label", label);
         }
-        for same in concept.ids.iter().filter_map(|i| address(i)) {
+        for same in concept.known_as().filter_map(address) {
             if same != node {
                 self.g.link(&node, "skos:exactMatch", &same);
             }
@@ -145,6 +152,17 @@ impl Writer<'_> {
     fn concept_of(&mut self, node: &str, predicate: &'static str, facet: Facet, c: &Concept) {
         if let Some(concept) = self.concept(facet, c) {
             self.g.link(node, predicate, &concept);
+        }
+        for part in c.parts() {
+            let Some(iri) = address(&part.iri) else {
+                continue;
+            };
+            self.g.is_a(&iri, class_of(facet));
+            if let Some(label) = &part.label {
+                let label = Text::with_lang(label.as_str(), Some("en"));
+                self.g.say(&iri, "rdfs:label", &label);
+            }
+            self.g.link(node, predicate, &iri);
         }
     }
 
@@ -165,7 +183,7 @@ impl Writer<'_> {
         for name in &agent.names {
             self.g.say(&node, "rdfs:label", name);
         }
-        for same in agent.ids.iter().filter_map(|i| address(i)) {
+        for same in agent.known_as().filter_map(address) {
             self.g.link(&node, "owl:sameAs", &same);
         }
         for nation in &agent.nationalities {
@@ -215,7 +233,7 @@ impl Writer<'_> {
         for name in &place.names {
             self.g.say(&node, "rdfs:label", name);
         }
-        for same in place.ids.iter().filter_map(|i| address(i)) {
+        for same in place.known_as().filter_map(address) {
             self.g.link(&node, "owl:sameAs", &same);
         }
         if let Some((lat, lon)) = place.coordinates {

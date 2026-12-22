@@ -6,6 +6,6 @@ mod aat;
 mod ids;
 mod terms;
 
-pub use aat::{Aligned, Facet, align};
+pub use aat::{Aligned, Facet, align, parts, stated};
 pub use ids::{iri, normalise};
 pub(crate) use terms::{exact, find, fold, meaning, prefix};

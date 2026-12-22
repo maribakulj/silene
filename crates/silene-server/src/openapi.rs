@@ -441,6 +441,7 @@ impl Describe {
                 ("label", &string),
                 ("labels", &strings),
                 ("same_as", &strings),
+                ("validated", &strings),
             ] {
                 p.insert(name.to_owned(), schema.clone());
             }

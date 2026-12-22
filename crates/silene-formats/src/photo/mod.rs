@@ -250,6 +250,7 @@ fn notes(from: &Metadata, r: &mut Record) {
         r.types.extend(texts.map(|text| Concept {
             labels: vec![text],
             ids: Vec::new(),
+            ..Concept::default()
         }));
     }
     // Among others, that a machine made the picture.
@@ -370,6 +371,7 @@ fn place(node: &Node) -> Option<Place> {
         coordinates: coordinate("exif:GPSLatitude")
             .zip(coordinate("exif:GPSLongitude"))
             .and_then(position),
+        ..Place::default()
     };
     (place != Place::default()).then_some(place)
 }
@@ -388,6 +390,7 @@ fn subjects(from: &Metadata, r: &mut Record) {
                 let concept = Concept {
                     labels: vec![Text::with_lang(word, text.lang.as_deref())],
                     ids: Vec::new(),
+                    ..Concept::default()
                 };
                 add(SubjectKind::Concept { concept }, false);
             }
