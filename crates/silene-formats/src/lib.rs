@@ -12,6 +12,7 @@ pub mod lang;
 pub mod mapping;
 pub mod marc;
 mod mods;
+pub mod photo;
 pub mod table;
 mod text;
 pub mod xml;
