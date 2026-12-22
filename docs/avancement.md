@@ -7,11 +7,14 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | Lot | État |
 |---|---|
 | R0 Preuves | fait ([rapport](essais/r0-2026-12-22.md)) |
-| R1 Produit vide installable | en cours |
-| R2 Modèle, dates, politique | modèle, dates et politique écrits et testés ; reste la mesure sur un échantillon de dates annoté |
-| R3 LIDO, CRM, Linked Art, vocabulaires | en cours |
-| R4 Magasin, recherche, API | en cours |
-| R5 à R13 | à faire |
+| R1 Produit vide installable | programme, paquets des trois systèmes et essais en CI écrits ; les essais sur machines neuves ne sont pas encore tous verts |
+| R2 Modèle, dates, politique | fait, sauf le rapport sur l'échantillon de dates |
+| R3 LIDO, CRM, Linked Art, vocabulaires | LIDO lu et écrit ; CRM et Linked Art en cours |
+| R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) sauf le branchement de tous les formats |
+| R5 Assistant | en cours |
+| R6 Connexion générique | OAI-PMH, SRU, fichiers, tableurs, API inconnue écrits ; mesure sur cent adresses en cours |
+| R7 à R9 Profils par métier | écrits et essayés sur des réponses enregistrées ou construites ; **aucun n'est encore essayé sur le vrai logiciel**, donc aucun n'est certifié |
+| R10 à R13 | à faire |
 
 ## Arbitrages
 
@@ -20,6 +23,11 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Les blocs indépendants avancent en parallèle, une branche locale par bloc, intégrés sur une seule branche | Le modèle, la politique et les interfaces sont fixés ; les blocs ne partagent plus que ces signatures |
 | 2026-12-22 | Une notice (`Record`) porte ses agents, lieux et événements en entier, au lieu de renvoyer à des tables d'entités | La politique s'applique alors à un seul objet. Les entités publiques se calculent depuis les notices publiées : rien d'autre ne peut les citer |
 | 2026-12-22 | Les bornes de dates calculées portent la marque « dérivé », jamais mêlées à celles de la source | Un moissonneur doit pouvoir distinguer ce que le musée affirme |
+| 2026-12-22 | Une lecture interrompue reprend au dernier point enregistré, au plus tard un jour après | Une notice masquée entre-temps ne doit pas ressortir d'une lecture ancienne |
+| 2026-12-22 | Les vignettes d'un dossier de photos sont fabriquées à la lecture, après la politique, et servies seulement tant qu'une notice publiée les cite | Retirer une photo doit la fermer aussitôt ; l'original n'est jamais servi |
+| 2026-12-22 | Les suppressions ne sont annoncées aux moissonneurs que pour des notices réellement servies | Annoncer les autres révélerait qu'elles existent |
+| 2026-12-22 | L'API refuse un paramètre inconnu, la page publique l'ignore | Un développeur doit voir son erreur ; un visiteur n'a pas à la subir |
+| 2026-12-22 | Un retrait de champ ferme la publication de la source jusqu'à la fin de la relecture | Sinon l'ancienne version resterait servie pendant ce temps |
 
 ## Ce qui dépend d'une personne
 
