@@ -5,11 +5,12 @@ use crate::{
     db::{lock, meta, private_file, source_state},
     index::{self, ENTITIES, facet_code, index, pack},
     media,
-    names::{is_source_key, public_id},
+    names::is_source_key,
     staging,
     text::fold,
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use silene_formats::names::public_id;
 use silene_policy::PublicRecord;
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
@@ -246,7 +247,8 @@ impl Reading {
 
     /// Replaces what the public sees, all at once. After [`Error::Shrunk`] the
     /// reading is still there: it can be applied with `allow_shrink`, or
-    /// dropped; after a checkpoint made just before, also kept. `cursor` is kept as given, for the next incremental reading.
+    /// dropped; after a checkpoint made just before, also kept. `cursor` is
+    /// kept as given, for the next incremental reading.
     pub fn commit(&mut self, cursor: Option<String>, allow_shrink: bool) -> Result<SourceState> {
         if self.done {
             return Err(closed());
@@ -468,8 +470,11 @@ impl<'a> Writer<'a> {
                 .execute(params![picture, doc])?;
         }
         self.tx
-            .prepare_cached("INSERT INTO words (rowid, title, body) VALUES (?1, ?2, ?3)")?
-            .execute(params![doc, of.title, of.text])?;
+            .prepare_cached(
+                "INSERT INTO words (rowid, title, body, title_one, body_one)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?
+            .execute(params![doc, of.title, of.text, of.title_one, of.text_one])?;
         self.tx
             .prepare_cached("DELETE FROM tombstones WHERE id = ?1")?
             .execute([id])?;
@@ -536,9 +541,10 @@ impl<'a> Writer<'a> {
         }
         self.tx
             .prepare_cached(
-                "INSERT INTO words (words, rowid, title, body) VALUES ('delete', ?1, ?2, ?3)",
+                "INSERT INTO words (words, rowid, title, body, title_one, body_one)
+                 VALUES ('delete', ?1, ?2, ?3, ?4, ?5)",
             )?
-            .execute(params![doc, of.title, of.text])?;
+            .execute(params![doc, of.title, of.text, of.title_one, of.text_one])?;
         Ok(())
     }
 
@@ -634,8 +640,9 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
-    /// Dates the change, and gives the pictures that may no longer be cited. The date is the second that follows: whoever listed
-    /// the changes before this one, up to their own present, has not passed it.
+    /// Dates the change, and gives the pictures that may no longer be cited.
+    /// The date is the second that follows: whoever listed the changes before
+    /// this one, up to their own present, has not passed it.
     fn finish(mut self, now: i64) -> Result<HashSet<String>> {
         self.flush()?;
         if self.bulk {

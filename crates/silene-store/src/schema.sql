@@ -80,8 +80,10 @@ CREATE TABLE spellings (
 -- Both hold words already folded by Silene (text.rs), and no copy of them. A
 -- row is taken out by giving the same words again: a migration has to rebuild
 -- them if what index.rs makes of a record changes.
+-- The columns "_one" hold the singular of the words that are not in it
+-- (plural.rs).
 CREATE VIRTUAL TABLE words USING fts5(
-    title, body, content = '',
+    title, body, title_one, body_one, content = '',
     tokenize = "unicode61 remove_diacritics 0 categories 'L* N* M* Co'"
 );
 CREATE VIRTUAL TABLE term_words USING fts5(

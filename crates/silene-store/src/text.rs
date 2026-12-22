@@ -1,6 +1,7 @@
 //! How words are compared: without case, accents or ligatures. The index, the
 //! filters and the visitor's words all go through here, so they agree.
 
+use crate::plural::singular;
 use std::ops::Range;
 use unicode_normalization::{UnicodeNormalization, char::canonical_combining_class};
 
@@ -125,14 +126,41 @@ fn phrases(input: &str) -> Vec<Vec<String>> {
     out
 }
 
-/// A closed full-text expression: quoted words only, so nothing a visitor
-/// types is an operator. `None` when there is no word.
-pub(crate) fn match_expression(input: &str) -> Option<String> {
-    let parts: Vec<String> = phrases(input)
-        .iter()
-        .map(|p| format!("\"{}\"", p.join(" ")))
-        .collect();
-    (!parts.is_empty()).then(|| parts.join(" AND "))
+/// What a visitor's words ask of the index: quoted words only, so nothing
+/// typed is an operator.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Wanted {
+    /// The words as they are typed.
+    pub exact: String,
+    /// The words or their other number: `exact`, and more.
+    pub either: String,
+}
+
+/// `None` when there is no word.
+pub(crate) fn wanted(input: &str, title_only: bool) -> Option<Wanted> {
+    let (as_typed, both) = match title_only {
+        true => ("title", "title title_one"),
+        false => ("title body", "title body title_one body_one"),
+    };
+    let (mut exact, mut either) = (Vec::new(), Vec::new());
+    for phrase in phrases(input) {
+        let words = format!("{{{as_typed}}} : \"{}\"", phrase.join(" "));
+        either.push(match &phrase[..] {
+            [word] => format!("{{{both}}} : \"{}\"", one(word)),
+            // The words of a phrase follow each other only as written.
+            _ => words.clone(),
+        });
+        exact.push(words);
+    }
+    (!exact.is_empty()).then(|| Wanted {
+        exact: exact.join(" AND "),
+        either: either.join(" AND "),
+    })
+}
+
+/// The word that stands for `word` and its plural.
+fn one(word: &str) -> String {
+    singular(word).unwrap_or_else(|| word.to_owned())
 }
 
 /// The same with the last word unfinished, for suggestions.
@@ -155,11 +183,11 @@ pub(crate) fn prefix_expression(input: &str) -> Option<String> {
 pub(crate) fn passage(text: &str, input: &str) -> Option<(String, Vec<Range<usize>>)> {
     const BEFORE: usize = 80;
     const LENGTH: usize = 260;
-    let wanted: Vec<String> = phrases(input).into_iter().flatten().collect();
+    let wanted: Vec<String> = phrases(input).iter().flatten().map(|w| one(w)).collect();
     let found = words(text);
     let hits: Vec<&Word> = found
         .iter()
-        .filter(|w| wanted.contains(&w.folded))
+        .filter(|w| wanted.contains(&one(&w.folded)))
         .collect();
     let first = hits.first()?.at.start;
     // Cut between words, on both sides.
@@ -228,7 +256,10 @@ mod tests {
 
     #[test]
     fn a_visitor_types_no_operator() {
-        let e = |s: &str| match_expression(s).unwrap_or_default();
+        let e = |s: &str| {
+            let exact = wanted(s, true).map(|w| w.exact).unwrap_or_default();
+            exact.replace("{title} : ", "")
+        };
         assert_eq!(
             e("chat OR \"chien\" NEAR(x) title:y*"),
             r#""chat" AND "or" AND "chien" AND "near" AND "x" AND "title y""#
@@ -238,7 +269,7 @@ mod tests {
             r#""estampe" AND "hokusai" AND "inv" AND "1987 12 3""#
         );
         assert_eq!(e("aujourd'hui"), r#""aujourd hui""#);
-        assert_eq!(match_expression(" -- "), None);
+        assert_eq!(wanted(" -- ", false), None);
     }
 
     #[test]

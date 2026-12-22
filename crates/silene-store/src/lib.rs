@@ -8,9 +8,11 @@
 
 mod changes;
 mod db;
+mod facets;
 mod index;
 mod media;
 mod names;
+mod plural;
 mod reading;
 mod search;
 mod staging;
@@ -20,9 +22,10 @@ mod types;
 
 pub use db::Store;
 pub use media::Picture;
-pub use names::{EntityKind, collection_slug, entity_id, is_source_key, public_id};
+pub use names::{collection_slug, is_source_key};
 pub use reading::Reading;
 pub use search::MAX_DEPTH;
+pub use silene_formats::names::{EntityKind, public_id};
 pub use text::fold;
 pub use time::{Clock, parse_rfc3339, rfc3339, system_clock};
 pub use types::{
