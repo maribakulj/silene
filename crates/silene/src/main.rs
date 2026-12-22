@@ -399,7 +399,12 @@ fn at_login(options: &Options, settings: &Settings, install: &Install) -> Result
 fn erase(data: &Path, at_login: &AtLogin, lock: Lock) -> Result<()> {
     at_login.set(false)?;
     drop(lock);
-    backup::erase(data)
+    backup::erase(data).with_context(|| {
+        say!(
+            "Tout n'a pas pu être effacé. Fermez les programmes qui lisent ce fichier, puis recommencez.",
+            "Not everything could be erased. Close the programs that read this file, then start again."
+        )
+    })
 }
 
 fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()> {
@@ -647,7 +652,7 @@ fn show_failure(error: &anyhow::Error) {
     if stdout().is_terminal() {
         return;
     }
-    let failed = say!("Silene n'a pas pu démarrer.", "Silene could not start.");
+    let failed = say!("Silene s'est arrêté.", "Silene has stopped.");
     notice::show(&format!("{failed}\n\n{error:#}"));
 }
 

@@ -344,6 +344,23 @@ async fn a_harvest_misses_nothing_while_records_change() {
     assert!(copy.is_empty(), "{copy:?}");
 }
 
+/// Two answers exactly full: the second is the last, and says so.
+#[tokio::test]
+async fn a_list_of_whole_pages_ends_without_an_empty_one() {
+    let app = App::empty();
+    let named = |n: usize| catalogue::simple(&n.to_string(), "Notice");
+    catalogue::full(&app.store, "a", (0..200).map(named));
+    app.wait(60);
+    let first = ask(&app, "verb=ListRecords&metadataPrefix=oai_dc").await;
+    let list = first.first("ListRecords").unwrap();
+    assert_eq!(list.all("record").count(), 100);
+    let token = list.first("resumptionToken").unwrap().text();
+    let last = ask(&app, &format!("verb=ListRecords&resumptionToken={token}")).await;
+    let list = last.first("ListRecords").unwrap();
+    assert_eq!(list.all("record").count(), 100);
+    assert_eq!(list.first("resumptionToken").unwrap().text(), "");
+}
+
 #[tokio::test]
 async fn a_token_made_up_by_a_visitor_leads_nowhere() {
     let app = App::full();
@@ -367,21 +384,4 @@ async fn a_token_made_up_by_a_visitor_leads_nowhere() {
             );
         }
     }
-}
-
-/// Two answers exactly full: the second is the last, and says so.
-#[tokio::test]
-async fn a_list_of_whole_pages_ends_without_an_empty_one() {
-    let app = App::empty();
-    let named = |n: usize| catalogue::simple(&n.to_string(), "Notice");
-    catalogue::full(&app.store, "a", (0..200).map(named));
-    app.wait(60);
-    let first = ask(&app, "verb=ListRecords&metadataPrefix=oai_dc").await;
-    let list = first.first("ListRecords").unwrap();
-    assert_eq!(list.all("record").count(), 100);
-    let token = list.first("resumptionToken").unwrap().text();
-    let last = ask(&app, &format!("verb=ListRecords&resumptionToken={token}")).await;
-    let list = last.first("ListRecords").unwrap();
-    assert_eq!(list.all("record").count(), 100);
-    assert_eq!(list.first("resumptionToken").unwrap().text(), "");
 }

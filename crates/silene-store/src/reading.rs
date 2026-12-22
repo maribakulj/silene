@@ -169,6 +169,7 @@ impl Store {
                 writer.finish(self.now())
             })?;
             Self::settle(&self.writer());
+            self.withdrawn();
             self.sweep(source, &uncited)
         });
         self.release(source);
@@ -298,12 +299,15 @@ impl Reading {
             let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let applied = self.apply(&tx, cursor, allow_shrink)?;
             tx.commit()?;
+            if applied.2 {
+                self.store.withdrawn();
+            }
             Ok(applied)
         })();
         db.execute_batch("DETACH DATABASE staged")?;
         Store::settle(&db);
         drop(db);
-        let (state, uncited) = applied?;
+        let (state, uncited, _) = applied?;
         self.done = true;
         let mut pictures = std::mem::take(&mut self.media);
         pictures.extend(uncited);
@@ -318,7 +322,7 @@ impl Reading {
         tx: &Transaction,
         cursor: Option<String>,
         allow_shrink: bool,
-    ) -> Result<(SourceState, HashSet<String>)> {
+    ) -> Result<(SourceState, HashSet<String>, bool)> {
         let source = self.source.as_str();
         let count = |sql: &str| -> Result<u64> { Ok(tx.query_row(sql, [], |r| r.get(0))?) };
         let old = source_state(tx, source)?.map_or(0, |s| s.records);
@@ -349,6 +353,7 @@ impl Reading {
         let replaced = count("SELECT count(*) FROM staged.items WHERE state = 1")? - added;
         let mut writer = Writer::new(tx, source, replaced + gone.len() as u64)?;
         writer.staged = true;
+        let withdrawn = !gone.is_empty();
         for doc in gone {
             writer.remove(doc, true)?;
         }
@@ -368,7 +373,7 @@ impl Reading {
             params![source, new, now, cursor, self.policy_revision],
         )?;
         let state = source_state(tx, source)?.ok_or_else(closed)?;
-        Ok((state, uncited))
+        Ok((state, uncited, withdrawn))
     }
 }
 

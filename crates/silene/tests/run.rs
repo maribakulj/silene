@@ -90,10 +90,22 @@ impl Silene {
             .unwrap()
     }
 
+    /// Ends well, and soon: a failure may show a window that waits for a click.
+    fn ended(&mut self) -> bool {
+        let end = Instant::now() + Duration::from_secs(60);
+        while Instant::now() < end {
+            if let Some(status) = self.process.try_wait().unwrap() {
+                return status.success();
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        false
+    }
+
     fn quit(mut self) {
         let (ok, text) = output(&self.data, &["quit"]);
         assert!(ok, "{text}");
-        assert!(self.process.wait().unwrap().success());
+        assert!(self.ended());
     }
 }
 
@@ -229,7 +241,7 @@ fn erasing_asks_for_a_word_then_leaves_nothing() {
     assert_eq!(erase("yes"), StatusCode::BAD_REQUEST);
     assert!(data.exists());
     assert_eq!(erase("erase"), StatusCode::OK);
-    assert!(silene.process.wait().unwrap().success());
+    assert!(silene.ended());
     assert!(!data.exists());
 }
 

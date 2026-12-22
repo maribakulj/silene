@@ -167,6 +167,7 @@ async fn ask(router: &Router, request: Request<Body>) -> Reply {
 
 fn asking(address: &str) -> Request<Body> {
     Request::get(address)
+        .header(header::HOST, "localhost")
         .header(header::ACCEPT_LANGUAGE, "en")
         .body(Body::empty())
         .unwrap()
