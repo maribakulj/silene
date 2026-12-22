@@ -28,6 +28,12 @@ struct Dictionary {
     by_word: HashMap<String, Vec<usize>>,
 }
 
+impl Dictionary {
+    fn knows(&self, word: &str) -> bool {
+        word == "id" || (word.len() > 2 && self.by_word.contains_key(word))
+    }
+}
+
 static DICTIONARY: LazyLock<Dictionary> = LazyLock::new(|| {
     let mut entries = Vec::new();
     for line in include_str!("../../data/columns.txt").lines() {
@@ -43,7 +49,7 @@ static DICTIONARY: LazyLock<Dictionary> = LazyLock::new(|| {
                 target,
                 words: words(bare),
                 alone: name.starts_with('='),
-                doubtful: name.starts_with('?'),
+                doubtful: name.trim_start_matches('=').starts_with('?'),
             });
         }
     }
@@ -78,7 +84,6 @@ const NEUTRAL: &[&str] = &[
     "nom",
     "original",
     "originale",
-    "data",
     "field",
     "champ",
     "info",
@@ -128,6 +133,31 @@ const GENERIC: &[&str] = &[
     "appellation",
     "type",
 ];
+/// Words that make of a thing one of its features: the nationality of the
+/// author is not the author.
+const FEATURES: &[&str] = &[
+    "abbr",
+    "bio",
+    "biographie",
+    "biography",
+    "gender",
+    "id",
+    "nationalite",
+    "nationality",
+    "role",
+    "sexe",
+    "sort",
+    "suffix",
+    "typ",
+    "type",
+    "ulan",
+    "uri",
+    "url",
+    "viaf",
+    "wikidata",
+];
+/// Empty words that mean something at the end of a name: "Datum von", "part of".
+const LAST: &[&str] = &["of", "to", "van", "von"];
 /// "N°", in the languages of the catalogues.
 const NUMBER: &[&str] = &[
     "n", "nbr", "ndeg", "no", "nr", "nro", "num", "number", "numero", "nummer",
@@ -147,17 +177,48 @@ fn words(name: &str) -> BTreeSet<String> {
         before = c;
     }
     let folded = fold(&spaced);
-    let parts = folded.split(|c: char| !c.is_alphanumeric());
-    parts
+    let mut parts: Vec<&str> = folded
+        .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty() && !w.bytes().all(|b| b.is_ascii_digit()))
-        .filter(|w| !EMPTY.contains(w))
-        .map(|word| match word.strip_suffix(['s', 'x']) {
-            _ if NUMBER.contains(&word) => "number",
-            Some(single) if single.len() > 2 && !single.ends_with('s') => single,
-            _ => word,
-        })
-        .map(str::to_owned)
-        .collect()
+        .collect();
+    let last = parts.pop_if(|w| LAST.contains(w));
+    parts.retain(|w| !EMPTY.contains(w));
+    parts.extend(last);
+    parts.into_iter().map(single).collect()
+}
+
+/// The singular of a word, and one word for all the "numbers".
+fn single(word: &str) -> String {
+    match word.strip_suffix(['s', 'x']) {
+        _ if NUMBER.contains(&word) => "number",
+        // In the French databases, those who wrote the notice.
+        _ if word == "noms" => word,
+        Some(single) if single.len() > 2 && !single.ends_with('s') => single,
+        _ => word,
+    }
+    .to_owned()
+}
+
+/// The words of a name, those written as one apart: "displaydate".
+fn known_words(name: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for word in words(name) {
+        let known = |w: &str| DICTIONARY.knows(w) || NEUTRAL.contains(&w);
+        let mut cuts = word.char_indices().skip(3).map(|(i, _)| word.split_at(i));
+        let halves = cuts
+            .find_map(|(a, b)| {
+                let (a, b) = (single(a), single(b));
+                (known(&a) && known(&b)).then_some([a, b])
+            })
+            .filter(|_| !known(&word));
+        match halves {
+            Some(halves) => out.extend(halves),
+            None => {
+                out.insert(word);
+            }
+        }
+    }
+    out
 }
 
 fn number_at_end(name: &str) -> Option<u32> {
@@ -174,7 +235,7 @@ struct Match {
 /// The reading of one name, sensitive ones first unless another is exact and
 /// longer ("conditions d'utilisation" are not a condition report).
 fn by_name(name: &str) -> Option<Match> {
-    let own = words(name);
+    let own = known_words(name);
     let mut seen = HashSet::new();
     let mut plain: Option<Match> = None;
     let mut sensitive: Option<Match> = None;
@@ -186,8 +247,11 @@ fn by_name(name: &str) -> Option<Match> {
                 continue;
             }
             let mut more = own.difference(&entry.words);
-            let exact = more.all(|w| NEUTRAL.contains(&w.as_str()));
+            let exact = more.clone().all(|w| NEUTRAL.contains(&w.as_str()));
             let is_sensitive = entry.target.is_sensitive();
+            if !is_sensitive && more.any(|w| FEATURES.contains(&w.as_str())) {
+                continue;
+            }
             let found = Match {
                 target: entry.target,
                 sure: is_sensitive || (exact && !entry.doubtful),
@@ -203,6 +267,15 @@ fn by_name(name: &str) -> Option<Match> {
             }
         }
     }
+    // "date_du_de": a name cut short means more than it says.
+    let folded = fold(name);
+    let ends = folded.split(|c: char| !c.is_alphanumeric()).next_back();
+    if let Some(p) = &mut plain
+        && ends.is_some_and(|w| EMPTY.contains(&w))
+        && (p.target.is_date() || language_of(name).is_none())
+    {
+        p.sure = false;
+    }
     match (plain, sensitive) {
         (Some(p), Some(s)) if p.sure && p.size > s.size => Some(p),
         (plain, sensitive) => sensitive.or(plain),
@@ -212,31 +285,44 @@ fn by_name(name: &str) -> Option<Match> {
 /// The reading of a path: its last name, with the one above when it says
 /// nothing alone. What stands within a sensitive part is sensitive.
 fn by_path(path: &str) -> Option<Match> {
+    if path.contains(" / ") {
+        return by_name(path);
+    }
     let parts: Vec<&str> = path.split('/').map(|p| p.trim_start_matches('@')).collect();
     let (last, above) = parts.split_last()?;
-    let mut hiding = above.iter().filter_map(|p| by_name(p));
-    if let Some(found) = hiding.find(|m| m.target.is_sensitive()) {
+    let own = by_name(last);
+    let hiding = |m: &Match| m.target.is_sensitive();
+    if own.as_ref().is_some_and(hiding) {
+        return own;
+    }
+    if let Some(found) = above.iter().filter_map(|p| by_name(p)).find(hiding) {
         return Some(found);
     }
-    let own = by_name(last);
     let Some(parent) = above.last() else {
         return own;
     };
-    if own.as_ref().is_some_and(|m| m.target.is_sensitive()) {
-        return own;
-    }
     let of_parent = by_name(parent);
-    if GENERIC.contains(&fold(last).as_str()) {
-        return by_name(&format!("{parent} {last}")).or(of_parent);
-    }
-    // The width of a picture is not that of the work.
-    let of_picture = of_parent.is_some_and(|m| {
+    // The width and the number of a picture are not those of the work.
+    let of_picture = of_parent.as_ref().is_some_and(|m| {
         matches!(
             m.target,
             Target::Image | Target::Thumbnail | Target::Document
         )
     });
-    own.filter(|_| !of_picture)
+    let folded = fold(last);
+    if of_picture {
+        let address = matches!(folded.as_str(), "url" | "uri" | "href" | "src" | "link");
+        return of_parent.filter(|_| address);
+    }
+    // "Künstler/Hersteller" is one name.
+    let whole = by_name(&path.replace('/', " "));
+    if let Some(whole) = whole.filter(|m| m.sure) {
+        return Some(whole);
+    }
+    if GENERIC.contains(&folded.as_str()) {
+        return by_name(&format!("{parent} {last}")).or(of_parent);
+    }
+    own
 }
 
 /// "title_en", "Titre (fr)".
@@ -528,7 +614,7 @@ fn domain_of(columns: &[Suggestion]) -> Domain {
 
 /// Some names mean another thing in another trade.
 fn adapt(s: &mut Suggestion, domain: Domain) {
-    let own = words(&s.path);
+    let own = known_words(&s.path);
     let is = |names: &[&str]| own.len() == 1 && names.iter().any(|n| own.contains(*n));
     s.target = match (domain, s.target) {
         (Domain::Library, Target::Collection) if is(&["collection"]) => Target::Series,
@@ -547,7 +633,7 @@ fn adapt(s: &mut Suggestion, domain: Domain) {
 /// first.
 fn settle(columns: &mut [Suggestion]) {
     let whole = |s: &Suggestion| {
-        let own = words(&s.path);
+        let own = known_words(&s.path);
         let mut entries = DICTIONARY.entries.iter();
         let named = entries.any(|e| e.target == s.target && e.words == own);
         (named, s.reason == Reason::NameAndValues)
