@@ -10,10 +10,12 @@ use anyhow::{Context, Result, bail, ensure};
 use rusqlite::{Connection, OpenFlags};
 use semver::Version;
 use serde::{Deserialize, Serialize};
+use silene_server::admin::UPLOADS;
 use time::OffsetDateTime;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
+use crate::config::Settings;
 use crate::instance::create_private_dir;
 use crate::{VERSION, say};
 
@@ -35,7 +37,7 @@ const OWN_FILES: [&str; 5] = [
     "silene.lock",
     silene_server::admin::SECRETS,
 ];
-const OWN_FOLDERS: [&str; 4] = ["backups", "logs", "updates", silene_server::admin::UPLOADS];
+const OWN_FOLDERS: [&str; 5] = ["backups", "logs", "updates", UPLOADS, crate::online::FOLDER];
 
 #[derive(Debug, Serialize, Deserialize)]
 struct Manifest {
@@ -80,6 +82,50 @@ pub fn keep(data: &Path, config: Option<&Path>, reason: &str) -> Result<PathBuf>
     Ok(path)
 }
 
+const DAILY: &str = "daily-";
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// Makes the backup of the day if it is time, and drops the oldest ones.
+pub fn make_daily(settings: &Settings) -> Result<()> {
+    let folder = settings
+        .backup_folder
+        .clone()
+        .unwrap_or_else(|| folder(&settings.data));
+    create_private_dir(&folder)?;
+    let Some(last) = daily_ones(&folder)?.pop() else {
+        return make_one(settings, &folder);
+    };
+    let age = fs::metadata(last)?.modified()?.elapsed();
+    // A clock put back does not stop them.
+    if age.is_ok_and(|age| age < DAY) {
+        return Ok(());
+    }
+    make_one(settings, &folder)
+}
+
+fn make_one(settings: &Settings, folder: &Path) -> Result<()> {
+    let path = folder.join(file_name(DAILY));
+    make(&settings.data, settings.config.as_deref(), false, &path)?;
+    let made = daily_ones(folder)?;
+    let too_many = made.len().saturating_sub(settings.backup_keep);
+    for old in &made[..too_many] {
+        remove(old)?;
+    }
+    Ok(())
+}
+
+/// Oldest first: their names hold the date.
+pub fn daily_ones(folder: &Path) -> Result<Vec<PathBuf>> {
+    let start = format!("silene-{DAILY}");
+    let mut found = entries(folder)?;
+    found.retain(|path| {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        name.starts_with(&start) && name.ends_with(".zip")
+    });
+    found.sort();
+    Ok(found)
+}
+
 fn give_all_to_owner(data: &Path, path: &Path) -> Result<()> {
     give_to_owner(data, path)?;
     if path.is_dir() {
@@ -108,6 +154,7 @@ fn give_to_owner(_: &Path, _: &Path) -> Result<()> {
 
 /// Works while Silene runs. `to` appears only once complete.
 ///
+/// The files a person sent are in it: nothing else could give them again.
 /// Without `pictures`, a restored catalogue shows those that are still on the
 /// computer; a full reading of the source makes the others again.
 pub fn make(data: &Path, config: Option<&Path>, pictures: bool, to: &Path) -> Result<()> {
@@ -165,9 +212,13 @@ fn write_archive(data: &Path, config: Option<&Path>, pictures: bool, to: &Path) 
         fs::remove_file(&copy).ok();
         copied?;
     }
+    for (name, path) in inside(data, UPLOADS)? {
+        archive.start_file(name, options)?;
+        io::copy(&mut File::open(path)?, &mut archive)?;
+    }
     // After the store: a picture it cites is already there.
     if pictures {
-        for (name, path) in pictures_of(data)? {
+        for (name, path) in inside(data, PICTURES)? {
             // A reading under way may replace one meanwhile.
             if let Ok(mut picture) = File::open(path) {
                 archive.start_file(name, options.compression_method(CompressionMethod::Stored))?;
@@ -179,17 +230,17 @@ fn write_archive(data: &Path, config: Option<&Path>, pictures: bool, to: &Path) 
     Ok(())
 }
 
-/// `silene.sqlite.media/<folder>/<picture>`, and where each one is.
-fn pictures_of(data: &Path) -> Result<Vec<(String, PathBuf)>> {
+/// `<kept>/<folder>/<file>`, and where each one is.
+fn inside(data: &Path, kept: &str) -> Result<Vec<(String, PathBuf)>> {
     let mut found = Vec::new();
-    for folder in entries(&data.join(PICTURES))? {
+    for folder in entries(&data.join(kept))? {
         if !folder.is_dir() {
             continue;
         }
-        for picture in entries(&folder)? {
-            let name = picture.strip_prefix(data)?.to_str().context("UTF-8")?;
+        for file in entries(&folder)? {
+            let name = file.strip_prefix(data)?.to_str().context("UTF-8")?;
             if !name.ends_with(".part") {
-                found.push((name.replace('\\', "/"), picture));
+                found.push((name.replace('\\', "/"), file));
             }
         }
     }
@@ -220,16 +271,29 @@ pub fn check_store(path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// What a backup brings back.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Bring {
+    Everything,
+    /// Not the settings: they belong to the computer the backup was made on.
+    Catalogue,
+}
+
 /// Replaces the data by those of a backup. Silene must be stopped. What was
 /// there is backed up first; the path of that backup is returned.
-pub fn restore(data: &Path, from: &Path) -> Result<PathBuf> {
+pub fn restore(data: &Path, from: &Path, bring: Bring) -> Result<PathBuf> {
     let waiting = data.join("backups").join("restoring");
     fs::remove_dir_all(&waiting).ok();
     create_private_dir(&waiting)?;
-    let result = unpack(from, &waiting).and_then(|()| {
+    let result = unpack(from, &waiting, bring).and_then(|()| {
         let before = keep(data, None, "before-restore-")?;
-        for name in SETTINGS {
-            remove(&data.join(name))?;
+        if bring == Bring::Everything {
+            for name in SETTINGS {
+                remove(&data.join(name))?;
+            }
+        }
+        if waiting.join(UPLOADS).exists() {
+            remove(&data.join(UPLOADS))?;
         }
         remove_store(data, waiting.join(PICTURES).exists())?;
         for file in entries(&waiting)? {
@@ -273,21 +337,18 @@ fn open_archive(from: &Path) -> Result<ZipArchive<File>> {
 }
 
 /// Nothing is replaced until the whole archive has been read and checked.
-fn unpack(from: &Path, to: &Path) -> Result<()> {
+fn unpack(from: &Path, to: &Path, bring: Bring) -> Result<()> {
     let mut archive = open_archive(from)?;
     let mut free = fs4::available_space(to)?;
     for index in 0..archive.len() {
         let entry = archive.by_index(index)?;
         let name = entry.name().with_context(not_ours)?.into_owned();
-        if !is_restored(&name) {
+        let settings = SETTINGS.contains(&name.as_str());
+        if !is_restored(&name) || (settings && bring == Bring::Catalogue) {
             continue;
         }
         let size = entry.size();
-        let limit = if SETTINGS.contains(&name.as_str()) {
-            LARGEST_SETTINGS
-        } else {
-            free
-        };
+        let limit = if settings { LARGEST_SETTINGS } else { free };
         ensure!(
             size <= limit,
             say!(
@@ -310,7 +371,8 @@ fn unpack(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The settings, the store, and `silene.sqlite.media/<folder>/<picture>`.
+/// The settings, the store, `silene.sqlite.media/<folder>/<picture>` and
+/// `uploads/<source>/<file>`, whose name is the one a person gave.
 /// Nothing else in an archive ever becomes a path.
 fn is_restored(name: &str) -> bool {
     let plain = |part: &str| {
@@ -324,6 +386,15 @@ fn is_restored(name: &str) -> bool {
     match parts[..] {
         [file] => file == STORE || SETTINGS.contains(&file),
         [PICTURES, folder, picture] => plain(folder) && plain(picture),
+        [UPLOADS, source, file] => {
+            plain(source)
+                && !file.starts_with([' ', '.'])
+                && !file.ends_with([' ', '.'])
+                && !file.is_empty()
+                && file
+                    .chars()
+                    .all(|letter| letter.is_alphanumeric() || " .-_()".contains(letter))
+        }
         _ => false,
     }
 }
@@ -365,7 +436,7 @@ fn remove(path: &Path) -> Result<()> {
     }
 }
 
-fn create_private_file(path: &Path) -> Result<File> {
+pub fn create_private_file(path: &Path) -> Result<File> {
     let mut options = fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
     #[cfg(unix)]
@@ -413,9 +484,9 @@ mod tests {
         );
 
         let new = folder_with("new");
-        let before = restore(new.path(), &backup).unwrap();
+        let before = restore(new.path(), &backup, Bring::Everything).unwrap();
         assert_eq!(value_in(new.path()), "older");
-        restore(new.path(), &before).unwrap();
+        restore(new.path(), &before, Bring::Everything).unwrap();
         assert_eq!(value_in(new.path()), "new");
     }
 
@@ -435,15 +506,59 @@ mod tests {
         let new = folder_with("new");
         write(new.path(), "new");
         let shown = || fs::read_to_string(new.path().join(&picture)).unwrap();
-        restore(new.path(), &without).unwrap();
+        restore(new.path(), &without, Bring::Everything).unwrap();
         assert_eq!(
             (value_in(new.path()).as_str(), shown().as_str()),
             ("old", "new")
         );
-        restore(new.path(), &with).unwrap();
+        restore(new.path(), &with, Bring::Everything).unwrap();
         assert_eq!(shown(), "old");
         erase(new.path()).unwrap();
         assert!(!new.path().exists());
+    }
+
+    #[test]
+    fn what_comes_from_another_computer_leaves_its_settings_behind() {
+        let old = folder_with("old");
+        let sent = format!("{UPLOADS}/fonds/Notices été (1).csv");
+        fs::create_dir_all(old.path().join(&sent).parent().unwrap()).unwrap();
+        fs::write(old.path().join(&sent), "id;titre").unwrap();
+        let file = old.path().join("all.zip");
+        make(old.path(), None, false, &file).unwrap();
+
+        let new = folder_with("new");
+        fs::write(new.path().join("preferences.toml"), "language = \"en\"").unwrap();
+        restore(new.path(), &file, Bring::Catalogue).unwrap();
+        let read = |name: &str| fs::read_to_string(new.path().join(name)).unwrap();
+        assert_eq!(value_in(new.path()), "old");
+        assert_eq!(read(&sent), "id;titre");
+        assert_eq!(read("preferences.toml"), "language = \"en\"");
+    }
+
+    #[test]
+    fn a_backup_a_day_and_no_more_than_asked() {
+        let data = folder_with("kept");
+        let mut settings = Settings::load(&crate::config::Options {
+            data: Some(data.path().into()),
+            ..Default::default()
+        })
+        .unwrap();
+        settings.backup_keep = 2;
+        let kept = folder(data.path());
+        fs::create_dir(&kept).unwrap();
+        for day in ["01", "02"] {
+            let old = kept.join(format!("silene-daily-2020-01-{day}-000000.zip"));
+            let file = File::create(old).unwrap();
+            file.set_modified(std::time::UNIX_EPOCH).unwrap();
+        }
+        fs::write(kept.join("silene-before-update-2020-01-01-000000.zip"), "").unwrap();
+        make_daily(&settings).unwrap();
+        make_daily(&settings).unwrap();
+        let made = daily_ones(&kept).unwrap();
+        assert_eq!(made.len(), 2);
+        assert!(made[0].ends_with("silene-daily-2020-01-02-000000.zip"));
+        check(&made[1]).unwrap();
+        assert_eq!(fs::read_dir(&kept).unwrap().count(), 3);
     }
 
     #[test]
@@ -457,6 +572,10 @@ mod tests {
             "silene.sqlite.media/a/b/c",
             "silene.sqlite.media/a/c:x",
             "silene.sqlite.media\\a\\b",
+            "uploads/a/../x",
+            "uploads/../x/y",
+            "uploads/a/c:x",
+            "uploads/a/b\\c",
         ] {
             assert!(!is_restored(name), "{name}");
         }
@@ -467,7 +586,7 @@ mod tests {
         let data = folder_with("kept");
         let bad = data.path().join("bad.zip");
         fs::write(&bad, "not a zip").unwrap();
-        assert!(restore(data.path(), &bad).is_err());
+        assert!(restore(data.path(), &bad, Bring::Everything).is_err());
 
         let mut archive = ZipWriter::new(File::create(&bad).unwrap());
         let options = SimpleFileOptions::default();
@@ -478,7 +597,7 @@ mod tests {
         archive.start_file(STORE, options).unwrap();
         archive.write_all(b"not a store").unwrap();
         archive.finish().unwrap();
-        assert!(restore(data.path(), &bad).is_err());
+        assert!(restore(data.path(), &bad, Bring::Everything).is_err());
         assert_eq!(value_in(data.path()), "kept");
     }
 
@@ -494,7 +613,7 @@ mod tests {
             .write_all(br#"{"format": 1, "version": "999.0.0", "made": ""}"#)
             .unwrap();
         archive.finish().unwrap();
-        let error = restore(data.path(), &newer).unwrap_err();
+        let error = restore(data.path(), &newer, Bring::Everything).unwrap_err();
         assert!(error.to_string().contains("999.0.0"));
     }
 

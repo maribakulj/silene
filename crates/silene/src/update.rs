@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::access::hex;
+use crate::backup::Bring;
 use crate::config::{Settings, write_whole};
 use crate::install::Install;
 use crate::instance::create_private_dir;
@@ -310,7 +311,7 @@ pub fn roll_back(settings: &Settings, install: &Install) -> Result<Version> {
         )
     })?;
     check_replaceable(install)?;
-    backup::restore(data, &previous.backup)?;
+    backup::restore(data, &previous.backup, Bring::Everything)?;
     let aside = folder(data).join("previous");
     for path in program(install) {
         replace(&aside.join(path.file_name().context("name")?), &path)?;

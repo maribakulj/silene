@@ -4,7 +4,7 @@
 use std::sync::{Arc, LazyLock};
 
 use axum::extract::{Query, State};
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Form, Router};
@@ -14,10 +14,9 @@ use serde::Deserialize;
 use crate::app::App;
 use crate::lang::Lang;
 
-const TEMPLATES: [(&str, &str); 3] = [
+const TEMPLATES: [(&str, &str); 2] = [
     ("layout.html", include_str!("page/layout.html")),
     ("closed.html", include_str!("page/closed.html")),
-    ("message.html", include_str!("page/message.html")),
 ];
 
 fn render(name: &str, values: Value) -> String {
@@ -44,10 +43,6 @@ fn render(name: &str, values: Value) -> String {
         })
 }
 
-pub fn message(title: &str, text: &str) -> String {
-    render("message.html", context! { title, text })
-}
-
 /// Shown to whoever has no session.
 pub fn closed(status: StatusCode, refused: bool) -> Response {
     let page = render("closed.html", context! { refused });
@@ -59,8 +54,8 @@ pub fn doorstep(app: Arc<App>) -> Router {
     Router::new()
         .route(
             "/enter",
-            get(|state, Query(code)| enter(state, code))
-                .post(|state, Form(code)| enter(state, code)),
+            get(|state, headers, Query(code)| enter(state, headers, code))
+                .post(|state, headers, Form(code)| enter(state, headers, code)),
         )
         .route(
             "/silene.css",
@@ -89,8 +84,8 @@ struct Code {
     code: String,
 }
 
-async fn enter(State(app): State<Arc<App>>, Code { code }: Code) -> Response {
-    match app.access.exchange(&code) {
+async fn enter(State(app): State<Arc<App>>, headers: HeaderMap, Code { code }: Code) -> Response {
+    match app.access.exchange(&code, app.wants_encryption(&headers)) {
         Some(cookie) => {
             tracing::info!("session opened");
             // The code leaves the address bar and the history.
