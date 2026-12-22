@@ -4,3 +4,10 @@ Licensed under the Apache License, Version 2.0.
 
 Third-party data included in this repository is listed below, with its
 source, its licence and the files that hold it.
+
+XML schemas used by the tests of OAI-PMH, unmodified
+  Source: see crates/silene-server/tests/xsd/README.md
+  Rights: OAI-PMH.xsd and oai_dc.xsd, Open Archives Initiative;
+  simpledc20021212.xsd, Dublin Core Metadata Initiative; xml.xsd, copyright
+  W3C, http://www.w3.org/Consortium/Legal/
+  Files: crates/silene-server/tests/xsd/*.xsd

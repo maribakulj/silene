@@ -2,8 +2,8 @@
 //!
 //! `cargo run -p silene-server --example demo -- [port]`
 
-#[path = "../tests/common/mod.rs"]
-mod common;
+#[path = "../tests/public/catalogue.rs"]
+mod catalogue;
 
 use silene_server::{AppState, Settings, public_router, serve};
 use silene_store::Store;
@@ -28,7 +28,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
     .into();
     store.set_serving(true)?;
-    common::fill(&store);
+    catalogue::fill(&store);
     let router = public_router(AppState::new(store, settings)?);
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
     println!("http://{}", listener.local_addr()?);
