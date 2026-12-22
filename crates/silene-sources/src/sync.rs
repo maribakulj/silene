@@ -32,15 +32,15 @@ const MAX_PATHS: usize = 1000;
 const MAY_MISS: u64 = 100;
 
 /// What the operator asks of one reading.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Request {
     /// Read everything, whatever the schedule says.
     pub full: bool,
     /// Publish even if most of the records are gone.
     pub allow_shrink: bool,
-    /// Publish even if records hidden one by one are no longer there under
-    /// their number: the operator has looked.
-    pub allow_lost: bool,
+    /// Publish even if these records, hidden one by one, are no longer there
+    /// under their number: the operator has looked for each.
+    pub allow_lost: BTreeSet<String>,
 }
 
 /// What happened, without a single value of a record but those that say who
@@ -134,7 +134,7 @@ struct Progress {
     left: BTreeSet<String>,
     /// The operator knows about those that are missing.
     #[serde(default)]
-    lost_known: bool,
+    lost_known: BTreeSet<String>,
 }
 
 impl From<Error> for Failure {
@@ -227,7 +227,7 @@ pub fn sync(
         at = serde_json::from_str(token).unwrap_or_default();
         // What was staged a day ago may have been hidden since; and one that
         // waited for the operator's word may only have met a bad moment.
-        let agreed = request.allow_shrink || request.allow_lost;
+        let agreed = request.allow_shrink || !request.allow_lost.is_empty();
         let refused = at.done.is_some() && !agreed;
         if at.source != itself || refused || now - at.report.started >= DAY {
             left = None;
@@ -297,7 +297,7 @@ pub fn sync(
         }
     }
 
-    at.lost_known |= request.allow_lost;
+    at.lost_known.extend(request.allow_lost);
     let hidden = store.hidden()?.into_iter();
     let hidden = hidden
         .filter(|h| h.source == key && h.met)
@@ -311,7 +311,7 @@ pub fn sync(
         })
         .collect();
     // Under another number, it would be one the public does not have.
-    if !missing.is_empty() && !at.lost_known && (at.fresh || was_fresh) {
+    if !missing.is_subset(&at.lost_known) && (at.fresh || was_fresh) {
         at.report.lost = missing.into_iter().collect();
         progress(&at.report);
         let token = serde_json::to_string(&at).unwrap_or_default();
@@ -345,9 +345,7 @@ pub fn sync(
                 store.revise(Scope::Source(key), &|record| links.apply(record))?;
             }
             store.set_met(key, &at.met, true)?;
-            if at.lost_known {
-                store.set_met(key, &missing, false)?;
-            }
+            store.set_met(key, &(&missing & &at.lost_known), false)?;
             let mut report = at.report;
             report.lost.clear();
             report.records = state.records;

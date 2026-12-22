@@ -7,7 +7,7 @@ use super::{
     program::Reach,
     setup::{LARGEST_UPLOAD, Received, receive},
     state::{AdminState, Kept},
-    view::{Page, Posted, Trouble, go, name_of},
+    view::{Page, Posted, Trouble, go, name_of, seen},
 };
 use crate::{Language, Warning};
 use axum::{
@@ -82,6 +82,7 @@ impl Page {
         let source = &kept.source;
         let key = &source.key;
         let outcome = admin.outcome(key)?.unwrap_or_default();
+        let seen = seen(&outcome);
         let state = admin.store().source_state(key)?;
         let reading = admin.progress(key);
         let closed = state.as_ref().and_then(|s| s.closed);
@@ -137,6 +138,7 @@ impl Page {
             reading => reading.map(|p| context!(read => p.report.read, total => p.report.announced)),
             held => admin.prefs().held.contains_key(key),
             problem,
+            seen,
             asks,
             lost => self.lost_ones(key, &report.lost)?,
             // One sent to take the place of the file waits for an answer.
@@ -295,14 +297,26 @@ async fn read(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response 
 /// Most records have gone, and the person says that it is right.
 async fn accept(Path(key): Path<String>, Posted { page, fields }: Posted) -> Response {
     page.run(move |page| {
-        let failure = page.admin.outcome(&key)?.and_then(|o| o.failure);
+        let outcome = page.admin.outcome(&key)?.unwrap_or_default();
+        let failure = outcome.failure.as_ref();
         let lost = failure.is_some_and(|f| f.0 == Code::HiddenLost.name());
         if lost && fields.get("looked") != "yes" {
             return Err(Trouble::Said(StatusCode::BAD_REQUEST, "lost.missing"));
         }
+        if fields.get("seen") != seen(&outcome) {
+            return go("/admin");
+        }
         let request = Request {
             allow_shrink: !lost,
-            allow_lost: lost,
+            allow_lost: match lost {
+                true => outcome
+                    .report
+                    .unwrap_or_default()
+                    .lost
+                    .into_iter()
+                    .collect(),
+                false => BTreeSet::new(),
+            },
             ..Request::default()
         };
         page.read_now(&key, request)
@@ -317,10 +331,7 @@ async fn keep(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response 
             // What is said of the catalogue is about the former file again.
             return page.read_now(&key, Request::default());
         }
-        if let Some(mut outcome) = page.admin.outcome(&key)? {
-            outcome.settled = true;
-            page.admin.set_outcome(&key, &outcome)?;
-        }
+        page.admin.settle_question(&key)?;
         go("/admin")
     })
     .await
@@ -487,9 +498,17 @@ async fn send_again(page: Page, Path(key): Path<String>, form: Multipart) -> Res
             kept.source.connection.address = address.into_owned();
             page.admin.set_source(&kept)?;
         }
+        // One under way reads the file that this one replaces.
+        page.admin.cancel_reading(&key);
+        page.admin.wait_for_reading(&key, Duration::from_secs(60));
         // The former one stays until this one was read.
         let newer = page.admin.newer_file(&kept).filter(|_| path.is_file());
         file.replace(newer.as_ref().unwrap_or(&path))?;
+        // It has the name of the one that waited, not its records.
+        page.admin.0.looks.forget(&key);
+        // Due at once, should it find no room now.
+        page.admin.settle_question(&key)?;
+        page.admin.read_soon(&key);
         let read = page.read_now(&key, Request::default())?;
         if !change {
             return Ok(read);

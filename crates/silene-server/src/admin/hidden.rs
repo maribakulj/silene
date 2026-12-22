@@ -229,10 +229,12 @@ async fn find(Posted { page, fields }: Posted) -> Response {
 
 async fn add(Posted { page, fields }: Posted) -> Response {
     page.run(move |page| {
-        let (key, record) = (fields.get("source"), fields.get("record"));
+        let key = fields.get("source");
+        // To the letter: a file's name may begin with a space.
+        let record = fields.all("record").next().unwrap_or_default();
         let reason = fields.some("reason");
         let short = |text: &str| text.len() <= LONGEST;
-        if record.is_empty() || !short(record) || page.admin.source(key)?.is_none() {
+        if record.trim().is_empty() || !short(record) || page.admin.source(key)?.is_none() {
             return Err(Trouble::missing());
         }
         if !reason.as_deref().is_none_or(short) {

@@ -6,7 +6,7 @@ use super::{
     draft::{Draft, Found, Step},
     preview::code_named,
     state::{AdminState, Kept, Key, SiteInfo},
-    view::{Fields, Page, Posted, Trouble, go, name_of},
+    view::{Fields, Page, Posted, Trouble, go, name_of, seen},
 };
 use crate::{default_formats, hash_key};
 use axum::{
@@ -22,6 +22,7 @@ use silene_formats::table;
 use silene_policy::{Exclusion, Selector};
 use silene_sources::{
     config::{PublicWhen, Source, Split},
+    files::located,
     guard::parse_address,
     http::Network,
 };
@@ -289,12 +290,26 @@ async fn report(page: Page, Path(key): Path<String>) -> Response {
 
 // Who reads, how much, in which forms.
 
+/// What its form sets, all at once.
+fn choices(site: &SiteInfo) -> String {
+    let SiteInfo { name, contact, .. } = site;
+    seen(&(
+        name,
+        contact,
+        site.keys_only,
+        site.per_minute,
+        &site.without,
+    ))
+}
+
 async fn access(page: Page) -> Response {
     page.run(|page| page.show_access(None)).await
 }
 
 impl Page {
     fn show_access(&self, made: Option<&str>) -> Result<Response, Trouble> {
+        let site = self.admin.prefs().site;
+        let seen = choices(&site);
         let SiteInfo {
             name,
             contact,
@@ -302,7 +317,7 @@ impl Page {
             keys_only,
             per_minute,
             without,
-        } = self.admin.prefs().site;
+        } = site;
         let formats: Vec<Value> = default_formats()
             .iter()
             .map(|f| context!(name => f.name, label => f.label, on => !without.contains(f.name)))
@@ -313,13 +328,17 @@ impl Page {
             .collect();
         self.show(
             "access.html",
-            context!(site => name, contact, keys, keys_only, per_minute, formats, made),
+            context!(site => name, contact, keys, keys_only, per_minute, formats, made, seen),
         )
     }
 }
 
 async fn change_access(Posted { page, fields }: Posted) -> Response {
     page.run(move |page| {
+        if fields.get("seen") != choices(&page.admin.prefs().site) {
+            // An old page would undo what someone else has just set.
+            return Err(invalid("failed.changed"));
+        }
         let per_minute = whole(&fields, "per_minute")?;
         let on: Vec<&str> = fields.all("format").collect();
         let without = default_formats()
@@ -409,10 +428,18 @@ async fn change_network(Posted { page, fields }: Posted) -> Response {
             }
             _ => {}
         }
-        n.ca_file = fields.some("ca_file").map(PathBuf::from);
-        if n.ca_file.as_ref().is_some_and(|f| !f.is_file()) {
-            return Err(invalid("network.no_file"));
+        let ca_file = fields.some("ca_file").map(PathBuf::from);
+        if let Some(file) = ca_file
+            .as_deref()
+            .filter(|f| n.ca_file.as_deref() != Some(f))
+        {
+            // On a server, from its folders only: not even whether it exists.
+            let found = located(file, page.admin.folders());
+            if !found.is_ok_and(|f| f.is_file()) {
+                return Err(invalid("network.no_file"));
+            }
         }
+        n.ca_file = ca_file;
         n.pace_ms = whole(&fields, "pace")?;
         n.timeout_s = whole::<u64>(&fields, "timeout")?.clamp(1, 600);
         n.retries = whole::<u32>(&fields, "retries")?.min(10);

@@ -269,10 +269,11 @@ pub(super) fn safe_name(called: &str) -> String {
     // The end tells what the file is: a name too long loses its beginning.
     let too_many = clean.chars().count().saturating_sub(80);
     let clean: String = clean.chars().skip(too_many).collect();
+    let clean = clean.trim_start_matches([' ', '.']);
     if clean.is_empty() {
         "catalogue".to_owned()
     } else {
-        clean
+        clean.to_owned()
     }
 }
 
@@ -1156,5 +1157,8 @@ mod tests {
         assert_eq!(safe_name("<b>.xlsx"), "_b_.xlsx");
         assert_eq!(safe_name(".."), "catalogue");
         assert!(safe_name(&format!("{}.csv", "é".repeat(300))).ends_with(".csv"));
+        // The same once more: a file is only found again by a safe name.
+        let cut = safe_name(&format!("{} {}.csv", "a".repeat(20), "b".repeat(75)));
+        assert_eq!(safe_name(&cut), cut);
     }
 }

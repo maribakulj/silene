@@ -53,6 +53,8 @@ pub struct Readings {
 struct Live {
     cancel: Cancel,
     report: Report,
+    /// The person stopped it, and with it gave up the file just sent.
+    given_up: bool,
 }
 
 /// A reading under way, for a page.
@@ -248,9 +250,20 @@ impl AdminState {
         }))
     }
 
+    /// The person has answered what its last reading asked.
+    pub(super) fn settle_question(&self, key: &str) -> silene_store::Result<()> {
+        if let Some(mut outcome) = self.outcome(key)? {
+            outcome.settled = true;
+            self.set_outcome(key, &outcome)?;
+        }
+        Ok(())
+    }
+
     /// When the source is read again by itself.
     pub(super) fn next_reading(&self, kept: &Kept) -> Option<i64> {
-        lock(&self.0.readings.scheduler).next(&kept.source.key, &kept.source.schedule)
+        let next = lock(&self.0.readings.scheduler).next(&kept.source.key, &kept.source.schedule);
+        // Overdue, it waits for others to end.
+        next.map(|at| at.max(self.store().now() + 1))
     }
 
     pub(super) fn progress(&self, key: &str) -> Option<Progress> {
@@ -261,6 +274,14 @@ impl AdminState {
 
     pub(super) fn cancel_reading(&self, key: &str) {
         if let Some(live) = lock(&self.0.readings.live).get(key) {
+            live.cancel.cancel();
+        }
+    }
+
+    /// The person wants no more of it.
+    pub(super) fn give_up(&self, key: &str) {
+        if let Some(live) = lock(&self.0.readings.live).get_mut(key) {
+            live.given_up = true;
             live.cancel.cancel();
         }
     }
@@ -294,6 +315,7 @@ impl AdminState {
             let now = Live {
                 cancel: cancel.clone(),
                 report: Report::default(),
+                given_up: false,
             };
             live.insert(key.to_owned(), now);
         }
@@ -311,6 +333,9 @@ impl AdminState {
                 failed: report.failed,
             });
             admin.0.public.reading_ended(&key, read);
+            let given_up = lock(&admin.0.readings.live)
+                .get(&key)
+                .is_some_and(|live| live.given_up);
             // Of these, the file itself is not the cause.
             let waits = |f: &Failure| {
                 matches!(
@@ -322,7 +347,7 @@ impl AdminState {
                         | Code::NoSpace
                         | Code::Busy
                         | Code::Store
-                )
+                ) || (f.code == Code::Cancelled && !given_up)
             };
             if !stopped && outcome.as_ref().is_err_and(|f| !waits(f)) {
                 // The former file stays, and what comes next is about it.
@@ -551,9 +576,10 @@ impl AdminState {
 
     /// Publishes a source the person has just prepared.
     pub(super) fn put_in_force(&self, kept: Kept) -> Result<(), Error> {
-        let is_new = self.source(&kept.source.key)?.is_none();
+        // The first one opens the catalogue. Whoever closed it since opens it.
+        let is_first = self.sources()?.is_empty();
         self.replace_in_force(kept)?;
-        self.change(|p| p.open |= is_new)
+        self.change(|p| p.open |= is_first)
     }
 
     /// Puts a source in force. What it withdraws is out of reach before this
@@ -756,6 +782,7 @@ pub(super) mod tests {
         let live = Live {
             cancel: Cancel::default(),
             report: Report::default(),
+            given_up: false,
         };
         lock(&admin.0.readings.live).insert("a".to_owned(), live);
         let other = admin.clone();
@@ -776,5 +803,15 @@ pub(super) mod tests {
         let new = admin.source("a").expect("store").expect("source");
         admin.release(&new.source).expect("release");
         assert!(admin.0.public.published());
+    }
+
+    #[test]
+    fn a_source_that_waits_for_its_turn_is_not_said_to_be_read_long_ago() {
+        let data = tempfile::tempdir().expect("folder");
+        let admin = admin(data.path());
+        let kept = kept(&[Field::Titles]);
+        admin.put_in_force(kept.clone()).expect("in force");
+        let next = admin.next_reading(&kept).expect("scheduled");
+        assert!(next > admin.store().now());
     }
 }

@@ -55,8 +55,7 @@ fn child() {
     };
     let request = Request {
         full: full == "full",
-        allow_shrink: false,
-        allow_lost: false,
+        ..Request::default()
     };
     let store = Store::open(store).unwrap();
     sync(&store, &source(address), &access, request, &mut |_| ()).unwrap();

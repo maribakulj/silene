@@ -2,12 +2,12 @@
 //! of them, then the button that publishes, and what follows it.
 
 use super::{
-    draft::{Draft, Found, Step},
+    draft::{Draft, Step},
     looks::{Look, Sample, has_photograph},
     setup::{Shown, short},
     state::{AdminState, Kept},
     values,
-    view::{Page, Posted, Trouble, go, name_of},
+    view::{Page, Posted, Trouble, go, name_of, seen},
 };
 use axum::{
     Router,
@@ -140,6 +140,14 @@ fn is_elsewhere(old: &Source, new: &Source) -> bool {
     (old.kind, &old.address) != (new.kind, &new.address)
 }
 
+/// What the button agrees to. Hiding one more record meanwhile, as this page
+/// may ask, shows nothing more.
+fn agreed(source: &Source, lost: &[String]) -> String {
+    let mut source = source.clone();
+    source.policy.hidden.clear();
+    seen(&(source, lost))
+}
+
 impl Page {
     pub(super) fn preview(
         &self,
@@ -173,15 +181,22 @@ impl Page {
         let mut settled = source.clone();
         self.admin.settle_address(&mut settled)?;
         let changes = old.as_ref().map(|old| {
-            let restricted = |s: &Source| {
-                s.policy.collections.is_some() || !s.connection.options.sets.is_empty()
+            // Every way of publishing only a part of a source.
+            let narrowed = |s: &Source| {
+                let options = &s.connection.options;
+                [
+                    s.policy.collections.is_some() || !options.sets.is_empty(),
+                    options.query.is_some(),
+                    options.newest_only,
+                ]
             };
+            let mut ways = narrowed(&old.source).into_iter().zip(narrowed(source));
             let (a, b) = (&old.source.policy.fields, &source.policy.fields);
             let names = |f: &Field| self.field_label(f, source.domain);
             context! {
                 added => b.difference(a).map(names).collect::<Vec<_>>(),
                 removed => a.difference(b).map(names).collect::<Vec<_>>(),
-                widened => restricted(&old.source) && !restricted(source),
+                widened => ways.any(|(before, now)| before && !now),
                 moved,
                 closes => super::readings::hold(&old.source, &settled).is_some(),
             }
@@ -237,6 +252,7 @@ impl Page {
                 .map(|((path, reason), count)| context!(path, reason, count))
                 .collect::<Vec<_>>(),
             changes,
+            seen => agreed(source, &lost),
             lost => self.lost_ones(key, &lost)?,
         })
     }
@@ -421,31 +437,31 @@ impl Page {
 
 async fn publish(Path(key): Path<String>, Posted { page, fields }: Posted) -> Response {
     page.run(move |page| {
-        let draft = page.admin.draft(&key)?.ok_or_else(Trouble::missing)?;
-        if draft.found != Some(Found::Ready) {
-            return go(format!("/admin/s/{key}"));
-        }
-        // Not before every question has its answer, and the preview was shown.
-        let (_, look) = page
+        let (draft, look) = page
             .admin
             .look_a_while(&key, PATIENCE)?
             .ok_or_else(Trouble::missing)?;
         let Look::Ready(sample) = look else {
             return go(format!("/admin/s/{key}"));
         };
+        // Not before every question has its answer, and the preview was shown.
         let next = draft.next(&sample);
         if next != Step::Preview {
             return go(format!("/admin/s/{key}/{}", next.name()));
         }
         let looked = fields.get("looked") == "yes";
         let source = draft.source.as_ref().ok_or_else(Trouble::missing)?;
-        if !looked && !page.lost(source, &sample)?.is_empty() {
+        let lost = page.lost(source, &sample)?;
+        if !looked && !lost.is_empty() {
             let wrong = Some("lost.missing");
             let shown = Shown::default();
             return page.question(&key, Step::Preview, &draft, &sample, &shown, wrong);
         }
+        if fields.get("seen") != agreed(source, &lost) {
+            return go(format!("/admin/s/{key}/preview"));
+        }
         let request = Request {
-            allow_lost: looked,
+            allow_lost: lost.into_iter().collect(),
             // The preview counted all of them, and they agreed.
             allow_shrink: sample.whole,
             ..Request::default()
@@ -496,7 +512,7 @@ async fn progress(page: Page, Path(key): Path<String>) -> Response {
 
 async fn stop(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response {
     page.run(move |page| {
-        page.admin.cancel_reading(&key);
+        page.admin.give_up(&key);
         page.admin.wait_for_reading(&key, PATIENCE);
         go("/admin")
     })

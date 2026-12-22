@@ -121,17 +121,22 @@ fn write_question(
     let (ours_only, theirs_only) = (ours.site.keys_only, theirs.site.keys_only);
     let known = |key| ours.site.keys.contains(key);
     let same_readers = !ours_only || (theirs_only && theirs.site.keys.iter().all(known));
+    // Another backup may still wait for an answer, or for Silene to start.
+    let waiting = read(data)?;
+    let unanswered = waiting.as_ref().is_some_and(|w| !w.agreed);
+    let waiting = waiting.unwrap_or_default();
     let shown = match current {
-        Some(store) if store.serving()? && same_readers => Some(store),
+        Some(store) if store.serving()? && same_readers && !unanswered => Some(store),
         _ => None,
     };
 
+    let forgotten = hidden.is_none() || waiting.forgotten;
     let mut before = Before {
-        network: Some(ours.network),
+        network: waiting.network.or(Some(ours.network)),
         // Nobody can agree beforehand to what nobody knows.
-        agreed: agreed && hidden.is_some(),
-        forgotten: hidden.is_none(),
-        hidden: hidden.unwrap_or_default(),
+        agreed: agreed && !forgotten,
+        forgotten,
+        hidden: [hidden.unwrap_or_default(), waiting.hidden].concat(),
         ..Before::default()
     };
     if let Some(store) = &shown {

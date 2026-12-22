@@ -5,7 +5,7 @@
 <h1>{{ t("x.access") }}</h1>
 {% if made %}<div class="notice good" role="status"><p>{{ t("x.key.made") }}</p><p class="address" data-copy="{{ t('copy') }}" data-copied="{{ t('copied') }}"><code>{{ made }}</code></p></div>{% endif %}
 <form method="post" action="/admin/expert/access">
-{% include "proof.html" %}
+{% include "proof.html" %}<input type="hidden" name="seen" value="{{ seen }}">
 <p class="field"><label for="site">{{ t("reach.name") }}</label><input id="site" name="site" value="{{ site }}" maxlength="200"></p>
 <p class="field"><label for="contact">{{ t("x.contact") }}</label><input id="contact" name="contact" type="email" value="{{ contact or '' }}" autocomplete="email"></p>
 <p class="field"><label for="per_minute">{{ t("x.per_minute") }}</label><input id="per_minute" name="per_minute" type="number" min="1" max="100000" value="{{ per_minute }}" required></p>
