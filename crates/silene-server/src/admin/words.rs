@@ -27,7 +27,6 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("save", "Enregistrer", "Save"),
     ("again", "Réessayer", "Try again"),
     ("or", "ou", "or"),
-    ("details", "Détails", "Details"),
     ("copy", "Copier", "Copy"),
     ("copied", "Copié", "Copied"),
     ("busy.look", "Silene regarde…", "Looking…"),

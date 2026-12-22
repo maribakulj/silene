@@ -180,7 +180,7 @@ mod tests {
         assert_eq!(of(Field::PreviousOwners), ["Mrs Giver", "Mr Owner"]);
         assert_eq!(of(Field::Provenance), ["Sold in 1920"]);
         assert_eq!(of(Field::FindPlaces), ["Here"]);
-        assert_eq!(of(Field::Coordinates), ["48.5, 2.25"]);
+        assert_eq!(of(Field::Coordinates), ["48.50000, 2.25000"]);
         assert!(of(Field::Makers).is_empty());
     }
 }

@@ -178,7 +178,7 @@ const JARGON: &[&str] = &[
     "métadonnée",
     "métadonnées",
     "backend",
-    "cache",
+   
     "cookie",
     "localhost",
     "dns",

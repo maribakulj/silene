@@ -3,7 +3,7 @@
 
 use super::{
     draft::{Draft, Found, Step},
-    looks::{Sample, has_photograph},
+    looks::{Look, Sample, has_photograph},
     setup::short,
     state::{AdminState, Kept},
     values,
@@ -31,6 +31,7 @@ const SHOWN: usize = 5;
 const COUNTED: usize = 5000;
 const MOST_PATHS: usize = 200;
 const PATIENCE: Duration = Duration::from_secs(5);
+const QUICK: Duration = Duration::from_millis(1500);
 
 pub fn router() -> Router<AdminState> {
     Router::new()
@@ -69,8 +70,11 @@ impl Figures {
                 *out.unread.entry(place).or_default() += 1;
             }
             match source.policy.apply(record.clone(), context) {
-                Decision::Publish { withheld, .. } => {
+                Decision::Publish { mut withheld, .. } => {
                     out.published += 1;
+                    if has_photograph(record) && !source.policy.allows(&Field::Images) {
+                        withheld.insert(Field::Images.name());
+                    }
                     telling.push((withheld.len() + record.record.titles.len().min(1) * 3, i));
                     for name in withheld {
                         *out.withheld.entry(name).or_default() += 1;
@@ -238,6 +242,15 @@ async fn review(page: Page, Path(key): Path<String>) -> Response {
         let source = draft.source.as_ref().ok_or_else(Trouble::missing)?;
         let policy = &source.policy;
         let label = |f: &Field| page.field_label(f, source.domain);
+        // Those the records hold, when they could be looked at in time.
+        let sample = match page.admin.look_a_while(&key, QUICK)? {
+            Some((_, Look::Ready(sample))) => Some(sample),
+            _ => None,
+        };
+        let held = |f: &&Field| {
+            let fields = sample.as_ref().map(|s| &s.fields);
+            fields.is_none_or(|fields| fields.iter().any(|p| p.field == **f))
+        };
         page.show(
             "review.html",
             context! {
@@ -247,7 +260,7 @@ async fn review(page: Page, Path(key): Path<String>) -> Response {
                 address => if draft.file.is_some() { &draft.file } else { &None },
                 typed => &source.connection.address,
                 trade => name_of(source.domain),
-                fields => policy.fields.iter().map(label).collect::<Vec<_>>(),
+                fields => policy.fields.iter().filter(held).map(label).collect::<Vec<_>>(),
                 collections => policy.collections.as_ref().map(|c| c.iter().cloned().collect::<Vec<_>>()),
                 sets => source.connection.options.sets.len(),
                 has_columns => source.mapping.is_some(),
@@ -269,7 +282,7 @@ async fn publish(Path(key): Path<String>, Posted { page, .. }: Posted) -> Respon
             .admin
             .look_a_while(&key, PATIENCE)?
             .ok_or_else(Trouble::missing)?;
-        let super::looks::Look::Ready(sample) = look else {
+        let Look::Ready(sample) = look else {
             return go(format!("/admin/s/{key}"));
         };
         let next = draft.next(&sample);

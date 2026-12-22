@@ -45,6 +45,11 @@ pub const TRADES: [Domain; 6] = [
     Domain::General,
 ];
 
+/// A page shows what it waits for soon; an answer given is not lost because
+/// Silene was closed in between and has to look again.
+const QUICK: Duration = Duration::from_millis(1500);
+const PATIENT: Duration = Duration::from_secs(60);
+
 pub fn router() -> Router<AdminState> {
     let sending = post(send).layer(DefaultBodyLimit::max(LARGEST_UPLOAD));
     Router::new()
@@ -384,9 +389,9 @@ impl Page {
     fn sampled(
         &self,
         key: &str,
+        patience: Duration,
     ) -> Result<Result<(Draft, std::sync::Arc<Sample>), Response>, Trouble> {
-        let quick = Duration::from_millis(1500);
-        let Some((draft, look)) = self.admin.look_a_while(key, quick)? else {
+        let Some((draft, look)) = self.admin.look_a_while(key, patience)? else {
             return Err(Trouble::missing());
         };
         Ok(match look {
@@ -515,7 +520,7 @@ async fn resume(page: Page, Path(key): Path<String>) -> Response {
         if page.admin.draft(&key)?.is_none() && page.admin.source(&key)?.is_some() {
             return go("/admin");
         }
-        match page.sampled(&key)? {
+        match page.sampled(&key, QUICK)? {
             Err(response) => Ok(response),
             Ok((draft, sample)) => {
                 let step = draft.next(&sample);
@@ -652,7 +657,7 @@ async fn ask(
 ) -> Response {
     page.run(move |page| {
         let step = Step::from_name(&step).ok_or_else(Trouble::missing)?;
-        match page.sampled(&key)? {
+        match page.sampled(&key, QUICK)? {
             Err(response) => Ok(response),
             Ok((draft, sample)) => page.question(&key, step, &draft, &sample, &shown, None),
         }
@@ -828,7 +833,7 @@ impl Page {
 /// A photograph of the person's own, for the private pages.
 async fn picture(page: Page, Path((key, n)): Path<(String, usize)>) -> Response {
     page.run(move |page| {
-        let Ok((_, sample)) = page.sampled(&key)? else {
+        let Ok((_, sample)) = page.sampled(&key, QUICK)? else {
             return Err(Trouble::missing());
         };
         let bytes = sample
@@ -857,7 +862,7 @@ async fn answer(
 ) -> Response {
     page.run(move |page| {
         let step = Step::from_name(&step).ok_or_else(Trouble::missing)?;
-        let (mut draft, sample) = match page.sampled(&key)? {
+        let (mut draft, sample) = match page.sampled(&key, PATIENT)? {
             Err(response) => return Ok(response),
             Ok(found) => found,
         };
@@ -867,7 +872,7 @@ async fn answer(
         draft.answer(step);
         page.admin.set_draft(&key, &draft)?;
         // The answer may change how the records are read.
-        match page.sampled(&key)? {
+        match page.sampled(&key, QUICK)? {
             Err(_) => go(format!("/admin/s/{key}")),
             Ok((draft, sample)) => go(format!("/admin/s/{key}/{}", draft.next(&sample).name())),
         }

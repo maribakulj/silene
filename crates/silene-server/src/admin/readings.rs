@@ -321,7 +321,8 @@ impl AdminState {
             // The operator stopped it: they know.
             Err(failure) if failure.code == Code::Cancelled => before,
             Err(failure) => {
-                tracing::warn!(source = key, %failure, "not read");
+                // The detail may hold an address: the page shows it, not the log.
+                tracing::warn!(source = key, code = failure.code.name(), "not read");
                 Outcome {
                     ended: self.store().now(),
                     failure: Some((failure.code.name().to_owned(), failure.detail)),
