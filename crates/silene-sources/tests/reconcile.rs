@@ -754,6 +754,29 @@ fn rows_that_are_no_table_are_not_understood() {
 }
 
 #[test]
+fn a_birth_before_our_era_is_read() {
+    let server = Server::start(|r| {
+        let form = r.body.starts_with("queries=");
+        let step = if form { "queries" } else { "extend" };
+        let recorded = fixture(&format!("wikidata-agent-{step}.json"));
+        json(
+            recorded
+                .replace("\"1774-", "\"-0063-")
+                .replace("\"1840-", "\"-0014-"),
+        )
+    });
+    let bench = empty();
+    let mut record = work("1", person("Caspar David Friedrich", None, None));
+    record["events"][0].as_object_mut().unwrap().remove("date");
+    fill(&bench, &[record]);
+    let topic = first(&bench, Slot::Agent, Authority::Gnd);
+    let found = ask(&bench, &server.url("/"), &topic, Authority::Wikidata).unwrap();
+    let entry = &found.candidates[0].entry;
+    assert_eq!(entry.born.map(|y| y.from), Some(-63), "{entry:?}");
+    assert_eq!(entry.died.map(|y| y.from), Some(-14), "{entry:?}");
+}
+
+#[test]
 fn geonames_answers_are_read() {
     // Constructed after the documentation of the service.
     let server = Server::start(|r| {
