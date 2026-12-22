@@ -72,6 +72,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("waiting.stop", "Arrêter", "Stop"),
 
     ("found.software", "Reconnu : {software}.", "Recognised: {software}."),
+    ("found.certified", "Versions certifiées de ce logiciel : {versions}. Les autres n’ont pas été essayées.", "Certified versions of this software: {versions}. Others have not been tried."),
     ("found.plain", "Silene sait lire ce catalogue.", "Silene can read this catalogue."),
     ("found.end", ".", "."),
 

@@ -713,6 +713,7 @@ impl Page {
             trade => name_of(domain),
             name => &source.name,
             software => &draft.software,
+            certified => finder::certified(draft),
             file => &draft.file,
             exact => sample.whole || draft.records.is_some(),
             records => n,
