@@ -14,6 +14,15 @@ fn known(key: &str) -> bool {
 }
 
 #[test]
+fn no_french_mark_is_left_alone_on_a_line() {
+    for (key, french, _) in WORDS {
+        for apart in [" ?", " !", " :", " ;", " »", "« "] {
+            assert!(!french.contains(apart), "{key}: {french}");
+        }
+    }
+}
+
+#[test]
 fn every_text_exists_in_both_languages() {
     let mut seen = BTreeSet::new();
     for (key, french, english) in WORDS {
