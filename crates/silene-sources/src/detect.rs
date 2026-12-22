@@ -102,9 +102,9 @@ impl Detection {
     pub fn question(&self, lang: Lang) -> Option<String> {
         let host = self.elsewhere.as_ref()?.host_str()?;
         (self.state == State::Nothing(Code::Moved)).then(|| match lang {
-            Lang::Fr => format!(
-                "Votre catalogue semble avoir déménagé vers {host}. Est-ce bien le vôtre ?"
-            ),
+            Lang::Fr => {
+                format!("Votre catalogue semble avoir déménagé vers {host}. Est-ce bien le vôtre ?")
+            }
             Lang::En => format!("Your catalogue seems to have moved to {host}. Is it yours?"),
         })
     }

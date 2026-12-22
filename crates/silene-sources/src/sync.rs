@@ -109,12 +109,12 @@ impl From<Error> for Failure {
     }
 }
 
-fn today(now: i64) -> Option<Point> {
+pub(crate) fn today(now: i64) -> Option<Point> {
     Point::parse_iso(rfc3339(now).get(..10)?)
 }
 
 /// Fits a record to its source: a format does not always know its trade.
-fn placed(mut record: SourceRecord, source: &Source) -> SourceRecord {
+pub(crate) fn placed(mut record: SourceRecord, source: &Source) -> SourceRecord {
     if record.record.domain == Domain::General {
         record.record.domain = source.domain;
     }

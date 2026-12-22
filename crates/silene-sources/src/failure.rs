@@ -139,6 +139,12 @@ codes! {
     MappingNeeded, "mapping_needed",
         "Dites d'abord à quoi correspondent les champs de cette source.",
         "First say what the fields of this source mean.";
+    NotSearchable, "not_searchable",
+        "Ce moteur de recherche ne peut pas laisser de côté lui-même les fiches non publiques. Choisissez plutôt d'en faire une copie dans Silene.",
+        "This search engine cannot leave the non-public records out by itself. Choose instead to make a copy of it in Silene.";
+    NotOffered, "not_offered",
+        "Ce catalogue, interrogé en direct, ne permet pas cette recherche.",
+        "This catalogue, asked directly, does not allow this search.";
     BadConfiguration, "bad_configuration",
         "Un réglage de cette source est incomplet ou contradictoire.",
         "A setting of this source is incomplete or contradictory.";

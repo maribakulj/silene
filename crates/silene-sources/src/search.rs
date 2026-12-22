@@ -1,7 +1,7 @@
 //! Indexes: Elasticsearch, OpenSearch and Solr, read whole.
 //!
-//! Their fields are the institution's own. Searching them directly instead of
-//! copying them is a later step.
+//! Their fields are the institution's own. [`crate::direct`] asks them at each
+//! visit instead.
 
 use crate::config::{Connection, Credential, Kind, under, with_query};
 use crate::connector::{Collection, Connector, Cursor, Item, Paging, Plan, Sink, Start};
@@ -89,6 +89,12 @@ impl Index {
                 format!("{} indexes", n + 1),
             )),
         }
+    }
+
+    /// What asks this index, and its address.
+    pub(crate) fn reach(self) -> Result<(Client, Url), Failure> {
+        let index = under(&self.root, &self.chosen()?);
+        Ok((self.client, index))
     }
 
     fn read_elastic(&self, start: &Start, sink: Sink<'_>) -> Result<Cursor, Failure> {

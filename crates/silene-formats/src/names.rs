@@ -101,6 +101,36 @@ pub fn public_id(source: &str, record_id: &str) -> String {
     format!("{source}_{readable}~{}", digest(record_id))
 }
 
+/// The same for a source asked at each visit: nothing keeps which record a
+/// digest stands for, so its identifier can be read back from the name.
+/// `None` for one too long to be named.
+pub fn direct_id(source: &str, record_id: &str) -> Option<String> {
+    if record_id.is_empty() || record_id.len() > 100 {
+        return None;
+    }
+    let kept = public_id(source, record_id);
+    if !kept.contains('~') {
+        return Some(kept);
+    }
+    let hex: String = record_id.bytes().map(|b| format!("{b:02x}")).collect();
+    Some(format!("{source}_~{hex}"))
+}
+
+/// The record a [`direct_id`] names.
+pub fn direct_record_id(source: &str, public_id: &str) -> Option<String> {
+    let rest = public_id.strip_prefix(source)?.strip_prefix('_')?;
+    let id = match rest.strip_prefix('~') {
+        None => rest.to_owned(),
+        Some(hex) => {
+            let byte = |pair: &[u8]| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok();
+            let bytes = hex.as_bytes().chunks(2).map(byte).collect::<Option<_>>()?;
+            String::from_utf8(bytes).ok()?
+        }
+    };
+    // Written otherwise, it is no name of ours.
+    (direct_id(source, &id)? == public_id).then_some(id)
+}
+
 /// The image a record's thing shows.
 pub fn visual_id(public_id: &str) -> String {
     format!("visual-{public_id}")
@@ -249,6 +279,23 @@ mod tests {
         assert_eq!(entity_id(EntityKind::Place, &[], Some(" ? ")), None);
         assert_eq!(public_id("koha", "1234"), "koha_1234");
         assert_eq!(public_id("a", "b/c"), "a_b-c~xhrl5onazxjqtwpz");
+    }
+
+    #[test]
+    fn a_direct_name_is_read_back() {
+        let long = "x".repeat(100);
+        for id in ["1234", "a_b-c", "b/c", "éà ~", "a.b", &long] {
+            let name = direct_id("koha", id).expect("named");
+            assert_eq!(direct_record_id("koha", &name).as_deref(), Some(id));
+        }
+        assert_eq!(direct_id("koha", "1234").as_deref(), Some("koha_1234"));
+        assert_eq!(direct_id("koha", &"x".repeat(101)), None);
+        for name in [
+            "koha_", "koha_~", "koha_~6", "koha_~61", "koha_~+1", "koha_~é", "a_b~c", "koha_a.b",
+            "other_1",
+        ] {
+            assert_eq!(direct_record_id("koha", name), None, "{name}");
+        }
     }
 
     #[test]

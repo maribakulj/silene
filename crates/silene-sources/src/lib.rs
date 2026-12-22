@@ -3,6 +3,7 @@
 pub mod config;
 pub mod connector;
 pub mod detect;
+pub mod direct;
 pub mod failure;
 mod fields;
 pub mod files;
