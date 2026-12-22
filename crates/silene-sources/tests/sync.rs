@@ -3,13 +3,14 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
-use common::{Reply, Request as Asked, Server, ok, quick, status};
+use common::{Reply, Request as Asked, Server, ok, quick, quietly, status};
 use silene_model::Domain;
 use silene_policy::Policy;
 use silene_sources::config::{Connection, Kind, NoSecrets, Source};
+use silene_sources::connector::Start;
 use silene_sources::failure::{Code, Failure};
 use silene_sources::http::Cancel;
-use silene_sources::profiles::Access;
+use silene_sources::profiles::{Access, open};
 use silene_sources::schedule::Schedule;
 use silene_sources::sync::{Report, Request, preview, sync};
 use silene_store::Store;
@@ -353,4 +354,25 @@ fn a_folder_is_read_when_it_changes_and_never_left() {
             Code::OutsideFolder
         );
     }
+}
+
+/// PMB may give for a day the copy it made of a record that has changed since.
+#[test]
+fn pmb_is_asked_again_for_the_changes_of_a_day() {
+    let server = Server::start(|r| Shelf::default().answer(r));
+    let address = format!("{}/ws/connector_out.php?source_id=1", server.address);
+    let from = |kind: Kind| {
+        let connection = Connection::new(kind, address.clone());
+        let start = Start {
+            since: Some("2026-12-20T10:00:00Z".to_owned()),
+            resume: None,
+        };
+        quietly(&NoSecrets, |access| {
+            let source = open(&connection, None, access).unwrap();
+            source.read(&start, &mut |_| Ok(())).unwrap();
+        });
+        server.requests().last().unwrap().param("from")
+    };
+    assert_eq!(from(Kind::OaiPmh).as_deref(), Some("2026-12-20T09:55:00Z"));
+    assert_eq!(from(Kind::Pmb).as_deref(), Some("2026-12-19T09:55:00Z"));
 }

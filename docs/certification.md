@@ -11,7 +11,7 @@ Passages de référence, le 22 décembre 2026 : [51050655308](https://github.com
 | AtoM | 2.10.2 | OAI-PMH, Dublin Core | un brouillon, une description interdite aux visiteurs | attendu en 24 h, pas encore vérifié | les quatre (attendu) |
 | ArchivesSpace | 4.1.1 | OAI-PMH, EAD | un instrument de recherche, une partie et une note non publiés | à la lecture suivante | les quatre |
 | CollectiveAccess | 2.0.9, 2.0.12 | son interface, avec un compte | une fiche privée, une fiche privée liée à une fiche publique | à la lecture suivante | les quatre |
-| DSpace | 8.2, 9.2 | son interface publique | un document retiré | attendu en 24 h, pas encore vérifié | les quatre (attendu) |
+| DSpace | 8.2, 9.2 | son interface publique | un document retiré | en 24 h | les quatre (attendu) |
 | Omeka S | 4.1.1, 4.2.1 | son interface publique | un contenu, une collection et une valeur privés | en 24 h | les quatre |
 | Omeka Classic | 3.2 | son interface publique, activée | un contenu non public | en 24 h | les quatre |
 | Piwigo | 16.2.0 | son interface publique | une photo d'un album privé | à la lecture suivante | auteur, date |
@@ -31,7 +31,11 @@ Passages de référence, le 22 décembre 2026 : [51050655308](https://github.com
 
 « En 24 h » : le logiciel dit ce qui a changé, pas ce qui a disparu. Silene l'apprend en relisant tout, ce qu'il fait de lui-même au plus tard 24 heures après la dernière fois. L'essai avance l'horloge pour le vérifier. Ce délai suppose que le logiciel réponde, et une lecture toutes les six heures, réglage de départ. Pour ne pas attendre, on demande une lecture complète.
 
-Les points 5 et 6 sont plus récents que les passages de référence. Ils ont réussi le 22 décembre 2026 sur une machine de développement, dans une version de chaque logiciel. Restent à voir chez GitHub : Koha, AtoM et DSpace pour les deux points, Elasticsearch et OpenSearch pour le point 5.
+PMB ne redonne pas toujours une fiche dès qu'elle change : son entrepôt OAI sert une copie, pendant la « durée du cache » de ses réglages, un jour si elle n'est pas remplie. Silene redemande donc à chaque lecture les changements du dernier jour. Une modification peut y mettre un jour et une lecture ; une fiche cachée part quand PMB refait le contenu de l'entrepôt.
+
+AtoM fait l'adresse d'une description de son premier titre, et ne la change plus. Un titre corrigé se lit donc encore dans l'adresse que Silene donne vers AtoM.
+
+Les points 5 et 6 sont plus récents que les passages de référence. Le point 6 a réussi le 22 décembre 2026 chez GitHub, ou à défaut sur une machine de développement (PMB, Omeka S 4.1.1) ; il reste à voir pour Koha et AtoM. Le point 5 a réussi le même jour sur une machine de développement, dans une version de chaque logiciel ; il reste à voir pour Koha, AtoM, DSpace, Elasticsearch et OpenSearch.
 
 Pour les moteurs de recherche, s'y ajoute l'interrogation directe de 240 fiches construites : totaux, filtres, tris, pages et adresse de chaque fiche, comparés à un calcul fait à part ([ADR 0002](adr/0002-recherche-directe.md)).
 
@@ -39,7 +43,7 @@ Pour les moteurs de recherche, s'y ajoute l'interrogation directe de 240 fiches 
 
 - Trois fiches simples ne sont pas un catalogue : ni le volume, ni la richesse des champs, ni les réglages propres à une institution ne sont essayés ainsi. Seuls le titre et les champs du tableau sont comparés.
 - Les champs qui manquent au tableau ne sont pas comparés : Piwigo n'a de place ni pour un numéro ni pour les droits, et une ResourceSpace neuve n'a que la date. Dans Koha et PMB, la cote est sur l'exemplaire, que Silene ne lit pas par OAI-PMH.
-- Pour CollectiveAccess, les droits sont la ligne de crédit. Les personnes ne sont publiées que si leur lien avec l'objet est celui d'un auteur, d'un contributeur, d'un éditeur ou d'un imprimeur, sous les codes usuels ; un donateur ne l'est pas.
+- Pour CollectiveAccess, les droits sont la ligne de crédit. Les personnes ne sont publiées que si leur lien avec l'objet est celui d'un auteur, d'un contributeur, d'un éditeur ou d'un imprimeur, sous les codes usuels. Tout autre lien est retenu, et Silene demande ce que veut dire le mot de l'institution : l'essai le fait avec « peintre ».
 - Les images ne sont pas essayées ici.
 - Pour ResourceSpace, PMB et les moteurs de recherche, le logiciel ne dit pas à Silene que ses fiches sont publiques : la personne le confirme, et l'essai le fait à sa place.
 

@@ -44,9 +44,12 @@ A="$(add items "$(item 1 "$ONE" true)" | number)" B="$(add items "$(item 2 "$TWO
 C="$(add items "$(item 3 "$THREE" true)" | number)"
 add items "$(item 4 "$CANARY" false)" >/dev/null
 later URL SET TITLE CREATOR DATE IDENTIFIER RIGHTS NOTE CANARY CHANGED A B C value item <<'SH'
-send() { curl -fsS -X "$1" -H "content-type: application/json" -d "$3" "$URL/api/items/$2?key_identity=q&key_credential=q"; }
-send PATCH "$A" "$(item 1 "$CHANGED" true)"
-send PATCH "$B" '{"o:is_public":false}'
-send DELETE "$C" ""
+AT="$URL/api/items" KEY="key_identity=q&key_credential=q"
+send() { curl -fsS -X PATCH -H "content-type: application/json" -d "$2" "$AT/$1?$KEY"; }
+send "$A" "$(item 1 "$CHANGED" true)"
+send "$B" '{"o:is_public":false}'
+# 4.1.1 deletes, then fails to describe what is gone.
+curl -sS -o /dev/null -X DELETE "$AT/$C?$KEY"
+[ "$(curl -sS -o /dev/null -w "%{http_code}" "$AT/$C?$KEY")" = 404 ]
 SH
 tell "SILENE_Q_URL=$URL/"

@@ -84,12 +84,14 @@ echo flush_all >/dev/tcp/memcached/11211
 service apache2 restart
 service koha-common restart
 SH
-cat >"$WORK/seed/later.pl" <<'PERL'
+{
+    # koha-shell cuts arguments at their spaces.
+    echo "my ( \$one, \$two, \$three, \$changed ) = ( '$ONE', '$TWO', '$THREE', '$CHANGED' );"
+    cat <<'PERL'
 use Modern::Perl;
 use Koha::Script;
 use Koha::Biblios;
 use C4::Biblio qw( ModBiblio DelBiblio );
-my ( $one, $two, $three, $changed ) = @ARGV;
 sub change {
     my ( $title, $tag, $code, $value ) = @_;
     my $biblio = Koha::Biblios->search( { title => $title } )->next or die "no $title";
@@ -103,6 +105,7 @@ my $gone  = Koha::Biblios->search( { title => $three } )->next or die "no $three
 my $error = DelBiblio( $gone->biblionumber );
 die $error if $error;
 PERL
+} >"$WORK/seed/later.pl"
 
 compose() { docker compose -p silene-koha -f "$WORK/ktd/docker-compose-light.yml" -f "$WORK/pinned.yml" "$@"; }
 compose up -d
@@ -113,8 +116,8 @@ done
 compose exec -T koha test -e /ktd_ready || { compose logs --tail 80 >&2; exit 1; }
 compose exec -T koha bash /silene/seed.sh >&2
 wait_for "$URL/cgi-bin/koha/oai.pl?verb=Identify" 180
-later WORK URL ONE TWO THREE CHANGED compose say shows <<'SH'
-compose exec -T koha koha-shell kohadev -c "perl /silene/later.pl '$ONE' '$TWO' '$THREE' '$CHANGED'" >&2
+later WORK URL CHANGED compose say shows <<'SH'
+compose exec -T koha koha-shell kohadev -c "perl /silene/later.pl" >&2
 shows "$URL/cgi-bin/koha/oai.pl?verb=ListRecords&metadataPrefix=marcxml&set=silene" "$CHANGED"
 SH
 tell "SILENE_Q_URL=$URL/" SILENE_Q_SET=silene
