@@ -12,22 +12,23 @@ use semver::Version;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use zip::write::SimpleFileOptions;
-use zip::{ZipArchive, ZipWriter};
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::instance::create_private_dir;
 use crate::{VERSION, say};
 
+/// The store. Everything it keeps beside it starts with this name.
 pub const STORE: &str = "silene.sqlite";
+/// The pictures derived from an institution's own files: `Store::media_dir`.
+const PICTURES: &str = "silene.sqlite.media";
 const SETTINGS: [&str; 2] = ["config.toml", "preferences.toml"];
 const MANIFEST: &str = "silene-backup.json";
 const FORMAT: u32 = 1;
 /// A settings file is a few lines.
 const LARGEST_SETTINGS: u64 = 1024 * 1024;
-/// Everything Silene may write in its folder. Erasing touches nothing else.
-const OWN_FILES: [&str; 7] = [
-    STORE,
-    "silene.sqlite-wal",
-    "silene.sqlite-shm",
+/// With the store and what goes with it, everything Silene may write in its
+/// folder. Erasing touches nothing else.
+const OWN_FILES: [&str; 4] = [
     "config.toml",
     "preferences.toml",
     "instance.json",
@@ -72,10 +73,20 @@ pub fn keep(data: &Path, config: Option<&Path>, reason: &str) -> Result<PathBuf>
         std::thread::sleep(Duration::from_millis(100));
         path = folder(data).join(file_name(reason));
     }
-    make(data, config, &path)?;
+    make(data, config, false, &path)?;
     give_to_owner(data, &folder(data))?;
     give_to_owner(data, &path)?;
     Ok(path)
+}
+
+fn give_all_to_owner(data: &Path, path: &Path) -> Result<()> {
+    give_to_owner(data, path)?;
+    if path.is_dir() {
+        for inside in entries(path)? {
+            give_all_to_owner(data, &inside)?;
+        }
+    }
+    Ok(())
 }
 
 /// An administrator restores as root what a service reads as its own user.
@@ -95,7 +106,10 @@ fn give_to_owner(_: &Path, _: &Path) -> Result<()> {
 }
 
 /// Works while Silene runs. `to` appears only once complete.
-pub fn make(data: &Path, config: Option<&Path>, to: &Path) -> Result<()> {
+///
+/// Without `pictures`, a restored catalogue shows those that are still on the
+/// computer; a full reading of the source makes the others again.
+pub fn make(data: &Path, config: Option<&Path>, pictures: bool, to: &Path) -> Result<()> {
     ensure!(
         !to.exists(),
         "{}: {}",
@@ -105,7 +119,7 @@ pub fn make(data: &Path, config: Option<&Path>, to: &Path) -> Result<()> {
     let mut partial = to.as_os_str().to_owned();
     partial.push(".part");
     let partial = PathBuf::from(partial);
-    let made = write_archive(data, config, &partial)
+    let made = write_archive(data, config, pictures, &partial)
         .and_then(|()| Ok(fs::rename(&partial, to)?))
         .with_context(|| say!("La sauvegarde a échoué.", "The backup failed."));
     if made.is_err() {
@@ -114,7 +128,7 @@ pub fn make(data: &Path, config: Option<&Path>, to: &Path) -> Result<()> {
     made
 }
 
-fn write_archive(data: &Path, config: Option<&Path>, to: &Path) -> Result<()> {
+fn write_archive(data: &Path, config: Option<&Path>, pictures: bool, to: &Path) -> Result<()> {
     let options = SimpleFileOptions::default().large_file(true);
     let mut archive = ZipWriter::new(create_private_file(to)?);
     archive.start_file(MANIFEST, options)?;
@@ -150,8 +164,43 @@ fn write_archive(data: &Path, config: Option<&Path>, to: &Path) -> Result<()> {
         fs::remove_file(&copy).ok();
         copied?;
     }
+    // After the store: a picture it cites is already there.
+    if pictures {
+        for (name, path) in pictures_of(data)? {
+            // A reading under way may replace one meanwhile.
+            if let Ok(mut picture) = File::open(path) {
+                archive.start_file(name, options.compression_method(CompressionMethod::Stored))?;
+                io::copy(&mut picture, &mut archive)?;
+            }
+        }
+    }
     archive.finish()?.sync_all()?;
     Ok(())
+}
+
+/// `silene.sqlite.media/<folder>/<picture>`, and where each one is.
+fn pictures_of(data: &Path) -> Result<Vec<(String, PathBuf)>> {
+    let mut found = Vec::new();
+    for folder in entries(&data.join(PICTURES))? {
+        if !folder.is_dir() {
+            continue;
+        }
+        for picture in entries(&folder)? {
+            let name = picture.strip_prefix(data)?.to_str().context("UTF-8")?;
+            if !name.ends_with(".part") {
+                found.push((name.replace('\\', "/"), picture));
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// What a folder holds; nothing if it does not exist.
+fn entries(folder: &Path) -> Result<Vec<PathBuf>> {
+    match fs::read_dir(folder) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        listed => listed?.map(|entry| Ok(entry?.path())).collect(),
+    }
 }
 
 /// Consistent even while another connection writes.
@@ -178,15 +227,14 @@ pub fn restore(data: &Path, from: &Path) -> Result<PathBuf> {
     create_private_dir(&waiting)?;
     let result = unpack(from, &waiting).and_then(|()| {
         let before = keep(data, None, "before-restore-")?;
-        for name in OWN_FILES.iter().filter(|name| **name != "silene.lock") {
-            remove_file_if_present(&data.join(name))?;
+        for name in SETTINGS {
+            remove(&data.join(name))?;
         }
-        for name in SETTINGS.into_iter().chain([STORE]) {
-            let file = waiting.join(name);
-            if file.exists() {
-                fs::rename(file, data.join(name))?;
-                give_to_owner(data, &data.join(name))?;
-            }
+        remove_store(data, waiting.join(PICTURES).exists())?;
+        for file in entries(&waiting)? {
+            let target = data.join(file.file_name().context("name")?);
+            fs::rename(file, &target)?;
+            give_all_to_owner(data, &target)?;
         }
         Ok(before)
     });
@@ -215,17 +263,18 @@ fn unpack(from: &Path, to: &Path) -> Result<()> {
             "This backup comes from Silene {theirs}, newer than this one ({ours}): update Silene first."
         ));
     }
-    let free = fs4::available_space(to)?;
-    for name in SETTINGS.into_iter().chain([STORE]) {
-        let Some(index) = archive.index_for_name(name) else {
-            continue;
-        };
+    let mut free = fs4::available_space(to)?;
+    for index in 0..archive.len() {
         let entry = archive.by_index(index)?;
+        let name = entry.name().with_context(not_ours)?.into_owned();
+        if !is_restored(&name) {
+            continue;
+        }
         let size = entry.size();
-        let limit = if name == STORE {
-            free
-        } else {
+        let limit = if SETTINGS.contains(&name.as_str()) {
             LARGEST_SETTINGS
+        } else {
+            free
         };
         ensure!(
             size <= limit,
@@ -234,7 +283,9 @@ fn unpack(from: &Path, to: &Path) -> Result<()> {
                 "There is not enough room on the disk."
             )
         );
-        let target = to.join(name);
+        free = free.saturating_sub(size);
+        let target = to.join(&name);
+        create_private_dir(target.parent().context("name")?)?;
         let mut out = create_private_file(&target)?;
         // `take`: the size an archive announces may be false.
         let copied = io::copy(&mut entry.take(size + 1), &mut out).with_context(not_ours)?;
@@ -247,24 +298,54 @@ fn unpack(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The settings, the store, and `silene.sqlite.media/<folder>/<picture>`.
+/// Nothing else in an archive ever becomes a path.
+fn is_restored(name: &str) -> bool {
+    let plain = |part: &str| {
+        !part.starts_with('.')
+            && !part.is_empty()
+            && part
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
+    };
+    let parts: Vec<&str> = name.split('/').collect();
+    match parts[..] {
+        [file] => file == STORE || SETTINGS.contains(&file),
+        [PICTURES, folder, picture] => plain(folder) && plain(picture),
+        _ => false,
+    }
+}
+
+/// The store and what it keeps beside it; its pictures only if asked.
+fn remove_store(data: &Path, pictures: bool) -> Result<()> {
+    for path in entries(data)? {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        if name.starts_with(STORE) && (pictures || name != PICTURES) {
+            remove(&path)?;
+        }
+    }
+    Ok(())
+}
+
 /// Erases what Silene wrote, and the folder if nothing else is in it. The
 /// caller has made sure that no Silene runs.
 pub fn erase(data: &Path) -> Result<()> {
-    for name in OWN_FOLDERS {
-        match fs::remove_dir_all(data.join(name)) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
-            _ => {}
-        }
-    }
-    for name in OWN_FILES {
-        remove_file_if_present(&data.join(name))?;
+    remove_store(data, true)?;
+    for name in OWN_FOLDERS.iter().chain(&OWN_FILES) {
+        remove(&data.join(name))?;
     }
     fs::remove_dir(data).ok();
     Ok(())
 }
 
-fn remove_file_if_present(path: &Path) -> Result<()> {
-    match fs::remove_file(path) {
+/// A file or a folder, if it is there.
+fn remove(path: &Path) -> Result<()> {
+    let removed = if path.is_dir() {
+        fs::remove_dir_all(path)
+    } else {
+        fs::remove_file(path)
+    };
+    match removed {
         Err(error) if error.kind() != io::ErrorKind::NotFound => {
             Err(error).with_context(|| path.display().to_string())
         }
@@ -313,9 +394,9 @@ mod tests {
         let open = Connection::open(old.path().join(STORE)).unwrap();
         open.execute("UPDATE t SET v = 'older'", []).unwrap();
         let backup = old.path().join("backup.zip");
-        make(old.path(), None, &backup).unwrap();
+        make(old.path(), None, false, &backup).unwrap();
         assert!(
-            make(old.path(), None, &backup).is_err(),
+            make(old.path(), None, false, &backup).is_err(),
             "never overwritten"
         );
 
@@ -324,6 +405,49 @@ mod tests {
         assert_eq!(value_in(new.path()), "older");
         restore(new.path(), &before).unwrap();
         assert_eq!(value_in(new.path()), "new");
+    }
+
+    #[test]
+    fn pictures_follow_only_when_asked() {
+        let old = folder_with("old");
+        let picture = format!("{PICTURES}/photos-ab/abcd.preview.jpg");
+        let write = |data: &Path, text: &str| {
+            fs::create_dir_all(data.join(&picture).parent().unwrap()).unwrap();
+            fs::write(data.join(&picture), text).unwrap();
+        };
+        write(old.path(), "old");
+        let (with, without) = (old.path().join("with.zip"), old.path().join("without.zip"));
+        make(old.path(), None, true, &with).unwrap();
+        make(old.path(), None, false, &without).unwrap();
+
+        let new = folder_with("new");
+        write(new.path(), "new");
+        let shown = || fs::read_to_string(new.path().join(&picture)).unwrap();
+        restore(new.path(), &without).unwrap();
+        assert_eq!(
+            (value_in(new.path()).as_str(), shown().as_str()),
+            ("old", "new")
+        );
+        restore(new.path(), &with).unwrap();
+        assert_eq!(shown(), "old");
+        erase(new.path()).unwrap();
+        assert!(!new.path().exists());
+    }
+
+    #[test]
+    fn an_archive_chooses_no_path() {
+        for name in [
+            "silene.lock",
+            "../silene.sqlite",
+            "/silene.sqlite",
+            "silene.sqlite.media/../../x",
+            "silene.sqlite.media/a/../x",
+            "silene.sqlite.media/a/b/c",
+            "silene.sqlite.media/a/c:x",
+            "silene.sqlite.media\\a\\b",
+        ] {
+            assert!(!is_restored(name), "{name}");
+        }
     }
 
     #[test]

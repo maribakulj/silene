@@ -75,7 +75,7 @@ enum Action {
     Open { print: bool },
     Status,
     Quit,
-    Backup { to: Option<PathBuf> },
+    Backup { to: Option<PathBuf>, pictures: bool },
     Restore { from: PathBuf },
     Doctor,
     Update { install: bool, undo: bool },
@@ -121,6 +121,7 @@ fn read_command_line(arguments: impl IntoIterator<Item = OsString>) -> Result<Co
         "quit" => Action::Quit,
         "backup" => Action::Backup {
             to: words.next().map(Into::into),
+            pictures: flag("pictures"),
         },
         "restore" => Action::Restore {
             from: words
@@ -178,6 +179,7 @@ fn help() -> String {
   silene status               dit si Silene fonctionne
   silene quit                 arrête Silene
   silene backup [FICHIER]     sauvegarde les réglages et les données
+         --pictures           avec les aperçus des photographies
   silene restore FICHIER      remet une sauvegarde en place
   silene doctor               vérifie l'installation
   silene update               cherche une nouvelle version
@@ -194,6 +196,7 @@ fn help() -> String {
   silene status               says whether Silene is running
   silene quit                 stops Silene
   silene backup [FILE]        backs up the settings and the data
+         --pictures           with the previews of the photographs
   silene restore FILE         puts a backup back
   silene doctor               checks the installation
   silene update               looks for a new version
@@ -253,9 +256,9 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
             }
         }
         Action::Quit => drop(quit_running(&data)?),
-        Action::Backup { to } => {
+        Action::Backup { to, pictures } => {
             let to = to.unwrap_or_else(|| backup::file_name("").into());
-            backup::make(&data, settings.config.as_deref(), &to)?;
+            backup::make(&data, settings.config.as_deref(), pictures, &to)?;
             println!("{}", to.display());
         }
         Action::Restore { from } => {

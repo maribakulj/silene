@@ -5,8 +5,8 @@ set -euo pipefail
 if [ -z "${SILENE_TEST_DESKTOP:-}" ]; then
     sudo apt-get update -qq
     sudo apt-get install -y --no-install-recommends \
-        dbus-x11 imagemagick libfuse2t64 libglib2.0-bin libgtk-3-bin xdg-utils xfce4-panel xvfb >/dev/null
-    export SILENE_TEST_DESKTOP=1 XDG_CURRENT_DESKTOP=XFCE
+        dbus-x11 imagemagick fuse3 libglib2.0-bin libgtk-3-bin xdg-utils xfce4-panel xvfb >/dev/null
+    export SILENE_TEST_DESKTOP=1 XDG_CURRENT_DESKTOP=X-Generic
     exec xvfb-run --auto-servernum --server-args "-screen 0 1280x900x24" dbus-run-session -- "$0" "$@"
 fi
 # A panel with the plugin that holds the icons, and nothing else.
@@ -15,7 +15,8 @@ xfconf-query --channel xfce4-panel --create --property /panels/panel-1/plugin-id
 xfconf-query --channel xfce4-panel --create --property /panels/panel-1/position --type string --set "p=6;x=0;y=0"
 xfconf-query --channel xfce4-panel --create --property /panels/panel-1/length --type int --set 100
 xfconf-query --channel xfce4-panel --create --property /plugins/plugin-1 --type string --set systray
-xfce4-panel &
+xfce4-panel --disable-wm-check &
 panel=$!
 trap 'kill "$panel"' EXIT
+gdbus wait --session --timeout 60 org.kde.StatusNotifierWatcher
 "$@"

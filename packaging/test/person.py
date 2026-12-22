@@ -12,6 +12,7 @@ the public key: Silene is then also updated from its page.
 Standard library only. Stops at the first thing that is not as promised.
 """
 import argparse
+import html
 import http.server
 import json
 import os
@@ -57,6 +58,17 @@ def run(*command, ok=True, **options):
     return done.stdout
 
 
+def start(*command):
+    """For what leaves a program behind, which would keep our pipe open."""
+    subprocess.run(
+        [str(part) for part in command],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=True,
+        timeout=60,
+    )
+
+
 def wait(text, done, limit=60):
     end = time.monotonic() + limit
     while time.monotonic() < end:
@@ -75,6 +87,8 @@ class System:
     package_updates_itself = True
     # The uninstaller asks what to do with the data. Elsewhere the page does.
     uninstaller_erases = False
+    # Elsewhere the entry stays, and the system ignores it.
+    uninstall_forgets_login = False
 
     def quit_before_upgrade(self):
         """Whether the person has to quit Silene before installing over it."""
@@ -83,6 +97,7 @@ class System:
 
 class Windows(System):
     uninstaller_erases = True
+    uninstall_forgets_login = True
     folder = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/Silene"
     program = folder / "silene.exe"
     data = Path(os.environ.get("LOCALAPPDATA", "")) / "Silene"
@@ -257,7 +272,7 @@ class Linux(System):
         return re.search("^Exec=(.*)$", self.autostart.read_text(), re.M)[1]
 
     def log_in(self):
-        run("gio", "launch", self.autostart)
+        start("gio", "launch", self.autostart)
 
     def screenshot(self, path):
         run("import", "-window", "root", path)
@@ -271,7 +286,7 @@ class Deb(Linux):
         run("sudo", "apt-get", "install", "-y", "--allow-downgrades", package)
 
     def open(self):
-        run("gtk-launch", "io.github.maribakulj.silene")
+        start("gtk-launch", "io.github.maribakulj.silene")
 
     def uninstall(self, erase):
         run("sudo", "apt-get", "remove", "-y", "silene")
@@ -279,6 +294,10 @@ class Deb(Linux):
 
 class AppImage(Linux):
     program = HOME / "Applications/Silene.AppImage"
+
+    def processes(self):
+        """The program inside, not the small one that mounts the image."""
+        return len(run("pgrep", "-x", "AppRun", ok=False).split())
 
     def install(self, package):
         self.program.parent.mkdir(exist_ok=True)
@@ -333,7 +352,7 @@ class Page:
     def text(self):
         status, _, body = self.request("/")
         assert status == 200, status
-        return body.decode()
+        return html.unescape(body.decode())
 
     def post(self, path, **form):
         status, _, body = self.request(path, form)
@@ -414,7 +433,7 @@ def first_day(person, package):
     link = person.silene("open", "--print")
     page = Page(link)
     status, _, body = page.request("/")
-    check(status == 401 and str(system.data).encode() not in body, "refused without it")
+    check(status == 401 and str(system.data) not in html.unescape(body.decode()), "refused without it")
     check(page.request("/", Cookie="silene_7453=0")[0] == 401, "refused with a false cookie")
     check(page.request("/", Host="example.org")[0] == 421, "refused under another name")
     page.enter()
@@ -527,11 +546,15 @@ def update_from_page(person, package, following, folder):
 
 def last_day(person, package):
     system = person.system
-    say("Uninstall, keeping the data")
+    say("Uninstall while it runs, keeping the data")
+    if system.uninstall_forgets_login:
+        person.open()
+        person.page().post("/login", on="on")
+        check(system.login_command(), "starts at login")
     system.uninstall(erase=False)
     check(not system.program.exists(), "the program is gone")
     check((system.data / "preferences.toml").exists(), "the data are still there")
-    if system.log_in and not isinstance(system, Mac):
+    if system.uninstall_forgets_login:
         check(not system.login_command(), "nothing starts at login")
 
     say("Install again, find the data, then erase them")

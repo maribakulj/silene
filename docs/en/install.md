@@ -1,0 +1,87 @@
+# Installing Silene
+
+*[En français](../installer.md)*
+
+Silene installs like any other program, without an administrator password on Windows. It then works without an Internet connection, except to read a catalogue kept elsewhere.
+
+**Today, Silene is a trial version.** It installs, opens, updates and uninstalls. It does not publish a catalogue yet.
+
+## The warning, the first time
+
+Windows and macOS warn you when a program does not carry the signature of a publisher they know. That signature costs money and needs accounts the project has not opened yet. **The warning is therefore normal for now. But it is right about one thing: nothing on your screen proves that the file really comes from us.**
+
+Before you go past it:
+
+1. download Silene only from [the project's releases page](https://github.com/maribakulj/silene-r/releases);
+2. if your institution has an IT department, ask them first. They can compare the SHA-256 checksum of the file with the one on that page.
+
+If in doubt, wait for the signed version.
+
+## Windows 10 and 11
+
+1. Open the file `silene-…-windows-x64.exe`.
+2. A blue screen says "Windows protected your PC". Click **More info**, then **Run anyway**.
+3. Click **Install**, then **Finish**.
+
+Silene opens in your browser. Its icon, a pink flower on green, sits near the clock. Windows sometimes puts it behind the small **^** arrow. To come back later: Start menu, **Silene**.
+
+## Mac
+
+You need macOS 11 or later. The same file suits every Mac.
+
+1. Open the file `silene-…-macos-universal.dmg`.
+2. Drag **Silene** onto the **Applications** folder next to it. This step matters: opened from the image, Silene could not update itself.
+3. In Applications, open Silene. macOS refuses, and only offers to close.
+4. Open **System Settings**, **Privacy & Security**. At the bottom, next to Silene's name, click **Open Anyway**, then confirm.
+
+Silene opens in your browser. Its icon, a flower, sits in the bar at the top of the screen, not in the Dock.
+
+## Linux
+
+Take the file for your system, then open it: the software centre offers to install it.
+
+| Your system | File |
+|---|---|
+| Debian 12 or later, Ubuntu 22.04 or later, Linux Mint | `.deb` |
+| Fedora, Red Hat, Rocky, openSUSE | `.rpm` |
+| Another one, or no administrator rights | `.AppImage` |
+
+The AppImage is not installed. Put it where you like, right-click it, **Properties**, allow it to run, then open it.
+
+Some desktops, GNOME among them, show no icon near the clock. This does no harm: to come back to Silene, open it again. The **Quit** button is on the page.
+
+## Every day
+
+**The page is protected.** It only opens from Silene itself. A bookmark, or the address copied into another browser, shows "This page is protected": open Silene as a program.
+
+**Closing the page does not stop Silene.** To stop it, choose **Quit Silene** in the icon's menu or on the page.
+
+**Starting with the computer.** Tick the box on the page or in the icon's menu. Silene then starts without opening the browser.
+
+## Updating
+
+Silene contacts nobody without your agreement. On the page, **Look for a new version** asks once. The **Look once a day** box asks for you. Nothing is installed until you click **Install this version**.
+
+Silene then checks that the file really comes from the project, backs up your data, closes, replaces itself and opens again.
+
+**If the new version does not suit you**, the **Go back to version…** button puts the old one back, with the data as they were before the update. What you did since is kept in a backup, in the data folder.
+
+With a `.deb`, an `.rpm` or the Microsoft Store, Silene does not replace itself. The first two are updated by installing the new file over the old one; the Store does it alone.
+
+**If the new version does not open at all**: install the old one again from its file, then ask your IT department to put the last backup back (`silene restore`).
+
+## Backing up
+
+The **Download a backup** button gives a single `.zip` file, with your settings and your data. Keep it somewhere other than this computer. It is not encrypted: store it as an internal document.
+
+## Removing Silene
+
+| | The program | The data |
+|---|---|---|
+| Windows | Settings, Apps, Silene, **Uninstall** | you are asked while uninstalling |
+| Mac | move Silene to the bin | before that, on the page: **Erase all of Silene's data** |
+| Linux | the software centre, or deleting the AppImage file | before that, on the page: **Erase all of Silene's data** |
+
+If you keep the data, Silene finds them again the day you reinstall it. Your collection software is never touched.
+
+The section for IT departments (folders, settings, commands, Linux service, container) is in [the French version](../installer.md#pour-un-service-informatique); the [commented settings file](../../packaging/config.example.toml) and `silene --help` are in both languages.
