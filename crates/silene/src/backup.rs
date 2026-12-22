@@ -16,6 +16,7 @@ use rusqlite::{Connection, OpenFlags};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use silene_server::admin::{Extras, UPLOADS, restored};
+use silene_store::Hidden;
 use time::OffsetDateTime;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
@@ -299,8 +300,11 @@ pub fn restore(data: &Path, from: File, origin: Origin, publish: bool) -> Result
     create_private_dir(&waiting)?;
     let result = unpack(from, &waiting).and_then(|()| {
         let store = data.join(STORE);
+        let mut damaged = None;
         if store.exists() && check_store(&store).is_err() {
-            // The very day a backup is needed.
+            // The very day a backup is needed. What a person decided to hide
+            // stays hidden, if it can still be read.
+            damaged = Some(silene_store::hidden_in(&store).ok());
             create_private_dir(&folder(data))?;
             let aside = format!("silene-{REPLACED}{}{DAMAGED}", stamp());
             patiently(|| fs::rename(&store, folder(data).join(&aside)))?;
@@ -309,7 +313,7 @@ pub fn restore(data: &Path, from: File, origin: Origin, publish: bool) -> Result
         // Another catalogue never reads the files of this one.
         let files = origin == Origin::Elsewhere || waiting.join(UPLOADS).exists();
         let before = keep(data, files, REPLACED)?;
-        ask_first(data, &waiting.join(STORE), publish)?;
+        ask_first(data, damaged, &waiting.join(STORE), publish)?;
         if files {
             remove(&data.join(UPLOADS))?;
         }
@@ -325,7 +329,14 @@ pub fn restore(data: &Path, from: File, origin: Origin, publish: bool) -> Result
 }
 
 /// On a copy: an older Silene may have to read the store that comes back.
-fn ask_first(data: &Path, incoming: &Path, publish: bool) -> Result<()> {
+/// `damaged`: the store that was there is, and what is known of the records
+/// hidden in it, if anything.
+fn ask_first(
+    data: &Path,
+    damaged: Option<Option<Vec<Hidden>>>,
+    incoming: &Path,
+    publish: bool,
+) -> Result<()> {
     if !incoming.exists() {
         return Ok(());
     }
@@ -334,7 +345,10 @@ fn ask_first(data: &Path, incoming: &Path, publish: bool) -> Result<()> {
     create_private_dir(&aside)?;
     let copy = aside.join(STORE);
     fs::copy(incoming, &copy)?;
-    let compared = restored::compare(data, &data.join(STORE), &copy, publish);
+    let compared = match damaged {
+        Some(hidden) => restored::compare_damaged(data, hidden, &copy, publish),
+        None => restored::compare(data, &data.join(STORE), &copy, publish),
+    };
     fs::remove_dir_all(&aside).ok();
     Ok(compared?)
 }
@@ -685,6 +699,40 @@ mod tests {
         assert_eq!(fs::read_to_string(sent).unwrap(), "ours");
         let kept = named(REPLACED, &folder(data.path())).unwrap();
         assert_eq!(kept.len(), 2, "{kept:?}");
+        // Agreed beforehand, but nobody knows what was hidden.
+        let asked = fs::read_to_string(data.path().join(restored::FILE)).unwrap();
+        assert!(
+            asked.contains(r#""forgotten":true,"agreed":false"#),
+            "{asked}"
+        );
+    }
+
+    #[test]
+    fn what_was_hidden_is_saved_from_a_damaged_store() {
+        let data = tempfile::tempdir().unwrap();
+        let path = data.path().join(STORE);
+        let store = silene_store::Store::open(&path).unwrap();
+        let backup = data.path().join("backup.zip");
+        make(data.path(), Extras::default(), &backup).unwrap();
+        store.hide("objects", "1990.3", None).unwrap();
+        drop(store);
+        let db = Connection::open(&path).unwrap();
+        let sql = "SELECT rootpage FROM sqlite_schema WHERE type = 'index' AND rootpage > 0";
+        let page: usize = db.query_row(sql, [], |r| r.get(0)).unwrap();
+        db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+            .unwrap();
+        drop(db);
+        let mut bytes = fs::read(&path).unwrap();
+        bytes[(page - 1) * 4096..page * 4096].fill(0xff);
+        fs::write(&path, bytes).unwrap();
+        assert!(check_store(&path).is_err());
+        put_back(data.path(), &backup, Origin::Here).unwrap();
+        let asked = fs::read_to_string(data.path().join(restored::FILE)).unwrap();
+        assert!(asked.contains(r#""record":"1990.3""#), "{asked}");
+        assert!(
+            asked.contains(r#""forgotten":false,"agreed":true"#),
+            "{asked}"
+        );
     }
 
     #[test]

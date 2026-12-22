@@ -1372,6 +1372,40 @@ async fn go_back_to_the_first(desk: &Desktop) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn nothing_opens_while_nobody_knows_what_was_hidden() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    desk.publish(20).await;
+    let elsewhere = tempfile::tempdir().unwrap();
+    let copy = elsewhere.path().join("copy.sqlite");
+    desk.admin.store().backup_to(&copy).unwrap();
+    hide(&desk, "1990.3", "").await;
+
+    // The store is damaged, and the person had agreed beforehand.
+    let current = desk.data.path().join("silene.sqlite");
+    drop((desk.public, desk.private));
+    desk.admin.stop();
+    desk.admin.close();
+    std::fs::write(&current, "a disk that dies".repeat(1000)).unwrap();
+    let aside = elsewhere.path().join("compared.sqlite");
+    std::fs::copy(&copy, &aside).unwrap();
+    admin::restored::compare(desk.data.path(), &current, &aside, true).unwrap();
+    std::fs::copy(&copy, &current).unwrap();
+    let desk = Desktop::open(desk.data);
+    let shut = desk.public("/v1/search").await.status;
+    assert_eq!(shut, StatusCode::SERVICE_UNAVAILABLE);
+    let (at, page) = desk.page("/admin").await;
+    assert_eq!(at, "/admin/restored");
+    assert!(page.contains("no longer knows which records"), "{page}");
+    let body = format!("proof={}", desk.proof().await);
+    let reply = ask(&desk.private, sending("/admin/restored", &body)).await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST);
+    hide(&desk, "1990.3", "").await;
+    desk.send("/admin/restored", "looked=yes").await;
+    assert_eq!(desk.total().await, 17);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn going_back_to_older_settings_shows_no_hidden_record() {
     let (address, asked, _) = index_that_stops().await;
     let desk = from_index(&address).await;

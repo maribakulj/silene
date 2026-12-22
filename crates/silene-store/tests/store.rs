@@ -498,6 +498,35 @@ fn a_hidden_record_remembers_whether_its_source_held_it() {
     assert!(old.met);
 }
 
+#[test]
+fn what_was_hidden_is_read_from_a_store_that_cannot_be_opened() {
+    let b = Bench::new();
+    b.full("a", &[titled("1", "Un"), titled("2", "Deux")]);
+    b.store.hide("a", "1", Some("A family asks")).unwrap();
+    let path = b.folder.path().join("copy.db");
+    b.store.backup_to(&path).unwrap();
+    let kept = b.store.hidden().unwrap();
+    assert_eq!(silene_store::hidden_in(&path).unwrap(), kept);
+
+    let db = rusqlite::Connection::open(&path).unwrap();
+    let sql = "SELECT rootpage FROM sqlite_schema WHERE type = 'index' AND rootpage > 0 LIMIT 1";
+    let page: usize = db.query_row(sql, [], |r| r.get(0)).unwrap();
+    let size: usize = db.query_row("PRAGMA page_size", [], |r| r.get(0)).unwrap();
+    // As the version before wrote it.
+    db.execute_batch("ALTER TABLE hidden DROP COLUMN met")
+        .unwrap();
+    drop(db);
+    let mut bytes = std::fs::read(&path).unwrap();
+    bytes[(page - 1) * size..page * size].fill(0xff);
+    std::fs::write(&path, bytes).unwrap();
+    assert_eq!(silene_store::hidden_in(&path).unwrap(), kept);
+
+    std::fs::write(&path, "a disk that dies".repeat(1000)).unwrap();
+    assert!(silene_store::hidden_in(&path).is_err());
+    std::fs::write(&path, "").unwrap();
+    assert!(silene_store::hidden_in(&path).is_err());
+}
+
 /// The identifier, after a dash when it is said to be deleted.
 fn told(change: &Change) -> String {
     match change {

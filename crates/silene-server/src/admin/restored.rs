@@ -30,6 +30,8 @@ pub(super) struct Before {
     network: Option<Network>,
     /// Hidden here one by one: no backup shows them again.
     hidden: Vec<Hidden>,
+    /// Which ones were hidden here could not be read.
+    forgotten: bool,
     /// The person who restored it agreed beforehand.
     agreed: bool,
 }
@@ -46,6 +48,8 @@ struct Count {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Restored {
     pub sources: Vec<Becomes>,
+    /// Nobody knows any more which records had been hidden one by one.
+    pub forgotten: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -70,20 +74,43 @@ pub struct Becomes {
 /// change it: give a copy of `incoming` if an older Silene has to read it.
 /// `agreed`: nothing is asked, the catalogue is as public as where it was.
 pub fn compare(data: &Path, current: &Path, incoming: &Path, agreed: bool) -> Result<()> {
-    let current = match current.exists() {
+    let (place, had_one) = (current, current.exists());
+    let current = match had_one {
         // One that cannot be read shows nothing: everything is asked about.
         true => Store::open(current)
             .inspect_err(|error| tracing::error!(%error, "what was public cannot be read"))
             .ok(),
         false => None,
     };
+    let hidden = match &current {
+        Some(store) => Some(store.hidden()?),
+        None if had_one => silene_store::hidden_in(place).ok(),
+        None => Some(Vec::new()),
+    };
+    write_question(data, current, hidden, incoming, agreed)
+}
+
+/// The same when the store that was there is damaged, and `hidden` is what
+/// could still be read of the records hidden in it, if anything could.
+pub fn compare_damaged(
+    data: &Path,
+    hidden: Option<Vec<Hidden>>,
+    incoming: &Path,
+    agreed: bool,
+) -> Result<()> {
+    write_question(data, None, hidden, incoming, agreed)
+}
+
+fn write_question(
+    data: &Path,
+    current: Option<Store>,
+    hidden: Option<Vec<Hidden>>,
+    incoming: &Path,
+    agreed: bool,
+) -> Result<()> {
     let ours: Prefs = match &current {
         Some(store) => store.state_get(ADMIN, PREFS)?.unwrap_or_default(),
         None => Prefs::default(),
-    };
-    let ours_hidden = match &current {
-        Some(store) => store.hidden()?,
-        None => Vec::new(),
     };
     let incoming = Store::open(incoming)?;
     let theirs: Prefs = incoming.state_get(ADMIN, PREFS)?.unwrap_or_default();
@@ -97,8 +124,10 @@ pub fn compare(data: &Path, current: &Path, incoming: &Path, agreed: bool) -> Re
 
     let mut before = Before {
         network: Some(ours.network),
-        hidden: ours_hidden,
-        agreed,
+        // Nobody can agree beforehand to what nobody knows.
+        agreed: agreed && hidden.is_some(),
+        forgotten: hidden.is_none(),
+        hidden: hidden.unwrap_or_default(),
         ..Before::default()
     };
     if let Some(store) = &shown {
@@ -140,7 +169,10 @@ fn write(data: &Path, before: &Before) -> Result<()> {
 /// One that cannot be read still asks, about everything.
 pub(super) fn read(data: &Path) -> io::Result<Option<Before>> {
     match fs::read(data.join(FILE)) {
-        Ok(text) => Ok(Some(serde_json::from_slice(&text).unwrap_or_default())),
+        Ok(text) => Ok(Some(serde_json::from_slice(&text).unwrap_or(Before {
+            forgotten: true,
+            ..Before::default()
+        }))),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
@@ -198,7 +230,10 @@ impl AdminState {
             return Ok(None);
         };
         let sources = before.shows_more(&self.sources()?);
-        Ok(Some(Restored { sources }))
+        Ok(Some(Restored {
+            sources,
+            forgotten: before.forgotten,
+        }))
     }
 
     /// The person has seen the list, and agrees.
@@ -254,12 +289,35 @@ impl AdminState {
         if before.agreed
             || self
                 .restored()?
-                .is_some_and(|asked| asked.sources.is_empty())
+                .is_some_and(|asked| asked.sources.is_empty() && !asked.forgotten)
         {
             return self.confirm_restored();
         }
         write(&self.0.data, &before)?;
         *self.before() = Some(before);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_question_left_by_an_older_silene_keeps_what_was_hidden() {
+        let data = tempfile::tempdir().expect("folder");
+        let place = data.path().join(FILE);
+        let hidden = r#"{"id":"a_1","source":"a","record":"1","since":"2026-12-22T10:00:00Z","reason":null}"#;
+        let old = format!(
+            r#"{{"sources":{{}},"counts":{{}},"network":null,"hidden":[{hidden}],"agreed":true}}"#
+        );
+        fs::write(&place, old).expect("written");
+        let before = read(data.path()).expect("read").expect("there");
+        assert_eq!((before.hidden.len(), before.agreed), (1, true));
+        assert!(!before.forgotten);
+
+        fs::write(&place, "{").expect("written");
+        let before = read(data.path()).expect("read").expect("there");
+        assert!(before.forgotten && !before.agreed);
     }
 }

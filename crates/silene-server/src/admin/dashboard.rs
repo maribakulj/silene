@@ -397,13 +397,20 @@ async fn restored(page: Page) -> Response {
                 }
             })
             .collect();
-        page.show("restored.html", context!(sources))
+        page.show(
+            "restored.html",
+            context!(sources, forgotten => asked.forgotten),
+        )
     })
     .await
 }
 
-async fn agree(Posted { page, .. }: Posted) -> Response {
-    page.run(|page| {
+async fn agree(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let forgotten = page.admin.restored()?.is_some_and(|asked| asked.forgotten);
+        if forgotten && fields.get("looked") != "yes" {
+            return Err(Trouble::Said(StatusCode::BAD_REQUEST, "lost.missing"));
+        }
         page.admin.change(|p| p.open = true)?;
         page.admin.confirm_restored()?;
         go("/admin")
