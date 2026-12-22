@@ -101,8 +101,9 @@ impl Index {
         };
         let mut mark = position(start).mark;
         let mut paging = Paging::new();
-        loop {
-            paging.next("")?;
+        // A scroll keeps the same name from page to page.
+        for page in 0_u64.. {
+            paging.next(&page.to_string())?;
             let body = if mark.is_empty() {
                 let ask = json!({
                     "size": PAGE,
@@ -150,6 +151,7 @@ impl Index {
             }
             sink(checkpoint(&mark))?;
         }
+        Ok(None)
     }
 
     fn read_solr(&self, start: &Start, sink: Sink<'_>) -> Result<Cursor, Failure> {

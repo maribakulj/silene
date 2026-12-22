@@ -1,0 +1,1883 @@
+[
+ {
+  "@context": "https://nubis.bis-sorbonne.fr/api-context",
+  "@id": "https://nubis.bis-sorbonne.fr/api/items/10470",
+  "@type": [
+   "o:Item",
+   "dctype:Text"
+  ],
+  "o:id": 10470,
+  "o:is_public": true,
+  "o:owner": {
+   "@id": "https://nubis.bis-sorbonne.fr/api/users/10",
+   "o:id": 10
+  },
+  "o:resource_class": {
+   "@id": "https://nubis.bis-sorbonne.fr/api/resource_classes/31",
+   "o:id": 31
+  },
+  "o:resource_template": {
+   "@id": "https://nubis.bis-sorbonne.fr/api/resource_templates/1",
+   "o:id": 1
+  },
+  "o:thumbnail": null,
+  "o:title": "Dionysiou Oikoumenēs periēgēsis. Innumeris locis ex vetustissimi codicis collatione restitutis",
+  "thumbnail_display_urls": {
+   "large": "https://nubis.bis-sorbonne.fr/files/large/ark_15733_18/ark_15733_20h/BIS_00_00013_P001_0002.jpg",
+   "medium": "https://nubis.bis-sorbonne.fr/files/medium/ark_15733_18/ark_15733_20h/BIS_00_00013_P001_0002.jpg",
+   "square": "https://nubis.bis-sorbonne.fr/files/square/ark_15733_18/ark_15733_20h/BIS_00_00013_P001_0002.jpg"
+  },
+  "o:created": {
+   "@value": "2021-09-08T13:54:31+00:00",
+   "@type": "http://www.w3.org/2001/XMLSchema#dateTime"
+  },
+  "o:modified": {
+   "@value": "2026-09-23T12:54:57+00:00",
+   "@type": "http://www.w3.org/2001/XMLSchema#dateTime"
+  },
+  "o:primary_media": {
+   "@id": "https://nubis.bis-sorbonne.fr/api/media/418781",
+   "o:id": 418781
+  },
+  "o:media": [
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418778",
+    "o:id": 418778
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418779",
+    "o:id": 418779
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418780",
+    "o:id": 418780
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418781",
+    "o:id": 418781
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418782",
+    "o:id": 418782
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418783",
+    "o:id": 418783
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418784",
+    "o:id": 418784
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418785",
+    "o:id": 418785
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418786",
+    "o:id": 418786
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418787",
+    "o:id": 418787
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418788",
+    "o:id": 418788
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418789",
+    "o:id": 418789
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418790",
+    "o:id": 418790
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418791",
+    "o:id": 418791
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418792",
+    "o:id": 418792
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418793",
+    "o:id": 418793
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418794",
+    "o:id": 418794
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418795",
+    "o:id": 418795
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418796",
+    "o:id": 418796
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418797",
+    "o:id": 418797
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418798",
+    "o:id": 418798
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418799",
+    "o:id": 418799
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418800",
+    "o:id": 418800
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418801",
+    "o:id": 418801
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418802",
+    "o:id": 418802
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418803",
+    "o:id": 418803
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418804",
+    "o:id": 418804
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418805",
+    "o:id": 418805
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418806",
+    "o:id": 418806
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418807",
+    "o:id": 418807
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418808",
+    "o:id": 418808
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418809",
+    "o:id": 418809
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418810",
+    "o:id": 418810
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418811",
+    "o:id": 418811
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418812",
+    "o:id": 418812
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418813",
+    "o:id": 418813
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418814",
+    "o:id": 418814
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418815",
+    "o:id": 418815
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418816",
+    "o:id": 418816
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418817",
+    "o:id": 418817
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418818",
+    "o:id": 418818
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418819",
+    "o:id": 418819
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418820",
+    "o:id": 418820
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418821",
+    "o:id": 418821
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418822",
+    "o:id": 418822
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418823",
+    "o:id": 418823
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418824",
+    "o:id": 418824
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418825",
+    "o:id": 418825
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418826",
+    "o:id": 418826
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418827",
+    "o:id": 418827
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418828",
+    "o:id": 418828
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418829",
+    "o:id": 418829
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418830",
+    "o:id": 418830
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418831",
+    "o:id": 418831
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418832",
+    "o:id": 418832
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418833",
+    "o:id": 418833
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418834",
+    "o:id": 418834
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418777",
+    "o:id": 418777
+   }
+  ],
+  "o:item_set": [
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/item_sets/10332",
+    "o:id": 10332
+   }
+  ],
+  "o:site": [
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/sites/1",
+    "o:id": 1
+   }
+  ],
+  "dcterms:title": [
+   {
+    "type": "literal",
+    "property_id": 1,
+    "property_label": "Title",
+    "is_public": true,
+    "@value": "Dionysiou Oikoumenēs periēgēsis. Innumeris locis ex vetustissimi codicis collatione restitutis"
+   },
+   {
+    "type": "literal",
+    "property_id": 1,
+    "property_label": "Title",
+    "is_public": true,
+    "@value": "Autre titre : Periēgēsis"
+   },
+   {
+    "type": "literal",
+    "property_id": 1,
+    "property_label": "Title",
+    "is_public": true,
+    "@value": "Titre uniforme : [Tour du monde (Grec ancien) . 1538]"
+   }
+  ],
+  "dcterms:source": [
+   {
+    "type": "uri",
+    "property_id": 11,
+    "property_label": "Source",
+    "is_public": true,
+    "@id": "http://www.sudoc.fr/050972456",
+    "o:label": "Description bibliographique (SUDOC)"
+   },
+   {
+    "type": "uri",
+    "property_id": 11,
+    "property_label": "Source",
+    "is_public": true,
+    "@id": "http://www.calames.abes.fr/pub/ms/Calames-2017113191131432",
+    "o:label": "Description hiérarchisée dans le catalogue des archives et manuscrits Calames"
+   },
+   {
+    "type": "literal",
+    "property_id": 11,
+    "property_label": "Source",
+    "is_public": true,
+    "@value": "Bibliothèque interuniversitaire de la Sorbonne, cote : MS 1378. Pièce 1"
+   }
+  ],
+  "dcterms:creator": [
+   {
+    "type": "valuesuggest:idref:all",
+    "property_id": 2,
+    "property_label": "Creator",
+    "is_public": true,
+    "@id": "https://www.idref.fr/03000764X",
+    "o:label": "Denys le Périégète (00..-01..)"
+   }
+  ],
+  "dcterms:date": [
+   {
+    "type": "literal",
+    "property_id": 7,
+    "property_label": "Date",
+    "is_public": true,
+    "@value": "1538"
+   }
+  ],
+  "dcterms:type": [
+   {
+    "type": "literal",
+    "property_id": 8,
+    "property_label": "Type",
+    "is_public": true,
+    "@value": "Monographie imprimée"
+   }
+  ],
+  "dcterms:publisher": [
+   {
+    "type": "literal",
+    "property_id": 5,
+    "property_label": "Publisher",
+    "is_public": true,
+    "@value": "Loys, Jean (15..?-1547). Imprimeur"
+   }
+  ],
+  "dcterms:contributor": [
+   {
+    "type": "valuesuggest:idref:all",
+    "property_id": 6,
+    "property_label": "Contributor",
+    "is_public": true,
+    "@annotation": {
+     "dcterms:type": [
+      {
+       "type": "customvocab:7",
+       "property_id": 8,
+       "property_label": "Type",
+       "is_public": true,
+       "@value": "Annotateur"
+      }
+     ]
+    },
+    "@id": "https://www.idref.fr/029091128",
+    "o:label": "Toussain, Jacques (1499?-1547)"
+   },
+   {
+    "type": "valuesuggest:idref:all",
+    "property_id": 6,
+    "property_label": "Contributor",
+    "is_public": true,
+    "@annotation": {
+     "dcterms:type": [
+      {
+       "type": "customvocab:7",
+       "property_id": 8,
+       "property_label": "Type",
+       "is_public": true,
+       "@value": "Ancien possesseur"
+      }
+     ]
+    },
+    "@id": "https://www.idref.fr/085101702",
+    "o:label": "David, Franciscus"
+   },
+   {
+    "type": "valuesuggest:idref:all",
+    "property_id": 6,
+    "property_label": "Contributor",
+    "is_public": true,
+    "@annotation": {
+     "dcterms:type": [
+      {
+       "type": "customvocab:7",
+       "property_id": 8,
+       "property_label": "Type",
+       "is_public": true,
+       "@value": "Ancien possesseur"
+      }
+     ]
+    },
+    "@id": "https://www.idref.fr/061067288",
+    "o:label": "Collège de Laon (Paris)"
+   },
+   {
+    "type": "valuesuggest:idref:all",
+    "property_id": 6,
+    "property_label": "Contributor",
+    "is_public": true,
+    "@annotation": {
+     "dcterms:type": [
+      {
+       "type": "customvocab:7",
+       "property_id": 8,
+       "property_label": "Type",
+       "is_public": true,
+       "@value": "Ancien possesseur"
+      }
+     ]
+    },
+    "@id": "https://www.idref.fr/069424942",
+    "o:label": "Collège Louis-le-Grand (1762-1793 ; Paris)"
+   }
+  ],
+  "dcterms:format": [
+   {
+    "type": "literal",
+    "property_id": 9,
+    "property_label": "Format",
+    "is_public": true,
+    "@value": "[28] f. ; in-8"
+   },
+   {
+    "type": "literal",
+    "property_id": 9,
+    "property_label": "Format",
+    "is_public": true,
+    "@value": "Reliure parchemin 16e siècle"
+   },
+   {
+    "type": "literal",
+    "property_id": 9,
+    "property_label": "Format",
+    "is_public": true,
+    "@value": "Traduction latine interlinéaire et notes manuscrites d après un cours de Jacques Toussain, selon les mentions manuscrites"
+   },
+   {
+    "type": "literal",
+    "property_id": 9,
+    "property_label": "Format",
+    "is_public": true,
+    "@value": "Ex-libris manusrit : Franciscus David ; collège de Laon, à Paris. Cachets : collège Louis-le-Grand, à Paris ; bibl. de l Université de France, à Paris"
+   }
+  ],
+  "dcterms:coverage": [
+   {
+    "type": "literal",
+    "property_id": 14,
+    "property_label": "Coverage",
+    "is_public": true,
+    "@value": "Paris (FR)"
+   },
+   {
+    "type": "literal",
+    "property_id": 14,
+    "property_label": "Coverage",
+    "is_public": true,
+    "@value": "16e s."
+   }
+  ],
+  "dcterms:language": [
+   {
+    "type": "literal",
+    "property_id": 12,
+    "property_label": "Language",
+    "is_public": true,
+    "@value": "grc"
+   }
+  ],
+  "dcterms:relation": [
+   {
+    "type": "resource:item",
+    "property_id": 13,
+    "property_label": "Relation",
+    "is_public": true,
+    "@annotation": {
+     "dcterms:type": [
+      {
+       "type": "customvocab:8",
+       "property_id": 8,
+       "property_label": "Type",
+       "is_public": true,
+       "@value": "Appartient au même recueil factice",
+       "@language": "fr"
+      }
+     ]
+    },
+    "@id": "https://nubis.bis-sorbonne.fr/api/items/15847",
+    "value_resource_id": 15847,
+    "value_resource_name": "items",
+    "url": null,
+    "display_title": "Hēsiodou tou askraiou Erga kai hēmerai",
+    "thumbnail_url": "https://nubis.bis-sorbonne.fr/files/square/ark_15733_18/ark_15733_21s/BIS_00_00013_P002_0002.jpg",
+    "thumbnail_title": "BIS_00_00013_P002_0002.jpg",
+    "thumbnail_type": "image/jpeg"
+   }
+  ],
+  "dcterms:identifier": [
+   {
+    "type": "literal",
+    "property_id": 10,
+    "property_label": "Identifier",
+    "is_public": true,
+    "@value": "ark:/15733/20h"
+   }
+  ],
+  "dcterms:rights": [
+   {
+    "type": "uri",
+    "property_id": 15,
+    "property_label": "Rights",
+    "is_public": true,
+    "@id": "https://www.data.gouv.fr/pages/legal/licences/etalab-2.0/",
+    "o:label": "Licence ouverte Etalab"
+   }
+  ],
+  "bibo:content": [
+   {
+    "type": "literal",
+    "property_id": 91,
+    "property_label": "content",
+    "is_public": true,
+    "@value": "[Reliure]\n[Page de titre]\nGénos Dionysíou ek tōn Eustathiou.\nDionysíou Oikouménēs periēgēsis"
+   }
+  ],
+  "dcterms:tableOfContents": [
+   {
+    "type": "literal",
+    "property_id": 18,
+    "property_label": "Table Of Contents",
+    "is_public": true,
+    "@value": "[Reliure], [Reliure], 1, -\n[Page de titre], [Page de titre], 4, -\nGénos Dionysíou ek tōn Eustathiou., Génos Dionysíou ek tōn Eustathiou., 6, -\nDionysíou Oikouménēs periēgēsis, Dionysíou Oikouménēs periēgēsis, 8, -"
+   }
+  ],
+  "@reverse": {
+   "dcterms:relation": [
+    {
+     "@id": "https://nubis.bis-sorbonne.fr/api/resources/15847",
+     "o:title": "Hēsiodou tou askraiou Erga kai hēmerai"
+    }
+   ]
+  }
+ },
+ {
+  "@context": "https://nubis.bis-sorbonne.fr/api-context",
+  "@id": "https://nubis.bis-sorbonne.fr/api/items/10529",
+  "@type": [
+   "o:Item",
+   "dctype:Text"
+  ],
+  "o:id": 10529,
+  "o:is_public": true,
+  "o:owner": {
+   "@id": "https://nubis.bis-sorbonne.fr/api/users/10",
+   "o:id": 10
+  },
+  "o:resource_class": {
+   "@id": "https://nubis.bis-sorbonne.fr/api/resource_classes/31",
+   "o:id": 31
+  },
+  "o:resource_template": {
+   "@id": "https://nubis.bis-sorbonne.fr/api/resource_templates/1",
+   "o:id": 1
+  },
+  "o:thumbnail": null,
+  "o:title": "M. T. Ciceronis actionum in Verrem libri quatuor priores, Q. Asconii Pædiani & Francisci Sylvii commentariis, Christophori Hegendorphini artificio, & Bartholomæi Latomi partitionibus, explicati",
+  "thumbnail_display_urls": {
+   "large": "https://nubis.bis-sorbonne.fr/files/large/ark_15733_18/ark_15733_f8/BIS_00_00001_P002_0001.jpg",
+   "medium": "https://nubis.bis-sorbonne.fr/files/medium/ark_15733_18/ark_15733_f8/BIS_00_00001_P002_0001.jpg",
+   "square": "https://nubis.bis-sorbonne.fr/files/square/ark_15733_18/ark_15733_f8/BIS_00_00001_P002_0001.jpg"
+  },
+  "o:created": {
+   "@value": "2021-09-08T13:54:41+00:00",
+   "@type": "http://www.w3.org/2001/XMLSchema#dateTime"
+  },
+  "o:modified": {
+   "@value": "2026-06-26T09:02:48+00:00",
+   "@type": "http://www.w3.org/2001/XMLSchema#dateTime"
+  },
+  "o:primary_media": {
+   "@id": "https://nubis.bis-sorbonne.fr/api/media/418839",
+   "o:id": 418839
+  },
+  "o:media": [
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073546",
+    "o:id": 1073546
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073547",
+    "o:id": 1073547
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073548",
+    "o:id": 1073548
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073549",
+    "o:id": 1073549
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073550",
+    "o:id": 1073550
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073551",
+    "o:id": 1073551
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073552",
+    "o:id": 1073552
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073553",
+    "o:id": 1073553
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073554",
+    "o:id": 1073554
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073555",
+    "o:id": 1073555
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073556",
+    "o:id": 1073556
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073557",
+    "o:id": 1073557
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073558",
+    "o:id": 1073558
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073559",
+    "o:id": 1073559
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073560",
+    "o:id": 1073560
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073561",
+    "o:id": 1073561
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073562",
+    "o:id": 1073562
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073563",
+    "o:id": 1073563
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073564",
+    "o:id": 1073564
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073565",
+    "o:id": 1073565
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073566",
+    "o:id": 1073566
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073567",
+    "o:id": 1073567
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073568",
+    "o:id": 1073568
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073569",
+    "o:id": 1073569
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073570",
+    "o:id": 1073570
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073571",
+    "o:id": 1073571
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073572",
+    "o:id": 1073572
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073573",
+    "o:id": 1073573
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073574",
+    "o:id": 1073574
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073575",
+    "o:id": 1073575
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073576",
+    "o:id": 1073576
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073577",
+    "o:id": 1073577
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073578",
+    "o:id": 1073578
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073579",
+    "o:id": 1073579
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073580",
+    "o:id": 1073580
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073581",
+    "o:id": 1073581
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073582",
+    "o:id": 1073582
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073583",
+    "o:id": 1073583
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073584",
+    "o:id": 1073584
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073585",
+    "o:id": 1073585
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073586",
+    "o:id": 1073586
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073587",
+    "o:id": 1073587
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073588",
+    "o:id": 1073588
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073589",
+    "o:id": 1073589
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073590",
+    "o:id": 1073590
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073591",
+    "o:id": 1073591
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073592",
+    "o:id": 1073592
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073593",
+    "o:id": 1073593
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073594",
+    "o:id": 1073594
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073595",
+    "o:id": 1073595
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073596",
+    "o:id": 1073596
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073597",
+    "o:id": 1073597
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073598",
+    "o:id": 1073598
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073599",
+    "o:id": 1073599
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073600",
+    "o:id": 1073600
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073601",
+    "o:id": 1073601
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073602",
+    "o:id": 1073602
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073603",
+    "o:id": 1073603
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073604",
+    "o:id": 1073604
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073605",
+    "o:id": 1073605
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073606",
+    "o:id": 1073606
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073607",
+    "o:id": 1073607
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073608",
+    "o:id": 1073608
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073609",
+    "o:id": 1073609
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073610",
+    "o:id": 1073610
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073611",
+    "o:id": 1073611
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073612",
+    "o:id": 1073612
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073613",
+    "o:id": 1073613
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073614",
+    "o:id": 1073614
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073615",
+    "o:id": 1073615
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073616",
+    "o:id": 1073616
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073617",
+    "o:id": 1073617
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073618",
+    "o:id": 1073618
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073619",
+    "o:id": 1073619
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073620",
+    "o:id": 1073620
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073621",
+    "o:id": 1073621
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073622",
+    "o:id": 1073622
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073623",
+    "o:id": 1073623
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073624",
+    "o:id": 1073624
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073625",
+    "o:id": 1073625
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073626",
+    "o:id": 1073626
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073627",
+    "o:id": 1073627
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073628",
+    "o:id": 1073628
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073629",
+    "o:id": 1073629
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073630",
+    "o:id": 1073630
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073631",
+    "o:id": 1073631
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073632",
+    "o:id": 1073632
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073633",
+    "o:id": 1073633
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073634",
+    "o:id": 1073634
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073635",
+    "o:id": 1073635
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073636",
+    "o:id": 1073636
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073637",
+    "o:id": 1073637
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073638",
+    "o:id": 1073638
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073639",
+    "o:id": 1073639
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073640",
+    "o:id": 1073640
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073641",
+    "o:id": 1073641
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073642",
+    "o:id": 1073642
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073643",
+    "o:id": 1073643
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073644",
+    "o:id": 1073644
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073645",
+    "o:id": 1073645
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073646",
+    "o:id": 1073646
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073647",
+    "o:id": 1073647
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073648",
+    "o:id": 1073648
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073649",
+    "o:id": 1073649
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073650",
+    "o:id": 1073650
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073651",
+    "o:id": 1073651
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073652",
+    "o:id": 1073652
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073653",
+    "o:id": 1073653
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073654",
+    "o:id": 1073654
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073655",
+    "o:id": 1073655
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073656",
+    "o:id": 1073656
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073657",
+    "o:id": 1073657
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073658",
+    "o:id": 1073658
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073659",
+    "o:id": 1073659
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073660",
+    "o:id": 1073660
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/1073661",
+    "o:id": 1073661
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418836",
+    "o:id": 418836
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418837",
+    "o:id": 418837
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418838",
+    "o:id": 418838
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418839",
+    "o:id": 418839
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418840",
+    "o:id": 418840
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418841",
+    "o:id": 418841
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418842",
+    "o:id": 418842
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418843",
+    "o:id": 418843
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418844",
+    "o:id": 418844
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418845",
+    "o:id": 418845
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418846",
+    "o:id": 418846
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418847",
+    "o:id": 418847
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418848",
+    "o:id": 418848
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418849",
+    "o:id": 418849
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418850",
+    "o:id": 418850
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418851",
+    "o:id": 418851
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418852",
+    "o:id": 418852
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418853",
+    "o:id": 418853
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418854",
+    "o:id": 418854
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418855",
+    "o:id": 418855
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418856",
+    "o:id": 418856
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418857",
+    "o:id": 418857
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418858",
+    "o:id": 418858
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418859",
+    "o:id": 418859
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418860",
+    "o:id": 418860
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418861",
+    "o:id": 418861
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418862",
+    "o:id": 418862
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418863",
+    "o:id": 418863
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418864",
+    "o:id": 418864
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418865",
+    "o:id": 418865
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418866",
+    "o:id": 418866
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418867",
+    "o:id": 418867
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418868",
+    "o:id": 418868
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418869",
+    "o:id": 418869
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418870",
+    "o:id": 418870
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418871",
+    "o:id": 418871
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418872",
+    "o:id": 418872
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418873",
+    "o:id": 418873
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418874",
+    "o:id": 418874
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418875",
+    "o:id": 418875
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418876",
+    "o:id": 418876
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418877",
+    "o:id": 418877
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418878",
+    "o:id": 418878
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418879",
+    "o:id": 418879
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418880",
+    "o:id": 418880
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418881",
+    "o:id": 418881
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418882",
+    "o:id": 418882
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418883",
+    "o:id": 418883
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418884",
+    "o:id": 418884
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418885",
+    "o:id": 418885
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418886",
+    "o:id": 418886
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418887",
+    "o:id": 418887
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418888",
+    "o:id": 418888
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418889",
+    "o:id": 418889
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418890",
+    "o:id": 418890
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418891",
+    "o:id": 418891
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418892",
+    "o:id": 418892
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418893",
+    "o:id": 418893
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418894",
+    "o:id": 418894
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418895",
+    "o:id": 418895
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418896",
+    "o:id": 418896
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418897",
+    "o:id": 418897
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418898",
+    "o:id": 418898
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418899",
+    "o:id": 418899
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418900",
+    "o:id": 418900
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418901",
+    "o:id": 418901
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418902",
+    "o:id": 418902
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418903",
+    "o:id": 418903
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418904",
+    "o:id": 418904
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418905",
+    "o:id": 418905
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418906",
+    "o:id": 418906
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418907",
+    "o:id": 418907
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418908",
+    "o:id": 418908
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418909",
+    "o:id": 418909
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418910",
+    "o:id": 418910
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418911",
+    "o:id": 418911
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418912",
+    "o:id": 418912
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418913",
+    "o:id": 418913
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418914",
+    "o:id": 418914
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418915",
+    "o:id": 418915
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418916",
+    "o:id": 418916
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418917",
+    "o:id": 418917
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418918",
+    "o:id": 418918
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418919",
+    "o:id": 418919
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418920",
+    "o:id": 418920
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418921",
+    "o:id": 418921
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418922",
+    "o:id": 418922
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418923",
+    "o:id": 418923
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418924",
+    "o:id": 418924
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418925",
+    "o:id": 418925
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418926",
+    "o:id": 418926
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418927",
+    "o:id": 418927
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418928",
+    "o:id": 418928
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418929",
+    "o:id": 418929
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418930",
+    "o:id": 418930
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418931",
+    "o:id": 418931
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418932",
+    "o:id": 418932
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418933",
+    "o:id": 418933
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418934",
+    "o:id": 418934
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418935",
+    "o:id": 418935
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418936",
+    "o:id": 418936
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418937",
+    "o:id": 418937
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418938",
+    "o:id": 418938
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418939",
+    "o:id": 418939
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418940",
+    "o:id": 418940
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418941",
+    "o:id": 418941
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418942",
+    "o:id": 418942
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418943",
+    "o:id": 418943
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418944",
+    "o:id": 418944
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418945",
+    "o:id": 418945
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418946",
+    "o:id": 418946
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418947",
+    "o:id": 418947
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418948",
+    "o:id": 418948
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418949",
+    "o:id": 418949
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418950",
+    "o:id": 418950
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418951",
+    "o:id": 418951
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418952",
+    "o:id": 418952
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418953",
+    "o:id": 418953
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418954",
+    "o:id": 418954
+   },
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/media/418835",
+    "o:id": 418835
+   }
+  ],
+  "o:item_set": [
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/item_sets/10332",
+    "o:id": 10332
+   }
+  ],
+  "o:site": [
+   {
+    "@id": "https://nubis.bis-sorbonne.fr/api/sites/1",
+    "o:id": 1
+   }
+  ],
+  "dcterms:title": [
+   {
+    "type": "literal",
+    "property_id": 1,
+    "property_label": "Title",
+    "is_public": true,
+    "@value": "M. T. Ciceronis actionum in Verrem libri quatuor priores, Q. Asconii Pædiani & Francisci Sylvii commentariis, Christophori Hegendorphini artificio, & Bartholomæi Latomi partitionibus, explicati"
+   },
+   {
+    "type": "literal",
+    "property_id": 1,
+    "property_label": "Title",
+    "is_public": true,
+    "@value": "Titre uniforme : [Verrines (Latin). 1539]"
+   },
+   {
+    "type": "literal",
+    "property_id": 1,
+    "property_label": "Title",
+    "is_public": true,
+    "@value": "Autre titre : Actionum in Verrem libri quatuor priores"
+   }
+  ],
+  "dcterms:source": [
+   {
+    "type": "uri",
+    "property_id": 11,
+    "property_label": "Source",
+    "is_public": true,
+    "@id": "http://www.sudoc.fr/122260104",
+    "o:label": "Description bibliographique (SUDOC)"
+   },
+   {
+    "type": "literal",
+    "property_id": 11,
+    "property_label": "Source",
+    "is_public": true,
+    "@value": "Bibliothèque interuniversitaire de la Sorbonne, cote : LLO 4= 16. Pièce 2"
+   }
+  ],
+  "dcterms:description": [
+   {
+    "type": "literal",
+    "property_id": 4,
+    "property_label": "Description",
+    "is_public": true,
+    "@value": "Contient : Accusationis in C. Verrem liber primus, qui Divinatio dicitur (p. 5-67) ; Accusationis in C. Verrem liber secundus, actio II (p. 71-116)"
+   }
+  ],
+  "dcterms:creator": [
+   {
+    "type": "valuesuggest:idref:all",
+    "property_id": 2,
+    "property_label": "Creator",
+    "is_public": true,
+    "@id": "https://www.idref.fr/02665234X",
+    "o:label": "Cicéron (0106-0043 av. J.-C.)"
+   }
+  ],
+  "dcterms:date": [
+   {
+    "type": "literal",
+    "property_id": 7,
+    "property_label": "Date",
+    "is_public": true,
+    "@value": "1539"
+   }
+  ],
+  "dcterms:type": [
+   {
+    "type": "literal",
+    "property_id": 8,
+    "property_label": "Type",
+    "is_public": true,
+    "@value": "Monographie imprimée"
+   }
+  ],
+  "dcterms:publisher": [
+   {
+    "type": "valuesuggest:idref:all",
+    "property_id": 5,
+    "property_label": "Publisher",
+    "is_public": true,
+    "@annotation": {
+     "dcterms:type": [
+      {
+       "type": "customvocab:4",
+       "property_id": 8,
+       "property_label": "Type",
+       "is_public": true,
+       "@value": "Vascosan, Michel de (15..?-1577). Imprimeur / Imprimeur-libraire",
+       "@language": "fr"
+      }
+     ]
+    },
+    "@id": "https://www.idref.fr/030997224",
+    "o:label": "Vascosan, Michel de (1500?-1577)"
+   }
+  ],
+  "dcterms:contributor": [
+   {
+    "type": "valuesuggest:idref:all",
+    "property_id": 6,
+    "property_label": "Contributor",
+    "is_public": true,
+    "@annotation": {
+     "dcterms:type": [
+      {
+       "type": "customvocab:7",
+       "property_id": 8,
+       "property_label": "Type",
+       "is_public": true,
+       "@value": "Commentateur"
+      }
+     ]
+    },
+    "@id": "https://www.idref.fr/028474481",
+    "o:label": "Asconius Pedianus, Quintus (0009 av. J.-C.?-0076?)"
+   },
+   {
+    "type": "valuesuggest:idref:all",
+    "property_id": 6,
+    "property_label": "Contributor",
+    "is_public": true,
+    "@annotation": {
+     "dcterms:type": [
+      {
+       "type": "customvocab:7",
+       "property_id": 8,
+       "property_label": "Type",
+       "is_public": true,
+       "@value": "Commentateur"
+      }
+     ]
+    },
+    "@id": "https://www.idref.fr/06144099X",
+    "o:label": "Dubois, François (14..-1530?)"
+   },
+   {
+    "type": "valuesuggest:idref:all",
+    "property_id": 6,
+    "property_label": "Contributor",
+    "is_public": true,
+    "@annotation": {
+     "dcterms:type": [
+      {
+       "type": "customvocab:7",
+       "property_id": 8,
+       "property_label": "Type",
+       "is_public": true,
+       "@value": "Commentateur"
+      }
+     ]
+    },
+    "@id": "https://www.idref.fr/068526261",
+    "o:label": "Hegendorf, Christoph (1500-1540)"
+   },
+   {
+    "type": "valuesuggest:idref:all",
+    "property_id": 6,
+    "property_label": "Contributor",
+    "is_public": true,
+    "@annotation": {
+     "dcterms:type": [
+      {
+       "type": "customvocab:7",
+       "property_id": 8,
+       "property_label": "Type",
+       "is_public": true,
+       "@value": "Commentateur"
+      }
+     ]
+    },
+    "@id": "https://www.idref.fr/028474473",
+    "o:label": "Latomus, Bartholomaeus (1485?-1570)"
+   },
+   {
+    "type": "literal",
+    "property_id": 6,
+    "property_label": "Contributor",
+    "is_public": true,
+    "@annotation": {
+     "dcterms:type": [
+      {
+       "type": "customvocab:7",
+       "property_id": 8,
+       "property_label": "Type",
+       "is_public": true,
+       "@value": "Ancien possesseur"
+      }
+     ]
+    },
+    "@value": "Pères de la doctrine chrétienne (Paris). Bibliothèque"
+   }
+  ],
+  "dcterms:format": [
+   {
+    "type": "literal",
+    "property_id": 9,
+    "property_label": "Format",
+    "is_public": true,
+    "@value": "116 p. ; in-4"
+   },
+   {
+    "type": "literal",
+    "property_id": 9,
+    "property_label": "Format",
+    "is_public": true,
+    "@value": "Reliure veau fauve à décor doré, 16e siècle"
+   },
+   {
+    "type": "literal",
+    "property_id": 9,
+    "property_label": "Format",
+    "is_public": true,
+    "@value": "Annotations manuscrites"
+   },
+   {
+    "type": "literal",
+    "property_id": 9,
+    "property_label": "Format",
+    "is_public": true,
+    "@value": "Ex-libris ms.: Du Coudray ; séminaire Saint-Charles, à Paris"
+   }
+  ],
+  "dcterms:coverage": [
+   {
+    "type": "literal",
+    "property_id": 14,
+    "property_label": "Coverage",
+    "is_public": true,
+    "@value": "Paris (FR)"
+   },
+   {
+    "type": "literal",
+    "property_id": 14,
+    "property_label": "Coverage",
+    "is_public": true,
+    "@value": "16e s."
+   }
+  ],
+  "dcterms:language": [
+   {
+    "type": "literal",
+    "property_id": 12,
+    "property_label": "Language",
+    "is_public": true,
+    "@value": "lat"
+   }
+  ],
+  "dcterms:relation": [
+   {
+    "type": "resource:item",
+    "property_id": 13,
+    "property_label": "Relation",
+    "is_public": true,
+    "@annotation": {
+     "dcterms:type": [
+      {
+       "type": "literal",
+       "property_id": 8,
+       "property_label": "Type",
+       "is_public": true,
+       "@value": "Appartient au même recueil factice"
+      }
+     ]
+    },
+    "@id": "https://nubis.bis-sorbonne.fr/api/items/14535",
+    "value_resource_id": 14535,
+    "value_resource_name": "items",
+    "url": null,
+    "display_title": "M. T. Ciceronis ad C. Trebatium jurisconsultum topica. In eadem Severini Boëtii commentariorum libri VI. Joannis Visorii commentariorum libri III. Bartholomæi Latomi enarrationes. Ch. Hegendorphini scholia. Antonii Goveani commentarius. Quibus jam præter aliorum editionem acceßit commentarius incerti authoris: cum annotatiunculis quibusdam Viti Amerpachii, in fine libri adjectis",
+    "thumbnail_url": "https://nubis.bis-sorbonne.fr/files/square/ark_15733_18/ark_15733_xj/BIS_00_00001_P001_0001.jpg",
+    "thumbnail_title": "BIS_00_00001_P001_0001.jpg",
+    "thumbnail_type": "image/jpeg"
+   }
+  ],
+  "dcterms:identifier": [
+   {
+    "type": "literal",
+    "property_id": 10,
+    "property_label": "Identifier",
+    "is_public": true,
+    "@value": "ark:/15733/f8"
+   }
+  ],
+  "dcterms:rights": [
+   {
+    "type": "uri",
+    "property_id": 15,
+    "property_label": "Rights",
+    "is_public": true,
+    "@id": "https://www.data.gouv.fr/pages/legal/licences/etalab-2.0/",
+    "o:label": "Licence ouverte Etalab"
+   }
+  ],
+  "@reverse": {
+   "dcterms:relation": [
+    {
+     "@id": "https://nubis.bis-sorbonne.fr/api/resources/14535",
+     "o:title": "M. T. Ciceronis ad C. Trebatium jurisconsultum topica. In eadem Severini Boëtii commentariorum libri VI. Joannis Visorii commentariorum libri III. Bartholomæi Latomi enarrationes. Ch. Hegendorphini scholia. Antonii Goveani commentarius. Quibus jam præter aliorum editionem acceßit commentarius incerti authoris: cum annotatiunculis quibusdam Viti Amerpachii, in fine libri adjectis"
+    }
+   ]
+  }
+ }
+]

@@ -534,6 +534,19 @@ pub static ALL: &[Software] = &[
         ],
     },
     Software {
+        id: "aspen",
+        name: "Aspen Discovery",
+        domain: LIBRARY,
+        way: Way::Closed,
+        marks: &["aspen_session", "aspen discovery"],
+        inside: &["/search", "/union"],
+        advice: [
+            "Aspen montre le catalogue d'un autre logiciel (Koha, Polaris, Sierra…). Donnez à Silene l'adresse OAI-PMH de celui-là.",
+            "Aspen shows the catalogue of another software (Koha, Polaris, Sierra…). Give Silene the OAI-PMH address of that one.",
+        ],
+        rights: OAI_RIGHTS,
+    },
+    Software {
         id: "winbiap",
         name: "WinBIAP",
         domain: LIBRARY,

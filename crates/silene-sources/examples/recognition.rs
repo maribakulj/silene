@@ -16,8 +16,7 @@ fn row(line: &str, found: &Detection, step: &str, seconds: f32) -> String {
     let mut codes: Vec<_> = codes.into_iter().filter(|c| *c != "not_found").collect();
     codes.dedup();
     let kind = found.connection.as_ref().map(|c| format!("{:?}", c.kind));
-    [
-        line.to_owned(),
+    let cells = [
         step.to_owned(),
         format!("{:?}", found.state),
         found.software.map_or("", |s| s.id).to_owned(),
@@ -34,8 +33,8 @@ fn row(line: &str, found: &Detection, step: &str, seconds: f32) -> String {
         found.requests.to_string(),
         format!("{seconds:.1}"),
     ]
-    .map(|cell| cell.replace(['\t', '\n', '\r'], " "))
-    .join("\t")
+    .map(|cell| cell.replace(['\t', '\n', '\r'], " "));
+    format!("{line}\t{}", cells.join("\t"))
 }
 
 fn main() -> std::io::Result<()> {

@@ -46,13 +46,19 @@ unmodified (Silene rewrites their import addresses in memory when it runs)
     copyright W3C, http://www.w3.org/Consortium/Legal/)
   - www.w3.org: XML and XLink schemas, copyright W3C, W3C Software and
     Document License
+- crates/silene-model/tests/data/dates.tsv: dates taken from the open data of
+  eleven institutions; crates/silene-formats/tests/data: catalogue records.
+  The README.md beside them names each source and its licence: Licence Ouverte
+  (Etalab), CC0 1.0 or public domain.
 XML schemas used by the tests of OAI-PMH, unmodified
   Source: see crates/silene-server/tests/xsd/README.md
   Rights: OAI-PMH.xsd and oai_dc.xsd, Open Archives Initiative;
   simpledc20021212.xsd, Dublin Core Metadata Initiative; xml.xsd, copyright
   W3C, http://www.w3.org/Consortium/Legal/
   Files: crates/silene-server/tests/xsd/*.xsd
-- crates/silene-model/tests/data/dates.tsv: dates taken from the open data of
-  eleven institutions; crates/silene-formats/tests/data: catalogue records.
-  The README.md beside them names each source and its licence: Licence Ouverte
-  (Etalab), CC0 1.0 or public domain.
+
+Recorded answers of the Deutsche Nationalbibliothek (CC0 1.0), of the
+Bibliothèque nationale de France and of NuBIS, Bibliothèque interuniversitaire
+de la Sorbonne (both Licence Ouverte 2.0, Etalab)
+  Source and changes: see crates/silene-sources/tests/fixtures/README.md
+  Files: crates/silene-sources/tests/fixtures/recorded/*

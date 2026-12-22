@@ -1,8 +1,15 @@
 //! A web server for tests: recorded answers, or ill-behaved ones.
-#![allow(dead_code)]
+#![allow(dead_code, clippy::unwrap_used)]
 
+use silene_formats::mapping::Mapping;
+use silene_model::{Domain, Point, SourceRecord};
+use silene_policy::{Context, Policy};
+use silene_sources::config::{Connection, Secrets};
+use silene_sources::connector::{Item, Start};
+use silene_sources::failure::Failure;
 use silene_sources::guard::{Perimeter, parse_address};
 use silene_sources::http::{Cancel, Client, Network};
+use silene_sources::profiles::{Access, open};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
@@ -143,4 +150,54 @@ fn serve(mut stream: TcpStream, log: &Mutex<Vec<Request>>, answer: &dyn Fn(&Requ
             let _ = stream.write_all(&body);
         }
     }
+}
+
+pub const CANARY: &str = "CANARY-7731";
+
+pub fn json(body: impl std::fmt::Display) -> Reply {
+    ok("application/json", body.to_string())
+}
+
+pub fn quietly<T>(secrets: &dyn Secrets, act: impl FnOnce(&Access<'_>) -> T) -> T {
+    act(&Access {
+        network: &quick(),
+        secrets,
+        cancel: &Cancel::default(),
+        today: None,
+    })
+}
+
+/// What a connection gives, and the cursor of the next reading.
+pub fn read(
+    connection: &Connection,
+    mapping: Option<&Mapping>,
+    secrets: &dyn Secrets,
+) -> Result<(Vec<SourceRecord>, Option<String>), Failure> {
+    quietly(secrets, |access| {
+        let mut records = Vec::new();
+        let source = open(connection, mapping, access)?;
+        let cursor = source.read(&Start::default(), &mut |item| {
+            match item {
+                Item::Record(record) => records.push(*record),
+                Item::Failed { reason, .. } => panic!("{reason}"),
+                _ => {}
+            }
+            Ok(())
+        })?;
+        Ok((records, cursor))
+    })
+}
+
+/// The public records, as JSON, under the usual rules of a trade.
+pub fn published(records: Vec<SourceRecord>, domain: Domain) -> Vec<String> {
+    let mut policy = Policy::proposed(domain);
+    policy.unknown_visibility_is_public = true;
+    let context = Context {
+        today: Point::parse_iso("2026-12-22").unwrap(),
+    };
+    let records = records.into_iter();
+    records
+        .filter_map(|r| policy.apply(r, &context).published())
+        .map(|r| serde_json::to_string(&r).unwrap())
+        .collect()
 }

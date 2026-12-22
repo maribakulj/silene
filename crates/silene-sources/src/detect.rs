@@ -359,7 +359,11 @@ fn remote(
                     break;
                 }
                 found.requests += 1;
-                if found.try_one(make(kind, &base), access) {
+                let mut connection = make(kind, &base);
+                if kind == Kind::MuseumDigital {
+                    connection.options.sets.extend(museum(&address));
+                }
+                if found.try_one(connection, access) {
                     return Ok(());
                 }
                 if found.public == Public::No {
@@ -592,6 +596,16 @@ fn search_engine(body: &serde_json::Value) -> Option<Kind> {
     text_at(body, "cluster_name").map(|_| Kind::Elasticsearch)
 }
 
+/// The page of one museum in a portal of hundreds: only that one is meant.
+fn museum(typed: &Url) -> Option<String> {
+    let page = typed.path().split_once("/institution/").map(|(_, n)| n);
+    let query = typed.query_pairs().find(|(k, _)| k == "instnr");
+    let number = page.map(str::to_owned).or(query.map(|(_, n)| n.into()))?;
+    let number = number.split('/').next()?;
+    let whole = !number.is_empty() && number.chars().all(|c| c.is_ascii_digit());
+    whole.then(|| format!("institution:{number}"))
+}
+
 /// Where a recognised software may have its own interface.
 fn own_addresses(kind: Kind, typed: &Url, bases: &[Url]) -> Vec<Url> {
     match kind {
@@ -724,5 +738,20 @@ fn hit(
             connection.options.api = Some(propose_api(answer)?.api);
             Some(connection)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_museum_of_a_portal() {
+        let of = |url: &str| museum(&Url::parse(url).unwrap());
+        let one = Some("institution:43".to_owned());
+        assert_eq!(of("https://a.museum-digital.de/institution/43"), one);
+        assert_eq!(of("https://a.museum-digital.de/objects?instnr=43"), one);
+        assert_eq!(of("https://a.museum-digital.de/objects?instnr=4%26x"), None);
+        assert_eq!(of("https://a.museum-digital.de/"), None);
     }
 }

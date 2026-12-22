@@ -166,7 +166,9 @@ impl Answer {
 
     /// A page that asks the visitor to prove they are a person.
     pub fn is_bot_wall(&self) -> bool {
-        if self.header("cf-mitigated") == "challenge" {
+        if self.header("cf-mitigated") == "challenge"
+            || !self.header("x-amzn-waf-action").is_empty()
+        {
             return true;
         }
         if !self.is_html() {
