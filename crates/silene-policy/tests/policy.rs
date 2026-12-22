@@ -98,6 +98,76 @@ fn donors_need_their_own_approval() {
 }
 
 #[test]
+fn a_buyer_who_does_not_hold_the_object_is_a_past_owner() {
+    let museum = Agent {
+        names: vec![Text::new("Museum of Somewhere")],
+        ..Agent::default()
+    };
+    let buyer = Agent {
+        names: vec![Text::new("CANARY private buyer")],
+        ..Agent::default()
+    };
+    for kind in [EventKind::Acquisition, EventKind::Provenance] {
+        let mut source = canary();
+        source.record.holder = Some(museum.clone());
+        source.record.events = vec![Event {
+            participations: [&museum, &buyer]
+                .map(|agent| Participation {
+                    agent: agent.clone(),
+                    role: Role::Acquirer,
+                    ..Participation::default()
+                })
+                .into(),
+            ..Event::new(kind)
+        }];
+        let json = |fields: &[Field]| published(&with(fields.to_vec()), source.clone());
+        let method = json(&[Field::AcquisitionMethod, Field::Provenance]);
+        assert!(!method.contains("private buyer"), "{kind:?}: {method}");
+        assert_eq!(
+            method.contains("Museum of Somewhere"),
+            kind == EventKind::Acquisition,
+            "{method}"
+        );
+        assert!(json(&[Field::PreviousOwners]).contains("private buyer"));
+    }
+}
+
+/// `from_store` takes any text for a public record: only what the store wrote
+/// may go through it.
+#[test]
+fn only_the_store_reads_a_public_record_back() {
+    fn look(folder: &std::path::Path, found: &mut Vec<String>) {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                look(&path, found);
+            } else if path.extension().is_some_and(|e| e == "rs")
+                && std::fs::read_to_string(&path)
+                    .unwrap()
+                    .contains("from_store")
+            {
+                found.push(path.display().to_string().replace('\\', "/"));
+            }
+        }
+    }
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let (mut found, mut seen) = (Vec::new(), 0);
+    for each in std::fs::read_dir(crates).unwrap() {
+        for part in ["src", "examples", "benches"] {
+            let folder = each.as_ref().unwrap().path().join(part);
+            if folder.is_dir() {
+                look(&folder, &mut found);
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen >= 7, "{seen}");
+    assert!(found.iter().any(|p| p.contains("/silene-store/src/")));
+    found.retain(|p| !p.contains("/silene-store/src/") && !p.contains("/silene-policy/src/"));
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
 fn owners_can_be_named_without_the_rest_of_their_story() {
     let json = published(&with([Field::PreviousOwners]), canary());
     assert!(json.contains("Provenance-"), "{json}");
