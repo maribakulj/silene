@@ -4,6 +4,7 @@ use crate::failure::{Code, Failure};
 use serde::Serialize;
 use silene_formats::table::Row;
 use silene_model::SourceRecord;
+use std::time::{Duration, Instant};
 
 /// What a reading hands out, in order.
 #[derive(Debug, Clone, PartialEq)]
@@ -100,42 +101,74 @@ pub trait Connector {
     /// Hands out the records of the source.
     fn read(&self, start: &Start, sink: Sink<'_>) -> Result<Cursor, Failure>;
 
-    /// The first `n` records, for a preview. The rest is not asked for.
-    fn sample(&self, n: usize) -> Result<Vec<SourceRecord>, Failure> {
-        let mut found = Vec::new();
+    /// The first `n` records, for a preview, and what reading them told. Of
+    /// the rest, only the end of a page already received is read.
+    fn look(&self, n: usize) -> Result<Looked, Failure> {
+        let started = Instant::now();
+        let mut out = Looked::default();
         let mut failed = None;
+        let mut full: Option<Instant> = None;
         let result = self.read(&Start::default(), &mut |item| {
+            let enough = out.records.len() >= n;
+            let late = enough && full.get_or_insert_with(Instant::now).elapsed() > PATIENCE;
             match item {
-                Item::Record(r) => found.push(*r),
-                Item::Failed { reason, .. } if failed.is_none() => failed = Some(reason),
-                _ => {}
-            }
-            if found.len() >= n {
-                return Err(Code::Cancelled.into());
+                Item::Announced(total) => out.announced = out.announced.or(Some(total)),
+                Item::Checkpoint(_) if enough => return Err(Code::Cancelled.into()),
+                Item::Record(_) | Item::Failed { .. } if late => {
+                    return Err(Code::Cancelled.into());
+                }
+                Item::Record(record) => {
+                    out.read += 1;
+                    if !enough {
+                        out.records.push(*record);
+                    }
+                }
+                Item::Failed { reason, .. } => {
+                    out.read += 1;
+                    failed = failed.take().or(Some(reason));
+                }
+                Item::Gone(_) | Item::Checkpoint(_) => {}
             }
             Ok(())
         });
-        match result {
-            Err(f) if found.len() < n => Err(f),
-            Ok(_) if found.is_empty() && failed.is_some() => Err(Failure::new(
-                Code::NotUnderstood,
-                failed.unwrap_or_default(),
-            )),
-            _ => Ok(found),
+        out.took = started.elapsed();
+        out.whole = result.is_ok();
+        match (result, failed) {
+            (Err(f), _) if out.records.len() < n => Err(f),
+            (Ok(_), Some(reason)) if out.records.is_empty() => {
+                Err(Failure::new(Code::NotUnderstood, reason))
+            }
+            _ => Ok(out),
         }
     }
 }
 
+/// The first records of a source.
+#[derive(Debug, Clone, Default)]
+pub struct Looked {
+    pub records: Vec<SourceRecord>,
+    /// How many were read in all, the unreadable ones included.
+    pub read: u64,
+    /// How many the source says it has.
+    pub announced: Option<u64>,
+    pub took: Duration,
+    /// There are no others.
+    pub whole: bool,
+}
+
+/// For the end of a page, past the records asked for.
+const PATIENCE: Duration = Duration::from_secs(2);
+
 /// Counts pages and watches for servers that never end.
 pub(crate) struct Paging {
     pages: usize,
-    started: std::time::Instant,
+    started: Instant,
     empty: usize,
     seen: std::collections::HashSet<u64>,
 }
 
 const MAX_PAGES: usize = 200_000;
-const MAX_TIME: std::time::Duration = std::time::Duration::from_secs(12 * 3600);
+const MAX_TIME: Duration = Duration::from_secs(12 * 3600);
 /// Some repositories filter after cutting the pages, and send empty ones.
 const MAX_EMPTY: usize = 200;
 
@@ -143,7 +176,7 @@ impl Paging {
     pub fn new() -> Self {
         Self {
             pages: 0,
-            started: std::time::Instant::now(),
+            started: Instant::now(),
             empty: 0,
             seen: Default::default(),
         }
