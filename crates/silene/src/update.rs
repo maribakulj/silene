@@ -166,6 +166,8 @@ impl Release {
                 )
             })?;
         ensure!(asset.size <= LARGEST_FILE, "{}: too large", asset.url);
+        let store = fs::metadata(data.join(backup::STORE)).map_or(0, |about| about.len());
+        check_room(fs4::available_space(data)?, store, asset.size)?;
         create_private_dir(&folder(data))?;
         let extension = match install {
             Install::Windows(_) => "exe",
@@ -216,6 +218,21 @@ fn check_replaceable(install: &Install) -> Result<()> {
         say!(
             "Silene ne peut pas se remplacer là où il est. Sur un Mac, glissez-le d'abord dans Applications.",
             "Silene cannot replace itself where it is. On a Mac, drag it to Applications first."
+        )
+    );
+    Ok(())
+}
+
+/// The backup is a copy of the store, then an archive; the update is the file,
+/// the former version put aside and the new one, about twice the file each.
+fn check_room(free: u64, store: u64, file: u64) -> Result<()> {
+    let needed = 2 * store + 5 * file;
+    let (needed_mb, free_mb) = (needed.div_ceil(1_000_000), free / 1_000_000);
+    ensure!(
+        free >= needed,
+        say!(
+            "Il faut environ {needed_mb} Mo de libre sur le disque pour cette mise à jour, et il en reste {free_mb}. Rien n'a changé.",
+            "This update needs about {needed_mb} MB of free disk space, and {free_mb} are left. Nothing has changed."
         )
     );
     Ok(())
@@ -461,6 +478,14 @@ mod tests {
         ] {
             assert_eq!(allowed(&url.parse().unwrap()).is_ok(), expected, "{url}");
         }
+    }
+
+    #[test]
+    fn an_update_without_room_is_refused_before_it_begins() {
+        let mb = 1_000_000;
+        assert!(check_room(450 * mb, 100 * mb, 50 * mb).is_ok());
+        let said = check_room(449 * mb, 100 * mb, 50 * mb).unwrap_err();
+        assert!(said.to_string().contains("450") && said.to_string().contains("449"));
     }
 
     #[test]

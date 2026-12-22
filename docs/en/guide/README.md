@@ -12,6 +12,7 @@ Silene reads your catalogue, shows you what the public would see, then publishes
 | a photographer, in a photo library | [Photographs](photographs.md) |
 
 - [Your software, step by step](software.md): where to click so that it can be read, or to get a file out of it.
+- [Do you have the right to publish?](rights.md): pictures, people, archives, and what Silene keeps about your visitors.
 - [After publication](afterwards.md): replacing a file, withdrawing some information, closing the catalogue, backing up.
 - [Putting it online on the Internet](online.md): what to ask for, and the move to a server.
 - [Linking names and terms to reference lists](links.md)

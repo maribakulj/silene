@@ -12,6 +12,7 @@ Silene lit votre catalogue, vous montre ce que le public verrait, puis le publie
 | photographe, dans une photothèque | [Des photographies](photographies.md) |
 
 - [Votre logiciel, pas à pas](logiciels.md) : où cliquer pour qu'il se laisse lire, ou pour en sortir un fichier.
+- [Avez-vous le droit de publier ?](droits.md) : les images, les personnes, les archives, et ce que Silene garde de vos visiteurs.
 - [Après la publication](apres.md) : remplacer un fichier, retirer une information, fermer le catalogue, sauvegarder.
 - [Mettre en ligne sur Internet](en-ligne.md) : ce qu'il faut demander, et le transfert vers un serveur.
 - [Relier les noms et les termes à des référentiels](referentiels.md)

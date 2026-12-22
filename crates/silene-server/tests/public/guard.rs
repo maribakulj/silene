@@ -1,6 +1,6 @@
 use super::*;
 use axum::{extract::ConnectInfo, http::Method};
-use silene_server::{Access, ApiKey, Network, hash_key};
+use silene_server::{Access, ApiKey, LastReading, Network, hash_key};
 use std::net::SocketAddr;
 
 const ROUTES: [&str; 9] = [
@@ -297,8 +297,14 @@ async fn figures_are_for_whoever_has_their_key() {
         }
         assert_eq!(read(&bearer).await.0 == StatusCode::OK, on);
     }
-    app.state.reading_ended("musee", true);
-    app.state.reading_ended("photo", false);
+    let last = LastReading {
+        took: std::time::Duration::from_millis(2500),
+        read: 12,
+        refused: 3,
+        failed: 1,
+    };
+    app.state.reading_ended("musee", Some(last));
+    app.state.reading_ended("photo", None);
     app.store.close_source("photo").unwrap();
     let (_, text) = read(&bearer).await;
     for line in [
@@ -306,6 +312,8 @@ async fn figures_are_for_whoever_has_their_key() {
         "silene_answer_seconds_count{route=\"/records\"} 1",
         "silene_readings_total{source=\"musee\",result=\"success\"} 1",
         "silene_readings_total{source=\"photo\",result=\"failure\"} 1",
+        "silene_last_reading_seconds{source=\"musee\"} 2.5",
+        "silene_last_reading_records{source=\"musee\",result=\"refused\"} 3",
         "silene_last_success_age_seconds{source=\"photo\"} ",
         "silene_source_closed{source=\"photo\"} 1",
         "silene_source_closed{source=\"musee\"} 0",

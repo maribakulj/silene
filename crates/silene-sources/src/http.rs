@@ -409,7 +409,14 @@ impl Client {
                 return result;
             }
             attempt += 1;
-            self.cancel.sleep(wait.min(MAX_WAIT))?;
+            let (wait, address) = (wait.min(MAX_WAIT), place(url));
+            tracing::info!(
+                address,
+                attempt,
+                ?wait,
+                "the source did not answer and is asked again"
+            );
+            self.cancel.sleep(wait)?;
         }
     }
 

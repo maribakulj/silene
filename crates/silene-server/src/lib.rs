@@ -31,7 +31,7 @@ mod usage;
 pub use formats::{Export, Format, Items, OaiFormat, Units, Writer, default_formats};
 pub use serve::{serve, serve_over};
 pub use state::{Access, ApiKey, AppState, Language, Network, Settings, Warning, hash_key};
-pub use usage::Day;
+pub use usage::{Day, LastReading};
 
 use axum::{Router, http::Method, middleware, routing::get};
 use tower_http::compression::CompressionLayer;

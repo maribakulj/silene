@@ -151,7 +151,7 @@ The site is no longer served at that address, and the key is erased. The catalog
 
 ## Monitoring
 
-Silene can give its measurements (requests, delays, readings, published records) to a tool such as Prometheus: `metrics = "127.0.0.1:9464"` and `metrics_key_file = "/run/credentials/silene.service/metrics"` in `/etc/silene/config.toml`, then `sudo systemctl restart silene`. They are at `http://127.0.0.1:9464/metrics`, for whoever sends the key (`Authorization: Bearer …`), and never at the public address. Before that, make the key, which only root can read and which systemd hands to the service:
+Silene can give its measurements (requests, delays, readings, records published, refused or unreadable) to a tool such as Prometheus: `metrics = "127.0.0.1:9464"` and `metrics_key_file = "/run/credentials/silene.service/metrics"` in `/etc/silene/config.toml`, then `sudo systemctl restart silene`. They are at `http://127.0.0.1:9464/metrics`, for whoever sends the key (`Authorization: Bearer …`), and never at the public address. Before that, make the key, which only root can read and which systemd hands to the service:
 
 ```sh
 openssl rand -hex 32 | sudo install -m 600 /dev/stdin /etc/silene/metrics.key

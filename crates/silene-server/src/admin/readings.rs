@@ -300,10 +300,17 @@ impl AdminState {
         let (admin, key) = (self.clone(), key.to_owned());
         std::thread::spawn(move || {
             let ended = Ending(&admin, &key);
+            let begun = Instant::now();
             let outcome = admin.read_now(&key, request, &cancel);
             let stopped = admin.0.readings.stopping.load(Ordering::Relaxed);
             let succeeded = outcome.is_ok();
-            admin.0.public.reading_ended(&key, succeeded);
+            let read = outcome.as_ref().ok().map(|report| crate::LastReading {
+                took: begun.elapsed(),
+                read: report.read,
+                refused: report.refused.values().sum(),
+                failed: report.failed,
+            });
+            admin.0.public.reading_ended(&key, read);
             // Of these, the file itself is not the cause.
             let waits = |f: &Failure| {
                 matches!(

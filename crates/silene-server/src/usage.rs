@@ -48,8 +48,21 @@ impl Day {
     }
 }
 
+/// What a reading of a source gave, for the figures.
+#[derive(Debug, Clone, Copy)]
+pub struct LastReading {
+    pub took: Duration,
+    pub read: u64,
+    /// Held back by the rules of the institution.
+    pub refused: u64,
+    /// That could not be understood.
+    pub failed: u64,
+}
+
 #[derive(Default)]
 pub(crate) struct Usage {
+    /// The last reading of each source that reached its end.
+    last: BTreeMap<String, LastReading>,
     requests: BTreeMap<(&'static str, u16), u64>,
     answers: BTreeMap<&'static str, Times>,
     /// The readings of each source, by whether they succeeded.
@@ -169,8 +182,13 @@ impl AppState {
     }
 
     /// To be told at the end of each reading of a source, for the figures.
-    pub fn reading_ended(&self, source: &str, succeeded: bool) {
+    /// `read`: `None` when it failed.
+    pub fn reading_ended(&self, source: &str, read: Option<LastReading>) {
         let mut usage = self.usage_now();
+        let succeeded = read.is_some();
+        if let Some(read) = read {
+            usage.last.insert(source.to_owned(), read);
+        }
         *usage
             .readings
             .entry((source.to_owned(), succeeded))
@@ -215,6 +233,24 @@ impl AppState {
             let result = if *succeeded { "success" } else { "failure" };
             let labels = format!("source=\"{source}\",result=\"{result}\"");
             line(&mut out, "silene_readings_total", &labels, n);
+        }
+        kind(&mut out, "silene_last_reading_seconds", "gauge");
+        for (source, last) in &usage.last {
+            let labels = format!("source=\"{source}\"");
+            let seconds = last.took.as_secs_f64();
+            line(&mut out, "silene_last_reading_seconds", &labels, seconds);
+        }
+        kind(&mut out, "silene_last_reading_records", "gauge");
+        for (source, last) in &usage.last {
+            let by = [
+                ("read", last.read),
+                ("refused", last.refused),
+                ("failed", last.failed),
+            ];
+            for (result, n) in by {
+                let labels = format!("source=\"{source}\",result=\"{result}\"");
+                line(&mut out, "silene_last_reading_records", &labels, n);
+            }
         }
         drop(usage);
         kind(&mut out, "silene_records", "gauge");

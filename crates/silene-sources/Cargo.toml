@@ -23,6 +23,7 @@ silene-policy.workspace = true
 silene-store.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync"] }
+tracing = "0.1"
 url.workspace = true
 
 [dev-dependencies]

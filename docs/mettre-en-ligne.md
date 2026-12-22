@@ -151,7 +151,7 @@ Le site n'est plus servi à cette adresse, et la clé est effacée. Le catalogue
 
 ## Surveiller
 
-Silene peut donner ses mesures (requêtes, délais, lectures, notices publiées) à un outil comme Prometheus : `metrics = "127.0.0.1:9464"` et `metrics_key_file = "/run/credentials/silene.service/metrics"` dans `/etc/silene/config.toml`, puis `sudo systemctl restart silene`. Elles sont à `http://127.0.0.1:9464/metrics`, pour qui envoie la clé (`Authorization: Bearer …`), et jamais à l'adresse publique. Avant cela, créez la clé, que seul root peut lire et que systemd remet au service :
+Silene peut donner ses mesures (requêtes, délais, lectures, notices publiées, refusées ou illisibles) à un outil comme Prometheus : `metrics = "127.0.0.1:9464"` et `metrics_key_file = "/run/credentials/silene.service/metrics"` dans `/etc/silene/config.toml`, puis `sudo systemctl restart silene`. Elles sont à `http://127.0.0.1:9464/metrics`, pour qui envoie la clé (`Authorization: Bearer …`), et jamais à l'adresse publique. Avant cela, créez la clé, que seul root peut lire et que systemd remet au service :
 
 ```sh
 openssl rand -hex 32 | sudo install -m 600 /dev/stdin /etc/silene/metrics.key
