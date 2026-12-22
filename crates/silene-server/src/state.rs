@@ -3,6 +3,7 @@
 use crate::{
     Format, default_formats,
     guard::{Buckets, Who},
+    usage::Usage,
 };
 use sha2::{Digest, Sha256};
 use silene_formats::Site;
@@ -218,15 +219,21 @@ pub(crate) struct Inner {
     pub buckets: Mutex<Buckets>,
     /// Who takes each download under way.
     pub downloads: Mutex<Vec<Who>>,
-    pub counters: Mutex<BTreeMap<(&'static str, u16), u64>>,
-    /// Milliseconds spent answering.
-    pub spent: AtomicU64,
+    pub usage: Mutex<Usage>,
+}
+
+impl Drop for Inner {
+    fn drop(&mut self) {
+        let usage = self.usage.get_mut().unwrap_or_else(PoisonError::into_inner);
+        usage.keep(&self.store);
+    }
 }
 
 impl AppState {
     /// The publication is open or closed as the store remembers it.
     pub fn new(store: Store, settings: Settings) -> silene_store::Result<Self> {
         let published = store.serving()?;
+        let usage = Mutex::new(Usage::load(&store)?);
         let state = Self(Arc::new(Inner {
             store,
             settings: RwLock::default(),
@@ -235,8 +242,7 @@ impl AppState {
             workers: Arc::new(Semaphore::new(WORKERS)),
             buckets: Mutex::default(),
             downloads: Mutex::default(),
-            counters: Mutex::default(),
-            spent: AtomicU64::new(0),
+            usage,
         }));
         state.set_settings(settings);
         Ok(state)

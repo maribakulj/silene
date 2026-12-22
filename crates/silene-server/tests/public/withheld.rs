@@ -350,3 +350,53 @@ async fn cut_by(change: impl Fn(&App, &dyn Fn(&str) -> Vec<Record>)) {
     }
     assert!(!whole, "the client knows it does not have everything");
 }
+
+/// Nobody could read the source for too long: nothing says what it hides now.
+#[tokio::test]
+async fn a_closed_source_is_nowhere_and_says_so() {
+    let app = App::full();
+    let search = "/v1/search?source=musee&page_size=100";
+    let items = app.get(search).await.json()["items"].clone();
+    let ids: Vec<String> = items
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["id"].as_str().unwrap().to_owned())
+        .collect();
+    let title = items[0]["title"].as_str().unwrap().to_owned();
+    assert!(app.get("/v1/export/jsonl").await.text().contains(&title));
+    app.store.close_source("musee").unwrap();
+    assert_eq!(app.get(search).await.json()["total"], 0);
+    let named = format!("oai:catalogue.example.org:{}", ids[0]);
+    for path in [
+        "/",
+        "/v1/search",
+        "/v1/facets",
+        "/v1/collections",
+        "/v1/export/jsonl",
+        "/oai?verb=ListRecords&metadataPrefix=oai_dc",
+        "/oai?verb=ListSets",
+    ] {
+        let reply = app.get(path).await;
+        assert_eq!(reply.status, StatusCode::OK, "{path}");
+        let text = reply.text();
+        assert!(!ids.iter().any(|id| text.contains(id)), "{path}");
+        assert!(
+            !text.contains(&title) && !text.contains("deleted"),
+            "{path}"
+        );
+    }
+    for path in [
+        format!("/records/{}", ids[0]),
+        format!("/v1/records/{}", ids[0]),
+        format!("/v1/records/{}.jsonld", ids[0]),
+        format!("/v1/records/{}/parts", ids[0]),
+        "/v1/records/musee_never-seen".to_owned(),
+        format!("/oai?verb=GetRecord&metadataPrefix=oai_dc&identifier={named}"),
+        "/oai?verb=ListRecords&metadataPrefix=oai_dc&set=source.musee".to_owned(),
+    ] {
+        let reply = app.get(&path).await;
+        assert_eq!(reply.status, StatusCode::SERVICE_UNAVAILABLE, "{path}");
+        assert_eq!(reply.header("retry-after"), "86400", "{path}");
+    }
+}

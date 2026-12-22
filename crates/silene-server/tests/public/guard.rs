@@ -64,11 +64,16 @@ async fn nothing_is_served_before_the_publication() {
     let page = app.get("/").await;
     assert!(page.text().contains("Catalogue momentanément indisponible"));
     assert_eq!(app.get("/healthz").await.status, StatusCode::OK);
+    let ready = app.get("/readyz").await;
+    assert_eq!(ready.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(ready.text(), "closed\n");
     // Another state on the same store remembers it.
     let again = AppState::new(app.store.clone(), settings()).unwrap();
     assert!(!again.published());
     app.state.set_published(true).unwrap();
-    assert_eq!(app.get("/").await.status, StatusCode::OK);
+    for path in ["/", "/readyz"] {
+        assert_eq!(app.get(path).await.status, StatusCode::OK);
+    }
 }
 
 #[tokio::test]
@@ -292,7 +297,23 @@ async fn figures_are_for_whoever_has_their_key() {
         }
         assert_eq!(read(&bearer).await.0 == StatusCode::OK, on);
     }
+    app.state.reading_ended("musee", true);
+    app.state.reading_ended("photo", false);
+    app.store.close_source("photo").unwrap();
     let (_, text) = read(&bearer).await;
+    for line in [
+        "silene_answer_seconds_bucket{route=\"/v1/search\",le=\"+Inf\"} 1",
+        "silene_answer_seconds_count{route=\"/records\"} 1",
+        "silene_readings_total{source=\"musee\",result=\"success\"} 1",
+        "silene_readings_total{source=\"photo\",result=\"failure\"} 1",
+        "silene_last_success_age_seconds{source=\"photo\"} ",
+        "silene_source_closed{source=\"photo\"} 1",
+        "silene_source_closed{source=\"musee\"} 0",
+        "silene_records{source=\"musee\"} 3",
+        "silene_published 1",
+    ] {
+        assert!(text.lines().any(|l| l.starts_with(line)), "{line}\n{text}");
+    }
     assert!(
         text.contains("/v1/search") && text.contains("200"),
         "{text}"
