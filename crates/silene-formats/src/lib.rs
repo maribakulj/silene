@@ -5,6 +5,7 @@
 //! and nothing else: what the policy withheld cannot reach it.
 
 pub mod lido;
+pub mod vocab;
 pub mod xml;
 
 use silene_model::SourceRecord;

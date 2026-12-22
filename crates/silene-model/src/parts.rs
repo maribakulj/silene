@@ -357,6 +357,8 @@ pub enum NoteKind {
     Abstract,
     /// Physical description, extent ("312 p.", "3 boxes").
     Extent,
+    /// Materials and technique said in one sentence ("oil on canvas, relined").
+    Materials,
     Inscription,
     Provenance,
     Exhibition,

@@ -4,3 +4,23 @@ Licensed under the Apache License, Version 2.0.
 
 Third-party data included in this repository is listed below, with its
 source, its licence and the files that hold it.
+
+LIDO Terminology
+  Source: http://terminology.lido-schema.org/ (ICOM/CIDOC, LIDO Working Group)
+  Licence: CC BY 4.0
+  Changes: codes and words regrouped by the meaning Silene gives them, with
+  words from other catalogues added
+  Files: crates/silene-formats/data/vocab/lido-terms.tsv
+
+Art & Architecture Thesaurus (AAT)
+  Source: http://vocab.getty.edu/aat/ (J. Paul Getty Trust), read on 2026-12-22
+  Licence: ODC-By 1.0. "This table contains information from the Art &
+  Architecture Thesaurus (AAT)(R) which is made available under the ODC
+  Attribution License."
+  Changes: a selection; about half of the French and German labels are ours
+  Files: crates/silene-formats/data/vocab/aat.tsv
+
+LIDO records of the Städel Museum and of museum-digital
+  Source: see crates/silene-formats/tests/fixtures/lido/README.md
+  Licence: CC0 1.0
+  Files: crates/silene-formats/tests/fixtures/lido/*.xml
