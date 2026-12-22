@@ -7,6 +7,7 @@ use crate::{
     AppState, Language, Settings,
     answer::{self, Problem, ask},
     guard::Head,
+    linked_art,
     params::{self, Params, address, sort_name},
     summary::{first_date, makers, thumbnail, title},
 };
@@ -14,12 +15,12 @@ use axum::{
     Router,
     extract::{Path, RawQuery, State},
     http::{HeaderMap, HeaderValue, StatusCode, Uri, header},
-    response::{IntoResponse, Response},
+    response::{IntoResponse, Redirect, Response},
     routing::get,
 };
 use minijinja::{Environment, Value, context};
 use serde_json::json;
-use silene_store::{Change, Facet, FacetValue, Hit, MAX_DEPTH, Page, Query, Sort, Store};
+use silene_store::{Among, Change, Facet, FacetValue, Hit, MAX_DEPTH, Page, Query, Sort, Store};
 use std::sync::LazyLock;
 use words::{language_name, say};
 
@@ -81,7 +82,7 @@ async fn icon() -> Response {
 /// Records are for search engines; the endless combinations of filters are not.
 async fn robots(State(state): State<AppState>) -> &'static str {
     if state.published() {
-        "User-agent: *\nDisallow: /*?\nDisallow: /v1/\nDisallow: /oai\n"
+        "User-agent: *\nDisallow: /*?\nDisallow: /v1/\nDisallow: /la/\nDisallow: /oai\n"
     } else {
         "User-agent: *\nDisallow: /\n"
     }
@@ -307,11 +308,16 @@ impl Visit {
 
 fn html(asked: &HeaderMap, text: String, updated: Option<&str>) -> Response {
     let mut out = answer::body(asked, "text/html; charset=utf-8", text, updated);
-    out.headers_mut().insert(
-        header::VARY,
-        HeaderValue::from_static("accept-language, accept-encoding"),
-    );
+    vary(&mut out);
     out
+}
+
+/// What an address gives depends on more than itself.
+fn vary(answer: &mut Response) {
+    answer.headers_mut().insert(
+        header::VARY,
+        HeaderValue::from_static("accept, accept-language, accept-encoding"),
+    );
 }
 
 /// An error, for people.
@@ -605,6 +611,20 @@ async fn entity(
     uri: Uri,
     asked: HeaderMap,
 ) -> Response {
+    let forms = ["text/html", silene_formats::linked_art::MEDIA_TYPE];
+    if linked_art::offered(&state.settings()) && linked_art::preferred(&asked, &forms) == 1 {
+        let mut out = linked_art::entity(&state, id, &asked).await.into_response();
+        vary(&mut out);
+        return out;
+    }
+    // An image, a file: the page of their record shows them.
+    let sound = |id: &&str| {
+        id.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_~".contains(&b))
+    };
+    if let Some(record) = silene_formats::names::record_of(&id).filter(sound) {
+        return Redirect::to(&format!("/records/{record}")).into_response();
+    }
     paged(state, uri, asked, async move |state, visit| {
         let page = visit.params.page()?;
         let (entity, found) = ask(state, move |s| {
@@ -619,13 +639,14 @@ async fn entity(
         if !others.is_empty() {
             rows.push(context!(label => visit.say("field.other_names"), values => others));
         }
-        let same: Vec<Value> = entity
-            .iris
-            .into_iter()
-            .map(|iri| record::outside(&iri, None))
-            .collect();
-        if !same.is_empty() {
-            rows.push(context!(label => visit.say("field.same_as"), values => same));
+        for (name, iris) in [
+            ("field.same_as", entity.iris),
+            ("field.validated", entity.validated),
+        ] {
+            let links: Vec<Value> = iris.iter().map(|i| record::outside(i, None)).collect();
+            if !links.is_empty() {
+                rows.push(context!(label => visit.say(name), values => links));
+            }
         }
         let text = visit.render(
             "entity.html",
@@ -651,7 +672,7 @@ pub(crate) async fn docs(
     asked: HeaderMap,
 ) -> Response {
     paged(state, uri, asked, async |state, visit| {
-        let document = crate::openapi::of(&visit.settings);
+        let document = crate::openapi::of(&visit.settings, visit.language);
         let first = ask(state, first_id).await?;
         let mut examples = vec![
             "/v1/search?q=paris&facets=type,maker".to_owned(),
@@ -691,7 +712,7 @@ fn routes(document: &serde_json::Value) -> Vec<Value> {
 }
 
 fn first_id(store: &Store) -> Result<Option<String>, Problem> {
-    let page = store.changes(None, None, None, None, 1)?;
+    let page = store.changes(None, None, &Among::default(), None, 1)?;
     Ok(page.changes.into_iter().find_map(|c| match c {
         Change::Present(item) => Some(item.id),
         Change::Deleted { .. } => None,

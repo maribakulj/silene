@@ -233,3 +233,34 @@ fn a_policy_is_configuration() {
     assert_eq!(serde_json::from_str::<Policy>(&json).unwrap(), policy);
     assert!(serde_json::from_str::<Policy>(r#"{"fields":["everything"]}"#).is_err());
 }
+
+#[test]
+fn validated_links_stand_beside_public_values_only() {
+    let context = TODAY;
+    let mut policy = with([Field::Titles, Field::Makers]);
+    policy.unknown_visibility_is_public = true;
+    let Decision::Publish { record, .. } = policy.apply(canary(), &context) else {
+        panic!()
+    };
+    let link = |iri: &str| Match {
+        iri: iri.to_owned(),
+        ..Match::default()
+    };
+    let seen = std::cell::Cell::new(0);
+    let record = record.matched(&|cited| {
+        seen.set(seen.get() + 1);
+        assert!(matches!(cited, Cited::Agent { .. }), "{cited:?}");
+        vec![
+            link("https://viaf.org/viaf/1"),
+            link("javascript:alert(1)"),
+            link("https://a b"),
+            link(""),
+        ]
+    });
+    assert!(seen.get() > 0);
+    let agent = &record.events[0].participations[0].agent;
+    assert_eq!(agent.matches, [link("https://viaf.org/viaf/1")]);
+    // Each time all of them again: what is no longer validated goes.
+    let record = record.matched(&|_| Vec::new());
+    assert!(record.events[0].participations[0].agent.matches.is_empty());
+}

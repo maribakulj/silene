@@ -1,11 +1,13 @@
-//! The forms a record is given in. One table: the API, OAI-PMH, the record
-//! page and the documentation all read it, so a format added here is
-//! everywhere at once.
+//! The forms a record is given in. One table: the API, OAI-PMH, the downloads,
+//! the record page and the documentation all read it, so a format added here
+//! is everywhere at once.
 
-use crate::summary::{first_date, makers, media_url, title};
-use silene_formats::{Site, xml::XmlWriter};
-use silene_model::{IdentifierKind, NoteKind, RightScope, SubjectKind};
+use crate::{Settings, summary::links_of};
+use silene_formats::{Site, crm, dc, ead, iiif, lido, linked_art};
+use silene_model::Kind;
 use silene_policy::Published;
+use silene_store::{Store, Tree, public_id};
+use std::io;
 
 /// How a format is offered to harvesters.
 #[derive(Debug, Clone, Copy)]
@@ -15,6 +17,28 @@ pub struct OaiFormat {
     pub namespace: &'static str,
 }
 
+/// The records of a download, one by one, as others receive them.
+pub type Items<'a> = &'a mut dyn Iterator<Item = Published>;
+/// A record and all that stands below it, each with its depth.
+pub type Units<'a> = &'a mut dyn Iterator<Item = (usize, Published)>;
+
+/// How a format gives the whole catalogue: `/v1/export/{name}`.
+#[derive(Debug, Clone, Copy)]
+pub struct Export {
+    pub name: &'static str,
+    pub mime: &'static str,
+    pub write: fn(Items, &Site, &mut dyn io::Write) -> io::Result<()>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum Writer {
+    /// A record by itself.
+    One(fn(&Published, &Site) -> String),
+    /// A document for each record that stands under no other, with all that is
+    /// below it: too long to be held.
+    Tree(fn(Units, &Site, &mut dyn io::Write) -> io::Result<()>),
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Format {
     /// The extension in the address: `/v1/records/{id}.{name}`.
@@ -22,131 +46,228 @@ pub struct Format {
     /// How it is called on the record page.
     pub label: &'static str,
     pub mime: &'static str,
-    /// Which records have this form: LIDO is for objects, EAD for archives.
+    /// The kinds of records that have this form; all when empty.
+    pub kinds: &'static [Kind],
+    /// What else a record needs to have it.
     pub applies: fn(&Published) -> bool,
-    /// Called through [`Format::give`].
-    pub write: fn(&Published, &Site) -> String,
-    /// Only for a format written in XML.
+    pub writer: Writer,
+    /// Only for a format written in XML, that every record of its kinds has.
     pub oai: Option<OaiFormat>,
+    pub export: Option<Export>,
 }
 
 impl Format {
-    /// The record as others receive it.
-    pub(crate) fn give(&self, item: &Published, site: &Site) -> String {
-        (self.write)(&item.absolute(&site.base_url), site)
+    /// Whether `item`, as [`outgoing`] gives it, has this form.
+    pub(crate) fn fits(&self, item: &Published) -> bool {
+        (self.kinds.is_empty() || self.kinds.contains(&item.record.kind))
+            && (matches!(self.writer, Writer::One(_)) || is_top(item))
+            && (self.applies)(item)
+    }
+
+    /// Where a record is given in this form.
+    pub(crate) fn path(&self, id: &str) -> String {
+        if self.name == MANIFEST {
+            return format!("/records/{id}/manifest");
+        }
+        format!("/v1/records/{id}.{}", self.name)
     }
 }
 
+/// Whether a record names nothing published above it.
+fn is_top(item: &Published) -> bool {
+    use silene_model::Relation::PartOf;
+    let parts = item.record.relations.iter().filter_map(|r| match r {
+        PartOf { link } => Some(link),
+        _ => None,
+    });
+    let levels = item.record.archival.iter().flat_map(|a| &a.ancestors);
+    parts
+        .chain(levels)
+        .filter_map(|l| l.record_id.as_deref())
+        .all(|id| id == item.record.id)
+}
+
+/// A record as others receive it: its pictures by their whole address, and
+/// links only to records that are published.
+pub(crate) fn outgoing(
+    store: &Store,
+    settings: &Settings,
+    item: &Published,
+) -> silene_store::Result<Published> {
+    let ids: Vec<String> = links_of(&item.record)
+        .filter_map(|l| l.record_id.as_deref())
+        .map(|id| public_id(&item.source, id))
+        .collect();
+    let item = item.absolute(&settings.site.base_url);
+    if ids.is_empty() {
+        return Ok(item);
+    }
+    let open = store.published(&ids)?;
+    let source = item.source.clone();
+    Ok(item.linked(|id| open.contains(&public_id(&source, id))))
+}
+
+/// Writes the document of a tree; a store that fails cuts it short, with an
+/// error.
+pub(crate) fn write_tree(
+    write: fn(Units, &Site, &mut dyn io::Write) -> io::Result<()>,
+    tree: Tree,
+    store: &Store,
+    settings: &Settings,
+    out: &mut dyn io::Write,
+) -> io::Result<()> {
+    checked(
+        tree.map(|unit| {
+            let (depth, item) = unit?;
+            Ok((depth, outgoing(store, settings, &item)?))
+        }),
+        |units| write(units, &settings.site, out),
+    )
+}
+
+/// Gives what `items` hold to `work` up to the first error, which is then the
+/// answer.
+pub(crate) fn checked<T>(
+    mut items: impl Iterator<Item = silene_store::Result<T>>,
+    work: impl FnOnce(&mut dyn Iterator<Item = T>) -> io::Result<()>,
+) -> io::Result<()> {
+    let mut failed = None;
+    let mut good = std::iter::from_fn(|| match items.next()? {
+        Ok(item) => Some(item),
+        Err(error) => {
+            failed = Some(error);
+            None
+        }
+    });
+    let done = work(&mut good);
+    match failed {
+        Some(error) => Err(io::Error::other(error)),
+        None => done,
+    }
+}
+
+pub(crate) const MANIFEST: &str = "manifest.json";
+pub(crate) const LINKED_ART: &str = "jsonld";
+
 pub fn default_formats() -> Vec<Format> {
+    let every = Format {
+        name: "json",
+        label: "JSON",
+        mime: "application/json",
+        kinds: &[],
+        applies: |_| true,
+        writer: Writer::One(|item, _| format!("{}\n", crate::api::record_json(item))),
+        oai: None,
+        export: Some(Export {
+            name: "jsonl",
+            mime: "application/jsonl",
+            write: |items, _, out| {
+                for item in items {
+                    writeln!(out, "{}", crate::api::record_value(&item))?;
+                }
+                Ok(())
+            },
+        }),
+    };
     vec![
+        every,
         Format {
-            name: "json",
-            label: "JSON",
-            mime: "application/json",
-            applies: |_| true,
-            write: |item, _| format!("{}\n", crate::api::record_json(item)),
-            oai: None,
-        },
-        Format {
-            name: "dc",
+            name: "dc.xml",
             label: "Dublin Core",
             mime: "application/xml",
-            applies: |_| true,
-            write: dublin_core,
+            writer: Writer::One(dc::write),
             oai: Some(OaiFormat {
                 prefix: "oai_dc",
                 schema: "http://www.openarchives.org/OAI/2.0/oai_dc.xsd",
                 namespace: "http://www.openarchives.org/OAI/2.0/oai_dc/",
             }),
+            export: None,
+            ..every
+        },
+        Format {
+            name: "lido.xml",
+            label: "LIDO",
+            mime: "application/xml",
+            kinds: &[
+                Kind::HumanMadeObject,
+                Kind::NaturalObject,
+                Kind::Object,
+                Kind::Image,
+                Kind::Audiovisual,
+            ],
+            writer: Writer::One(lido::write),
+            oai: Some(OaiFormat {
+                prefix: "lido",
+                schema: "http://www.lido-schema.org/schema/v1.1/lido-v1.1.xsd",
+                namespace: "http://www.lido-schema.org",
+            }),
+            export: Some(Export {
+                name: "lido.xml",
+                mime: "application/xml",
+                write: write_lido,
+            }),
+            ..every
+        },
+        Format {
+            name: "ead.xml",
+            label: "EAD",
+            mime: "application/xml",
+            kinds: &[Kind::ArchivalUnit],
+            writer: Writer::Tree(|units, site, out| ead::write(units, site, out)),
+            oai: Some(OaiFormat {
+                prefix: "ead",
+                schema: "http://www.loc.gov/ead/ead.xsd",
+                namespace: "urn:isbn:1-931666-22-9",
+            }),
+            export: None,
+            ..every
+        },
+        Format {
+            name: LINKED_ART,
+            label: "Linked Art",
+            mime: linked_art::MEDIA_TYPE,
+            writer: Writer::One(|item, site| linked_art::object(item, site).to_string()),
+            export: None,
+            ..every
+        },
+        Format {
+            name: "ttl",
+            label: "CIDOC CRM (Turtle)",
+            mime: "text/turtle; charset=utf-8",
+            writer: Writer::One(crm::turtle),
+            export: None,
+            ..every
+        },
+        Format {
+            name: "nt",
+            label: "CIDOC CRM (N-Triples)",
+            mime: "application/n-triples",
+            writer: Writer::One(crm::ntriples),
+            export: Some(Export {
+                name: "nt",
+                mime: "application/n-triples",
+                write: |items, site, mut out| crm::write_ntriples(items, site, &mut out),
+            }),
+            ..every
+        },
+        Format {
+            name: MANIFEST,
+            label: "IIIF",
+            mime: "application/ld+json;profile=\"http://iiif.io/api/presentation/3/context.json\"",
+            applies: iiif::has_pictures,
+            writer: Writer::One(iiif::manifest),
+            export: None,
+            ..every
         },
     ]
 }
 
-/// The fifteen elements, unqualified. A maker the source is not sure of is a
-/// contributor of nothing: they are left out rather than overstated.
-fn dublin_core(item: &Published, site: &Site) -> String {
-    let r = &item.record;
-    let mut w = XmlWriter::document();
-    w.open("oai_dc:dc")
-        .attr(
-            "xmlns:oai_dc",
-            "http://www.openarchives.org/OAI/2.0/oai_dc/",
-        )
-        .attr("xmlns:dc", "http://purl.org/dc/elements/1.1/")
-        .attr("xmlns:xsi", "http://www.w3.org/2001/XMLSchema-instance")
-        .attr(
-            "xsi:schemaLocation",
-            "http://www.openarchives.org/OAI/2.0/oai_dc/ \
-             http://www.openarchives.org/OAI/2.0/oai_dc.xsd",
-        );
-    let mut say = |name: &'static str, value: &str, lang: Option<&str>| {
-        if !value.trim().is_empty() {
-            w.open(name).attr_opt("xml:lang", lang).text(value).close();
-        }
-    };
-    if r.titles.is_empty() {
-        say("dc:title", &title(item), None);
+fn write_lido(items: Items, site: &Site, out: &mut dyn io::Write) -> io::Result<()> {
+    let around = lido::wrap([]);
+    let end = around.rfind("</").unwrap_or(around.len());
+    out.write_all(&around.as_bytes()[..end])?;
+    for item in items {
+        out.write_all(lido::write(&item, site).as_bytes())?;
     }
-    for t in &r.titles {
-        say("dc:title", &t.text.value, t.text.lang.as_deref());
-    }
-    for name in makers(item) {
-        say("dc:creator", name, None);
-    }
-    for t in r.types.iter().flat_map(|c| &c.labels) {
-        say("dc:type", &t.value, t.lang.as_deref());
-    }
-    if let Some(date) = first_date(item) {
-        say("dc:date", &date.show(), None);
-    }
-    for s in &r.subjects {
-        let label = match &s.kind {
-            SubjectKind::Concept { concept } => concept.first_label(),
-            SubjectKind::Agent { agent } => agent.first_name(),
-            SubjectKind::Place { .. } | SubjectKind::Period { .. } | SubjectKind::Work { .. } => {
-                None
-            }
-        };
-        if let Some(label) = label {
-            say("dc:subject", label, None);
-        }
-    }
-    for n in &r.notes {
-        let element = if n.kind == NoteKind::Extent {
-            "dc:format"
-        } else {
-            "dc:description"
-        };
-        say(element, &n.text.value, n.text.lang.as_deref());
-    }
-    for c in r.materials.iter().chain(&r.techniques) {
-        say("dc:format", c.first_label().unwrap_or_default(), None);
-    }
-    for l in &r.languages {
-        say("dc:language", l, None);
-    }
-    say(
-        "dc:identifier",
-        &format!("{}/records/{}", site.base_url, item.id),
-        None,
-    );
-    for i in r
-        .identifiers
-        .iter()
-        .filter(|i| i.kind != IdentifierKind::Local)
-    {
-        say("dc:identifier", &i.value, None);
-    }
-    if let Some(url) = media_url(item) {
-        say("dc:relation", &url, None);
-    }
-    for right in r.rights.iter().filter(|r| r.scope != RightScope::Metadata) {
-        let text = right.statement.as_ref().map(|t| t.value.as_str());
-        say(
-            "dc:rights",
-            text.or(right.uri.as_deref()).unwrap_or_default(),
-            None,
-        );
-    }
-    w.finish()
+    out.write_all(&around.as_bytes()[end..])
 }

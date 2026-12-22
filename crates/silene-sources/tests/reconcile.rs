@@ -373,7 +373,9 @@ fn the_page_of_an_entity_does_not_move_when_its_link_is_accepted() {
         .decide(&topic, Authority::Idref, accept)
         .unwrap();
     assert_eq!(bench.links.publish().unwrap(), 1);
-    assert!(bench.store.entity(&topic.key).unwrap().is_some());
+    let entity = bench.store.entity(&topic.key).unwrap().unwrap();
+    assert!(entity.iris.is_empty(), "the source gives none");
+    assert_eq!(entity.validated, ["http://www.idref.fr/026927608/id"]);
     let item = bench
         .links
         .detail(&topic, Authority::Idref)

@@ -400,9 +400,15 @@ pub(crate) struct Writer<'a> {
 struct Term {
     number: u32,
     count: i64,
-    /// Whether it is an address, the text, and how many more records use it.
-    spellings: HashMap<(bool, String), i64>,
+    /// What it is, the text, and how many more records use it.
+    spellings: HashMap<(u8, String), i64>,
 }
+
+/// What a row of `spellings` is: a way to write the term, an address its
+/// sources give, or one the institution validated.
+pub(crate) const LABEL: u8 = 0;
+pub(crate) const GIVEN: u8 = 1;
+pub(crate) const VALIDATED: u8 = 2;
 
 /// Pairs held in memory before they are written.
 const PAIRS: usize = 1_000_000;
@@ -573,9 +579,11 @@ impl<'a> Writer<'a> {
                 numbers.push((t.kind, term.number));
                 term.count += by;
             }
-            *term.spellings.entry((false, t.label)).or_default() += by;
-            for iri in t.iris {
-                *term.spellings.entry((true, iri)).or_default() += by;
+            *term.spellings.entry((LABEL, t.label)).or_default() += by;
+            for (of, iris) in [(GIVEN, t.iris), (VALIDATED, t.validated)] {
+                for iri in iris {
+                    *term.spellings.entry((of, iri)).or_default() += by;
+                }
             }
         }
         Ok(numbers)
@@ -611,13 +619,13 @@ impl<'a> Writer<'a> {
                 .execute(params![term, doc])?;
         }
         for ((kind, _), term) in self.terms.drain() {
-            for ((iri, text), by) in term.spellings {
+            for ((of, text), by) in term.spellings {
                 if by != 0 {
                     tx.prepare_cached(
                         "INSERT INTO spellings (term, iri, text, count) VALUES (?1, ?2, ?3, ?4)
                          ON CONFLICT DO UPDATE SET count = count + excluded.count",
                     )?
-                    .execute(params![term.number, iri, text, by])?;
+                    .execute(params![term.number, of, text, by])?;
                 }
             }
             tx.prepare_cached("DELETE FROM spellings WHERE term = ?1 AND count <= 0")?

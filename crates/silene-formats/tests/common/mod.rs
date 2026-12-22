@@ -471,3 +471,33 @@ pub fn words_by_part(record: &Record) -> Vec<(String, BTreeSet<String>)> {
         })
         .collect()
 }
+
+/// The same, once an institution validated links for whatever it cites: one
+/// for each agent and place, two parts for each kind, material and technique.
+pub fn matched() -> Vec<Published> {
+    let link = |iri: &str, part| Match {
+        iri: iri.to_owned(),
+        label: Some("validated".to_owned()),
+        part,
+    };
+    let of = |cited: &Cited<'_>| match cited {
+        Cited::Agent { .. } => vec![link(MATCHED[0], false)],
+        Cited::Place(_) => vec![link(MATCHED[1], false)],
+        Cited::Subject(_) => vec![],
+        _ => vec![link(MATCHED[2], true), link(MATCHED[3], true)],
+    };
+    published()
+        .into_iter()
+        .map(|p| Published {
+            record: p.record.matched(&of),
+            ..p
+        })
+        .collect()
+}
+
+pub const MATCHED: [&str; 4] = [
+    "http://vocab.getty.edu/ulan/500000001",
+    "https://sws.geonames.org/1/",
+    "http://vocab.getty.edu/aat/300000001",
+    "http://vocab.getty.edu/aat/300000002",
+];

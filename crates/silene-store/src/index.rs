@@ -4,7 +4,8 @@
 use crate::{Facet, names::collection_slug, plural::singulars, text::fold};
 use silene_formats::names::{self, EntityKind, public_id};
 use silene_model::{
-    Agent, Certainty, Concept, Event, EventKind, Kind, Link, Place, Relation, SubjectKind, Text,
+    Agent, Certainty, Concept, Event, EventKind, Kind, Link, Match, Place, Relation, SubjectKind,
+    Text,
 };
 use silene_policy::PublicRecord;
 use std::collections::BTreeSet;
@@ -42,6 +43,8 @@ pub(crate) struct Term {
     pub key: String,
     pub label: String,
     pub iris: Vec<String>,
+    /// The addresses the institution validated.
+    pub validated: Vec<String>,
 }
 
 #[derive(Debug, Default)]
@@ -89,6 +92,7 @@ impl Indexed {
                 key,
                 label: label.to_owned(),
                 iris: iris.to_vec(),
+                validated: Vec::new(),
             });
         }
     }
@@ -98,6 +102,7 @@ impl Indexed {
         kind: EntityKind,
         id: Option<String>,
         iris: &[String],
+        matches: &[Match],
         label: Option<&str>,
     ) {
         if let Some(key) = id {
@@ -110,13 +115,14 @@ impl Indexed {
                     .trim()
                     .to_owned(),
                 iris: iris.to_vec(),
+                validated: matches.iter().map(|m| m.iri.clone()).collect(),
             });
         }
     }
 
     fn named(&mut self, c: &Concept) {
         let id = names::concept_id(c);
-        self.entity(EntityKind::Concept, id, &c.ids, c.first_label());
+        self.entity(EntityKind::Concept, id, &c.ids, &c.matches, c.first_label());
     }
 
     fn concept(&mut self, facet: Option<Facet>, concept: &Concept) {
@@ -139,7 +145,13 @@ impl Indexed {
             self.facet(facet, name, &[]);
         }
         let id = names::agent_id(agent);
-        self.entity(EntityKind::Agent, id, &agent.ids, agent.first_name());
+        self.entity(
+            EntityKind::Agent,
+            id,
+            &agent.ids,
+            &agent.matches,
+            agent.first_name(),
+        );
         self.concepts(None, &agent.nationalities);
     }
 
@@ -149,7 +161,13 @@ impl Indexed {
             self.facet(Facet::Place, name, &[]);
         }
         let id = names::place_id(place);
-        self.entity(EntityKind::Place, id, &place.ids, place.first_name());
+        self.entity(
+            EntityKind::Place,
+            id,
+            &place.ids,
+            &place.matches,
+            place.first_name(),
+        );
     }
 
     fn link(&mut self, link: &Link) {
@@ -162,7 +180,7 @@ impl Indexed {
             self.concept(None, label);
             if event.kind == EventKind::Exhibition {
                 let id = names::entity_id(EntityKind::Event, &label.ids, label.first_label());
-                self.entity(EntityKind::Event, id, &label.ids, label.first_label());
+                self.entity(EntityKind::Event, id, &label.ids, &[], label.first_label());
             }
         }
         for p in &event.participations {
@@ -299,7 +317,7 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
     for c in &record.collections {
         out.concept(Some(Facet::Collection), c);
         let id = names::entity_id(EntityKind::Set, &c.ids, c.first_label());
-        out.entity(EntityKind::Set, id, &c.ids, c.first_label());
+        out.entity(EntityKind::Set, id, &c.ids, &c.matches, c.first_label());
     }
     for r in &record.rights {
         r.holder.iter().for_each(|h| out.agent(None, h));

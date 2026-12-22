@@ -188,6 +188,11 @@ pub(crate) const WORDS: &[(&str, &str, &str)] = &[
     ("field.shows", "Œuvres présentées", "Works shown"),
     ("field.related", "Voir aussi", "See also"),
     ("field.same_as", "Référentiels", "Authority files"),
+    (
+        "field.validated",
+        "Référentiels, lien validé par l’établissement",
+        "Authority files, link validated by the institution",
+    ),
     ("field.other_names", "Autres formes", "Other forms"),
 
     ("note.abstract", "Résumé", "Abstract"),
@@ -212,6 +217,8 @@ pub(crate) const WORDS: &[(&str, &str, &str)] = &[
     ("entity.agent", "Personne ou organisation", "Person or organisation"),
     ("entity.place", "Lieu", "Place"),
     ("entity.concept", "Terme", "Term"),
+    ("entity.event", "Exposition", "Exhibition"),
+    ("entity.set", "Collection", "Collection"),
     ("entity.one", "notice le cite", "record cites it"),
     ("entity.many", "notices le citent", "records cite it"),
 
