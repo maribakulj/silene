@@ -40,6 +40,7 @@
 <div class="wide-table" tabindex="0" role="region" aria-label="{{ t('health.days') }}"><table><thead><tr><th scope="col">{{ t("health.day") }}</th><th scope="col">{{ t("health.pages") }}</th><th scope="col">{{ t("health.programs") }}</th><th scope="col">{{ t("health.downloads") }}</th></tr></thead>
 <tbody>{% for d in health.days %}<tr><th scope="row">{{ d.date }}</th><td>{{ number(d.pages) }}</td><td>{{ number(d.programs) }}</td><td>{{ number(d.downloads) }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
 {% if health.errors %}<details><summary>{{ t("health.errors") }}</summary><p>{{ t("health.errors_text") }}</p><ul class="lines">{% for e in health.errors %}<li>{{ e.when }} <code>{{ e.text }}</code></li>{% endfor %}</ul></details>{% endif %}
+<p><a href="/admin/history">{{ t("history.title") }}</a></p>
 </section>
 <section><h2>{{ t("backup.title") }}</h2>
 <p>{{ t("backup.text") }}</p>

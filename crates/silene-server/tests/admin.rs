@@ -1057,6 +1057,7 @@ fn posts() -> Vec<String> {
     let code = [
         include_str!("../src/admin/dashboard.rs"),
         include_str!("../src/admin/expert.rs"),
+        include_str!("../src/admin/history.rs"),
         include_str!("../src/admin/links.rs"),
         include_str!("../src/admin/online.rs"),
         include_str!("../src/admin/preview.rs"),
@@ -1075,6 +1076,7 @@ fn posts() -> Vec<String> {
             path.replace("{key}", "objects")
                 .replace("{step}", "fields")
                 .replace("{slot}", "material")
+                .replace("{number}", "00000001")
         })
         .collect()
 }
@@ -1463,6 +1465,71 @@ async fn a_file_sent_and_a_source_shown_for_ever_do_not_grow_old() {
     desk.wait(100 * 24);
     let desk = desk.again();
     assert_eq!(desk.total().await, 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn going_back_asks_before_it_shows_more_and_revives_no_key() {
+    let (address, ..) = index_that_stops().await;
+    let desk = from_index(&address).await;
+    let key = format!("proof={}&name=reader&per_minute=60", desk.proof().await);
+    let added = ask(&desk.private, sending("/admin/expert/key", &key)).await;
+    assert_eq!(added.status, StatusCode::OK, "{}", added.text);
+    let search = "/v1/search?q=teapot";
+    assert!(desk.public(search).await.text.contains("Fairlie"));
+
+    desk.import(&index_source(&address, false, &[Field::Titles]))
+        .await;
+    desk.send("/admin/s/objects/publish", "").await;
+    assert!(!desk.public(search).await.text.contains("Fairlie"));
+    let (_, page) = desk.page("/admin/history").await;
+    assert!(page.contains("no longer published: "), "{page}");
+
+    let first = "/admin/history/00000001";
+    let (_, page) = desk.page(first).await;
+    assert!(page.contains("This would become public again"), "{page}");
+    assert!(page.contains("Inventory number, Maker"), "{page}");
+    assert!(!desk.public(search).await.text.contains("Fairlie"));
+    // Drawn before another change: the person sees the page again.
+    let (at, _) = desk.send(first, "seen=00000001").await;
+    assert_eq!(at, first);
+    let seen = page.split("name=\"seen\" value=\"").nth(1).unwrap();
+    let seen = format!("seen={}", seen.split('"').next().unwrap());
+    let (at, _) = desk.send(first, &seen).await;
+    assert_eq!(at, "/admin");
+    let text = desk.public(search).await.text;
+    assert!(
+        text.contains("Fairlie") && !text.contains("CANARY"),
+        "{text}"
+    );
+
+    // Removed, it comes back; closed, it stays closed.
+    desk.send("/admin/s/objects/remove", "").await;
+    let (_, page) = desk.page("/admin/history").await;
+    assert!(page.contains("catalogue removed"), "{page}");
+    let kept = desk.admin.store().state_list::<Value>("history").unwrap();
+    let last = format!("seen={}", kept.last().unwrap().0);
+    desk.send(first, &last).await;
+    assert!(desk.public(search).await.text.contains("Fairlie"));
+    assert!(kept.iter().all(|v| v.1["site"]["keys"] == json!([])));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_removed_file_does_not_come_back_and_twenty_changes_are_kept() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    desk.send("/admin/s/objects/remove", "").await;
+    let (_, page) = desk.page("/admin/history/00000001").await;
+    assert!(page.contains("its file was erased: objects.csv"), "{page}");
+    assert!(page.contains("Nothing would change"), "{page}");
+
+    desk.publish(20).await;
+    for n in 0..30 {
+        let contact = format!("contact=a{n}@museum.example");
+        desk.send("/admin/contact", &contact).await;
+    }
+    let (_, page) = desk.page("/admin/history").await;
+    assert_eq!(page.matches("Contact address").count(), 20, "{page}");
+    assert!(!page.contains("catalogue added"), "{page}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

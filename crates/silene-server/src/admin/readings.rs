@@ -444,9 +444,16 @@ impl AdminState {
         })
     }
 
+    /// Publishes a source the person has just prepared.
+    pub(super) fn put_in_force(&self, kept: Kept) -> Result<(), Error> {
+        let is_new = self.source(&kept.source.key)?.is_none();
+        self.replace_in_force(kept)?;
+        self.change(|p| p.open |= is_new)
+    }
+
     /// Puts a source in force. What it withdraws is out of reach before this
     /// returns.
-    pub(super) fn put_in_force(&self, mut kept: Kept) -> Result<(), Error> {
+    pub(super) fn replace_in_force(&self, mut kept: Kept) -> Result<(), Error> {
         let key = kept.source.key.clone();
         let old = self.source(&key)?;
         if let Some(old) = &old {
@@ -468,7 +475,7 @@ impl AdminState {
         self.hold(&key, hold)?;
         // Due at once, should the reading asked for now find no room.
         lock(&self.0.readings.scheduler).remember(&key, None);
-        self.change(|p| p.open = p.open || old.is_none())
+        self.refresh()
     }
 
     /// Takes a source away, and at once everything it published.

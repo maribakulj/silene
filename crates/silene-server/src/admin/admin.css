@@ -43,6 +43,8 @@ button[disabled] { opacity: .6; cursor: default; }
 
 .notice { margin-block: 0 1.5rem; padding: .9rem 1.1rem; border-left: 4px solid var(--edge); background: var(--shade); }
 .notice > :last-child { margin-bottom: 0; }
+.notice h2 { margin-top: 0; }
+.lines + .notice { margin-top: 1.5rem; }
 .notice .actions { margin-block: 1rem 0; }
 .good { border-color: var(--good); background: var(--good-paper); }
 .bad { border-color: var(--bad); background: var(--bad-paper); }
@@ -126,6 +128,7 @@ progress { width: 100%; height: .75rem; margin-block: 1rem; accent-color: var(--
 .sheet .pictured > header, .sheet .pictured > .body { grid-column: 1; }
 .sheet h3 { font-size: 1.5rem; margin: 0; }
 .before { font-size: 1rem; }
+.when::first-letter { text-transform: uppercase; }
 .wide-table { overflow-x: auto; }
 .before th { width: 11rem; color: var(--quiet); }
 .before td p { margin: 0; }

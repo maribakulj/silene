@@ -136,6 +136,26 @@ pub(super) fn read(data: &Path) -> io::Result<Option<Before>> {
 }
 
 impl Before {
+    /// Today, before other settings take the place of these.
+    pub(super) fn now(sources: &BTreeMap<String, Kept>) -> Self {
+        let sources = sources.iter();
+        Self {
+            sources: sources
+                .map(|(key, kept)| (key.clone(), kept.source.clone()))
+                .collect(),
+            ..Self::default()
+        }
+    }
+
+    /// What `sources` would show that was not public.
+    pub(super) fn shows_more(&self, sources: &BTreeMap<String, Kept>) -> Vec<Becomes> {
+        let sources = sources.iter();
+        sources
+            .map(|(key, kept)| self.becomes(key.clone(), kept.source.clone()))
+            .filter(|s| s.looser || !s.fields.is_empty() || s.new_records > 0)
+            .collect()
+    }
+
     fn becomes(&self, key: String, source: Source) -> Becomes {
         let known = self.sources.get(&key);
         let is_new =
@@ -166,11 +186,7 @@ impl AdminState {
         let Some(before) = self.before().clone() else {
             return Ok(None);
         };
-        let sources = self.sources()?.into_iter();
-        let mut sources: Vec<Becomes> = sources
-            .map(|(key, kept)| before.becomes(key, kept.source))
-            .collect();
-        sources.retain(|s| s.looser || !s.fields.is_empty() || s.new_records > 0);
+        let sources = before.shows_more(&self.sources()?);
         Ok(Some(Restored { sources }))
     }
 

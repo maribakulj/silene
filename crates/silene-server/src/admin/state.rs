@@ -143,6 +143,8 @@ pub(super) struct Inner {
     pub linking: Linking,
     pub checked: Checked,
     pub before: Mutex<Option<Before>>,
+    /// Held while the history is written.
+    pub history: Mutex<()>,
 }
 
 impl AdminState {
@@ -168,6 +170,7 @@ impl AdminState {
             linking: Linking::default(),
             checked: Checked::default(),
             before: Mutex::new(restored::read(data)?),
+            history: Mutex::new(()),
             public,
         }));
         admin.settle_files()?;
@@ -306,6 +309,7 @@ impl AdminState {
             formats,
             direct,
         });
+        self.remember()?;
         self.settle()
     }
 
