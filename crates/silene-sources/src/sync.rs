@@ -167,10 +167,12 @@ pub fn sync(
         .filter(|s| s.policy_revision == revision)
         .and_then(|s| serde_json::from_str(&s.cursor?).ok())
         .filter(|s: &Saved| s.source == itself);
+    // Everything is read again when the next reading would be too late for it.
     let every = i64::from(source.schedule.full_every_hours) * 3600;
+    let next = now + source.schedule.longest_wait();
     let since = saved
         .as_ref()
-        .filter(|s| !request.full && now - s.full_at < every)
+        .filter(|s| !request.full && next - s.full_at <= every)
         .and_then(|s| s.since.clone());
     let plan = match &since {
         Some(since) => connector.plan(Some(since))?,
