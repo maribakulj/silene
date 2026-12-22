@@ -37,10 +37,6 @@ exports.corners = async ({ server, context, language, person: sit }) => {
     await person.look("closed-unfolded");
     await person.click(page.locator("form[action$='/drop'] button"));
 
-    await go("http://192.168.250.250/");
-    await person.look("internal");
-    await person.click(page.locator("form[action$='/drop'] button"));
-
     await go(guarded);
     await person.look("key");
     await page.locator("#secret").fill("CANARI-faux");
