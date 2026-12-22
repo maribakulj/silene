@@ -28,7 +28,12 @@ fi
 codesign --verify --deep --strict --verbose=2 "$app"
 
 ln -s /Applications "$work/Applications"
-hdiutil create -quiet -volname Silene -srcfolder "$work" -fs HFS+ -format UDZO -ov "$image"
+# It failed once on GitHub, on a commit that touched nothing of this.
+for try in 1 2 3; do
+    if hdiutil create -volname Silene -srcfolder "$work" -fs HFS+ -format UDZO -ov "$image"; then break; fi
+    [ "$try" -lt 3 ]
+    sleep 10
+done
 if [ -n "$identity" ]; then
     "${sign[@]}" "$image"
 fi
