@@ -9,7 +9,7 @@ Une seule page pour ce qu'il faut savoir avant de s'y fier. Les mesures sont dan
 - **Il n'écrit jamais dans le logiciel lu.** Une erreur se corrige à la source.
 - Il n'a ni comptes de lecteurs, ni prêts, ni réservations.
 - Un ordinateur éteint ne montre rien : pour un catalogue ouvert à tous en permanence, il faut un serveur ([mettre en ligne](mettre-en-ligne.md)).
-- Une source interrogée à chaque visite, sans copie, n'est offerte ni à la moisson ni à l'export, et ses noms n'ont pas de liens vers les référentiels.
+- Une source interrogée à chaque visite, sans copie, n'est offerte ni à la moisson ni à l'export, et ses noms n'ont pas de liens vers les référentiels. Si une nouvelle information y dit un jour qui peut voir une notice, Silene ne s'en aperçoit pas : il faut revoir ses réglages. Une source lue, elle, s'arrête et le demande.
 
 ## Ce qui prend du temps
 
