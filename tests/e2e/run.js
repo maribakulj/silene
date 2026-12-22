@@ -1,5 +1,5 @@
 // Plays people who publish their catalogue, from the first page to the public
-// one: `node run.js [scenario…] [--all]`. See README.md.
+// one: `node run.js [scenario…] [--all | --guide]`. See README.md.
 "use strict";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -16,12 +16,25 @@ const WAIT = 60_000;
 
 /** What each person has in hand, and what they expect to find online. */
 const SCENARIOS = {
-  csv: { file: "objets du musée.csv", trade: "museum", records: 24, search: "Vase", institution: "Musée de Saint-Aubert" },
+  csv: { file: "objets du musée.csv", trade: "museum", records: 24, search: "Vase", institution: "Musée de Saint-Aubert", link: "material" },
   xlsx: { file: "museum objects.xlsx", trade: "museum", records: 27, search: "Teapot", institution: "Fairlie Museum" },
   ead: { file: "fonds-12Fi.xml", trade: "archive", records: 16, search: "Écoles", institution: "Archives de Saint-Aubert" },
   photos: { folder: "Photographies", trade: "photo", records: 6, search: "phare", institution: "Agence Tanguy", tick: [/^(Photographies|Photographs)/], withdraw: /^(Photographies|Photographs)/ },
   koha: { address: true, trade: "library", records: 60, search: "Navigation", institution: "Médiathèque de Port-Aubert", withdraw: /^(Auteurs|Authors)/ },
 };
+
+/** The screens shown in the guide. */
+const GUIDE = {
+  csv: ["new", "columns", "reach", "dashboard"],
+  photos: ["fields"],
+  koha: ["preview"],
+  corners: ["closed"],
+};
+const GUIDE_SIZE = { width: 960, height: 700 };
+const guideFor = (name, lang) => ({
+  folder: path.join(__dirname, "../../docs", lang === "fr" ? "guide" : "en/guide", "images"),
+  names: GUIDE[name] || [],
+});
 
 const T = {
   fr: { go: "Continuer", right: "C’est juste, continuer", publish: "Publier", language: "Français", see: "Voir le catalogue" },
@@ -93,7 +106,7 @@ async function answer(person, scenario, t) {
   }
 }
 
-async function publish(browser, name, { lang, js, phone }) {
+async function publish(browser, name, { lang, js, phone, guide }) {
   const scenario = { ...SCENARIOS[name] };
   const label = [name, lang, js ? "js" : "nojs", phone ? "phone" : "desktop"].join("-");
   const folder = path.join(OUT, label);
@@ -104,13 +117,13 @@ async function publish(browser, name, { lang, js, phone }) {
   const context = await browser.newContext({
     javaScriptEnabled: js,
     locale: lang === "fr" ? "fr-FR" : "en-GB",
-    viewport: phone ? { width: 360, height: 740 } : { width: 1280, height: 800 },
+    viewport: phone ? { width: 360, height: 740 } : guide ? GUIDE_SIZE : { width: 1280, height: 800 },
     isMobile: phone,
     hasTouch: phone,
   });
   try {
     const page = await context.newPage();
-    const person = new Person(page, { folder, js });
+    const person = new Person(page, { folder, js, guide: guide ? guideFor(name, lang) : null });
     await page.goto(server.link());
     const started = Date.now();
     let looking = 0;
@@ -130,6 +143,7 @@ async function publish(browser, name, { lang, js, phone }) {
     await checkNothingLeaks(server, new URL(page.url()).origin, context.request);
     await dailyPage(person, new URL(page.url()).origin);
     if (scenario.file) await sendAgain(person, new URL(page.url()).origin, scenario);
+    if (scenario.link) await linkTerms(person, new URL(page.url()).origin, scenario);
     if (scenario.withdraw) await withdraw(person, new URL(page.url()).origin, scenario, T[lang]);
     assert.deepEqual(person.errors, []);
     return figures;
@@ -154,6 +168,7 @@ async function checkPublic(page, scenario, folder) {
   await page.locator(".item a").first().click();
   await page.waitForLoadState("load");
   await page.screenshot({ path: path.join(folder, "public-record.png"), fullPage: true });
+  assert(!/\b(None|undefined|null)\b/.test(await page.locator("main").innerText()), "an empty value shows");
   assert((await page.locator("h1").innerText()).toLowerCase().includes(scenario.search.toLowerCase()));
 }
 
@@ -220,6 +235,29 @@ async function sendAgain(person, origin, scenario) {
   assert.equal((await answer.json()).total, scenario.records);
 }
 
+/** Links one material to the thesaurus Silene carries: no one is asked. */
+async function linkTerms(person, origin, scenario) {
+  const { page } = person;
+  await page.goto(`${origin}/admin`);
+  await person.click(page.locator("a[href='/admin/links']"));
+  await person.look("links");
+  await person.click(page.locator(`a[href$='/links/${scenario.link}']`));
+  await person.look("links-list");
+  await person.click(page.locator(".terms li:has(form) a").first());
+  await person.look("links-term");
+  const yes = page.locator("main button[name=say]").first();
+  const iri = await yes.getAttribute("value");
+  await person.click(yes);
+  // The next one to decide, or the list when it was the last.
+  if (await page.locator("form[action$='/decide'] button[value=later]").count()) await person.click(page.locator(".where a"));
+  await person.click(page.locator("form[action$='/links/publish'] button"));
+  const end = Date.now() + WAIT;
+  while (!(await (await page.request.get(`${origin}/v1/search?include=record&page_size=100`)).text()).includes(iri)) {
+    assert(Date.now() < end, "the link never shows");
+    await page.waitForTimeout(200);
+  }
+}
+
 /** Withdraws a field: what it held must be gone at the first click, before the
  * catalogue has been made again. */
 async function withdraw(person, origin, scenario, t) {
@@ -264,7 +302,7 @@ async function withdraw(person, origin, scenario, t) {
 }
 
 /** The other screens, once on a small dark telephone, once on a desktop. */
-async function lookInCorners(browser, lang, small) {
+async function lookInCorners(browser, lang, small, guide) {
   const label = `corners-${lang}`;
   const folder = path.join(OUT, label);
   fs.rmSync(folder, { recursive: true, force: true });
@@ -273,11 +311,11 @@ async function lookInCorners(browser, lang, small) {
     const context = () =>
       browser.newContext({
         locale: lang === "fr" ? "fr-FR" : "en-GB",
-        viewport: small ? { width: 320, height: 640 } : { width: 1280, height: 800 },
+        viewport: small ? { width: 320, height: 640 } : guide ? GUIDE_SIZE : { width: 1280, height: 800 },
         colorScheme: small ? "dark" : "light",
       });
     const screens = [];
-    await corners({ server, context, language: lang, person: (page) => Object.assign(new Person(page, { folder }), { screens }) });
+    await corners({ server, context, language: lang, person: (page) => Object.assign(new Person(page, { folder, guide: guide ? guideFor("corners", lang) : null }), { screens }) });
     console.log(`ok ${label}: ${screens.length} screens`);
   } catch (error) {
     error.message = `${label}: ${error.message}`;
@@ -291,21 +329,22 @@ async function main() {
   const words = process.argv.slice(2);
   const names = words.filter((w) => !w.startsWith("--"));
   const all = words.includes("--all");
+  const guide = words.includes("--guide");
   // Without a UTF-8 locale, Chromium cannot open a file whose name has accents.
   const browser = await chromium.launch({ env: { ...process.env, LC_ALL: "C.UTF-8" } });
   const figures = [];
   const failures = [];
   for (const [turn, name] of Object.keys(SCENARIOS).entries()) {
-    if (names.length && !names.includes(name)) continue;
+    if ((names.length && !names.includes(name)) || (guide && !GUIDE[name])) continue;
     for (const lang of ["fr", "en"]) {
       for (const js of [true, false]) {
         for (const phone of [false, true]) {
           // By default each scenario is played twice; together they see both
           // languages, both sizes, with and without script.
-          const one = js === (lang === "fr") && phone === (js === (turn % 2 === 1));
+          const one = guide ? js && !phone : js === (lang === "fr") && phone === (js === (turn % 2 === 1));
           if (!all && !one) continue;
           try {
-            const played = await publish(browser, name, { lang, js, phone });
+            const played = await publish(browser, name, { lang, js, phone, guide });
             figures.push(played);
             const { label, clicks, typed, screens, words, seconds } = played;
             console.log(`ok ${label}: ${clicks} clicks, ${typed} typed, ${screens} screens, ${words} words, ${seconds.toFixed(1)} s`);
@@ -320,7 +359,7 @@ async function main() {
   if (!names.length || names.includes("corners")) {
     for (const lang of ["fr", "en"]) {
       try {
-        await lookInCorners(browser, lang, lang === "fr");
+        await lookInCorners(browser, lang, lang === "fr" && !guide, guide);
       } catch (error) {
         failures.push(error);
         console.error(`FAILED ${error.stack}`);

@@ -252,7 +252,7 @@ fn agent(w: &mut XmlWriter, agent: &Agent, role: Option<&str>) {
         AgentKind::Group => "corpname",
         AgentKind::Unknown => "name",
     })
-    .attr_opt("authfilenumber", agent.ids.first().map(String::as_str))
+    .attr_opt("authfilenumber", agent.known_as().next())
     .attr_opt("role", role)
     .text(name)
     .close();
@@ -260,36 +260,38 @@ fn agent(w: &mut XmlWriter, agent: &Agent, role: Option<&str>) {
 
 fn index(w: &mut XmlWriter, r: &Record) {
     let mut terms = XmlWriter::default();
-    let mut term = |name: &'static str, label: Option<&str>, ids: &[String]| {
+    let mut term = |name: &'static str, label: Option<&str>, id: Option<&str>| {
         if let Some(label) = label {
             terms
                 .open(name)
-                .attr_opt("authfilenumber", ids.first().map(String::as_str))
+                .attr_opt("authfilenumber", id)
                 .text(label)
                 .close();
         }
     };
     for t in &r.types {
-        term("genreform", t.first_label(), &t.ids);
+        term("genreform", t.first_label(), t.known_as().next());
     }
     for s in &r.subjects {
         match &s.kind {
             SubjectKind::Concept { concept } => {
-                term("subject", concept.first_label(), &concept.ids)
+                term("subject", concept.first_label(), concept.known_as().next())
             }
-            SubjectKind::Place { place } => term("geogname", place.first_name(), &place.ids),
+            SubjectKind::Place { place } => {
+                term("geogname", place.first_name(), place.known_as().next())
+            }
             SubjectKind::Agent { agent } => {
                 let name = match agent.kind {
                     AgentKind::Person => "persname",
                     AgentKind::Group => "corpname",
                     AgentKind::Unknown => "name",
                 };
-                term(name, agent.first_name(), &agent.ids);
+                term(name, agent.first_name(), agent.known_as().next());
             }
             SubjectKind::Work { link } => {
-                term("title", link.label.as_ref().map(|l| l.value.as_str()), &[]);
+                term("title", link.label.as_ref().map(|l| l.value.as_str()), None);
             }
-            SubjectKind::Period { date } => term("subject", Some(&date.show()), &[]),
+            SubjectKind::Period { date } => term("subject", Some(&date.show()), None),
         }
     }
     // The others who took part, by what they did.

@@ -16,8 +16,8 @@ try {
 const JARGON = /\b(API|OAI|OAI-PMH|SRU|JSON|XML|mapping|sch[ée]ma|token|jeton|port \d|https?|URL|HTML|TOML|SQLite|proxy|endpoint|m[ée]tadonn[ée]es|metadata|localhost)\b/i;
 
 class Person {
-  constructor(page, { folder, js = true, simple = true }) {
-    Object.assign(this, { page, folder, js, simple, clicks: 0, typed: 0, words: 0, screens: [], errors: [] });
+  constructor(page, { folder, js = true, simple = true, guide = null }) {
+    Object.assign(this, { page, folder, js, simple, guide, clicks: 0, typed: 0, words: 0, screens: [], errors: [] });
     page.on("pageerror", (error) => this.errors.push(`script: ${error.message}`));
     page.on("console", (message) => {
       if (message.type() === "error" && !/status of (4|5)/.test(message.text())) this.errors.push(message.text());
@@ -36,6 +36,7 @@ class Person {
     const title = await this.heading();
     const count = String(this.screens.length + 1).padStart(2, "0");
     await page.screenshot({ path: path.join(this.folder, `${count}-${name}.png`), fullPage: true });
+    if (this.guide?.names.includes(name)) await page.screenshot({ path: path.join(this.guide.folder, `${name}.png`) });
     // Without what is folded: a person reads what they see.
     const text = await page.locator("main").innerText();
     this.words += text.split(/\s+/).length;

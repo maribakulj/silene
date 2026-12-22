@@ -4,6 +4,8 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
+#[path = "common/works.rs"]
+mod works;
 use common::{CANARY, quietly};
 use silene_formats::mapping::{Mapping, Proposal, Target};
 use silene_model::Domain;
@@ -148,10 +150,25 @@ macro_rules! software {
     )*};
 }
 
+/// The same engine, filled again, then asked at each visit.
+macro_rules! asked_directly {
+    ($($name:ident: $id:literal, $kind:ident;)*) => {$(
+        #[test]
+        #[ignore = "needs the software: see .github/workflows/qualification.yml"]
+        fn $name() {
+            qualify($id, Kind::$kind, Domain::Library, Public::Ask);
+            works::ask_directly(Kind::$kind, &env("URL").expect("SILENE_Q_URL"));
+        }
+    )*};
+}
+
+asked_directly! {
+    elasticsearch: "elasticsearch", Elasticsearch;
+    opensearch: "opensearch", Opensearch;
+    solr: "solr", Solr;
+}
+
 software! {
-    elasticsearch: "elasticsearch", Elasticsearch, Library, Ask;
-    opensearch: "opensearch", Opensearch, Library, Ask;
-    solr: "solr", Solr, Library, Ask;
     koha: "koha", Koha, Library, Yes;
     pmb: "pmb", Pmb, Library, Ask;
     atom: "atom", Atom, Archive, Yes;

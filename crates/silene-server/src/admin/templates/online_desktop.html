@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ t("online.title") }}{% endblock %}
+{% block content %}
+<p class="where"><a href="/admin">{{ t("back") }}</a></p>
+<h1>{{ t("online.title") }}</h1>
+<p class="lead">{{ t("online.why") }}</p>
+<h2>{{ t("online.step1") }}</h2>
+<p id="letter">{{ t("online.step1_text") }}</p>
+<textarea class="letter" readonly rows="14" aria-labelledby="letter">{{ letter }}</textarea>
+<h2>{{ t("online.step2") }}</h2>
+{% if published %}<p>{{ t("online.step2_text") }}</p>
+{% if left %}<ul class="lines">{% for l in left %}<li><strong>{{ l.name }}</strong> <span class="why">{{ t(l.why) }}</span></li>{% endfor %}</ul>{% endif %}
+<form class="actions" method="post" action="/admin/backup">{% include "proof.html" %}<button>{{ t("online.make") }}</button></form>
+{% else %}<p>{{ t("online.step2_none") }}</p>{% endif %}
+<h2>{{ t("online.step3") }}</h2>
+<p>{{ t("online.step3_text") }}</p>
+{% endblock %}

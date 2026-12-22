@@ -1,0 +1,25 @@
+# Après la publication
+
+*[In English](../en/guide/afterwards.md)*
+
+Ouvrez Silene : sa page d'accueil dit si le catalogue est visible, de qui, combien de notices il contient, et ce qui ne va pas s'il y a lieu.
+
+![La page d'accueil : le catalogue est visible, son adresse, sa dernière lecture.](images/dashboard.png)
+
+| Vous voulez | Faites |
+|---|---|
+| mettre à jour un catalogue donné en fichier | **Remplacer le fichier**, donnez le nouveau. Vos choix restent les mêmes |
+| mettre à jour un catalogue lu à une adresse | rien : Silene le relit seul. **Relire maintenant** si vous êtes pressé |
+| publier une information de plus, ou de moins | **Modifier ce qui est publié**, puis l'aperçu, puis **Appliquer** |
+| fermer le catalogue un moment | **Fermer au public**. Rien n'est perdu, **Rouvrir au public** le remet |
+| le retirer pour de bon | **Retirer**. Votre propre catalogue n'est pas touché |
+| en ajouter un second | **Ajouter un autre catalogue** |
+| montrer le catalogue hors de cet ordinateur | **Changer qui peut le voir** ; pour Internet, [Mettre en ligne](en-ligne.md) |
+| relier vos auteurs et vos termes à IdRef, VIAF ou l'AAT | [Relier les noms et les termes](referentiels.md) |
+| garder une copie de sûreté | **Entretien**, **Faire une sauvegarde** |
+
+**Le public ne voit rien changer tant que vous n'avez pas cliqué sur Appliquer.** Une information retirée disparaît de toutes les notices au moment de votre clic.
+
+**« Cette lecture ferait disparaître une grande part de ce qui est publié »** : Silene a trouvé beaucoup moins de notices qu’avant. Il garde alors l’ancien catalogue et vous pose la question, au cas où l'export serait incomplet.
+
+**Silene arrêté, le catalogue n'est plus visible.** Le bouton **Démarrer tout seul** le lance avec l'ordinateur.

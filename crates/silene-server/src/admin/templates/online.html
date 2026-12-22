@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ t("online.title") }}{% endblock %}
+{% block head %}{% if state == "asking" %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endif %}{% endblock %}
+{% block content %}
+<p class="where"><a href="/admin">{{ t("back") }}</a></p>
+{% if state == "on" %}
+<h1>{{ t("online.on") }}</h1>
+<p class="address" data-copy="{{ t('copy') }}" data-copied="{{ t('copied') }}"><a href="{{ url }}/">{{ url }}/</a></p>
+{% if not published %}<p class="notice">{{ t("online.on_empty") }}</p>{% endif %}
+{% if trouble %}<div class="notice bad" role="alert"><p>{{ trouble.text }}</p>{% if trouble.remedy %}<p>{{ trouble.remedy }}</p>{% endif %}</div>{% endif %}
+<p>{% if own %}{{ t("online.own_ends", when=ends) }}{% else %}{{ t("online.renews") }}{% endif %}</p>
+<form class="actions" method="post" action="/admin/online/enter">{% include "proof.html" %}<button>{{ t("online.enter") }}</button> <span class="help">{{ t("online.enter_text") }}</span></form>
+<details><summary>{{ t("online.off") }}</summary><p>{{ t("online.off_text") }}</p><form method="post" action="/admin/online/off">{% include "proof.html" %}<button class="second">{{ t("online.off") }}</button></form></details>
+{% elif state == "asking" %}
+<h1>{{ t("online.asking") }}</h1>
+<p class="lead" role="status" data-refresh>{{ t("online.asking_text", domain=domain) }}</p>
+{% else %}
+<h1>{{ t("online.title") }}</h1>
+{% if elsewhere %}<p class="lead">{{ t("online.already") }}</p><p class="address"><a href="{{ url }}/">{{ url }}/</a></p>
+{% else %}<p class="lead">{{ t("online.lead") }}</p>{% endif %}
+{% if trouble %}<div class="notice bad" role="alert"><p>{{ trouble.text }}</p>{% if trouble.remedy %}<p>{{ trouble.remedy }}</p>{% endif %}</div>{% endif %}
+<form method="post" action="/admin/online/check">{% include "proof.html" %}
+<p class="field"><label class="big" for="domain">{{ t("online.domain") }}</label><input id="domain" name="domain" value="{{ checked.domain or domain or '' }}" required autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" placeholder="catalogue.example.org" aria-describedby="domain-help"><span class="help" id="domain-help">{{ t("online.domain_help") }}</span></p>
+<div class="actions"><button{% if checked %} class="second"{% endif %} data-busy="{{ t('busy.look') }}">{% if checked %}{{ t("online.check_again") }}{% else %}{{ t("online.check") }}{% endif %}</button></div></form>
+{% if checked %}<section aria-labelledby="result"><h2 id="result">{% if ready %}{{ t("online.ready", domain=checked.domain) }}{% else %}{{ t("online.not_ready", domain=checked.domain) }}{% endif %}</h2>
+{% for f in checked.findings %}<div class="notice{% if f.blocks %} bad{% endif %}"><p>{{ f.text }}</p>{% if f.remedy %}<p>{{ f.remedy }}</p>{% endif %}</div>{% endfor %}
+{% if request and not ready %}<details open><summary id="request">{{ t("online.request") }}</summary><p>{{ t("online.request_text") }}</p><textarea class="letter" readonly rows="14" aria-labelledby="request">{{ request }}</textarea></details>{% endif %}
+{% if ready %}
+{% if authority %}<form method="post" action="/admin/online/obtain">{% include "proof.html" %}
+<p>{{ t("online.authority", name=authority.name) }}</p>
+<p class="field"><label for="contact">{{ t("online.contact") }}</label><input type="email" id="contact" name="contact" value="{{ contact or '' }}" autocomplete="email" aria-describedby="contact-help"><span class="help" id="contact-help">{{ t("online.contact_text", name=authority.name) }}</span></p>
+{% if authority.terms %}<p><a href="{{ authority.terms }}" rel="noreferrer">{{ t("online.terms", name=authority.name) }}</a></p>{% endif %}
+<label class="box"><input type="checkbox" name="agreed" value="1" required><span>{{ t("online.agree", name=authority.name) }}</span></label>
+<div class="actions"><button data-busy="{{ t('busy.short') }}">{{ t("online.obtain") }}</button></div></form>
+{% elif unreachable %}<p class="notice bad">{{ unreachable }}</p>{% endif %}
+<details><summary>{{ t("online.own") }}</summary><form method="post" action="/admin/online/certificate">{% include "proof.html" %}
+<p>{{ t("online.own_text") }}</p>
+<p class="field"><label for="chain">{{ t("online.chain") }}</label><textarea class="code" id="chain" name="chain" rows="5" required spellcheck="false" autocomplete="off"></textarea></p>
+<p class="field"><label for="key">{{ t("online.key") }}</label><textarea class="code" id="key" name="key" rows="5" required spellcheck="false" autocomplete="off"></textarea></p>
+<div class="actions"><button class="second">{{ t("online.use") }}</button></div></form></details>
+{% endif %}</section>{% endif %}
+{% endif %}
+<details id="take"><summary>{{ t("online.take") }}</summary><p>{{ t("online.take_text") }}</p>
+<form method="post" action="/admin/online/take" enctype="multipart/form-data" data-upload>{% include "proof.html" %}
+<p class="field"><label for="transfer">{{ t("online.file") }}</label><input type="file" id="transfer" name="file" accept=".zip" required></p>
+<div class="actions"><button class="second">{{ t("online.take_do") }}</button></div></form></details>
+{% endblock %}

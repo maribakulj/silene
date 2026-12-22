@@ -63,7 +63,12 @@ async fn a_picture_follows_its_record() {
     assert_eq!(list["items"][0]["record"]["media"][0]["url"], full);
     for path in [
         "/v1/records/photos_a.json",
-        "/v1/records/photos_a.dc",
+        "/v1/records/photos_a.dc.xml",
+        "/v1/records/photos_a.lido.xml",
+        "/v1/records/photos_a.jsonld",
+        "/v1/records/photos_a.ttl",
+        "/records/photos_a/manifest",
+        "/v1/export/nt",
         "/oai?verb=ListRecords&metadataPrefix=oai_dc&until=2027-01-01",
     ] {
         app.wait(5);

@@ -4,7 +4,8 @@
 use crate::{Facet, names::collection_slug, plural::singulars, text::fold};
 use silene_formats::names::{self, EntityKind, public_id};
 use silene_model::{
-    Agent, Certainty, Concept, Event, EventKind, Kind, Link, Place, Relation, SubjectKind, Text,
+    Agent, Certainty, Concept, Event, EventKind, Kind, Link, Match, Place, Relation, SubjectKind,
+    Text,
 };
 use silene_policy::PublicRecord;
 use std::collections::BTreeSet;
@@ -42,6 +43,8 @@ pub(crate) struct Term {
     pub key: String,
     pub label: String,
     pub iris: Vec<String>,
+    /// The addresses the institution validated.
+    pub validated: Vec<String>,
 }
 
 #[derive(Debug, Default)]
@@ -80,7 +83,7 @@ impl Indexed {
         }
     }
 
-    fn facet(&mut self, facet: Facet, label: &str) {
+    fn facet(&mut self, facet: Facet, label: &str, iris: &[String]) {
         let label = label.trim();
         let key = facet_key(facet, label);
         if !key.is_empty() && !label.is_empty() {
@@ -88,7 +91,8 @@ impl Indexed {
                 kind: facet_code(facet),
                 key,
                 label: label.to_owned(),
-                iris: Vec::new(),
+                iris: iris.to_vec(),
+                validated: Vec::new(),
             });
         }
     }
@@ -98,6 +102,7 @@ impl Indexed {
         kind: EntityKind,
         id: Option<String>,
         iris: &[String],
+        matches: &[Match],
         label: Option<&str>,
     ) {
         if let Some(key) = id {
@@ -110,19 +115,20 @@ impl Indexed {
                     .trim()
                     .to_owned(),
                 iris: iris.to_vec(),
+                validated: matches.iter().map(|m| m.iri.clone()).collect(),
             });
         }
     }
 
     fn named(&mut self, c: &Concept) {
         let id = names::concept_id(c);
-        self.entity(EntityKind::Concept, id, &c.ids, c.first_label());
+        self.entity(EntityKind::Concept, id, &c.ids, &c.matches, c.first_label());
     }
 
     fn concept(&mut self, facet: Option<Facet>, concept: &Concept) {
         self.say_all(&concept.labels);
         if let (Some(facet), Some(label)) = (facet, concept.first_label()) {
-            self.facet(facet, label);
+            self.facet(facet, label, &concept.ids);
         }
         self.named(concept);
     }
@@ -136,20 +142,32 @@ impl Indexed {
     fn agent(&mut self, facet: Option<Facet>, agent: &Agent) {
         self.say_all(&agent.names);
         if let (Some(facet), Some(name)) = (facet, agent.first_name()) {
-            self.facet(facet, name);
+            self.facet(facet, name, &[]);
         }
         let id = names::agent_id(agent);
-        self.entity(EntityKind::Agent, id, &agent.ids, agent.first_name());
+        self.entity(
+            EntityKind::Agent,
+            id,
+            &agent.ids,
+            &agent.matches,
+            agent.first_name(),
+        );
         self.concepts(None, &agent.nationalities);
     }
 
     fn place(&mut self, place: &Place) {
         self.say_all(&place.names);
         if let Some(name) = place.first_name() {
-            self.facet(Facet::Place, name);
+            self.facet(Facet::Place, name, &[]);
         }
         let id = names::place_id(place);
-        self.entity(EntityKind::Place, id, &place.ids, place.first_name());
+        self.entity(
+            EntityKind::Place,
+            id,
+            &place.ids,
+            &place.matches,
+            place.first_name(),
+        );
     }
 
     fn link(&mut self, link: &Link) {
@@ -162,7 +180,7 @@ impl Indexed {
             self.concept(None, label);
             if event.kind == EventKind::Exhibition {
                 let id = names::entity_id(EntityKind::Event, &label.ids, label.first_label());
-                self.entity(EntityKind::Event, id, &label.ids, label.first_label());
+                self.entity(EntityKind::Event, id, &label.ids, &[], label.first_label());
             }
         }
         for p in &event.participations {
@@ -258,9 +276,9 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
     out.years = years(record);
     out.above = above(source, record);
 
-    out.facet(Facet::Source, source);
-    out.facet(Facet::Domain, &name_of(&record.domain));
-    out.facet(Facet::Kind, &name_of(&record.kind));
+    out.facet(Facet::Source, source, &[]);
+    out.facet(Facet::Domain, &name_of(&record.domain), &[]);
+    out.facet(Facet::Kind, &name_of(&record.kind), &[]);
     out.concepts(Some(Facet::Type), &record.types);
     for i in &record.identifiers {
         out.say(&i.value);
@@ -290,7 +308,7 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
         }
     }
     for l in &record.languages {
-        out.facet(Facet::Language, l);
+        out.facet(Facet::Language, l, &[]);
         out.named(&Concept::label(l.as_str()));
     }
     if let Some(holder) = &record.holder {
@@ -299,7 +317,7 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
     for c in &record.collections {
         out.concept(Some(Facet::Collection), c);
         let id = names::entity_id(EntityKind::Set, &c.ids, c.first_label());
-        out.entity(EntityKind::Set, id, &c.ids, c.first_label());
+        out.entity(EntityKind::Set, id, &c.ids, &c.matches, c.first_label());
     }
     for r in &record.rights {
         r.holder.iter().for_each(|h| out.agent(None, h));
@@ -329,6 +347,9 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
         out.say_all(&a.history);
         out.say_all(&a.arrangement);
         out.say_all(&a.access);
+        a.level
+            .iter()
+            .for_each(|l| out.named(&Concept::label(l.as_str())));
         for l in &a.ancestors {
             out.link(l);
         }
@@ -337,7 +358,7 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
         out.say_all(values);
     }
     if has_picture(record) {
-        out.facet(Facet::HasImage, "yes");
+        out.facet(Facet::HasImage, "yes", &[]);
     }
     out.title_one = singulars(&out.title);
     out.text_one = singulars(&out.text);

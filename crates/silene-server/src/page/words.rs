@@ -43,6 +43,7 @@ pub(crate) const WORDS: &[(&str, &str, &str)] = &[
     ("home.many", "notices à consulter", "records to explore"),
     ("home.types", "Parcourir par type", "Browse by type"),
     ("home.collections", "Parcourir les collections", "Browse the collections"),
+    ("home.direct", "Chercher aussi dans", "Also search in"),
     ("home.recent", "Mises à jour récentes", "Recent updates"),
 
     ("results.zero", "Aucun résultat", "No results"),
@@ -188,6 +189,11 @@ pub(crate) const WORDS: &[(&str, &str, &str)] = &[
     ("field.shows", "Œuvres présentées", "Works shown"),
     ("field.related", "Voir aussi", "See also"),
     ("field.same_as", "Référentiels", "Authority files"),
+    (
+        "field.validated",
+        "Référentiels, lien validé par l’établissement",
+        "Authority files, link validated by the institution",
+    ),
     ("field.other_names", "Autres formes", "Other forms"),
 
     ("note.abstract", "Résumé", "Abstract"),

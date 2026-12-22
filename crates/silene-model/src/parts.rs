@@ -100,6 +100,29 @@ pub struct Identifier {
     pub source: Option<String>,
 }
 
+/// A link to an authority that a person of the institution validated in Silene.
+/// Its source does not say it, and no reader makes one: it stands apart from
+/// the source's own identifiers, which alone name an entity.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Match {
+    /// The full IRI.
+    pub iri: String,
+    /// As the authority writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// The term says several things at once ("oil on canvas"), this is one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub part: bool,
+}
+
+/// The source's identifiers, then the validated ones that say the same thing.
+fn known<'a>(ids: &'a [String], matches: &'a [Match]) -> impl Iterator<Item = &'a str> {
+    let ours = matches.iter().filter(|m| !m.part && !ids.contains(&m.iri));
+    ids.iter()
+        .map(String::as_str)
+        .chain(ours.map(|m| m.iri.as_str()))
+}
+
 /// A term, with the identifiers its source gives (full IRIs, AAT first if any).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Concept {
@@ -107,14 +130,26 @@ pub struct Concept {
     pub labels: Vec<Text>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub matches: Vec<Match>,
 }
 
 impl Concept {
     pub fn label(text: impl Into<String>) -> Self {
         Self {
             labels: vec![Text::new(text)],
-            ids: Vec::new(),
+            ..Self::default()
         }
+    }
+
+    /// Every address of this very term.
+    pub fn known_as(&self) -> impl Iterator<Item = &str> {
+        known(&self.ids, &self.matches)
+    }
+
+    /// What it is made of, when it says several things at once.
+    pub fn parts(&self) -> impl Iterator<Item = &Match> {
+        self.matches.iter().filter(|m| m.part)
     }
 
     /// The first label: the one to show when no language is asked for.
@@ -146,6 +181,8 @@ pub struct Agent {
     /// Full IRIs only (ULAN, GND, IdRef, VIAF, Wikidata…).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub matches: Vec<Match>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub birth: Option<DateSpan>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -165,6 +202,10 @@ impl Agent {
     pub fn first_name(&self) -> Option<&str> {
         self.names.first().map(|t| t.value.as_str())
     }
+
+    pub fn known_as(&self) -> impl Iterator<Item = &str> {
+        known(&self.ids, &self.matches)
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -173,6 +214,8 @@ pub struct Place {
     pub names: Vec<Text>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub matches: Vec<Match>,
     /// Latitude and longitude in WGS 84. Always a sensitive value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coordinates: Option<(f64, f64)>,
@@ -188,6 +231,10 @@ impl Place {
 
     pub fn first_name(&self) -> Option<&str> {
         self.names.first().map(|t| t.value.as_str())
+    }
+
+    pub fn known_as(&self) -> impl Iterator<Item = &str> {
+        known(&self.ids, &self.matches)
     }
 }
 

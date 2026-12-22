@@ -51,6 +51,8 @@ pub struct Format {
     /// What else a record needs to have it.
     pub applies: fn(&Published) -> bool,
     pub writer: Writer,
+    /// It holds addresses of agents, places or records around this one.
+    pub linked: bool,
     /// Only for a format written in XML, that every record of its kinds has.
     pub oai: Option<OaiFormat>,
     pub export: Option<Export>,
@@ -156,6 +158,7 @@ pub fn default_formats() -> Vec<Format> {
         mime: "application/json",
         kinds: &[],
         applies: |_| true,
+        linked: false,
         writer: Writer::One(|item, _| format!("{}\n", crate::api::record_json(item))),
         oai: None,
         export: Some(Export {
@@ -175,6 +178,7 @@ pub fn default_formats() -> Vec<Format> {
             name: "dc.xml",
             label: "Dublin Core",
             mime: "application/xml",
+            linked: false,
             writer: Writer::One(dc::write),
             oai: Some(OaiFormat {
                 prefix: "oai_dc",
@@ -195,6 +199,7 @@ pub fn default_formats() -> Vec<Format> {
                 Kind::Image,
                 Kind::Audiovisual,
             ],
+            linked: false,
             writer: Writer::One(lido::write),
             oai: Some(OaiFormat {
                 prefix: "lido",
@@ -213,6 +218,7 @@ pub fn default_formats() -> Vec<Format> {
             label: "EAD",
             mime: "application/xml",
             kinds: &[Kind::ArchivalUnit],
+            linked: true,
             writer: Writer::Tree(|units, site, out| ead::write(units, site, out)),
             oai: Some(OaiFormat {
                 prefix: "ead",
@@ -226,6 +232,7 @@ pub fn default_formats() -> Vec<Format> {
             name: LINKED_ART,
             label: "Linked Art",
             mime: linked_art::MEDIA_TYPE,
+            linked: true,
             writer: Writer::One(|item, site| linked_art::object(item, site).to_string()),
             export: None,
             ..every
@@ -234,6 +241,7 @@ pub fn default_formats() -> Vec<Format> {
             name: "ttl",
             label: "CIDOC CRM (Turtle)",
             mime: "text/turtle; charset=utf-8",
+            linked: true,
             writer: Writer::One(crm::turtle),
             export: None,
             ..every
@@ -242,6 +250,7 @@ pub fn default_formats() -> Vec<Format> {
             name: "nt",
             label: "CIDOC CRM (N-Triples)",
             mime: "application/n-triples",
+            linked: true,
             writer: Writer::One(crm::ntriples),
             export: Some(Export {
                 name: "nt",
@@ -255,6 +264,7 @@ pub fn default_formats() -> Vec<Format> {
             label: "IIIF",
             mime: "application/ld+json;profile=\"http://iiif.io/api/presentation/3/context.json\"",
             applies: iiif::has_pictures,
+            linked: false,
             writer: Writer::One(iiif::manifest),
             export: None,
             ..every

@@ -283,6 +283,7 @@ impl Harvest {
                 record.collections.push(Concept {
                     labels: vec![Text::new(name)],
                     ids: Vec::new(),
+                    ..Concept::default()
                 });
             }
         }

@@ -6,6 +6,8 @@ mod api;
 #[path = "../../../silene-policy/tests/canary/mod.rs"]
 mod canary;
 mod catalogue;
+mod direct;
+mod forms;
 mod guard;
 mod media;
 mod oai;

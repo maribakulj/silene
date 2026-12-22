@@ -11,6 +11,8 @@ fn validator() -> uppsala::XsdValidator {
       <import namespace="http://www.openarchives.org/OAI/2.0/oai_dc/" schemaLocation="oai_dc.xsd"/>
       <import namespace="http://purl.org/dc/elements/1.1/" schemaLocation="simpledc20021212.xsd"/>
       <import namespace="http://www.w3.org/XML/1998/namespace" schemaLocation="xml.xsd"/>
+      <import namespace="http://www.lido-schema.org" schemaLocation="lido-as-is.xsd"/>
+      <import namespace="urn:isbn:1-931666-22-9" schemaLocation="ead-as-is.xsd"/>
     </schema>"#;
     let schema = uppsala::parse(both).unwrap();
     uppsala::XsdValidator::from_schema_with_base_path(&schema, Some(&folder)).unwrap()
@@ -51,6 +53,9 @@ async fn follows_the_schema() {
         &format!("verb=GetRecord&metadataPrefix=oai_dc&identifier={id}"),
         "verb=Nothing",
         "verb=ListRecords&metadataPrefix=marc",
+        "verb=ListRecords&metadataPrefix=lido",
+        "verb=ListIdentifiers&metadataPrefix=ead",
+        "verb=ListRecords&metadataPrefix=ead",
         "",
     ] {
         let reply = app.get(&format!("/oai?{query}")).await;
@@ -60,6 +65,16 @@ async fn follows_the_schema() {
             "{query}: {found:?}\n{:.600}",
             reply.text()
         );
+    }
+    // What stands in a LIDO answer, by its own schema.
+    let lido = app.get("/oai?verb=ListRecords&metadataPrefix=lido").await;
+    let records = lido.text().split("<metadata>").skip(1);
+    let records: Vec<&str> = records
+        .map(|r| r.split("</metadata>").next().unwrap())
+        .collect();
+    assert!(records.len() > 3);
+    for record in records {
+        assert_eq!(silene_formats::lido::validate(record), [""; 0]);
     }
     // The validator does refuse something, outside and inside a record.
     let identify = app.get("/oai?verb=Identify").await;
@@ -82,7 +97,7 @@ async fn answers_the_six_verbs() {
     for (name, value) in [
         ("repositoryName", "Musée & archives"),
         ("baseURL", "https://catalogue.example.org/oai"),
-        ("adminEmail", "postmaster@catalogue.example.org"),
+        ("adminEmail", "no-contact-given@silene.invalid"),
         ("earliestDatestamp", "2026-12-23T12:00:01Z"),
         ("deletedRecord", "persistent"),
     ] {
@@ -145,7 +160,7 @@ async fn says_what_is_wrong() {
         ("verb=ListRecords&metadataPrefix=", "badArgument"),
         ("verb=ListRecords&metadataPrefix=a+b%3C", "badArgument"),
         (
-            "verb=ListRecords&metadataPrefix=lido",
+            "verb=ListRecords&metadataPrefix=marc",
             "cannotDisseminateFormat",
         ),
         (&format!("{LIST}&until=2001-01-01"), "noRecordsMatch"),
@@ -160,7 +175,7 @@ async fn says_what_is_wrong() {
             "badResumptionToken",
         ),
         (
-            "verb=ListRecords&resumptionToken=lido!!1!!",
+            "verb=ListRecords&resumptionToken=marc!!1!!",
             "badResumptionToken",
         ),
         ("verb=ListSets&resumptionToken=x", "badResumptionToken"),

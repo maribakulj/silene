@@ -39,6 +39,16 @@ fn folded(bytes: &[u8]) -> String {
     text.to_ascii_lowercase()
 }
 
+/// Our own addresses in JSON.
+fn own(text: &str) -> Vec<String> {
+    let quoted = format!("\"{BASE}");
+    let own = text.split(&quoted).skip(1);
+    let own = own.filter_map(|l| l.split('"').next());
+    own.filter(|l| l.starts_with('/'))
+        .map(str::to_owned)
+        .collect()
+}
+
 async fn nowhere(app: &App, withheld: &BTreeSet<String>) {
     let mut waiting: Vec<String> = [
         "/",
@@ -48,29 +58,42 @@ async fn nowhere(app: &App, withheld: &BTreeSet<String>) {
         "/v1/suggest?q=zq&limit=50",
         "/v1/openapi.json",
         "/oai?verb=ListRecords&metadataPrefix=oai_dc",
+        "/oai?verb=ListRecords&metadataPrefix=lido",
+        "/oai?verb=ListRecords&metadataPrefix=ead",
         "/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+        "/v1/export/jsonl",
+        "/v1/export/nt",
+        "/v1/export/lido.xml",
         "/oai?verb=ListSets",
     ]
     .map(str::to_owned)
     .into();
     let (mut seen, mut shown) = (BTreeSet::new(), 0);
     while let Some(path) = waiting.pop() {
-        if seen.len() >= 300 || !seen.insert(path.clone()) {
+        // A canvas has an address, and no document of its own.
+        let part = path.contains("/manifest/");
+        if seen.len() >= 600 || part || !seen.insert(path.clone()) {
             continue;
         }
-        let reply = app.get(&path).await;
-        assert!(reply.status.is_success(), "{path}: {}", reply.status);
+        let mut reply = app.get(&path).await;
+        // What has no page has a document, or sends to its record.
+        if path.starts_with("/records/") || path.starts_with("/entities/") {
+            let accept = [("accept", silene_formats::linked_art::MEDIA_TYPE)];
+            let document = app.with(&path, &accept).await;
+            assert_eq!(document.status, StatusCode::OK, "{path} in Linked Art");
+            waiting.extend(own(document.text()));
+            reply.body.extend(document.body);
+        }
+        let known = reply.status.is_success() || reply.status == StatusCode::SEE_OTHER;
+        // OAI-PMH says so when no record has a form.
+        assert!(known, "{path}: {}", reply.status);
         let body = folded(&reply.body);
         for word in withheld {
             assert!(!body.contains(word.as_str()), "{word} in {path}");
         }
         assert!(!body.contains("48.123"), "coordinates in {path}");
         waiting.extend(links(reply.text()));
-        // The same for the addresses in JSON.
-        let quoted = format!("\"{BASE}");
-        let own = reply.text().split(&quoted).skip(1);
-        let own = own.filter_map(|l| l.split('"').next());
-        waiting.extend(own.filter(|l| l.starts_with('/')).map(str::to_owned));
+        waiting.extend(own(reply.text()));
         shown += usize::from(body.contains("zqtitleqz"));
     }
     assert!(seen.len() > 20, "{seen:?}");

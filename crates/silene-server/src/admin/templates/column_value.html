@@ -1,1 +1,1 @@
-{% if c.sensitive %}<span class="why">{{ t("columns.sensitive") }}</span>{% elif c.examples %}<span class="examples">{% for e in c.examples %}<span>{{ e }}</span>{% endfor %}</span>{% endif %}
+{% if c.never %}<span class="why">{{ t("columns.never") }}</span>{% elif c.sensitive %}<span class="why">{{ t("columns.sensitive") }}</span>{% elif c.examples %}<span class="examples">{% for e in c.examples %}<span>{{ e }}</span>{% endfor %}</span>{% endif %}

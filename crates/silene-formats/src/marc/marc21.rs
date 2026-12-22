@@ -247,6 +247,7 @@ fn one(f: &Field, draft: &mut Draft) {
                 draft.out.record.types.push(Concept {
                     labels: vec![Text::new(clean(&t))],
                     ids: authorities(f),
+                    ..Concept::default()
                 });
             }
         }
@@ -370,6 +371,7 @@ fn agent_of(f: &Field, kind: AgentKind, codes: &str) -> Option<Agent> {
         birth,
         death,
         nationalities: Vec::new(),
+        ..Agent::default()
     })
 }
 
@@ -585,6 +587,7 @@ fn subject(f: &Field, draft: &mut Draft) {
         concept: Concept {
             labels: vec![Text::new(label)],
             ids,
+            ..Concept::default()
         },
     };
     let divided = f.subs.iter().any(|(c, _)| "vxyz".contains(*c));
@@ -657,6 +660,7 @@ fn subject(f: &Field, draft: &mut Draft) {
                     names: vec![Text::new(name)],
                     ids,
                     coordinates: None,
+                    ..Place::default()
                 },
             }
         }

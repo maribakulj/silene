@@ -441,6 +441,7 @@ impl Describe {
                 ("label", &string),
                 ("labels", &strings),
                 ("same_as", &strings),
+                ("validated", &strings),
             ] {
                 p.insert(name.to_owned(), schema.clone());
             }
@@ -481,6 +482,10 @@ impl Describe {
             "Collections": object(json!({
                 "collections": {"type": "array", "items": object(json!({"id": string, "label": string, "count": count, "url": string, "manifest": maybe}), &[])},
                 "sources": {"type": "array", "items": object(json!({"id": string, "label": string, "count": count}), &[])},
+                "direct": {"type": "array", "description": self.say(
+                    "The sources asked at each visit: searched alone, by `source`.",
+                    "Les sources interrogées à chaque visite : cherchées seules, par `source`.",
+                ), "items": object(json!({"id": string, "label": string}), &[])},
             }), &[]),
             "Problem": {
                 "type": "object",

@@ -272,6 +272,7 @@ pub struct Client {
     cancel: Cancel,
     auth: Option<(Origin, Auth)>,
     accept: Option<&'static str>,
+    stays: bool,
 }
 
 enum Payload<'a> {
@@ -323,6 +324,7 @@ impl Client {
             cancel: cancel.clone(),
             auth: None,
             accept: None,
+            stays: false,
         })
     }
 
@@ -349,6 +351,13 @@ impl Client {
     /// For an interface that gives more to who names the form wanted.
     pub fn accepting(mut self, form: &'static str) -> Self {
         self.accept = Some(form);
+        self
+    }
+
+    /// Does not go to another site: a redirection to one is given as the
+    /// answer, with the address it leads to, which nobody asked anything.
+    pub fn staying(mut self) -> Self {
+        self.stays = true;
         self
     }
 
@@ -405,6 +414,7 @@ impl Client {
     }
 
     fn follow(&self, url: &Url, payload: &Payload<'_>) -> Result<Answer, Failure> {
+        let asked = url;
         let mut url = url.clone();
         for _ in 0..=MAX_REDIRECTS {
             let mut response = self.once(&url, payload)?;
@@ -419,6 +429,14 @@ impl Client {
                 Some(next) if matches!(payload, Payload::None) => {
                     if url.scheme() == "https" && next.scheme() != "https" {
                         return Err(Failure::new(Code::Moved, "from HTTPS to HTTP"));
+                    }
+                    if self.stays && !same_site(asked, &next) {
+                        return Ok(Answer {
+                            status: response.status().as_u16(),
+                            headers: HashMap::new(),
+                            url: next,
+                            body: Vec::new(),
+                        });
                     }
                     url = next;
                 }
@@ -623,4 +641,13 @@ fn retry_after(value: &str) -> Option<Duration> {
     }
     let at = httpdate::parse_http_date(value).ok()?;
     Some(at.duration_since(SystemTime::now()).unwrap_or_default())
+}
+
+/// The same host, give or take "www.".
+pub(crate) fn same_site(a: &Url, b: &Url) -> bool {
+    let name = |u: &Url| {
+        let host = u.host_str().unwrap_or_default().to_lowercase();
+        host.strip_prefix("www.").map(str::to_owned).unwrap_or(host)
+    };
+    name(a) == name(b)
 }

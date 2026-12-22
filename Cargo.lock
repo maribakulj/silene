@@ -3606,6 +3606,7 @@ dependencies = [
 name = "silene-sources"
 version = "0.1.0"
 dependencies = [
+ "csv",
  "httpdate",
  "image",
  "kamadak-exif",

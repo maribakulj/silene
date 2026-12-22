@@ -6,6 +6,7 @@ mod words;
 use crate::{
     AppState, Language, Settings,
     answer::{self, Problem, ask},
+    direct,
     guard::Head,
     linked_art,
     params::{self, Params, address, sort_name},
@@ -20,6 +21,7 @@ use axum::{
 };
 use minijinja::{Environment, Value, context};
 use serde_json::json;
+use silene_sources::direct::Direct;
 use silene_store::{Among, Change, Facet, FacetValue, Hit, MAX_DEPTH, Page, Query, Sort, Store};
 use std::sync::LazyLock;
 use words::{language_name, say};
@@ -399,7 +401,7 @@ async fn search(State(state): State<AppState>, uri: Uri, asked: HeaderMap) -> Re
     .await
 }
 
-fn form(visit: &Visit, sorted: bool) -> Value {
+fn form(visit: &Visit, sorted: bool, direct: Option<&Direct>) -> Value {
     let get = |name: &str| {
         visit
             .params
@@ -428,11 +430,12 @@ fn form(visit: &Visit, sorted: bool) -> Value {
         Sort::RecentlyUpdated,
     ]
     .into_iter()
-    .filter(|_| sorted)
+    .filter(|s| sorted && direct.is_none_or(|d| d.sorts().contains(s)))
     .map(sort_name)
     .map(|s| context!(value => s, label => visit.say(&format!("sort.{s}")), chosen => s == chosen))
     .collect();
-    context!(q => get("q"), from => get("from"), to => get("to"), hidden, sorts)
+    let years = direct.is_none_or(Direct::has_years);
+    context!(q => get("q"), from => get("from"), to => get("to"), years, hidden, sorts)
 }
 
 async fn home(state: &AppState, visit: Visit) -> Result<(String, Option<String>), Problem> {
@@ -465,11 +468,23 @@ async fn home(state: &AppState, visit: Visit) -> Result<(String, Option<String>)
         .iter()
         .map(|c| link("collection", &c.slug, &c.label, c.count))
         .collect();
+    let direct: Vec<Value> = visit
+        .settings
+        .direct
+        .iter()
+        .map(|d| {
+            context! {
+                href => visit.link("/", &[("source".to_owned(), d.key().to_owned())]),
+                label => visit.settings.source_label(d.key()),
+            }
+        })
+        .collect();
     let text = visit.render(
         "home.html",
         context! {
+            direct,
             count_line => visit.counted(page.total, "home.one", "home.many"),
-            form => form(&visit, false),
+            form => form(&visit, false, None),
             types,
             collections,
             items => visit.items(&page),
@@ -484,9 +499,12 @@ async fn results(state: &AppState, visit: Visit) -> Result<(String, Option<Strin
     query.facets = SHOWN.to_vec();
     query.facet_size = if more.is_some() { MANY } else { FEW as u32 + 1 };
     let page = visit.params.page()?;
-    let asked = query.clone();
-    let (found, collections) =
-        ask(state, move |s| Ok((s.search(&asked)?, s.collections()?))).await?;
+    let (asked, given) = (query.clone(), visit.settings.clone());
+    let (found, collections) = ask(state, move |s| {
+        Ok((direct::search(s, &given, &asked)?, s.collections()?))
+    })
+    .await?;
+    let direct = direct::named(&visit.settings, &query)?;
 
     // The same search with one filter more, or one less; from its first page.
     let without = |facet: Facet, value: Option<&str>, add: bool| {
@@ -595,7 +613,7 @@ async fn results(state: &AppState, visit: Visit) -> Result<(String, Option<Strin
         "results.html",
         context! {
             heading,
-            form => form(&visit, true),
+            form => form(&visit, true, direct),
             chosen,
             facets,
             items => visit.items(&found),
@@ -639,13 +657,14 @@ async fn entity(
         if !others.is_empty() {
             rows.push(context!(label => visit.say("field.other_names"), values => others));
         }
-        let same: Vec<Value> = entity
-            .iris
-            .into_iter()
-            .map(|iri| record::outside(&iri, None))
-            .collect();
-        if !same.is_empty() {
-            rows.push(context!(label => visit.say("field.same_as"), values => same));
+        for (name, iris) in [
+            ("field.same_as", entity.iris),
+            ("field.validated", entity.validated),
+        ] {
+            let links: Vec<Value> = iris.iter().map(|i| record::outside(i, None)).collect();
+            if !links.is_empty() {
+                rows.push(context!(label => visit.say(name), values => links));
+            }
         }
         let text = visit.render(
             "entity.html",

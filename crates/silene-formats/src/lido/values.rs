@@ -124,6 +124,7 @@ impl Walk {
         let mut out = Concept {
             ids: self.iris(e.all("conceptID")),
             labels: Vec::new(),
+            ..Concept::default()
         };
         for term in e.all("term") {
             match term.attr("addedSearchTerm") {

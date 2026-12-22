@@ -71,7 +71,8 @@ CREATE TABLE doc_terms (
     PRIMARY KEY (term, doc)
 ) WITHOUT ROWID;
 
--- How the records write each term, and the authority addresses they give.
+-- How the records write each term (iri = 0), the authority addresses they give
+-- (1), and those the institution validated (2).
 CREATE TABLE spellings (
     term INTEGER NOT NULL,
     iri INTEGER NOT NULL,

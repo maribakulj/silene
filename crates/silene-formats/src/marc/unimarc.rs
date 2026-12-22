@@ -412,6 +412,7 @@ fn agent_of(f: &Field, kind: AgentKind, register: Register) -> Option<Agent> {
         birth,
         death,
         nationalities: Vec::new(),
+        ..Agent::default()
     })
 }
 
@@ -535,6 +536,7 @@ fn subject(f: &Field, register: Register, draft: &mut Draft) {
         concept: Concept {
             labels: vec![Text::new(label)],
             ids,
+            ..Concept::default()
         },
     };
     let divided = f.subs.iter().any(|(c, _)| "xyz".contains(*c));

@@ -13,6 +13,7 @@
 pub mod admin;
 mod answer;
 mod api;
+mod direct;
 mod download;
 mod formats;
 mod guard;
