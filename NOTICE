@@ -14,3 +14,35 @@ source, its licence and the files that hold it.
   tables of the Library of Congress
   (https://www.loc.gov/marc/specifications/codetables.xml), work of the United
   States government, public domain.
+LIDO Terminology
+  Source: http://terminology.lido-schema.org/ (ICOM/CIDOC, LIDO Working Group)
+  Licence: CC BY 4.0
+  Changes: codes and words regrouped by the meaning Silene gives them, with
+  words from other catalogues added
+  Files: crates/silene-formats/data/vocab/lido-terms.tsv
+
+Art & Architecture Thesaurus (AAT)
+  Source: http://vocab.getty.edu/aat/ (J. Paul Getty Trust), read on 2026-12-22
+  Licence: ODC-By 1.0. "This table contains information from the Art &
+  Architecture Thesaurus (AAT)(R) which is made available under the ODC
+  Attribution License."
+  Changes: a selection; about half of the French and German labels are ours
+  Files: crates/silene-formats/data/vocab/aat.tsv
+
+LIDO records of the Städel Museum and of museum-digital
+  Source: see crates/silene-formats/tests/fixtures/lido/README.md
+  Licence: CC0 1.0
+  Files: crates/silene-formats/tests/fixtures/lido/*.xml
+
+LIDO schemas and those they import, kept at the path of their address,
+unmodified (Silene rewrites their import addresses in memory when it runs)
+  Files: crates/silene-formats/data/schemas/lido/
+  - www.lido-schema.org/schema/v1.0: LIDO 1.0, copyright 2009-2010 ICOM-CIDOC
+    for the Data Harvesting and Interchange Working Group, CC BY-SA 3.0
+  - www.lido-schema.org/schema/v1.1: LIDO 1.1, copyright 2009-2021 ICOM-CIDOC
+    for the LIDO Working Group, CC BY 4.0
+  - schemas.opengis.net/gml/3.1.1: GML 3.1.1, copyright Open Geospatial
+    Consortium, http://www.opengeospatial.org/legal/ (its SMIL 2.0 part:
+    copyright W3C, http://www.w3.org/Consortium/Legal/)
+  - www.w3.org: XML and XLink schemas, copyright W3C, W3C Software and
+    Document License

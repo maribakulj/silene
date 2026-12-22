@@ -19,3 +19,4 @@ silene-model.workspace = true
 silene-policy.workspace = true
 thiserror.workspace = true
 unicode-normalization.workspace = true
+uppsala.workspace = true

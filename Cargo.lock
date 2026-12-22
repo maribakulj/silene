@@ -1394,6 +1394,7 @@ dependencies = [
  "silene-policy",
  "thiserror",
  "unicode-normalization",
+ "uppsala",
 ]
 
 [[package]]

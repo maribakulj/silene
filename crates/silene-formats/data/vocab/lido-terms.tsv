@@ -1,0 +1,104 @@
+# What LIDO's coded values and catalogues' own words mean to Silene.
+# table<TAB>meaning<TAB>codes<TAB>phrases separated by |
+# Codes: LIDO Terminology (http://terminology.lido-schema.org/, CC BY 4.0), or aat:<id>.
+# Phrases: lower case, no accents, whole words; * at either end of a word stands for
+# any letters; = in front of a phrase asks for the whole value. In a table the first
+# line that matches wins.
+event	loan_sheet	lido00792 lido00793 lido00794 lido00795	object loan assessment|object move assessment|object display assessment|object requirement assessment
+event	entry	aat:300111999	published catalog entry|catalogue entry|catalog entry
+event	unspecified	lido00003	event non specified|unknown event|unspecified event|unbekanntes ereignis|evenement indetermine
+event	exhibition	lido00225 aat:300054766	exhibition*|exhibited|ausstellung*|ausgestellt|exposition*|expose
+event	model		vorlagenerstellung|template creation
+event	conception	lido00012 lido00224 lido01089 lido01126 lido01129	creation|designing|=design|entwurf|conception|geistige schopfung|druckplatte hergestellt
+event	capture	lido01127	fotografische aufnahme|photographic capture|prise de vue|aufgenommen
+event	production	lido00007 lido00025 lido00028 lido00031 lido01096 lido01162 aat:300054713	production|herstellung|hergestellt|fabrication|execution of design|ausfuhrung|execution|manufacture|gemalt|gezeichnet|gedruckt|verfasst|geschrieben|modelliert|printed|made|construction|beginning of existence
+event	publication	lido00228 lido00485 aat:300054686	publication*|publishing|published|publikation|veroffentlicht|veroffentlichung|edition
+event	modification	lido00006 lido00008 lido00021 lido00034 lido00402 lido00723 lido01165 lido01171 lido01172 lido01177 lido01178 lido01179 lido01180 lido01183 lido01187	restoration*|restaur*|modification|bearbeitung|conservation|konservierung|alteration|umbau|renovation|renovierung|part addition|part removal|teilhinzufugung|teilentfernung
+event	find	lido00002 lido00010 lido00033	finding|=find|gefunden|fund|excavat*|ausgrabung|ausgegraben|fouille*|decouverte|collecte|collecting|gesammelt|discovery
+event	acquisition	lido00001 lido00996 lido01015 lido01016 lido01184 aat:300157782	acquisition*|erwerb|erwerbung|erworben|zugang|ankauf|=kauf|purchase|=gift|schenkung|achat|=don|=legs|bequest|vermachtnis
+event	provenance	lido00005 lido00009 lido01010 lido01011 lido01128 lido01130 lido01134 lido01151 lido01152 lido01153	provenance|provenienz|=loan|leihe|=pret|restitution|=sale|vente|verkauf|verkauft|besitzwechsel|loss|theft|transfer of custody
+event	move	lido00223 lido01159	move|move of object|transport|deplacement|objektbewegung|uberfuhrung|translozierung
+event	destruction	lido00022 lido00026 lido01156 lido01157 lido01164 lido01186	destruction|zerstorung|zerstort|demolition|abriss
+event	use	lido00011 lido00030	use|used|gebrauch|gebraucht|genutzt|nutzung|verwendung|utilisation|performance|auffuhrung
+method	method	lido00996 lido01015 lido01016 aat:300138913	gift*|purchase*|bequest*|exchange|don|legs|achat|echange|kauf|ankauf|schenkung|vermachtnis|tausch|loan|leihe|pret|sale|verkauf|vente|restitution|theft
+role	photographer		photographer|photographe|photograph|fotograf*|photographed by
+role	acquirer		buyer*|purchaser*|acquirer*|acheteur|acheteuse|acquereur|kaufer*|erwerber*|new owner|neuer eigentumer|nouveau proprietaire|heir|heirs|erbe|erben|heritier|heritiere
+role	previous_owner		seller*|vendor*|vendeur|vendeuse|verkaufer*|donor*|donateur|donatrice|schenker*|stifter*|former owner|previous owner|vorbesitzer*|ancien proprietaire|testator|testatrix|testateur|testatrice|erblasser*|bequeathed by|lender|preteur|preteuse|leihgeber*|owner|proprietaire|eigentumer*|besitzer*
+role	commissioner		commissioner|commissioned by|commanditaire|patron|client|auftraggeber*|besteller*|mecene|mazen
+role	curator		curator|commissaire|commissaire d exposition|kurator*
+role	restorer		restorer|restaurator*|restaurateur|restauratrice|conservator
+role	organizer		organizer|organiser|organisateur|organisatrice|veranstalter*
+role	publisher		publisher*|editeur|editrice|verleger*|verlag|published by|reissued by
+role	printer		printer*|imprimeur*|drucker|druckerin|druckerei|printed by|impression by|impressions by
+role	finder		finder|finderin|decouvreur|excavator|ausgraber*|collector|collecteur|sammler*
+role	contributor		contributor|contributeur|contributrice|translator|traducteur|traductrice|ubersetzer*|editor|herausgeber*|assistant|mitarbeiter*|colorist|colourist|coloriste|kolorist*|founder|foundry|fondeur|fonderie|giesser*|giesserei|text by|lettered by|edited by|written by|colored by|coloured by|cast by|dedicated by
+role	other		=other|sitter|model|modele|modell|dargestellte*
+role	creator	aat:300025103	artist*|kunstler*|painter*|*maler|malerin|peintre|sculptor*|sculpteur|sculptrice|bildhauer*|draughtsman|draughtswoman|draftsman|draftswoman|*zeichner|zeichnerin|dessinateur|dessinatrice|engraver|graveur|graveuse|etcher|aquafortiste|radierer*|*stecher|stecherin|lithograph|lithographe|lithographer|printmaker|druckgrafiker*|grafiker*|maker|hersteller*|fabricant|fabricante|manufacturer|manufaktur|manufacture|architect|architecte|architekt*|designer|inventor|inventeur|erfinder*|entwerfer*|concepteur|conceptrice|potter|potier|topfer*|ceramicist|ceramiste|keramiker*|goldsmith|goldschmied*|orfevre|silversmith|weaver|tisserand|weber*|author|auteur|autrice|auteure|autor|autorin|verfasser*|writer|copyist|copiste|kopist*|creator|createur|creatrice|urheber*|schopfer*|landscapist|miniaturist|miniaturiste|miniaturmaler*|illuminator|enlumineur|calligrapher|calligraphe|kalligraf*|medalist|medailleur*|illustrator*|illustrateur|illustratrice|cabinetmaker|ebeniste|schreiner*|tischler*|luthier|cartographer|cartographe|kartograf*|ausfuhrender|executant|print made by|made by|created by|designed by|drawn by|engraved by|etched by|painted by|sculpted by|carved by|figure by|figures by|landscape by|portrait by
+qualifier	evidence		nach schriftlich*|nach mundlich*|nach angabe*|nach auskunft|nach mitteilung*|nach literatur*|nach quelle*|by written note|by written communication|by oral communication|according to|selon
+qualifier	former		formerly|=former|fruher*|ehemals|vormals|anciennement|autrefois|previously|once attributed|once ascribed
+qualifier	workshop		workshop|studio|atelier|werkstatt*|office|assistant|gehilfe
+qualifier	circle		circle|umkreis|umfeld|kreis|entourage|cercle|school|schule|ecole|associate
+qualifier	follower		follower*|nachfolger*|nachfolge|suiveur*|pupil|student|schuler*|eleve|disciple
+qualifier	manner		manner|style|imitator|imitation|imitateur|nachahmer*|nachahmung|richtung|art des|art der|art von|maniere|gout|stil
+qualifier	after		after|copy|copies|copied|copie|kopie|nachbildung|nach|d apres|reproduction|reproduktion|replica*|replik|replique|restrike|restruck|posthum*|nachguss|abguss|nachdruck|retirage|forgery|forged|fake|falschung*|gefalscht|faux|contrefacon|pastiche|version
+qualifier	attributed		attributed|attribution|ascribed|zugeschrieben|zuschreibung|attribue|attribuee
+qualifier	certain		=gesichert|=verified|=certain|=sicher|=by|=signed|=signiert|=autograph|=eigenhandig|=autographe|=assure|=assuree|=par|=von
+doubt	doubt		possibly|probably|perhaps|doubtful|questionable|uncertain|vermutlich|wohl|fraglich|unsicher|zweifelhaft|peut etre|probablement|douteux|douteuse|incertain|incertaine
+actor	group	lido00164 lido00165 lido00166 lido00413 lido00450	corporation|corporate body|family|group|group of persons|organization|organisation|institution|korperschaft|familie|gruppe|famille|groupe|collectivite|personne morale
+actor	person	lido00163 lido00266	person|personne|individual|individu
+material	watermark	lido00427	watermark|wasserzeichen|filigrane
+material	technique	lido00131 lido00248	technique|technik|implement|werkzeug|outil|process
+material	material	lido00132 lido00513 lido00514	material|materiau|matiere|medium|support|trager*|farbmittel
+workid	inventory	lido00113 lido00189	inventory*|inventar*|inventaire|accession*|zugangsnummer|object number|objektnummer|numero d objet
+workid	isbn		isbn
+workid	issn		issn
+workid	call_number	lido00190	call number|cote|signatur
+title	alternative	lido00170	alternative|alternate|alternatif|alternativtitel|other title|autre titre|variant*
+title	former		former|former title|ancien titre|fruherer titel
+title	translated		translated|translated title|titre traduit|traduction|ubersetzter titel
+title	subtitle		subtitle|sous titre|untertitel
+note	condition	lido00268 lido01113 lido01115	condition|conditions|zustand|zustandsbeschreibung|etat de conservation|constat d etat|condition note
+note	provenance	lido00116 lido01110 lido01112	provenance|provenienz|herkunft|object history|historique|objektgeschichte
+note	exhibition	lido01111	exhibition*|ausstellung*|exposition*
+note	bibliography		bibliography|bibliographie|literatur|references
+note	materials	lido01114	materials techniques description|material technik|matieres et techniques
+note	table_of_contents		table of contents|table des matieres|inhaltsverzeichnis
+note	extent		extent|physical description|description physique|umfang
+note	abstract		abstract|resume|zusammenfassung
+note	description	lido00117 lido00118	description|beschreibung|objektbeschreibung|brief description|catalogue text|katalogtext
+sensitive	insurance		insurance*|assurance|assurances|versicherung*|indemnity
+sensitive	price		price|prix|preis|*preis|valuation|valeur venale|market value|marktwert
+sensitive	storage		storage*|stockage|reserve|reserves|depot|lagerort|lagerung|magasin
+sensitive	loan		loan|loans|leihbedingungen|leihvertrag|conditions de pret
+sensitive	contact		contact|kontakt|telephone|telefon|phone|email|e mail|courriel
+sensitive	internal		internal|interne|intern|confidential|confidentiel|vertraulich
+display	off		not on view|not on display|nicht ausgestellt|non expose|non exposee|pas expose|request|anfrage|sur demande|on demand|by appointment|sur rendez vous|study room|studiensaal|salle de lecture|reading room
+display	on		on display|on view|ausgestellt|expose|exposee|en salle
+room	room		room|gallery|salle|galerie|raum|saal|vitrine|showcase
+location	current	lido00475 lido01017 lido01018	current*|aktuell*|actuel|actuelle
+location	former	lido00476 lido01019 lido01020	former*|ehemalig*|ancien|ancienne
+relation	part_of	lido00255 lido00572 lido00574	is part of|part of|ist teil von|teil von|fait partie de
+relation	has_part	lido00256 lido00571 lido00573	has part|hat teil|comprend
+relation	reproduces	lido00262 lido00605 lido00607 lido00623	is reproduction of|is copy after|is replica of|is facsimile of|ist reproduktion von|ist kopie nach|reproduction de|copie de
+relation	shown_in		shown in|exhibited in|exposed in|expose dans|ausgestellt in
+relation	shows		=shows|=zeigt|=montre
+relation	cited_in	lido00617 lido00626	documented in|dokumentiert in|reproduced in|reproduziert in|=publication|bibliography|literatur
+subject	about	lido00524	interpretation|deutung|subject actor about|subjectactorabout
+subject	shown	lido00525 lido00136 lido00745	description|identification|beschreibung|identifikation|iconclass notation
+classification	collection	lido00180 lido01053	collection|sammlung|collection id|series id
+classification	language		=language|=langue|=sprache
+classification	style	lido00731 lido00732 lido00733 lido00734 lido00735	style|stil|period|periode|epoch|epoche|epoque|stilepoche|dynasty|dynastie
+category	natural	lido00097 lido00817 lido00905	natural object|naturlicher gegenstand|biological object|e20 biological object|e19 physical object natural
+category	made	lido00096	human made object|man made object|kunstlicher gegenstand|e22 human made object|e22 man made object
+date	birth	lido00786	birth date|birthdate|geburtsdatum|date de naissance
+date	death	lido00787	death date|deathdate|sterbedatum|date de deces
+date	activity	lido00819	date of activity|active|wirkungsdaten|activity
+date	approximate	lido00529 lido00852	estimated date|estimateddate|approximate date|geschatztes datum
+date	modified	lido00473	modified|geandert|modifie
+date	created	lido00472	created|erstellt|cree
+media	thumbnail	lido00451	thumbnail|thumb|image thumb|preview image|vorschau bild
+media	iiif_image	lido00912	iiif image api base uri
+media	manifest	lido00917	iiif presentation manifest|iiif manifest|=context
+media	audio	lido00452 lido00465	audio
+media	video	lido00462 lido00466	video|film
+media	document	lido00482 lido00483	text|provided text
