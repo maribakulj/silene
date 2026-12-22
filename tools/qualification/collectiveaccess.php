@@ -16,7 +16,7 @@ $canary = getenv('CANARY');
 $first = null;
 foreach (['Silene visible 1' => 1, 'Silene visible 2' => 1, 'Silene visible 3' => 1, $canary => 0] as $title => $access) {
     $object = new ca_objects();
-    $object->set(['type_id' => 'image', 'idno' => "Q-$title", 'access' => $access, 'status' => 0, 'locale_id' => $locale]);
+    $object->set(['type_id' => 'document', 'idno' => "Q-$title", 'access' => $access, 'status' => 0, 'locale_id' => $locale]);
     made($object, (bool)$object->insert());
     made($object, (bool)$object->addLabel(['name' => $title], $locale, null, true));
     $object->addAttribute(['internal_notes' => "$canary note", 'locale_id' => $locale], 'internal_notes');

@@ -212,6 +212,7 @@ pub static ALL: &[Software] = &[
             "ca_collectiveaccess_ui_locale",
             "/pawtucket",
             "collectiveaccess=",
+            "collectiveaccess logo",
         ],
         inside: &["/index.php", "/service.php", "/Detail", "/Browse", "/Front"],
         advice: [

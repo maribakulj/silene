@@ -5,6 +5,7 @@ source "$(dirname "$0")/common.sh"
 VERSION="$1" PORT="${SILENE_Q_PORT:-8441}"
 URL="http://127.0.0.1:$PORT"
 fetch "https://github.com/omeka/Omeka/releases/download/v$VERSION/omeka-$VERSION.zip" "$WORK/omeka.zip"
+rm -rf "$WORK"/omeka-*/
 unzip -qo "$WORK/omeka.zip" -d "$WORK"
 SITE="$WORK/omeka-$VERSION"
 database omeka

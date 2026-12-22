@@ -15,7 +15,7 @@ docs() {
 
 unpack() {
     mkdir -p "$WORK/server"
-    tar -xzf "$1" -C "$WORK/server" --strip-components=1
+    tar --no-same-owner -xzf "$1" -C "$WORK/server" --strip-components=1
 }
 
 # Both refuse to run as root, as one is in many containers.
