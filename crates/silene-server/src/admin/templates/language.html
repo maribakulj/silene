@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ t("language.title") }}{% endblock %}
+{% block menu %}{% endblock %}
+{% block content %}
+<h1>{{ t("language.title") }}</h1>
+<p class="lead">{{ t("language.lead") }}</p>
+<h2 id="choose">{{ t("language.choose") }}</h2>
+<form class="choices" method="post" action="/admin/language" aria-labelledby="choose">
+{% include "proof.html" %}
+{% for code, name in languages %}<button class="choice" name="language" value="{{ code }}" lang="{{ code }}">{{ name }}</button>
+{% endfor %}
+</form>
+{% endblock %}

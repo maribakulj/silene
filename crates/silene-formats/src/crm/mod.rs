@@ -248,7 +248,10 @@ impl Writer<'_> {
     }
 
     fn date(&mut self, event: &str, date: &DateSpan) {
-        let span = format!("{event}-time");
+        // An exhibition is the record itself: only "#" keeps the address one
+        // that opens.
+        let mark = if event.contains('#') { '-' } else { '#' };
+        let span = format!("{event}{mark}time");
         self.g.is_a(&span, "E52_Time-Span");
         self.g.link(event, "crm:P4_has_time-span", &span);
         if let Some(display) = &date.display {

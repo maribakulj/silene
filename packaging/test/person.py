@@ -144,7 +144,8 @@ class Windows(System):
                 answer = ctypes.windll.shell32.Shell_NotifyIconGetRect(
                     ctypes.byref(wanted), ctypes.byref(place)
                 )
-                if answer == 0:
+                # 1: it is there, behind the arrow.
+                if answer in (0, 1):
                     return f"window {window}, icon {number}, x {place.left} y {place.top}"
                 said.append(f"{window}/{number}: {answer & 0xFFFFFFFF:x}")
         self.why_no_icon = said or "no window"
@@ -349,19 +350,23 @@ class Page:
 
     def enter(self):
         status, headers, _ = self.request(self.link)
-        check(status == 303 and headers["Location"] == "/", "the one-time link opens the page")
+        check(status == 303 and headers["Location"] == "/admin", "the one-time link opens the page")
         cookie = headers["Set-Cookie"]
         check("HttpOnly" in cookie and "SameSite=Strict" in cookie, "with a protected cookie")
         self.cookie = cookie.split(";")[0]
         return self
 
-    def text(self):
-        status, _, body = self.request("/")
+    def text(self, path="/admin/maintenance"):
+        status, _, body = self.request(path)
         assert status == 200, status
         return html.unescape(body.decode())
 
+    def proof(self):
+        return re.search('name="proof" value="([0-9a-f]+)"', self.text())[1]
+
     def post(self, path, **form):
-        status, _, body = self.request(path, form)
+        """As a form of the page does: with the proof that it comes from it."""
+        status, _, body = self.request(path, {"proof": self.proof(), **form})
         assert status in (200, 303), (path, status, body.decode(errors="replace"))
         return body
 
@@ -408,9 +413,11 @@ class Person:
 
     def erase_from_page(self):
         page = self.page()
-        status, _, _ = page.request("/erase", {"word": "no"})
+        status, _, _ = page.request("/admin/erase", {"word": erase_word(page)})
+        check(status == 403 and self.system.data.exists(), "another site cannot erase")
+        status, _, _ = page.request("/admin/erase", {"proof": page.proof(), "word": "no"})
         check(status == 400 and self.system.data.exists(), "a wrong word erases nothing")
-        page.post("/erase", word=erase_word(page))
+        page.post("/admin/erase", word=erase_word(page))
         wait("the program has ended", lambda: self.system.processes() == 0)
         wait("the data are gone", lambda: not self.system.data.exists(), 10)
 
@@ -438,10 +445,10 @@ def first_day(person, package):
     say("The page needs the one-time link")
     link = person.silene("open", "--print")
     page = Page(link)
-    status, _, body = page.request("/")
+    status, _, body = page.request("/admin/maintenance")
     check(status == 401 and str(system.data) not in html.unescape(body.decode()), "refused without it")
-    check(page.request("/", Cookie="silene_7453=0")[0] == 401, "refused with a false cookie")
-    check(page.request("/", Host="example.org")[0] == 421, "refused under another name")
+    check(page.request("/admin", Cookie="silene_7453=0")[0] == 401, "refused with a false cookie")
+    check(page.request("/admin", Host="example.org")[0] == 421, "refused under another name")
     page.enter()
     check(str(system.data) in page.text(), "the page says where the data are")
     check(Page(link).request(link)[0] == 403, "the link works once")
@@ -465,24 +472,24 @@ def first_day(person, package):
     say("Open it a second time")
     person.open()
     check(person.silene("open", "--print").split("enter?")[0] == page.base, "the same Silene answers")
-    check(system.processes() == 1, "one program only")
+    wait("one program only", lambda: system.processes() == 1)
 
     say("Choose French, then start at login")
-    page.post("/language", language="fr")
-    check("Silene fonctionne" in page.text(), "the page is in French")
-    page.post("/login", on="on")
+    page.post("/admin/language", language="fr")
+    check("Entretien" in page.text(), "the page is in French")
+    page.post("/admin/login", on="on")
     check(system.login_command(), f"recorded: {str(system.login_command())[:300]}")
     person.quit()
     if system.log_in:
         system.log_in()
         wait("Silene starts with the session", person.answers)
-        check(system.processes() == 1, "one program only")
+        wait("one program only", lambda: system.processes() == 1)
         person.quit()
         getattr(system, "after_login", lambda: None)()
     person.open()
     page = person.page()
-    check("Silene fonctionne" in page.text(), "French was remembered")
-    page.post("/login")
+    check("Entretien" in page.text(), "French was remembered")
+    page.post("/admin/login")
     check(not system.login_command(), "no longer starts at login")
 
 
@@ -495,7 +502,7 @@ def upgrade(person, package):
         person.quit()
     check(person.silene("--version") == f"Silene {version_of(package)}", "the new version is there")
     person.open()
-    check("Silene fonctionne" in person.page().text(), "the data were kept")
+    check("Entretien" in person.page().text(), "the data were kept")
     person.quit()
 
 
@@ -524,11 +531,11 @@ def update_from_page(person, package, following, folder):
     page = person.page()
     time.sleep(3)
     check(not asked, "nothing was contacted before the person asked")
-    page.post("/update/check")
-    check(new in page.text() and "/update/install" in page.text(), "the new version is offered")
+    page.post("/admin/update/check")
+    check(new in page.text() and "/admin/update/install" in page.text(), "the new version is offered")
     check(not any(new in line for line in asked), "and not downloaded yet")
     sessions = person.log().count("session opened")
-    page.post("/update/install")
+    page.post("/admin/update/install")
 
     def version():
         return person.silene("--version", ok=False) if person.system.program.exists() else ""
@@ -538,18 +545,18 @@ def update_from_page(person, package, following, folder):
     wait("and shows its page", lambda: person.log().count("session opened") > sessions, 120)
     person.shot("updated")
     page = person.page()
-    check(f"<dd>{new}</dd>" in page.text(), "the page gives the new version")
-    check("Silene fonctionne" in page.text(), "the data were kept")
+    check(f"Silene {new}." in page.text(), "the page gives the new version")
+    check("Entretien" in page.text(), "the data were kept")
     check(list((person.system.data / "backups").glob("*before-update*")), "after a backup")
 
     say(f"Go back to {old}")
-    page.post("/language", language="en")
-    page.post("/update/undo")
+    page.post("/admin/language", language="en")
+    page.post("/admin/update/undo")
     wait("the old version is back", lambda: version() == f"Silene {old}", 120)
     wait("it has started by itself", person.answers, 120)
     page = person.page()
-    check(f"<dd>{old}</dd>" in page.text(), "the page gives the old version")
-    check("Silene fonctionne" in page.text(), "the data are those of before the update")
+    check(f"Silene {old}." in page.text(), "the page gives the old version")
+    check("Entretien" in page.text(), "the data are those of before the update")
     person.quit()
     config.unlink()
     server.shutdown()
@@ -560,7 +567,7 @@ def last_day(person, package):
     say("Uninstall while it runs, keeping the data")
     if system.uninstall_forgets_login:
         person.open()
-        person.page().post("/login", on="on")
+        person.page().post("/admin/login", on="on")
         check(system.login_command(), "starts at login")
     system.uninstall(erase=False)
     check(not system.program.exists(), "the program is gone")
@@ -571,7 +578,7 @@ def last_day(person, package):
     say("Install again, find the data, then erase them")
     system.install(package)
     person.open()
-    check("Silene fonctionne" in person.page().text(), "the data were found again")
+    check("Entretien" in person.page().text(), "the data were found again")
     if system.uninstaller_erases:
         system.uninstall(erase=True)
         check(not system.data.exists(), "the data are gone")

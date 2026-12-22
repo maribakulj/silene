@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Ours: lets a LIDO record through as it is: the test reads it apart, with the
+     official schema of silene-formats. -->
+<schema xmlns="http://www.w3.org/2001/XMLSchema"
+    targetNamespace="http://www.lido-schema.org" elementFormDefault="qualified">
+  <element name="lido">
+    <complexType>
+      <sequence>
+        <any namespace="##any" processContents="skip" minOccurs="0" maxOccurs="unbounded"/>
+      </sequence>
+      <anyAttribute namespace="##any" processContents="skip"/>
+    </complexType>
+  </element>
+</schema>

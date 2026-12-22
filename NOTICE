@@ -5,6 +5,7 @@ Licensed under the Apache License, Version 2.0.
 Third-party data included in this repository is listed below, with its
 source, its licence and the files that hold it.
 
+
 - crates/silene-formats/data/iso639-2.txt: codes for the representation of
   names of languages, ISO 639-2 registration authority, Library of Congress
   (https://www.loc.gov/standards/iso639-2/), work of the United States
@@ -13,7 +14,6 @@ source, its licence and the files that hold it.
   tables of the Library of Congress
   (https://www.loc.gov/marc/specifications/codetables.xml), work of the United
   States government, public domain.
-
 LIDO Terminology
   Source: http://terminology.lido-schema.org/ (ICOM/CIDOC, LIDO Working Group)
   Licence: CC BY 4.0
@@ -46,7 +46,6 @@ unmodified (Silene rewrites their import addresses in memory when it runs)
     copyright W3C, http://www.w3.org/Consortium/Legal/)
   - www.w3.org: XML and XLink schemas, copyright W3C, W3C Software and
     Document License
-
 - crates/silene-model/tests/data/dates.tsv: dates taken from the open data of
   eleven institutions; crates/silene-formats/tests/data: catalogue records.
   The README.md beside them names each source and its licence: Licence Ouverte

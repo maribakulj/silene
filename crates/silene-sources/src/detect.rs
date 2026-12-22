@@ -5,10 +5,10 @@
 
 use crate::config::{Connection, Kind, under, with_query};
 use crate::connector::{Collection, Item, Start};
-use crate::failure::{Code, Failure};
+use crate::failure::{Code, Failure, Lang};
 use crate::files::Files;
 use crate::guard::parse_address;
-use crate::http::{Answer, Client, Network, place};
+use crate::http::{Answer, Client, Network, place, same_site};
 use crate::json::{propose_api, text_at};
 use crate::profiles::{Access, harvested, open, root};
 use crate::rows::SAMPLE;
@@ -87,12 +87,27 @@ pub struct Detection {
     /// each record first, if the person accepts it.
     pub connection: Option<Connection>,
     pub findings: Findings,
-    /// The page leads to a catalogue at another address, not visited.
+    /// The address leads to a catalogue on another host, not visited: see
+    /// [`Detection::question`].
     pub elsewhere: Option<Url>,
     /// What told the software, for the expert mode.
     pub evidence: Vec<String>,
     pub failures: Vec<Failure>,
     pub requests: usize,
+}
+
+impl Detection {
+    /// The other host is only looked at once the person says it is theirs:
+    /// then, ask again with `elsewhere`.
+    pub fn question(&self, lang: Lang) -> Option<String> {
+        let host = self.elsewhere.as_ref()?.host_str()?;
+        (self.state == State::Nothing(Code::Moved)).then(|| match lang {
+            Lang::Fr => {
+                format!("Votre catalogue semble avoir déménagé vers {host}. Est-ce bien le vôtre ?")
+            }
+            Lang::En => format!("Your catalogue seems to have moved to {host}. Is it yours?"),
+        })
+    }
 }
 
 /// Opens a connection and looks at its first records. With an account, this
@@ -300,7 +315,7 @@ fn remote(
         ..Connection::new(kind, address.as_str())
     };
     let mut address = parse_address(typed)?;
-    let client = access.client(&make(Kind::OaiPmh, &address))?;
+    let client = access.client(&make(Kind::OaiPmh, &address))?.staying();
     found.requests = 1;
     if let Some((software, mark)) = recognise(&address.as_str().to_lowercase()) {
         // Known even if nothing answers.
@@ -443,15 +458,6 @@ fn remote(
         }
     }
     Ok(())
-}
-
-/// The same host, give or take "www.".
-fn same_site(a: &Url, b: &Url) -> bool {
-    let name = |u: &Url| {
-        let host = u.host_str().unwrap_or_default().to_lowercase();
-        host.strip_prefix("www.").map(str::to_owned).unwrap_or(host)
-    };
-    name(a) == name(b)
 }
 
 fn site(url: &Url) -> Url {

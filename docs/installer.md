@@ -4,7 +4,7 @@
 
 Silene s'installe comme n'importe quel programme, sans mot de passe d'administrateur sous Windows. Il fonctionne ensuite sans connexion à Internet, sauf pour lire un catalogue qui se trouve ailleurs.
 
-**Aujourd'hui, Silene est une version d'essai.** Elle s'installe, s'ouvre, se met à jour et se retire. Elle ne publie pas encore de catalogue.
+**Aujourd'hui, Silene est une version d'essai.** Une fois installé, suivez [le guide](guide/README.md) pour publier votre catalogue.
 
 ## L'avertissement, au premier lancement
 
@@ -72,7 +72,7 @@ Avec un `.deb`, un `.rpm` ou le Microsoft Store, Silene ne se remplace pas lui-m
 
 ## Sauvegarder
 
-Le bouton **Télécharger une sauvegarde** donne un seul fichier `.zip`, avec vos réglages et vos données. Gardez-le ailleurs que sur cet ordinateur. Il n'est pas chiffré : rangez-le comme un document interne.
+Le bouton **Faire une sauvegarde** donne un seul fichier `.zip`, avec vos réglages et vos données. Gardez-le ailleurs que sur cet ordinateur. Il n'est pas chiffré : rangez-le comme un document interne.
 
 ## Retirer Silene
 

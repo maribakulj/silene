@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ t("menu.maintenance") }}{% endblock %}
+{% block content %}
+<h1>{{ t("menu.maintenance") }}</h1>
+{% if desktop %}
+<section id="reach"><h2>{{ t("reach.who") }}</h2>
+<form method="post" action="/admin/reach">{% include "proof.html" %}
+<fieldset class="boxes" aria-label="{{ t('reach.who') }}">
+<label class="box"><input type="radio" name="reach" value="computer"{% if not network %} checked{% endif %}><span><strong>{{ t("reach.computer") }}</strong> <span class="why">{{ t("reach.computer_text") }}</span></span></label>
+<label class="box"><input type="radio" name="reach" value="network"{% if network %} checked{% endif %}><span><strong>{{ t("reach.network") }}</strong> <span class="why">{{ t("reach.network_text") }}</span></span></label>
+</fieldset>
+<p class="aside">{{ t("reach.internet") }}</p>
+<div class="actions"><button>{{ t("save") }}</button></div></form></section>
+<section><h2>{{ t("login.title") }}</h2>
+<p>{% if at_login %}{{ t("login.is_on") }}{% else %}{{ t("login.offer") }}{% endif %}</p>
+<form method="post" action="/admin/login">{% include "proof.html" %}{% if not at_login %}<input type="hidden" name="on" value="1">{% endif %}<button class="second">{% if at_login %}{{ t("login.off") }}{% else %}{{ t("login.on") }}{% endif %}</button></form></section>
+{% endif %}
+<section id="update"><h2>{{ t("update.title") }}</h2>
+<p>{{ t("update.version", version=program_version) }}</p>
+{% if update.store %}<p>{{ t("update.store") }}</p>
+{% else %}
+<p role="status">{% if update.state == "available" or update.state == "elsewhere" %}{{ t("update." ~ update.state, version=update.version) }}{% else %}{{ t("update." ~ update.state) }}{% endif %}</p>
+{% if expert and update.state == "failed" and update.notes %}<p><code>{{ update.notes }}</code></p>{% endif %}
+{% if update.notes and update.state in ["available", "elsewhere"] %}<details><summary>{{ t("update.notes") }}</summary><p class="prose">{{ update.notes }}</p></details>{% endif %}
+<div class="actions">
+{% if update.state == "available" %}<form method="post" action="/admin/update/install">{% include "proof.html" %}<button>{{ t("update.install") }}</button></form>
+{% elif update.state == "elsewhere" and update.page %}<a class="button" href="{{ update.page }}" rel="noreferrer">{{ t("update.page") }}</a>
+{% elif update.state != "downloading" %}<form method="post" action="/admin/update/check">{% include "proof.html" %}<button class="second">{{ t("update.check") }}</button></form>{% endif %}
+</div>
+<form method="post" action="/admin/update/daily">{% include "proof.html" %}{% if not update.daily %}<input type="hidden" name="on" value="1">{% endif %}<p>{% if update.host %}{{ t("update.daily_text", host=update.host) }}{% endif %} <button class="plain">{% if update.daily %}{{ t("update.daily_off") }}{% else %}{{ t("update.daily_on") }}{% endif %}</button></p></form>
+{% if update.previous and desktop %}<form method="post" action="/admin/update/undo">{% include "proof.html" %}<button class="plain">{{ t("update.undo", version=update.previous) }}</button></form>{% endif %}
+{% endif %}</section>
+<section><h2>{{ t("backup.title") }}</h2>
+<p>{{ t("backup.text") }}</p>
+<form method="post" action="/admin/backup">{% include "proof.html" %}
+<label class="box"><input type="checkbox" name="pictures" value="1"><span>{{ t("backup.pictures") }}</span></label>
+<div class="actions"><button class="second">{{ t("backup.make") }}</button></div></form>
+{% if desktop %}<details><summary>{{ t("restore.title") }}</summary>
+<p>{{ t("restore.text") }}</p>
+<form method="post" action="/admin/restore" enctype="multipart/form-data" data-upload>{% include "proof.html" %}
+<p class="field"><label for="backup-file">{{ t("restore.file") }}</label><input type="file" id="backup-file" name="file" accept=".zip" required></p>
+<div class="actions"><button class="second">{{ t("restore.do") }}</button></div></form></details>{% endif %}</section>
+{% if desktop %}
+<section><h2>{{ t("quit.head") }}</h2>
+<p>{{ t("quit.explain") }}{% if icon %} {{ t("quit.icon") }}{% endif %}</p>
+<form method="post" action="/admin/quit">{% include "proof.html" %}<button class="second">{{ t("quit.do") }}</button></form>
+<details><summary>{{ t("erase.title") }}</summary>
+<p>{{ t("erase.text") }}</p>
+<p><code>{{ data }}</code></p>
+<form method="post" action="/admin/erase">{% include "proof.html" %}
+<p class="field"><label for="word">{{ t("erase.type", word=t("erase.word")) }}</label><input id="word" name="word" autocomplete="off" required></p>
+<div class="actions"><button class="second">{{ t("erase.do") }}</button></div></form></details></section>
+{% endif %}
+{% endblock %}

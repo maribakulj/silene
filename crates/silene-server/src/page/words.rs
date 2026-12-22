@@ -43,6 +43,7 @@ pub(crate) const WORDS: &[(&str, &str, &str)] = &[
     ("home.many", "notices à consulter", "records to explore"),
     ("home.types", "Parcourir par type", "Browse by type"),
     ("home.collections", "Parcourir les collections", "Browse the collections"),
+    ("home.direct", "Chercher aussi dans", "Also search in"),
     ("home.recent", "Mises à jour récentes", "Recent updates"),
 
     ("results.zero", "Aucun résultat", "No results"),

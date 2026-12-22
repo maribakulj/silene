@@ -1,0 +1,1 @@
+{% for g in targets %}{% if g.label %}<optgroup label="{{ g.label }}">{% endif %}{% for o in g.options %}<option value="{{ o.name }}"{% if o.name == c.target %} selected{% endif %}>{{ o.label }}</option>{% endfor %}{% if g.label %}</optgroup>{% endif %}{% endfor %}

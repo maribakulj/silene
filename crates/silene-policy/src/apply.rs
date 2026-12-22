@@ -69,9 +69,10 @@ impl Gate<'_> {
             .collect()
     }
 
-    fn place(&mut self, mut place: Place) -> Place {
+    /// `None`: it was nothing but a point on the map.
+    fn place(&mut self, mut place: Place) -> Option<Place> {
         place.coordinates = self.keep(Field::Coordinates, place.coordinates);
-        place
+        (place != Place::default()).then_some(place)
     }
 }
 
@@ -269,19 +270,34 @@ fn subjects_of(gate: &mut Gate<'_>, subjects: Vec<Subject>) -> Vec<Subject> {
         })
     })
     .into_iter()
-    .map(|s| match s.kind {
-        SubjectKind::Place { place } => Subject {
-            kind: SubjectKind::Place {
-                place: gate.place(place),
+    .filter_map(|s| {
+        Some(match s.kind {
+            SubjectKind::Place { place } => Subject {
+                kind: SubjectKind::Place {
+                    place: gate.place(place)?,
+                },
+                depicted: s.depicted,
             },
-            depicted: s.depicted,
-        },
-        _ => s,
+            _ => s,
+        })
     })
     .collect()
 }
 
 fn event(gate: &mut Gate<'_>, event: Event) -> Option<Event> {
+    let event = if event.kind == EventKind::Provenance && !gate.policy.allows(&Field::Provenance) {
+        // The names of the owners have a field of their own.
+        let owners = Event {
+            participations: event.participations.clone(),
+            ..Event::new(event.kind)
+        };
+        if owners != event {
+            gate.withheld.insert(Field::Provenance.name());
+        }
+        owners
+    } else {
+        event
+    };
     let Event {
         kind,
         label,
@@ -305,7 +321,7 @@ fn event(gate: &mut Gate<'_>, event: Event) -> Option<Event> {
         | EventKind::Capture => None,
         EventKind::Exhibition => Some(Field::Exhibitions),
         EventKind::Modification => Some(Field::Restorations),
-        EventKind::Provenance => Some(Field::Provenance),
+        EventKind::Provenance => None,
         EventKind::Find => None,
         EventKind::Acquisition => None,
         EventKind::Use | EventKind::Move | EventKind::Destruction | EventKind::Other => {
@@ -372,7 +388,7 @@ fn event(gate: &mut Gate<'_>, event: Event) -> Option<Event> {
         .into_iter()
         .collect();
     let places = if keep_places {
-        places.into_iter().map(|p| gate.place(p)).collect()
+        places.into_iter().filter_map(|p| gate.place(p)).collect()
     } else {
         Vec::new()
     };

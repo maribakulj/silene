@@ -8,7 +8,10 @@ if [ -z "${SILENE_TEST_DESKTOP:-}" ]; then
         dbus-x11 imagemagick fuse3 libglib2.0-bin libgtk-3-bin xdg-utils xfce4-panel xvfb >/dev/null
     export SILENE_TEST_DESKTOP=1 XDG_CURRENT_DESKTOP=X-Generic
     # Chrome first shows its terms, which a test cannot accept for anyone.
-    export BROWSER=${BROWSER:-firefox}
+    if [ -z "${BROWSER:-}" ]; then
+        export BROWSER=firefox
+        xdg-mime default firefox.desktop x-scheme-handler/http
+    fi
     exec xvfb-run --auto-servernum --server-args "-screen 0 1280x900x24" dbus-run-session -- "$0" "$@"
 fi
 # A panel with the plugin that holds the icons, and nothing else.

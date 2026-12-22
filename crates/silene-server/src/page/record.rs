@@ -6,6 +6,7 @@ use crate::{
     AppState, Language, Settings,
     answer::{Problem, ask},
     api::in_form,
+    direct,
     formats::{LINKED_ART, outgoing},
     guard::Who,
     linked_art::preferred,
@@ -77,6 +78,17 @@ fn parent(item: &Published) -> Option<&Link> {
 }
 
 fn look(store: &Store, settings: &Settings, id: &str, page: (u32, u32)) -> Result<Around, Problem> {
+    if let Some(item) = direct::get(settings, id)? {
+        let ancestors = item.record.archival.iter().flat_map(|a| &a.ancestors);
+        let ancestors = ancestors.filter_map(|l| Some((None, label(l)?))).collect();
+        return Ok(Around {
+            outgoing: item.clone(),
+            item,
+            ancestors,
+            linked: HashMap::new(),
+            parts: Page::default(),
+        });
+    }
     let item = match store.change(id)? {
         None => return Err(Problem::not_found()),
         Some(Change::Deleted { .. }) => return Err(crate::api::gone()),
@@ -612,7 +624,7 @@ fn sections(visit: &Visit, item: &Published, around: Option<&Around>) -> Vec<Val
     let mut s = Sections {
         visit,
         linked: around.map_or(&nothing, |a| &a.linked),
-        linking: around.is_some(),
+        linking: around.is_some() && !direct::holds(&visit.settings, item),
         out: Vec::new(),
     };
     let described = |s: &mut Sections| {
@@ -838,7 +850,7 @@ pub(super) async fn show(
         let formats: Vec<Value> = settings
             .formats
             .iter()
-            .filter(|f| f.fits(&around.outgoing))
+            .filter(|f| direct::offers(settings, f, &around.outgoing))
             .map(|f| {
                 context! {
                     label => f.label,

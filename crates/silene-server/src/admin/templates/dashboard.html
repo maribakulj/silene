@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ t("menu.home") }}{% endblock %}
+{% block head %}{% if moving %}<noscript><meta http-equiv="refresh" content="5"></noscript>{% endif %}{% endblock %}
+{% block content %}
+<div{% if moving %} data-refresh{% endif %}>
+<section class="state {{ state }}">
+<h1>{% if state == "open" %}{{ t("open." ~ reach) }}{% else %}{{ t("state." ~ state) }}{% endif %}</h1>
+{% if state == "open" %}<p class="lead">{{ t("things." ~ trade, n=total) }}{{ t("state.open_text") }}</p>
+<p class="address" data-copy="{{ t('copy') }}" data-copied="{{ t('copied') }}"><a href="{{ url }}/">{{ url }}/</a></p>
+{% if desktop %}<p><a href="/admin/maintenance#reach">{{ t("state.reach") }}</a></p>{% endif %}
+<div class="actions"><a class="button" href="{{ url }}/">{{ t("done.see") }}</a><form method="post" action="/admin/pause">{% include "proof.html" %}<button class="second">{{ t("state.pause") }}</button></form></div>
+{% else %}<p class="lead">{{ t("state." ~ state ~ "_text") }}</p>
+{% if state == "paused" %}<form class="actions" method="post" action="/admin/open">{% include "proof.html" %}<button>{{ t("state.reopen") }}</button></form>{% endif %}{% endif %}
+</section>
+{% for s in sources %}
+<section class="card" aria-labelledby="s-{{ s.key }}">
+<h2 id="s-{{ s.key }}">{{ s.name }}</h2>
+<p class="kind">{% if s.software %}{{ s.software }}{% endif %}{% if s.file and s.file != s.name %}{% if s.software %} · {% endif %}{{ s.file }}{% endif %}</p>
+{% if s.reading %}<p class="notice" role="status">{% if s.reading.total and s.reading.total >= s.reading.read %}{{ t("progress.of", read=number(s.reading.read), total=number(s.reading.total)) }}{% else %}{{ t("progress.read", n=s.reading.read) }}{% endif %}</p>
+{% elif s.problem %}<div class="notice bad" role="alert">
+<p>{{ s.problem.text }}</p>
+{% if s.held %}<p>{{ t("dashboard.held") }}</p>{% elif s.records %}<p>{{ t("dashboard.kept") }}</p>{% endif %}
+{% if expert %}<p><code>{{ s.problem.code }}</code> {{ s.problem.detail }}</p>{% endif %}
+<div class="actions">
+{% if s.problem.action == "shrunk" %}
+<form method="post" action="/admin/s/{{ s.key }}/keep">{% include "proof.html" %}<button>{{ t("shrunk.keep") }}</button></form>
+<form method="post" action="/admin/s/{{ s.key }}/accept">{% include "proof.html" %}<button class="second" data-busy="{{ t('busy.read') }}">{{ t("shrunk.accept") }}</button></form>
+{% elif s.problem.action == "account" %}
+<form method="post" action="/admin/s/{{ s.key }}/change">{% include "proof.html" %}<input type="hidden" name="to" value="account"><button>{{ t("dashboard.account") }}</button></form>
+{% elif s.problem.action == "replace" %}<a class="button" href="/admin/s/{{ s.key }}/replace">{{ t("dashboard.replace") }}</a>
+{% else %}<form method="post" action="/admin/s/{{ s.key }}/read">{% include "proof.html" %}<button data-busy="{{ t('busy.read') }}">{{ t("again") }}</button></form>{% endif %}
+</div></div>{% endif %}
+<dl>
+<div><dt>{{ t("dashboard.records") }}</dt><dd>{{ t("things." ~ s.trade, n=s.records) }}</dd></div>
+{% if s.last %}<div><dt>{{ t("dashboard.last") }}</dt><dd>{{ s.last }}</dd></div>{% endif %}
+{% if s.next and not s.file and not s.reading %}<div><dt>{{ t("dashboard.next") }}</dt><dd>{{ s.next }}</dd></div>{% endif %}
+</dl>
+{% if s.refused or s.failed or s.no_picture %}<details><summary>{{ t("preview.left_out") }}</summary><ul class="lines">{% for r in s.refused %}<li>{{ t("refused." ~ r.why, n=r.count) }}</li>{% endfor %}{% if s.failed %}<li>{{ t("dashboard.failed", n=s.failed) }}</li>{% endif %}{% if s.no_picture %}<li>{{ t("dashboard.no_picture", n=s.no_picture) }}</li>{% endif %}</ul></details>{% endif %}
+{% if not s.reading %}<div class="actions">
+{% if s.problem %}{% elif s.file %}<a class="button second" href="/admin/s/{{ s.key }}/replace">{{ t("dashboard.replace") }}</a>
+{% else %}<form method="post" action="/admin/s/{{ s.key }}/read">{% include "proof.html" %}<button class="second" data-busy="{{ t('busy.read') }}">{{ t("dashboard.read") }}</button></form>{% endif %}
+<form method="post" action="/admin/s/{{ s.key }}/change">{% include "proof.html" %}<button class="second">{% if s.draft %}{{ t("dashboard.continue") }}{% else %}{{ t("dashboard.change") }}{% endif %}</button></form>
+<a class="quiet" href="/admin/s/{{ s.key }}/remove">{{ t("dashboard.remove") }}</a>
+</div>{% else %}<form class="actions" method="post" action="/admin/s/{{ s.key }}/stop">{% include "proof.html" %}<button class="second">{{ t("progress.stop") }}</button></form>{% endif %}
+</section>
+{% endfor %}
+</div>
+{% for d in begun %}<p class="notice row"><span>{{ t("dashboard.begun", name=d.name) }}</span> <a class="button second" href="/admin/s/{{ d.key }}">{{ t("dashboard.continue") }}</a></p>{% endfor %}
+{% if no_contact %}<form class="notice" method="post" action="/admin/contact">{% include "proof.html" %}<p class="field"><label for="contact">{{ t("contact.title") }}</label><input type="email" id="contact" name="contact" required autocomplete="email" aria-describedby="contact-help"><span class="help" id="contact-help">{{ t("contact.text") }}</span></p><p><button class="second">{{ t("save") }}</button></p></form>{% endif %}
+{% if desktop and not at_login %}{% include "at_login.html" %}{% endif %}
+<p><a href="/admin/new">{{ t("dashboard.add") }}</a></p>
+<form class="switch" method="post" action="/admin/expert">{% include "proof.html" %}{% if not expert %}<input type="hidden" name="on" value="1">{% endif %}<button class="plain">{% if expert %}{{ t("expert.off") }}{% else %}{{ t("expert.on") }}{% endif %}</button> <span class="help">{{ t("expert.text") }}</span></form>
+{% endblock %}
