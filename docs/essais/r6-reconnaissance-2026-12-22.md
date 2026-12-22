@@ -72,7 +72,7 @@ Les logiciels vus trois fois au plus ne sont pas listés. Les réponses complèt
 ## Ce que cela change
 
 - **La protection contre les robots est le premier obstacle, surtout pour les archives** (25 adresses sur 52). Silene s'arrête après trois refus et ne cherche pas à passer. Il faut que l'institution, ou son hébergeur, autorise l'adresse du serveur. Une fois Silene installé chez elle, le problème peut disparaître.
-- **Aucun catalogue de bibliothèque n'est lu sans démarche.** PMB est toujours reconnu, mais ce qu'il publie s'active dans son administration. Pour Koha, l'interface est souvent éteinte ou la version trop ancienne pour garantir que les notices masquées le restent.
+- **Aucun catalogue de bibliothèque n'est lu sans démarche.** PMB est toujours reconnu, mais ce qu'il publie s'active dans son administration. Sur les 8 Koha reconnus, 4 sont protégés contre les robots, 2 ont une version qui ne garantit pas que les notices masquées le restent, 1 a son interface éteinte et 1 n'a pas répondu.
 - **Pour les musées, 18 sites sur 52 ne montrent rien de reconnaissable** : pages faites sur mesure. Le fichier exporté reste la voie sûre.
 
 ## Limites
