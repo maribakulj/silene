@@ -11,6 +11,7 @@ use crate::connector::{Item, Plan, Start};
 use crate::failure::{Code, Failure};
 use crate::profiles::{Access, open};
 use serde::{Deserialize, Serialize};
+use silene_formats::mapping::suggest;
 use silene_model::{Domain, Point, SourceRecord};
 use silene_policy::{Context, Decision, Refusal};
 use silene_store::{Error, Mode, Reading, Store, rfc3339};
@@ -202,7 +203,12 @@ pub fn sync(
             progress,
         };
         ear.before = ear.at.report.read + ear.at.report.gone + ear.at.report.failed;
-        let read = connector.read(&start, &mut |item| ear.hear(item));
+        let read = connector.read(&start, &mut |item| {
+            if source.mapping.is_none() && !connector.unmapped().is_empty() {
+                return Err(Code::MappingNeeded.into());
+            }
+            ear.hear(item)
+        });
         let had = ear.before + ear.seen.len() as u64;
         match read {
             Ok(cursor) => {
@@ -363,7 +369,14 @@ pub fn preview(
             .today
             .ok_or_else(|| Failure::new(Code::BadConfiguration, "clock"))?,
     };
-    let records = open(&source.connection, source.mapping.as_ref(), access)?.sample(n)?;
+    let connector = open(&source.connection, source.mapping.as_ref(), access)?;
+    let mut records = connector.sample(n)?;
+    let rows = connector.unmapped();
+    if !rows.is_empty() {
+        // As the mapping Silene would propose shows them.
+        let mapping = suggest(&rows, Some(source.domain)).mapping();
+        records = open(&source.connection, Some(&mapping), access)?.sample(n)?;
+    }
     Ok(records
         .into_iter()
         .map(|record| {

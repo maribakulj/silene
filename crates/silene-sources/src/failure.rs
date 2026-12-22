@@ -133,6 +133,12 @@ codes! {
     QueryNeeded, "query_needed",
         "Ce catalogue ne sait pas donner toutes ses notices d'un coup. Indiquez la recherche qui trouve celles à publier.",
         "This catalogue cannot give all its records at once. Give the search that finds those to publish.";
+    ChooseCollection, "choose_collection",
+        "Il y a plusieurs ensembles à cette adresse. Choisissez celui de votre catalogue.",
+        "There are several sets at this address. Choose your catalogue's.";
+    MappingNeeded, "mapping_needed",
+        "Dites d'abord à quoi correspondent les champs de cette source.",
+        "First say what the fields of this source mean.";
     BadConfiguration, "bad_configuration",
         "Un réglage de cette source est incomplet ou contradictoire.",
         "A setting of this source is incomplete or contradictory.";

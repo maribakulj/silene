@@ -85,7 +85,9 @@ fn main() -> std::io::Result<()> {
                     let about = [cells[0], cells[1], cells.get(4).copied().unwrap_or("")];
                     let line = format!("{n}\t{}", about.join("\t"));
                     let started = Instant::now();
-                    let found = detect(cells[0], false, &access);
+                    // The proxy of the measure only lets HTTPS through.
+                    let typed = cells[0].replacen("http://", "https://", 1);
+                    let found = detect(&typed, false, &access);
                     let mut out =
                         vec![row(&line, &found, "typed", started.elapsed().as_secs_f32())];
                     if let Some(url) = found.elsewhere.filter(|_| found.connection.is_none()) {

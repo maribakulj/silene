@@ -4,6 +4,8 @@ use crate::failure::{Code, Failure};
 use crate::guard::{Perimeter, parse_address};
 use crate::http::{Cancel, Client, Network};
 use serde::{Deserialize, Serialize};
+use silene_formats::mapping::Mapping;
+use silene_formats::table;
 use silene_model::Domain;
 use silene_policy::Policy;
 use std::collections::BTreeMap;
@@ -63,14 +65,12 @@ pub struct Options {
     /// OAI-PMH metadata prefix or SRU schema. Empty: the richest Silene reads.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
-    /// OAI-PMH sets, item sets, albums, collections or repositories to read,
+    /// OAI-PMH sets, item sets, albums, collections or indexes to read,
     /// by their key. Empty: everything.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub sets: Vec<String>,
-    /// Index, core or database.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub index: Option<String>,
-    /// SRU: the query that lists what to read. Empty: everything.
+    /// SRU, indexes, photo libraries: the search that lists what to read, in
+    /// the software's own language. Empty: everything.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub query: Option<String>,
     /// SRU: an index with numbers (a year) to cut a large set along.
@@ -92,6 +92,9 @@ pub struct Options {
     /// recent file counts.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub newest_only: bool,
+    /// How to read a table, where Silene would choose wrong.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub table: Option<table::Options>,
     /// An unknown JSON API, as [`crate::json::propose_api`] found it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub api: Option<crate::json::Api>,
@@ -122,7 +125,7 @@ pub struct Source {
     /// How the institution's own fields become ours, for a table, an unknown
     /// API or a search index.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mapping: Option<serde_json::Value>,
+    pub mapping: Option<Mapping>,
     #[serde(default)]
     pub policy: Policy,
     #[serde(default)]
