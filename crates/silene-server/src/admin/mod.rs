@@ -9,6 +9,7 @@ mod dashboard;
 mod draft;
 mod expert;
 mod finder;
+mod health;
 mod links;
 mod looks;
 mod online;

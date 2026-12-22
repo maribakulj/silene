@@ -270,6 +270,7 @@ impl AdminState {
             let outcome = admin.read_now(&key, request, &cancel);
             let stopped = admin.0.readings.stopping.load(Ordering::Relaxed);
             let succeeded = outcome.is_ok();
+            admin.0.public.reading_ended(&key, succeeded);
             // Silene closing is not a failure to tell anyone about.
             if succeeded || !stopped {
                 admin.conclude(&key, outcome);
@@ -288,6 +289,7 @@ impl AdminState {
             self.filter_again(&kept.source)?;
             self.release(&kept.source)?;
         }
+        self.has_room()?;
         let prefs = self.prefs();
         let access = self.access(&prefs.network, cancel);
         let report = sync(

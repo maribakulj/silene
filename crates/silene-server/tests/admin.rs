@@ -1465,6 +1465,31 @@ async fn a_file_sent_and_a_source_shown_for_ever_do_not_grow_old() {
     assert_eq!(desk.total().await, 1);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_read_without_room() {
+    let (address, ..) = index_that_stops().await;
+    let free = Arc::new(Mutex::new(Some(100_000_000)));
+    let desk = from_index(&address).await;
+    let ahead = desk.ahead.clone();
+    let desk = desk.again_on(Desk {
+        free: free.clone(),
+        ..Desk::default()
+    });
+    let (_, page) = desk.send("/admin/s/objects/read", "").await;
+    assert!(page.contains("almost no room left"), "{page}");
+    assert!(page.contains("Only 100 MB are free"), "{page}");
+    assert_eq!(desk.total().await, 1);
+    *free.lock().unwrap() = Some(50_000_000_000);
+    ahead.fetch_add(3600, Ordering::Relaxed);
+    let (_, page) = desk.send("/admin/s/objects/read", "").await;
+    assert!(
+        !page.contains("room left") && !page.contains("are free"),
+        "{page}"
+    );
+    let (_, page) = desk.page("/admin/maintenance").await;
+    assert!(page.contains("50 GB"), "{page}");
+}
+
 /// Whether the museum has just tied a person with a new word.
 static TIED_ANEW: AtomicBool = AtomicBool::new(false);
 

@@ -221,6 +221,7 @@ async fn home(page: Page) -> Response {
                 sources => cards,
                 begun,
                 replaced => page.replaced(),
+                little_room => page.little_room(),
                 url => about.public_url,
                 reach => name_of(about.reach),
                 // Portals ask for it; they cannot come to this computer alone.

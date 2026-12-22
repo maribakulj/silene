@@ -25,7 +25,10 @@ use silene_sources::{
     guard::parse_address,
     http::Network,
 };
-use std::{collections::BTreeMap, path::PathBuf};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+};
 
 pub fn router() -> Router<AdminState> {
     Router::new()
@@ -41,7 +44,7 @@ pub fn router() -> Router<AdminState> {
             get(configuration).post(import),
         )
         .route("/admin/expert/configuration.toml", get(export))
-        .route("/admin/expert/log", get(log))
+        .route("/admin/expert/log", get(log).post(log_days))
 }
 
 async fn switch(Posted { page, fields }: Posted) -> Response {
@@ -531,8 +534,21 @@ async fn import(Posted { page, fields }: Posted) -> Response {
 
 async fn log(page: Page) -> Response {
     page.run(|page| {
-        let text = page.admin.0.program.log();
-        page.show("log.html", context!(text))
+        let program = &page.admin.0.program;
+        let (text, days) = (program.log(), program.log_days());
+        let mut choices = BTreeSet::from([7, 14, 30, 90]);
+        choices.insert(days);
+        page.show("log.html", context!(text, days, choices))
+    })
+    .await
+}
+
+async fn log_days(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let days = whole(&fields, "days")?;
+        let told = page.admin.0.program.set_log_days(days);
+        told.map_err(Trouble::Told)?;
+        go("/admin/expert/log")
     })
     .await
 }
