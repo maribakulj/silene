@@ -207,7 +207,10 @@ fn only_what_was_served_leaves_a_trace() {
     assert_eq!(b.store.get("a_1").unwrap(), None);
     // It comes back: no longer deleted.
     b.full("a", &[titled("1", "Un")]);
-    let all = b.store.changes(None, None, None, None, 100).unwrap();
+    let all = b
+        .store
+        .changes(None, None, &Among::default(), None, 100)
+        .unwrap();
     assert!(matches!(all.changes[..], [Change::Present(_)]));
 }
 
@@ -599,11 +602,19 @@ fn answers_kept_in_memory_follow_every_change() {
 }
 
 fn harvest(b: &Bench, from: Option<&str>, until: Option<&str>, set: Option<&Set>) -> Vec<String> {
+    let among = Among {
+        set,
+        ..Among::default()
+    };
+    listed(b, from, until, &among)
+}
+
+fn listed(b: &Bench, from: Option<&str>, until: Option<&str>, among: &Among) -> Vec<String> {
     let (mut out, mut resume) = (Vec::new(), None);
     loop {
         let page = b
             .store
-            .changes(from, until, set, resume.as_deref(), 7)
+            .changes(from, until, among, resume.as_deref(), 7)
             .unwrap();
         for change in page.changes {
             out.push(match change {
@@ -657,7 +668,9 @@ fn the_change_list_is_whole_and_ordered() {
     assert_eq!(b.store.earliest_change().unwrap(), Some(rfc3339(NOON + 1)));
     for bad in ["x", "1.r", "-1.r.0", "1.z.1", "1.r.-2"] {
         assert!(
-            b.store.changes(None, None, None, Some(bad), 5).is_err(),
+            b.store
+                .changes(None, None, &Among::default(), Some(bad), 5)
+                .is_err(),
             "{bad}"
         );
     }
@@ -1123,4 +1136,124 @@ fn pictures_of_a_stopped_reading_wait_for_it() {
     std::fs::remove_file(&path).unwrap();
     let store = open(&path, &time).unwrap();
     assert_eq!(pictures(&store), 0, "nothing cites them any more");
+}
+
+fn unit(id: &str, above: &[&str]) -> Record {
+    let link = |id: &&str| Link {
+        record_id: Some((*id).to_owned()),
+        ..Link::default()
+    };
+    let mut r = titled(id, &format!("Unit {id}"));
+    r.kind = Kind::ArchivalUnit;
+    r.archival = Some(Archival {
+        ancestors: above.iter().map(link).collect(),
+        ..Archival::default()
+    });
+    r
+}
+
+#[test]
+fn a_tree_stands_on_the_levels_that_are_published() {
+    let b = Bench::new();
+    let whole = [
+        unit("file", &["fonds", "series"]),
+        unit("fonds", &[]),
+        unit("series", &["fonds"]),
+        unit("last", &["fonds"]),
+        titled("else", "Vase"),
+    ];
+    b.full("a", &whole);
+    let tree = || -> Vec<(usize, String)> {
+        let top = b.store.get("a_fonds").unwrap().unwrap();
+        let all = b.store.tree(top).map(Result::unwrap);
+        all.map(|(depth, p)| (depth, p.record.id.clone())).collect()
+    };
+    let at = |depth, id: &str| (depth, id.to_owned());
+    assert_eq!(
+        tree(),
+        [
+            at(0, "fonds"),
+            at(1, "series"),
+            at(2, "file"),
+            at(1, "last")
+        ]
+    );
+    let tops = Among {
+        kinds: &[Kind::ArchivalUnit],
+        tops: true,
+        ..Among::default()
+    };
+    let since = |time: i64| listed(&b, Some(&rfc3339(time)), None, &tops);
+    assert_eq!(since(0), ["a_fonds"]);
+    // The series is withheld: its file moves up, and the fonds has changed.
+    b.wait(100);
+    let without: Vec<Record> = whole.iter().filter(|r| r.id != "series").cloned().collect();
+    b.full("a", &without);
+    assert_eq!(tree(), [at(0, "fonds"), at(1, "file"), at(1, "last")]);
+    assert_eq!(since(NOON + 100), ["a_fonds", "-a_series"]);
+    // A change two levels down, then one elsewhere.
+    b.full("a", &whole);
+    b.wait(100);
+    let mut r = b.store.begin("a", Mode::Incremental, 1).unwrap();
+    let mut file = whole[0].clone();
+    file.titles[0].text.value = "Changed".to_owned();
+    r.put(&public(file)).unwrap();
+    r.commit(None, false).unwrap();
+    drop(r);
+    assert_eq!(since(NOON + 200), ["a_fonds"]);
+    assert_eq!(tree().len(), 4);
+    b.wait(100);
+    let mut r = b.store.begin("a", Mode::Incremental, 1).unwrap();
+    r.put(&public(titled("else", "Coupe"))).unwrap();
+    r.commit(None, false).unwrap();
+    drop(r);
+    assert!(
+        b.store
+            .changes(Some(&rfc3339(NOON + 300)), None, &tops, None, 9)
+            .unwrap()
+            .changes
+            .is_empty()
+    );
+    // Without its top, each part is one.
+    b.full("a", &whole[2..]);
+    assert_eq!(
+        since(NOON + 300),
+        ["a_last", "a_series", "-a_file", "-a_fonds"]
+    );
+}
+
+#[test]
+fn units_that_hold_each_other_do_not_turn_round() {
+    let b = Bench::new();
+    b.full(
+        "a",
+        &[unit("1", &["2"]), unit("2", &["1"]), unit("3", &["3"])],
+    );
+    let top = b.store.get("a_1").unwrap().unwrap();
+    assert_eq!(b.store.tree(top).count(), 2);
+}
+
+#[test]
+fn every_record_is_walked_once_while_others_change() {
+    let b = Bench::new();
+    let of = |title: &str| -> Vec<Record> {
+        let one = |i: u32| {
+            let mut r = titled(&i.to_string(), title);
+            r.collections = vec![Concept::label(if i.is_multiple_of(2) {
+                "Pairs"
+            } else {
+                "Impairs"
+            })];
+            r
+        };
+        (0..500).map(one).collect()
+    };
+    b.full("a", &of("A"));
+    let mut all = b.store.records();
+    let mut ids: Vec<String> = all.by_ref().take(250).map(|r| r.unwrap().id).collect();
+    b.full("a", &of("B"));
+    ids.extend(all.map(|r| r.unwrap().id));
+    assert_eq!(ids, (0..500).map(|i| format!("a_{i}")).collect::<Vec<_>>());
+    assert_eq!(b.store.records_in(&collection_slug("Pairs")).count(), 250);
+    assert_eq!(b.store.records_in("none").count(), 0);
 }

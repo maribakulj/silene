@@ -32,6 +32,9 @@ CREATE TABLE docs (
     title_key TEXT,
     first_year INTEGER,
     last_year INTEGER,
+    -- The levels the record names above it, the nearest first, one a line.
+    above TEXT,
+    -- The nearest of them that is published.
     parent TEXT
 );
 CREATE INDEX docs_changed ON docs (changed);

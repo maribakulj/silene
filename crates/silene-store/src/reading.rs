@@ -392,6 +392,8 @@ struct Writer<'a> {
     pairs: Vec<(u32, i64)>,
     /// Pictures some record no longer cites.
     uncited: HashSet<String>,
+    /// The records something was taken from below.
+    lighter: HashSet<String>,
 }
 
 #[derive(Default)]
@@ -420,6 +422,7 @@ impl<'a> Writer<'a> {
             terms: HashMap::new(),
             pairs: Vec::new(),
             uncited: HashSet::new(),
+            lighter: HashSet::new(),
         })
     }
 
@@ -447,7 +450,7 @@ impl<'a> Writer<'a> {
         self.tx
             .prepare_cached(
                 "INSERT INTO docs (doc, id, source, changed, served, title_key, first_year,
-                 last_year, parent) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                 last_year, above) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             )?
             .execute(params![
                 before.map(|b| b.0),
@@ -458,7 +461,7 @@ impl<'a> Writer<'a> {
                 of.title_key,
                 of.years.map(|y| y.0),
                 of.years.map(|y| y.1),
-                of.parent,
+                (!of.above.is_empty()).then(|| of.above.join("\n")),
             ])?;
         let doc = self.tx.last_insert_rowid();
         self.tx
@@ -494,13 +497,14 @@ impl<'a> Writer<'a> {
     /// public had seen it.
     fn remove(&mut self, doc: i64, gone: bool) -> Result<()> {
         let changed = self.commit()?;
-        let (id, served, json): (String, bool, String) = self
+        let (id, served, json, parent): (String, bool, String, Option<String>) = self
             .tx
             .prepare_cached(
-                "SELECT d.id, d.served, b.json FROM docs d JOIN bodies b USING (doc)
+                "SELECT d.id, d.served, b.json, d.parent FROM docs d JOIN bodies b USING (doc)
                  WHERE d.doc = ?1",
             )?
-            .query_row([doc], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            .query_row([doc], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        self.lighter.extend(parent);
         let record = PublicRecord::from_store(&json)?;
         let of = index(self.source, &record);
         if gone && served {
@@ -640,6 +644,62 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
+    /// Puts every record under the nearest level that is published, and marks
+    /// as changed the top of each tree where anything changed: its finding aid
+    /// did.
+    fn family(&mut self, no: i64) -> Result<()> {
+        let tx = self.tx;
+        let mut touched = std::mem::take(&mut self.lighter);
+        let mut known = tx.prepare("SELECT 1 FROM docs WHERE id = ?1")?;
+        let mut moved: Vec<(i64, Option<String>)> = Vec::new();
+        let mut all = tx.prepare(
+            "SELECT doc, above, parent, changed, id FROM docs WHERE source = ?1 AND above IS NOT NULL",
+        )?;
+        let mut rows = all.query([self.source])?;
+        while let Some(row) = rows.next()? {
+            let above: String = row.get(1)?;
+            let before: Option<String> = row.get(2)?;
+            let mut parent = None;
+            for id in above.split('\n') {
+                if known.exists([id])? {
+                    parent = Some(id.to_owned());
+                    break;
+                }
+            }
+            let differs = parent != before;
+            if differs || row.get::<_, i64>(3)? == no {
+                // Under nothing now, it is the top of its own tree.
+                touched.insert(match &parent {
+                    Some(parent) => parent.clone(),
+                    None => row.get(4)?,
+                });
+            }
+            if differs {
+                touched.extend(before);
+                moved.push((row.get(0)?, parent));
+            }
+        }
+        let mut set = tx.prepare("UPDATE docs SET parent = ?2 WHERE doc = ?1")?;
+        for (doc, parent) in moved {
+            set.execute(params![doc, parent])?;
+        }
+        let mut one = tx.prepare("SELECT parent FROM docs WHERE id = ?1")?;
+        let mut mark = tx.prepare("UPDATE docs SET changed = ?2 WHERE id = ?1")?;
+        let mut seen = HashSet::new();
+        for start in touched {
+            let mut at = Some(start);
+            while let Some(id) = at.take_if(|id| !seen.contains(id)) {
+                match one.query_row([&id], |r| r.get(0)).optional()? {
+                    Some(None) => drop(mark.execute(params![id, no])?),
+                    Some(parent) => at = parent,
+                    None => {}
+                }
+                seen.insert(id);
+            }
+        }
+        Ok(())
+    }
+
     /// Dates the change, and gives the pictures that may no longer be cited.
     /// The date is the second that follows: whoever listed the changes before
     /// this one, up to their own present, has not passed it.
@@ -653,6 +713,7 @@ impl<'a> Writer<'a> {
             configure_words(self.tx, "'secure-delete', 1")?;
         }
         if let Some(no) = self.commit {
+            self.family(no)?;
             self.tx.execute(
                 "UPDATE commits SET at = max(?2, (SELECT max(at) FROM commits)) WHERE no = ?1",
                 [no, now + 1],
