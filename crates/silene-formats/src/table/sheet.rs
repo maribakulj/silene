@@ -13,6 +13,7 @@ use calamine::{Data, DataRef, ExcelDateTime, Reader, Xls, XlsOptions, Xlsx};
 use std::{
     io::{BufReader, Read, Seek, SeekFrom},
     ops::ControlFlow,
+    panic::{AssertUnwindSafe, catch_unwind},
 };
 
 /// What a part of a workbook may weigh once decompressed. The sheets are read
@@ -23,13 +24,15 @@ const MAX_PARTS: usize = 10_000;
 /// Old Excel files are read whole.
 const MAX_XLS_BYTES: u64 = 200 << 20;
 const MAX_XLS_CELLS: usize = 10_000_000;
+/// The most a LibreOffice sheet holds.
+const MAX_ROWS: usize = 1 << 24;
 
 /// Receives the filled cells of each row, with its number.
 type Cells<'a> = &'a mut dyn FnMut(usize, Vec<(usize, String)>) -> ControlFlow<()>;
 
 /// Decompresses every part once, for its true size: the one a file declares
 /// may lie.
-fn weigh(input: &mut (impl Read + Seek)) -> Result<(), ReadError> {
+fn weigh(input: &mut (impl Read + Seek), sheet: u64, other: u64) -> Result<(), ReadError> {
     let mut archive = zip::ZipArchive::new(&mut *input).map_err(malformed)?;
     if archive.len() > MAX_PARTS {
         return Err(ReadError::TooLarge("a workbook of too many parts"));
@@ -39,11 +42,7 @@ fn weigh(input: &mut (impl Read + Seek)) -> Result<(), ReadError> {
         let name = part.name().map_err(malformed)?;
         let streamed = name.contains("worksheets/") || name == "content.xml";
         drop(name);
-        let most = if streamed {
-            MAX_SHEET_BYTES
-        } else {
-            MAX_PART_BYTES
-        };
+        let most = if streamed { sheet } else { other };
         let size = std::io::copy(&mut (&mut part).take(most + 1), &mut std::io::sink())?;
         if size > most {
             return Err(ReadError::TooLarge(
@@ -134,7 +133,7 @@ fn sheets(input: &mut (impl Read + Seek), kind: FileKind) -> Result<Vec<String>,
     Ok(match kind {
         FileKind::Xls => xls(&mut *input)?.sheet_names(),
         FileKind::Ods => {
-            weigh(input)?;
+            weigh(input, MAX_SHEET_BYTES, MAX_PART_BYTES)?;
             let mut names = Vec::new();
             ods(&mut *input, None, &mut names, &mut |_, _| {
                 ControlFlow::Continue(())
@@ -142,11 +141,18 @@ fn sheets(input: &mut (impl Read + Seek), kind: FileKind) -> Result<Vec<String>,
             names
         }
         _ => {
-            weigh(input)?;
-            let book = Xlsx::new(BufReader::new(&mut *input)).map_err(malformed)?;
+            weigh(input, MAX_SHEET_BYTES, MAX_PART_BYTES)?;
+            let book = guarded(|| Xlsx::new(BufReader::new(&mut *input)))?;
             book.sheet_names()
         }
     })
+}
+
+/// Runs what belongs to calamine, which may panic on a damaged file.
+fn guarded<T, E: std::fmt::Display>(run: impl FnOnce() -> Result<T, E>) -> Result<T, ReadError> {
+    catch_unwind(AssertUnwindSafe(run))
+        .map_err(|_| malformed("a damaged workbook"))?
+        .map_err(malformed)
 }
 
 fn xls<R: Read + Seek>(mut input: R) -> Result<Xls<BufReader<R>>, ReadError> {
@@ -156,7 +162,7 @@ fn xls<R: Read + Seek>(mut input: R) -> Result<Xls<BufReader<R>>, ReadError> {
     input.seek(SeekFrom::Start(0))?;
     let mut options = XlsOptions::default();
     options.max_cells = MAX_XLS_CELLS;
-    Xls::new_with_options(BufReader::new(input), options).map_err(malformed)
+    guarded(|| Xls::new_with_options(BufReader::new(input), options))
 }
 
 fn rows(
@@ -167,7 +173,8 @@ fn rows(
 ) -> Result<(), ReadError> {
     match kind {
         FileKind::Xls => {
-            let range = xls(input)?.worksheet_range(sheet).map_err(malformed)?;
+            let mut book = xls(input)?;
+            let range = guarded(|| book.worksheet_range(sheet))?;
             let (top, left) = range.start().unwrap_or_default();
             for (i, row) in range.rows().enumerate() {
                 let cells = row.iter().enumerate().filter_map(|(c, value)| {
@@ -185,16 +192,16 @@ fn rows(
             Ok(())
         }
         FileKind::Ods => {
-            weigh(&mut input)?;
+            weigh(&mut input, MAX_SHEET_BYTES, MAX_PART_BYTES)?;
             ods(input, Some(sheet), &mut Vec::new(), each)
         }
         _ => {
-            weigh(&mut input)?;
-            let mut book = Xlsx::new(BufReader::new(input)).map_err(malformed)?;
-            let mut reader = book.worksheet_cells_reader(sheet).map_err(malformed)?;
+            weigh(&mut input, MAX_SHEET_BYTES, MAX_PART_BYTES)?;
+            let mut book = guarded(|| Xlsx::new(BufReader::new(input)))?;
+            let mut reader = guarded(|| book.worksheet_cells_reader(sheet))?;
             let mut row: (usize, Vec<(usize, String)>) = (0, Vec::new());
             let mut size = 0;
-            while let Some(cell) = reader.next_cell().map_err(malformed)? {
+            while let Some(cell) = guarded(|| reader.next_cell())? {
                 let (at, column) = cell.get_position();
                 let (at, column) = (at as usize, column as usize);
                 if at != row.0 {
@@ -343,8 +350,11 @@ fn ods(
                 Some("table-row") if inside => {
                     let cells = std::mem::take(&mut cells);
                     if !cells.is_empty() {
+                        if at.saturating_add(row_times) > MAX_ROWS {
+                            return Err(ReadError::TooLarge("a sheet of too many rows"));
+                        }
                         // The same row, that many times.
-                        for i in 0..row_times.min(1_048_576) {
+                        for i in 0..row_times {
                             if each(at + i, cells.clone()).is_break() {
                                 return Ok(());
                             }
@@ -357,4 +367,35 @@ fn ods(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Cursor, Write};
+
+    #[test]
+    fn weighs_what_comes_out_not_what_is_declared() {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let deflated = zip::write::SimpleFileOptions::default();
+        zip.start_file("xl/sharedStrings.xml", deflated).unwrap();
+        zip.write_all(&vec![b' '; 1_000_000]).unwrap();
+        let bytes = zip.finish().unwrap().into_inner();
+        assert!(bytes.len() < 10_000);
+        assert!(weigh(&mut Cursor::new(&bytes), 10, 1_000_000).is_ok());
+        let refused = weigh(&mut Cursor::new(&bytes), u64::MAX - 1, 999_999);
+        assert!(
+            matches!(refused, Err(ReadError::TooLarge(_))),
+            "{refused:?}"
+        );
+        // The same, its declared sizes made small.
+        let mut lying = bytes.clone();
+        let size = 1_000_000_u32.to_le_bytes();
+        for at in 0..lying.len() - 4 {
+            if lying[at..at + 4] == size {
+                lying[at..at + 4].copy_from_slice(&[1, 0, 0, 0]);
+            }
+        }
+        assert!(weigh(&mut Cursor::new(&lying), 10, 999_999).is_err());
+    }
 }

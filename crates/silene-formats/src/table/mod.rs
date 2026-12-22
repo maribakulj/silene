@@ -153,7 +153,8 @@ pub fn read(
 }
 
 /// The row of the column names among the first ones: the first that fills
-/// about as many cells as the widest, all different and none a bare number.
+/// about as many cells as the widest, most of them different and none a bare
+/// number.
 fn header_among(rows: &[Vec<String>]) -> usize {
     let filled = |row: &[String]| row.iter().filter(|c| !c.trim().is_empty()).count();
     let widest = rows.iter().map(|r| filled(r)).max().unwrap_or(0);
@@ -168,7 +169,7 @@ fn header_among(rows: &[Vec<String>]) -> usize {
             let distinct: HashSet<&&str> = cells.iter().collect();
             !cells.is_empty()
                 && cells.len() * 10 >= widest * 6
-                && distinct.len() * 10 >= cells.len() * 9
+                && distinct.len() * 2 >= cells.len()
                 && cells.iter().all(|c| c.parse::<f64>().is_err())
         })
         .unwrap_or(0)
