@@ -261,7 +261,9 @@ impl AdminState {
 
     /// When the source is read again by itself.
     pub(super) fn next_reading(&self, kept: &Kept) -> Option<i64> {
-        lock(&self.0.readings.scheduler).next(&kept.source.key, &kept.source.schedule)
+        let next = lock(&self.0.readings.scheduler).next(&kept.source.key, &kept.source.schedule);
+        // Overdue, it waits for others to end.
+        next.map(|at| at.max(self.store().now() + 1))
     }
 
     pub(super) fn progress(&self, key: &str) -> Option<Progress> {
@@ -794,5 +796,15 @@ pub(super) mod tests {
         let new = admin.source("a").expect("store").expect("source");
         admin.release(&new.source).expect("release");
         assert!(admin.0.public.published());
+    }
+
+    #[test]
+    fn a_source_that_waits_for_its_turn_is_not_said_to_be_read_long_ago() {
+        let data = tempfile::tempdir().expect("folder");
+        let admin = admin(data.path());
+        let kept = kept(&[Field::Titles]);
+        admin.put_in_force(kept.clone()).expect("in force");
+        let next = admin.next_reading(&kept).expect("scheduled");
+        assert!(next > admin.store().now());
     }
 }
