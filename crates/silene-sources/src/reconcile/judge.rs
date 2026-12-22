@@ -437,7 +437,15 @@ fn strong(slot: Slot, first: &Weighed, others: &[Weighed], more: bool) -> bool {
             first.name == NameFit::Same && !more && !others.iter().any(same_name)
         }
         Slot::Place if first.exact > 0 => {
-            first.name == NameFit::Same && !others.iter().any(|o| o.exact > 0 && same_name(o))
+            // The city, and the district around it: only a namesake of another
+            // country is no doubt.
+            let around = &first.candidate.entry.within;
+            let elsewhere = |o: &Weighed| {
+                let theirs = &o.candidate.entry.within;
+                o.exact == 0 && !theirs.is_empty() && !theirs.iter().any(|w| around.contains(w))
+            };
+            let rival = |o: &Weighed| same_name(o) && !elsewhere(o);
+            first.name == NameFit::Same && !more && !others.iter().any(rival)
         }
         _ => false,
     }
