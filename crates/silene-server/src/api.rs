@@ -3,7 +3,7 @@
 use crate::{
     AppState, Settings, answer,
     answer::{Problem, ask},
-    download,
+    direct, download,
     formats::{MANIFEST, Writer, checked, outgoing, write_tree},
     guard::Who,
     linked_art, openapi,
@@ -209,7 +209,10 @@ async fn search_records(
     let query = search(&params)?;
     let page = params.page()?;
     let given = settings.clone();
-    let found = ask(&state, move |s| ready(s, &given, whole, s.search(&query)?)).await?;
+    let found = ask(&state, move |s| {
+        ready(s, &given, whole, direct::search(s, &given, &query)?)
+    })
+    .await?;
     let facets = facets_value(&settings, &found.facets);
     Ok(list(
         &settings,
@@ -237,10 +240,12 @@ async fn facets(
         query.facets = Facet::ALL.to_vec();
     }
     (query.offset, query.limit) = (0, 0);
-    let found = ask(&state, move |s| Ok(s.search(&query)?)).await?;
+    let settings = state.settings();
+    let given = settings.clone();
+    let found = ask(&state, move |s| direct::search(s, &given, &query)).await?;
     let body = json!({
         "total": found.total,
-        "facets": facets_value(&state.settings(), &found.facets),
+        "facets": facets_value(&settings, &found.facets),
     });
     Ok(answer::json(&asked, &body, None))
 }
@@ -310,6 +315,11 @@ async fn collections(
                 "count": count,
             }))
             .collect::<Vec<_>>(),
+        "direct": settings
+            .direct
+            .iter()
+            .map(|d| json!({"id": d.key(), "label": settings.source_label(d.key())}))
+            .collect::<Vec<_>>(),
     });
     Ok(answer::json(&asked, &body, None))
 }
@@ -339,8 +349,15 @@ async fn record(
     let given = settings.clone();
     let item = ask(&state, move |s| present(s, &given, &name)).await?;
     let mut body = record_value(&item);
+    if direct::holds(&settings, &item) {
+        body["entities"] = json!([]);
+    }
     let mut formats = Map::new();
-    for f in settings.formats.iter().filter(|f| f.fits(&item)) {
+    for f in settings
+        .formats
+        .iter()
+        .filter(|f| direct::offers(&settings, f, &item))
+    {
         formats.insert(f.name.to_owned(), settings.url(&f.path(&item.id)).into());
     }
     body["links"] = json!({
@@ -354,6 +371,9 @@ async fn record(
 
 /// A record as others receive it.
 fn present(store: &Store, settings: &Settings, id: &str) -> Result<Published, Problem> {
+    if let Some(item) = direct::get(settings, id)? {
+        return Ok(item);
+    }
     match store.change(id)? {
         None => Err(Problem::not_found()),
         Some(Change::Deleted { .. }) => Err(gone()),
@@ -379,7 +399,7 @@ pub(crate) async fn in_form(
     let (id, given) = (id.to_owned(), settings.clone());
     let (item, text) = ask(state, move |s| {
         let item = present(s, &given, &id)?;
-        if !format.fits(&item) {
+        if !direct::offers(&given, &format, &item) {
             return Err(Problem::new(
                 StatusCode::NOT_FOUND,
                 "No such form",
