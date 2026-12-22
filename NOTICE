@@ -4,3 +4,13 @@ Licensed under the Apache License, Version 2.0.
 
 Third-party data included in this repository is listed below, with its
 source, its licence and the files that hold it.
+
+
+- crates/silene-formats/data/iso639-2.txt: codes for the representation of
+  names of languages, ISO 639-2 registration authority, Library of Congress
+  (https://www.loc.gov/standards/iso639-2/), work of the United States
+  government, public domain.
+- crates/silene-formats/data/marc8.txt: made from the MARC-8 to Unicode code
+  tables of the Library of Congress
+  (https://www.loc.gov/marc/specifications/codetables.xml), work of the United
+  States government, public domain.
