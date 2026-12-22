@@ -6,18 +6,20 @@ use silene_model::*;
 use silene_policy::*;
 use silene_store::{Mode, Store};
 
+pub fn apply(policy: &Policy, record: Record) -> Option<PublicRecord> {
+    let context = Context {
+        today: Point::year(2026),
+    };
+    let source = SourceRecord::new(record, Visibility::Public);
+    policy.apply(source, &context).published()
+}
+
 pub fn public(record: Record) -> PublicRecord {
     let policy = Policy {
         fields: Field::all().into_iter().collect(),
         ..Policy::default()
     };
-    let context = Context {
-        today: Point::year(2026),
-    };
-    policy
-        .apply(SourceRecord::new(record, Visibility::Public), &context)
-        .published()
-        .unwrap()
+    apply(&policy, record).unwrap()
 }
 
 /// Replaces a whole source.
@@ -29,8 +31,8 @@ pub fn full(store: &Store, source: &str, records: impl IntoIterator<Item = Recor
     reading.commit(None, true).unwrap();
 }
 
-pub fn incremental(store: &Store, source: &str, changed: &[Record], gone: &[&str]) {
-    let mut reading = store.begin(source, Mode::Incremental, 1).unwrap();
+pub fn incremental(store: &Store, source: &str, changed: &[Record], gone: &[&str], revision: u32) {
+    let mut reading = store.begin(source, Mode::Incremental, revision).unwrap();
     for record in changed {
         reading.put(&public(record.clone())).unwrap();
     }
