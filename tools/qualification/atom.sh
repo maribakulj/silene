@@ -15,7 +15,8 @@ legacyId,parentId,identifier,title,levelOfDescription,scopeAndContent,publicatio
 4,,Q.4,$CANARY draft,Fonds,$CANARY,Draft,en,Droits Q.4,"Martin4, Anne",Creation,1904,1904,1904
 5,,Q.5,$CANARY closed,Fonds,$CANARY,Published,en,Droits Q.4,"Martin4, Anne",Creation,1904,1904,1904
 CSV
-printf '%s\n' legacyId,identifier,title,culture "1,Q.1,$CHANGED,en" >"$WORK/seed/changed.csv"
+# Without its status, a description falls back to a draft.
+printf '%s\n' legacyId,identifier,title,publicationStatus,culture "1,Q.1,$CHANGED,Published,en" >"$WORK/seed/changed.csv"
 cat >"$WORK/seed/seed.sql" <<'SQL'
 UPDATE setting_i18n si JOIN setting s ON s.id = si.id SET si.value = '0' WHERE s.name = 'oai_authentication_enabled';
 UPDATE setting_i18n si JOIN setting s ON s.id = si.id SET si.value = 'q' WHERE s.name = 'oai_repository_code';

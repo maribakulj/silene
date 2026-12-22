@@ -8,8 +8,8 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use url::Url;
 
-/// The software answers at the first, and Silene only knows the second: of the
-/// same length, so that one replaces the other in what they say.
+/// The software answers at the first, and Silene only knows the second, at a
+/// port of its own: a container takes its port on both.
 const THEIRS: &str = "127.0.0.1";
 const OURS: &str = "127.0.0.2";
 
@@ -21,27 +21,32 @@ pub struct Tap {
 
 impl Tap {
     pub fn on(url: &str) -> Self {
-        assert!(url.contains(THEIRS), "{url}");
-        let port = Url::parse(url).unwrap().port_or_known_default().unwrap();
-        let listener = TcpListener::bind((OURS, port)).unwrap();
+        let port = Url::parse(url).unwrap().port().unwrap();
+        let theirs = format!("{THEIRS}:{port}");
+        assert!(url.contains(&theirs), "{url}");
+        // Of the same length, so that one replaces the other in what they say.
+        let end = if port < 10_000 { 9_999 } else { u16::MAX };
+        let mut free = (port + 1..=end).filter_map(|p| TcpListener::bind((OURS, p)).ok());
+        let listener = free.next().unwrap();
+        let ours = listener.local_addr().unwrap().to_string();
+        let names = Arc::new((theirs, ours));
+        let known = url.replace(&names.0, &names.1);
         let seen: Arc<Mutex<Vec<Request>>> = Arc::default();
         let log = seen.clone();
         std::thread::spawn(move || {
             for client in listener.incoming().flatten() {
-                let log = log.clone();
+                let (log, names) = (log.clone(), names.clone());
                 std::thread::spawn(move || {
                     let server = TcpStream::connect((THEIRS, port)).unwrap();
                     let back = (server.try_clone().unwrap(), client.try_clone().unwrap());
-                    std::thread::spawn(move || answers(back.0, back.1));
-                    let _ = requests(client, &server, &log);
+                    let told = names.clone();
+                    std::thread::spawn(move || answers(back.0, back.1, &told.0, &told.1));
+                    let _ = requests(client, &server, &log, &names.1, &names.0);
                     let _ = server.shutdown(std::net::Shutdown::Write);
                 });
             }
         });
-        Self {
-            url: url.replace(THEIRS, OURS),
-            seen,
-        }
+        Self { url: known, seen }
     }
 
     /// Not one request could change the software, whatever its account may do.
@@ -59,6 +64,8 @@ fn requests(
     client: TcpStream,
     mut server: &TcpStream,
     log: &Mutex<Vec<Request>>,
+    ours: &str,
+    theirs: &str,
 ) -> std::io::Result<()> {
     let mut reader = BufReader::new(client);
     loop {
@@ -97,20 +104,20 @@ fn requests(
         });
         let mut bytes = head.into_bytes();
         bytes.extend(body);
-        replace(&mut bytes, OURS, THEIRS);
+        replace(&mut bytes, ours, theirs);
         server.write_all(&bytes)?;
     }
 }
 
-fn answers(mut server: TcpStream, mut client: TcpStream) {
+fn answers(mut server: TcpStream, mut client: TcpStream, theirs: &str, ours: &str) {
     let mut held = Vec::new();
     let mut buffer = vec![0; 64 * 1024];
     while let Ok(n @ 1..) = server.read(&mut buffer) {
         held.extend(&buffer[..n]);
-        replace(&mut held, THEIRS, OURS);
+        replace(&mut held, theirs, ours);
         // An address may be cut in two.
-        let begun = |n: &usize| held.ends_with(&THEIRS.as_bytes()[..*n]);
-        let cut = (1..THEIRS.len()).rev().find(begun).unwrap_or(0);
+        let begun = |n: &usize| held.ends_with(&theirs.as_bytes()[..*n]);
+        let cut = (1..theirs.len()).rev().find(begun).unwrap_or(0);
         let rest = held.split_off(held.len() - cut);
         if client.write_all(&held).is_err() {
             return;
