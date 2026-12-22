@@ -20,7 +20,8 @@
 {% elif s.problem %}<div class="notice bad" role="alert">
 <p>{{ s.problem.text }}</p>
 {% if s.problem.action == "columns" %}<ul class="lines">{% for a in s.asks %}<li>{{ t("columns.from", column=a.column) }}{% if a["values"] %} <span class="count">{{ a["values"] }}</span>{% endif %}</li>{% endfor %}</ul>
-{% elif s.problem.action == "lost" %}{% set lost = s.lost %}{% include "lost.html" %}{% endif %}
+{% elif s.problem.action == "lost" %}{% set lost = s.lost %}{% include "lost.html" %}
+{% elif s.problem.action == "shrunk" and s.left is not none %}<p>{% if s.left == 0 %}{{ t("shrunk.none") }}{% else %}{{ t("shrunk.left", n=s.left) }}{% endif %}</p>{% endif %}
 {% if s.silent %}<p>{{ t("silent.since", date=s.silent.since) }} {% if s.closed is not none %}{{ t("silent.closed", n=s.closed) }}{% elif s.silent.until %}{{ t("silent.until", date=s.silent.until) }}{% endif %}</p>{% endif %}
 {% if s.held %}<p>{{ t("dashboard.held") }}</p>{% elif s.records %}<p>{{ t("dashboard.kept") }}</p>{% endif %}
 {% if expert %}<p><code>{{ s.problem.code }}</code> {{ s.problem.detail }}</p>{% endif %}

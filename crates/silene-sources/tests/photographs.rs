@@ -122,7 +122,7 @@ fn source(folder: &Folder) -> Source {
 fn run(store: &Store, source: &Source) -> Report {
     let request = Request {
         full: true,
-        allow_shrink: true,
+        allow_shrink: Some(0),
         ..Request::default()
     };
     quietly(&NoSecrets, |a| {

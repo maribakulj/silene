@@ -36,8 +36,9 @@ const MAY_MISS: u64 = 100;
 pub struct Request {
     /// Read everything, whatever the schedule says.
     pub full: bool,
-    /// Publish even if most of the records are gone.
-    pub allow_shrink: bool,
+    /// Publish even if most of the records are gone, as long as this many are
+    /// left: what the operator was shown.
+    pub allow_shrink: Option<u64>,
     /// Publish even if these records, hidden one by one, are no longer there
     /// under their number: the operator has looked for each.
     pub allow_lost: BTreeSet<String>,
@@ -84,6 +85,8 @@ pub struct Report {
     pub failures: Vec<(Option<String>, String)>,
     /// How many the source publishes now.
     pub records: u64,
+    /// How many there would be, when most are gone and the operator is asked.
+    pub left: Option<u64>,
 }
 
 /// The stable name of a refusal, for reports and translations.
@@ -227,7 +230,7 @@ pub fn sync(
         at = serde_json::from_str(token).unwrap_or_default();
         // What was staged a day ago may have been hidden since; and one that
         // waited for the operator's word may only have met a bad moment.
-        let agreed = request.allow_shrink || !request.allow_lost.is_empty();
+        let agreed = request.allow_shrink.is_some() || !request.allow_lost.is_empty();
         let refused = at.done.is_some() && !agreed;
         if at.source != itself || refused || now - at.report.started >= DAY {
             left = None;
@@ -334,7 +337,18 @@ pub fn sync(
     let token = serde_json::to_string(&at).unwrap_or_default();
     reading.checkpoint(&token)?;
     let staged_with = at.links;
-    match reading.commit(Some(cursor), request.allow_shrink) {
+    let applied = match reading.commit(Some(cursor.clone()), false) {
+        // A source changes a little while the operator thinks.
+        Err(Error::Shrunk { new, .. })
+            if request
+                .allow_shrink
+                .is_some_and(|shown| new + shown / MAY_MISS >= shown) =>
+        {
+            reading.commit(Some(cursor), true)
+        }
+        applied => applied,
+    };
+    match applied {
         Ok(state) => {
             if !source.policy.allows(&Field::Collections) {
                 store.forget_collections(key)?;
@@ -348,11 +362,14 @@ pub fn sync(
             store.set_met(key, &(&missing & &at.lost_known), false)?;
             let mut report = at.report;
             report.lost.clear();
+            report.left = None;
             report.records = state.records;
             Ok(report)
         }
         Err(error) => {
-            if matches!(error, Error::Shrunk { .. }) {
+            if let Error::Shrunk { new, .. } = error {
+                at.report.left = Some(new);
+                progress(&at.report);
                 reading.keep();
             }
             Err(error.into())

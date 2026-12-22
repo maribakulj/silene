@@ -512,11 +512,12 @@ impl AdminState {
                 tracing::warn!(source = key, code = failure.code.name(), "not read");
                 let asks = matches!(
                     failure.code,
-                    Code::NewColumn | Code::ColumnGone | Code::HiddenLost
+                    Code::NewColumn | Code::ColumnGone | Code::HiddenLost | Code::Shrunk
                 );
                 let told = self.progress(key).filter(|_| asks).map(|p| Report {
                     unanswered: p.report.unanswered,
                     lost: p.report.lost,
+                    left: p.report.left,
                     ..before.report.clone().unwrap_or_default()
                 });
                 Outcome {

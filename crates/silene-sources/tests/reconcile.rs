@@ -533,7 +533,7 @@ fn read(bench: &Bench, source: &Source, heard: &mut dyn FnMut()) {
     };
     let request = Request {
         full: true,
-        allow_shrink: true,
+        allow_shrink: Some(0),
         ..Request::default()
     };
     sync(&bench.store, source, &access, request, &mut |_| heard()).unwrap();

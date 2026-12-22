@@ -213,7 +213,7 @@ fn changes_deletions_and_hidden_records_follow() {
     );
     let agreed = bench
         .run(Request {
-            allow_shrink: true,
+            allow_shrink: Some(0),
             ..Request::default()
         })
         .unwrap();
@@ -284,15 +284,22 @@ fn most_of_a_catalogue_does_not_vanish_without_a_word() {
         .retain(|id, _| id.as_str() < "oai:t:03");
     let whole = Request {
         full: true,
-        allow_shrink: false,
+        allow_shrink: None,
         ..Request::default()
     };
     assert_eq!(bench.run(whole).unwrap_err().code, Code::Shrunk);
+    // The operator was shown that four were left: this is not that.
+    let agreed_to_four = Request {
+        full: true,
+        allow_shrink: Some(4),
+        ..Request::default()
+    };
+    assert_eq!(bench.run(agreed_to_four).unwrap_err().code, Code::Shrunk);
     let before = bench.server.requests().len();
     let agreed = bench
         .run(Request {
             full: true,
-            allow_shrink: true,
+            allow_shrink: Some(0),
             ..Request::default()
         })
         .unwrap();
@@ -427,7 +434,7 @@ fn a_collection_no_longer_published_is_not_named_by_what_is_deleted() {
     bench.source.policy.fields.insert(Field::Collections);
     let all = Request {
         full: true,
-        allow_shrink: true,
+        allow_shrink: Some(0),
         ..Request::default()
     };
     assert_eq!(bench.run(all.clone()).unwrap().records, 2);

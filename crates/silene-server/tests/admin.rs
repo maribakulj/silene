@@ -1069,6 +1069,7 @@ async fn a_catalogue_that_nearly_vanished_waits_for_a_yes() {
         .upload("/admin/s/objects/replace", "new.csv", &table(4))
         .await;
     assert!(page.contains("/admin/s/objects/accept"), "{page}");
+    assert!(page.contains("There would be 4 left."), "{page}");
     assert_eq!(desk.total().await, 36);
 
     let (_, page) = desk.send("/admin/s/objects/keep", "").await;

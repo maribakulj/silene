@@ -140,6 +140,7 @@ impl Page {
             problem,
             seen,
             asks,
+            left => report.left,
             lost => self.lost_ones(key, &report.lost)?,
             // One sent to take the place of the file waits for an answer.
             newer => admin.newer_file(kept).is_some_and(|file| file.is_file()),
@@ -306,19 +307,13 @@ async fn accept(Path(key): Path<String>, Posted { page, fields }: Posted) -> Res
         if fields.get("seen") != seen(&outcome) {
             return go("/admin");
         }
-        let request = Request {
-            allow_shrink: !lost,
-            allow_lost: match lost {
-                true => outcome
-                    .report
-                    .unwrap_or_default()
-                    .lost
-                    .into_iter()
-                    .collect(),
-                false => BTreeSet::new(),
-            },
-            ..Request::default()
-        };
+        let report = outcome.report.unwrap_or_default();
+        let mut request = Request::default();
+        if lost {
+            request.allow_lost = report.lost.into_iter().collect();
+        } else {
+            request.allow_shrink = report.left;
+        }
         page.read_now(&key, request)
     })
     .await

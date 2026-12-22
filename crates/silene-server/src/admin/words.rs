@@ -477,6 +477,9 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("lost.accept", "Publier la nouvelle version", "Publish the new version"),
     ("lost.missing", "Vérifiez d’abord les notices que vous avez cachées, puis cochez la case.", "First check the records you have hidden, then tick the box."),
     ("shrunk.keep", "Garder le catalogue actuel", "Keep the current catalogue"),
+    ("shrunk.none", "Il n’en resterait aucune.", "None would be left."),
+    ("shrunk.left.one", "Il en resterait {n}.", "There would be {n} left."),
+    ("shrunk.left.many", "Il en resterait {n}.", "There would be {n} left."),
     ("shrunk.accept", "C’est normal, publier la nouvelle version", "This is right, publish the new version"),
 
     ("time.ago.now", "à l’instant", "just now"),

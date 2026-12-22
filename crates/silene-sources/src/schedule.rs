@@ -57,6 +57,8 @@ impl Schedule {
 #[derive(Debug, Clone, Copy, Default)]
 struct Entry {
     running: bool,
+    /// Asked for while it was being read: what is under way may not do.
+    again: bool,
     /// When the last reading ended, well or not.
     ended: Option<i64>,
     failures: u32,
@@ -79,19 +81,25 @@ fn jitter(key: &str, span: i64) -> i64 {
 impl Scheduler {
     /// What is known when the program starts: the last success of a source.
     pub fn remember(&mut self, key: &str, last_success: Option<i64>) {
-        self.entries.entry(key.to_owned()).or_default().ended = last_success;
+        let entry = self.entries.entry(key.to_owned()).or_default();
+        entry.ended = last_success;
+        entry.again = entry.running && last_success.is_none();
     }
 
-    /// When the source should next be read; `None` if only on demand, or while
-    /// it is being read.
+    /// When the source should next be read; `None` if only on demand, once it
+    /// was read, or while it is being read.
     pub fn next(&self, key: &str, schedule: &Schedule) -> Option<i64> {
         let entry = self.entries.get(key).copied().unwrap_or_default();
-        if schedule.every_minutes == 0 || entry.running {
+        if entry.running {
             return None;
         }
         let Some(ended) = entry.ended else {
+            // Publishing it was asking for it.
             return Some(i64::MIN);
         };
+        if schedule.every_minutes == 0 {
+            return None;
+        }
         let every = i64::from(schedule.every_minutes) * MINUTE;
         let wait = match entry.failures {
             0 => every,
@@ -109,7 +117,7 @@ impl Scheduler {
     pub fn finish(&mut self, key: &str, succeeded: bool, now: i64) {
         let entry = self.entries.entry(key.to_owned()).or_default();
         entry.running = false;
-        entry.ended = Some(now);
+        entry.ended = (!std::mem::take(&mut entry.again)).then_some(now);
         entry.failures = if succeeded { 0 } else { entry.failures + 1 };
     }
 }
@@ -151,6 +159,16 @@ mod tests {
             ..schedule
         };
         assert_eq!(s.next("a", &manual), None);
+        assert_eq!(s.next("just published", &manual), Some(i64::MIN));
+
+        // Its settings changed, and the reading under way was slow to stop.
+        s.start("a");
+        s.remember("a", None);
+        s.finish("a", false, 5);
+        assert_eq!(s.next("a", &schedule), Some(i64::MIN));
+        s.start("a");
+        s.finish("a", true, 5);
+        assert!(s.next("a", &schedule) > Some(5));
         assert_eq!(manual.shown_until(0), None);
         let weekly = Schedule {
             every_minutes: 7 * 24 * 60,

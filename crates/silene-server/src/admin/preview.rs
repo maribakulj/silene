@@ -463,7 +463,7 @@ async fn publish(Path(key): Path<String>, Posted { page, fields }: Posted) -> Re
         let request = Request {
             allow_lost: lost.into_iter().collect(),
             // The preview counted all of them, and they agreed.
-            allow_shrink: sample.whole,
+            allow_shrink: sample.whole.then_some(0),
             ..Request::default()
         };
         page.put(&key, draft, request)?;

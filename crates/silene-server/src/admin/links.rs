@@ -26,6 +26,7 @@ use silene_sources::{
 };
 use std::{
     collections::{BTreeMap, HashMap},
+    panic::{AssertUnwindSafe, catch_unwind},
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
@@ -177,8 +178,14 @@ impl AdminState {
                 }
             };
             let links = admin.links();
-            let done = links.ask_many(slot, authority, AT_ONCE, &online, &mut tell);
-            let failed = done.err().map(|f| f.code);
+            // The page would say for ever that it is looking.
+            let done = catch_unwind(AssertUnwindSafe(|| {
+                links.ask_many(slot, authority, AT_ONCE, &online, &mut tell)
+            }));
+            let failed = match done {
+                Ok(done) => done.err().map(|f| f.code),
+                Err(_) => Some(Code::NotUnderstood),
+            };
             tracing::info!(
                 authority = authority.name(),
                 failed = failed.map(Code::name),
