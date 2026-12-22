@@ -98,6 +98,8 @@ fn maker(name: String, kind: AgentKind, role: Option<String>) -> Participation {
     } else {
         Role::Contributor
     };
+    let words: Vec<&str> = low.split(|c: char| !c.is_alphanumeric()).collect();
+    let spaced = format!(" {} ", words.join(" "));
     let attribution = [
         ("attributed", Attribution::AttributedTo),
         ("workshop", Attribution::WorkshopOf),
@@ -105,11 +107,12 @@ fn maker(name: String, kind: AgentKind, role: Option<String>) -> Participation {
         ("circle", Attribution::CircleOf),
         ("follower", Attribution::FollowerOf),
         ("manner", Attribution::MannerOf),
-        ("after", Attribution::After),
-        ("copy", Attribution::After),
+        (" after ", Attribution::After),
+        (" copy ", Attribution::After),
     ]
     .into_iter()
-    .find(|(word, _)| low.contains(word))
+    // Neither a crafter nor a copyist.
+    .find(|(word, _)| spaced.contains(word))
     .map_or(Attribution::Direct, |(_, a)| a);
     Participation {
         agent: Agent {
@@ -141,7 +144,13 @@ fn date(group: &Value) -> Option<DateSpan> {
         let small = |n: Option<i64>| n.and_then(|n| u8::try_from(n).ok());
         Point::new(year, small(part("Month")), small(part("Day")))
     };
+    // "after", "circa": what the source says of a bound besides its day.
+    let said = |prefix: &str| {
+        let word = at(group, &format!("{prefix}Certainty")).and_then(words);
+        word.map(|w| w.to_lowercase()).unwrap_or_default()
+    };
     let (begin, end) = (point("dateEarliestSingle"), point("dateLatest"));
+    let (first, last) = (said("dateEarliestSingle"), said("dateLatest"));
     if display.is_none() && begin.is_none() && end.is_none() {
         return None;
     }
@@ -152,11 +161,18 @@ fn date(group: &Value) -> Option<DateSpan> {
             _ => p,
         })
     };
-    Some(DateSpan::stated(
+    let mut out = DateSpan::stated(
         display,
         year(begin, true),
         year(end.or(begin), end.is_none()),
-    ))
+    );
+    match (first.as_str(), last.as_str()) {
+        ("after", _) if end.is_none() => out.end = None,
+        ("before", _) if end.is_none() => out.begin = None,
+        ("" | "after" | "before", "" | "after" | "before") => {}
+        _ => out.approximate = true,
+    }
+    Some(out)
 }
 
 fn convert(row: &Value, image: impl Fn(&str, &str) -> String) -> SourceRecord {
@@ -533,5 +549,39 @@ impl Connector for CollectionSpace {
             sink(Item::Checkpoint(point))?;
         }
         Ok(here.began)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_crafter_is_no_copy_after_someone() {
+        for (role, want) in [
+            ("crafter", Attribution::Direct),
+            ("copyist", Attribution::Direct),
+            ("after", Attribution::After),
+            ("copy after", Attribution::After),
+            ("artist (attributed to)", Attribution::AttributedTo),
+        ] {
+            let made = maker("X".into(), AgentKind::Person, Some(role.into()));
+            assert_eq!(made.attribution, want, "{role}");
+        }
+    }
+
+    #[test]
+    fn a_bound_is_as_sure_as_the_source_says() {
+        let of = |certainty: &str| {
+            let certainty = format!("urn:cspace:x:item:name({certainty})'{certainty}'");
+            let group = json!({"dateEarliestSingleYear": 1850, "dateEarliestSingleMonth": 1,
+                "dateEarliestSingleDay": 1, "dateEarliestSingleCertainty": certainty});
+            let read = date(&group).unwrap();
+            let years = (read.begin.map(|p| p.year), read.end.map(|p| p.year));
+            (years, read.approximate)
+        };
+        assert_eq!(of("After"), ((Some(1850), None), false));
+        assert_eq!(of("Before"), ((None, Some(1850)), false));
+        assert_eq!(of("Circa"), ((Some(1850), Some(1850)), true));
     }
 }
