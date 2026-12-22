@@ -179,7 +179,10 @@ impl AdminState {
         let now = self.store().now();
         for (key, kept) in self.sources()? {
             let next = lock(&self.0.readings.scheduler).next(&key, &kept.source.schedule);
-            if next.is_some_and(|next| next <= now) && self.waits_for(&key)?.is_none() {
+            if next.is_some_and(|next| next <= now)
+                && self.waits_for(&key)?.is_none()
+                && !self.lacks_file(&kept)
+            {
                 self.read(&key, Request::default());
             }
         }
@@ -267,7 +270,7 @@ impl AdminState {
             .ok_or_else(|| Failure::new(Code::BadConfiguration, "no such source"))?;
         if self.prefs().held.get(key) == Some(&Hold::Filter) {
             self.filter_again(&kept.source)?;
-            self.release(key)?;
+            self.release(&kept.source)?;
         }
         let prefs = self.prefs();
         let access = self.access(&prefs.network, cancel);
@@ -282,7 +285,7 @@ impl AdminState {
                 }
             },
         )?;
-        self.release(key)?;
+        self.release(&kept.source)?;
         if kept.source.connection.options.direct {
             self.open_direct(&kept.source, cancel)?;
         }
@@ -321,8 +324,14 @@ impl AdminState {
         direct.values().map(|(_, direct)| direct.clone()).collect()
     }
 
-    fn release(&self, key: &str) -> silene_store::Result<()> {
-        if self.prefs().held.contains_key(key) {
+    /// What is stored now follows the rules of `read`: shown again, unless
+    /// others took their place meanwhile.
+    pub(super) fn release(&self, read: &Source) -> silene_store::Result<()> {
+        let key = read.key.as_str();
+        let in_force = self.source(key)?;
+        if in_force.is_some_and(|kept| is_same(&kept.source, read))
+            && self.prefs().held.contains_key(key)
+        {
             self.change(|p| {
                 p.held.remove(key);
             })?;
@@ -361,6 +370,9 @@ impl AdminState {
             }
         }
         reading.commit(None, true)?;
+        if !source.policy.allows(&Field::Collections) {
+            store.forget_collections(&source.key)?;
+        }
         Ok(())
     }
 
@@ -393,6 +405,17 @@ impl AdminState {
         }
     }
 
+    fn hold(&self, key: &str, hold: Option<Hold>) -> silene_store::Result<()> {
+        let Some(hold) = hold else { return Ok(()) };
+        self.change(|p| {
+            // An older hold may ask for more.
+            let held = p.held.entry(key.to_owned()).or_insert(hold);
+            if hold == Hold::Read {
+                *held = hold;
+            }
+        })
+    }
+
     /// Puts a source in force. What it withdraws is out of reach before this
     /// returns.
     pub(super) fn put_in_force(&self, mut kept: Kept) -> Result<(), Error> {
@@ -406,20 +429,15 @@ impl AdminState {
                 return self.refresh();
             }
             kept.source.policy.revision += 1;
-            if let Some(hold) = hold(&old.source, &kept.source) {
-                self.change(|p| {
-                    // An older hold may ask for more.
-                    let held = p.held.entry(key.clone()).or_insert(hold);
-                    if hold == Hold::Read {
-                        *held = hold;
-                    }
-                })?;
-            }
         }
+        let hold = old.as_ref().and_then(|o| hold(&o.source, &kept.source));
+        self.hold(&key, hold)?;
         // A reading under the old rules must not end after the new ones.
         self.cancel_reading(&key);
         self.wait_for_reading(&key, Duration::from_secs(60));
         self.set_source(&kept)?;
+        // That reading may have ended well, and lifted what holds it.
+        self.hold(&key, hold)?;
         // Due at once, should the reading asked for now find no room.
         lock(&self.0.readings.scheduler).remember(&key, None);
         self.change(|p| p.open = p.open || old.is_none())
@@ -433,6 +451,7 @@ impl AdminState {
             .source(key)?
             .and_then(|k| k.source.connection.credential);
         self.store().forget_source(key)?;
+        self.0.public.cut();
         self.forget_source(key)?;
         self.drop_draft(key)?;
         self.0.looks.forget(key);
@@ -456,5 +475,141 @@ impl Drop for Ending<'_> {
     fn drop(&mut self) {
         lock(&self.0.0.readings.live).remove(self.1);
         self.0.0.readings.changed.notify_all();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::program::{
+        About, Authority, DomainReport, News, Online, Program, Reach, Said,
+    };
+    use super::*;
+    use crate::{AppState, Language, Settings};
+    use silene_model::Domain;
+    use silene_sources::config::{Connection, Kind};
+    use std::{fs::File, path::Path};
+
+    struct Nothing;
+
+    fn no<T>() -> Said<T> {
+        Err(String::new())
+    }
+
+    impl Program for Nothing {
+        fn about(&self) -> About {
+            About::default()
+        }
+        fn set_language(&self, _: Language) -> Said<()> {
+            no()
+        }
+        fn set_reach(&self, _: Reach) -> Said<()> {
+            no()
+        }
+        fn set_at_login(&self, _: bool) -> Said<()> {
+            no()
+        }
+        fn news(&self) -> News {
+            News::default()
+        }
+        fn look_for_update(&self) {}
+        fn install_update(&self) {}
+        fn undo_update(&self) {}
+        fn set_update_daily(&self, _: bool) -> Said<()> {
+            no()
+        }
+        fn backup(&self, _: bool) -> Said<(String, File)> {
+            no()
+        }
+        fn restore(&self, _: &Path) -> Said<()> {
+            no()
+        }
+        fn import(&self, _: &Path) -> Said<()> {
+            no()
+        }
+        fn online(&self) -> Online {
+            Online::default()
+        }
+        fn check_domain(&self, _: &str) -> Said<DomainReport> {
+            no()
+        }
+        fn authority(&self) -> Said<Authority> {
+            no()
+        }
+        fn obtain(&self, _: &str, _: Option<&str>, _: bool) -> Said<()> {
+            no()
+        }
+        fn use_certificate(&self, _: &str, _: &[u8], _: &[u8]) -> Said<()> {
+            no()
+        }
+        fn go_offline(&self) -> Said<()> {
+            no()
+        }
+        fn way_in(&self) -> Said<String> {
+            no()
+        }
+        fn access_request(&self, _: &str) -> String {
+            String::new()
+        }
+        fn quit(&self) {}
+        fn erase(&self) {}
+        fn log(&self) -> String {
+            String::new()
+        }
+    }
+
+    fn kept(fields: &[Field]) -> Kept {
+        let policy = Policy {
+            fields: fields.iter().cloned().collect(),
+            ..Policy::default()
+        };
+        Kept {
+            source: Source {
+                key: "a".to_owned(),
+                name: String::new(),
+                domain: Domain::Museum,
+                connection: Connection::new(Kind::File, "a.csv"),
+                mapping: None,
+                schedule: silene_sources::schedule::Schedule::default(),
+                policy,
+            },
+            software: None,
+            file: None,
+        }
+    }
+
+    #[test]
+    fn a_reading_under_the_old_rules_lifts_no_hold() {
+        let data = tempfile::tempdir().expect("folder");
+        let store = silene_store::Store::open(data.path().join("s.db")).expect("store");
+        let public = AppState::new(store, Settings::default()).expect("state");
+        let admin = AdminState::new(public, Arc::new(Nothing), data.path()).expect("admin");
+        let old = kept(&[Field::Titles, Field::Makers]);
+        admin.put_in_force(old.clone()).expect("in force");
+        assert!(admin.0.public.published());
+
+        // One is under way, too far gone to be stopped.
+        let live = Live {
+            cancel: Cancel::default(),
+            report: Report::default(),
+        };
+        lock(&admin.0.readings.live).insert("a".to_owned(), live);
+        let other = admin.clone();
+        let change = std::thread::spawn(move || other.put_in_force(kept(&[Field::Titles])));
+        while admin.prefs().held.is_empty() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        // It ends well.
+        admin.release(&old.source).expect("release");
+        drop(Ending(&admin, "a"));
+        change.join().expect("no panic").expect("in force");
+        assert_eq!(admin.prefs().held.get("a"), Some(&Hold::Filter));
+        assert!(!admin.0.public.published());
+
+        // Another, that nobody waited for any longer.
+        admin.release(&old.source).expect("release");
+        assert!(!admin.0.public.published());
+        let new = admin.source("a").expect("store").expect("source");
+        admin.release(&new.source).expect("release");
+        assert!(admin.0.public.published());
     }
 }

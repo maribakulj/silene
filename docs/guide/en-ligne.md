@@ -11,9 +11,9 @@ Le plus simple est de préparer votre catalogue sur votre ordinateur, puis de le
 Ouvrez **Entretien**, puis **Comment faire** à côté de la question « Qui peut voir le catalogue ? ».
 
 1. **Demandez un serveur.** Silene a écrit le message pour vous : copiez-le et envoyez-le.
-2. **Enregistrez le fichier de transfert.** Il contient le catalogue, vos réponses et vos réglages, mais aussi le fichier que vous avez envoyé, en entier. Ne le confiez qu'à une personne sûre.
+2. **Enregistrez le fichier de transfert.** Il contient le catalogue publié, vos réponses et vos réglages. Le fichier que vous aviez envoyé n'y est pas, sauf si vous cochez la case : il contient aussi ce que vous ne publiez pas.
 
-Silene vous dit ce qui ne suivra pas : les mots de passe, à saisir à nouveau, et les dossiers de votre ordinateur, que le serveur ne voit pas.
+Silene vous dit ce qui ne suivra pas : les mots de passe, à saisir à nouveau, les dossiers de votre ordinateur, que le serveur ne voit pas, et votre fichier, que le serveur vous demandera quand vous voudrez changer ce qui est publié ou le mettre à jour.
 
 ## Sur le serveur
 

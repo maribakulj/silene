@@ -46,12 +46,13 @@ pub struct Software {
 
 /// Installed and read from end to end on GitHub, in these versions and no
 /// other: docs/certification.md says by which run, and what it proves.
-const CERTIFIED: [(&str, &[&str]); 12] = [
+const CERTIFIED: [(&str, &[&str]); 13] = [
     ("koha", &["25.11.11"]),
     ("pmb", &["8.1.1.8"]),
     ("atom", &["2.10.2"]),
     ("archivesspace", &["4.1.1"]),
     ("collectiveaccess", &["2.0.9", "2.0.12"]),
+    ("dspace", &["8.2", "9.2"]),
     ("omeka_s", &["4.1.1", "4.2.1"]),
     ("omeka_classic", &["3.2"]),
     ("piwigo", &["16.2.0"]),

@@ -306,6 +306,14 @@ async fn private_only(State(app): State<Arc<App>>, request: Request, next: Next)
 
 /// The second launch and the command line read the secret in the data folder.
 async fn same_user_only(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
+    let local = app.running.local().to_string();
+    // A client does not write the usual port.
+    let local = local.strip_suffix(":80").unwrap_or(&local);
+    let host = request.headers().get(header::HOST);
+    // A web server in front passes on the public name.
+    if host.is_none_or(|host| host.as_bytes() != local.as_bytes()) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     let given = request
         .headers()
         .get(header::AUTHORIZATION)

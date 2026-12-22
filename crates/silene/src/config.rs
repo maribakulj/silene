@@ -334,13 +334,21 @@ fn preferences_path(data: &Path) -> PathBuf {
     data.join("preferences.toml")
 }
 
-/// What was chosen on the page. Lenient, because the version before this one
-/// may have to read what this one wrote.
+/// What was chosen on the page, and nothing else: this file comes with the
+/// backups, and must not name a program to run or a key to trust. Lenient,
+/// because the version before this one may have to read what this one wrote.
 fn preferences(data: &Path) -> Layer {
-    fs::read_to_string(preferences_path(data))
+    let written: Layer = fs::read_to_string(preferences_path(data))
         .ok()
         .and_then(|text| toml::from_str(&text).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    let mut chosen = Layer {
+        language: written.language,
+        network: written.network,
+        ..Layer::default()
+    };
+    chosen.update.daily = written.update.daily;
+    chosen
 }
 
 pub fn save_preference(data: &Path, change: impl FnOnce(&mut Layer)) -> Result<()> {
@@ -468,5 +476,18 @@ mod tests {
             (kept.language, kept.update.daily),
             (Some(Lang::Fr), Some(true))
         );
+    }
+
+    #[test]
+    fn preferences_say_nothing_the_page_does_not_offer() {
+        let data = tempfile::tempdir().unwrap();
+        let text = "language = \"en\"\nbrowser = \"/tmp/theirs\"\naddress = \"0.0.0.0\"\n\
+                    [update]\ndaily = true\nurl = \"https://theirs.example/\"\nkey = \"theirs\"\n";
+        fs::write(preferences_path(data.path()), text).unwrap();
+        let layer = preferences(data.path());
+        assert_eq!(layer.language, Some(Lang::En));
+        assert_eq!(layer.update.daily, Some(true));
+        assert!(layer.browser.is_none() && layer.address.is_none());
+        assert!(layer.update.url.is_none() && layer.update.key.is_none());
     }
 }

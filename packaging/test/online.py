@@ -456,7 +456,7 @@ def behind_a_web_server(server, visitor):
     entered = visitor.get(f"{link.path}?{link.query}")
     check(entered.status == 303 and "Secure" in entered.headers["Set-Cookie"], "the code opens")
     check(visitor.get("/admin").status == 401, "closed to everyone else")
-    check(visitor.get("/local/quit").status in (404, 503), "the command line stays on the server")
+    check(visitor.get("/local/quit").status == 404, "the command line stays on the server")
 
 
 def way_in(server):
