@@ -536,7 +536,7 @@ fn is_tag(lang: &str) -> bool {
         && lang.starts_with(|c: char| c.is_ascii_alphabetic())
 }
 
-fn attribution(p: &Participation) -> &'static str {
+pub(crate) fn attribution(p: &Participation) -> &'static str {
     match p.attribution {
         Attribution::AttributedTo | Attribution::Direct => "Attributed to",
         Attribution::WorkshopOf => "Workshop of",

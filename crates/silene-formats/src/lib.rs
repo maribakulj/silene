@@ -8,6 +8,7 @@ pub mod dc;
 pub mod detect;
 pub mod ead;
 pub mod ids;
+pub mod iiif;
 pub mod lang;
 pub mod mapping;
 pub mod marc;
