@@ -1,7 +1,7 @@
 //! A source being prepared: what the person answered, and what is left to ask.
 //! The public sees nothing of it.
 
-use super::{looks::Sample, state::Kept};
+use super::{columns, looks::Sample, state::Kept};
 use serde::{Deserialize, Serialize};
 use silene_formats::mapping::Proposal;
 use silene_model::Domain;
@@ -146,6 +146,9 @@ pub struct Draft {
     /// The words the last reading could not explain, and in how many records:
     /// the few records looked at here may not hold them.
     pub words: BTreeMap<String, u64>,
+    /// What the last reading met in the columns that say who sees a record,
+    /// or may: see [`silene_sources::sync::Report::unanswered`].
+    pub unanswered: BTreeMap<String, Vec<String>>,
     pub done: BTreeSet<Step>,
 }
 
@@ -159,11 +162,7 @@ impl Draft {
             account: kept.account,
             found: Some(Found::Ready),
             software: kept.software.clone(),
-            open: if kept.source.policy.unknown_visibility_is_public {
-                Openness::Ask
-            } else {
-                Openness::Yes
-            },
+            open: Openness::Ask,
             source: Some(kept.source.clone()),
             trade_known: true,
             examined: true,
@@ -208,7 +207,7 @@ impl Draft {
                 Step::Trade => !self.trade_known,
                 Step::Collections => self.shelves(sample).len() > 1,
                 // Even what looks sure is seen before it is published.
-                Step::Columns => self.proposal.is_some(),
+                Step::Columns => self.proposal.is_some() || columns::waits(self, &sample.rows),
                 Step::People => !self.ties(sample).is_empty(),
                 Step::Sensitive => sample.fields.iter().any(|f| {
                     source.policy.allows(&f.field)
@@ -262,6 +261,7 @@ impl Draft {
             .into_iter()
             .find(|s| match s {
                 Step::People => self.asks_about_people(sample),
+                Step::Columns if columns::waits(self, &sample.rows) => true,
                 _ => !self.done.contains(s),
             })
             .unwrap_or(Step::Preview)
@@ -274,6 +274,10 @@ impl Draft {
             Step::Trade | Step::Columns => {
                 self.done.remove(&Step::Fields);
                 self.done.remove(&Step::Sensitive);
+                let source = self.source.as_ref();
+                if source.is_some_and(|s| !s.policy.unknown_visibility_is_public) {
+                    self.done.remove(&Step::Allowed);
+                }
             }
             Step::Fields => {
                 self.done.remove(&Step::Sensitive);

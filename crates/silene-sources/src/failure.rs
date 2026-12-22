@@ -157,6 +157,15 @@ codes! {
     Shrunk, "shrunk",
         "Cette lecture ferait disparaître une grande part de ce qui est publié. Elle attend votre accord.",
         "This reading would remove much of what is published. It waits for your word.";
+    NewColumn, "new_column",
+        "Une colonne nouvelle dit peut-être qui peut voir une notice. Rien n'est publié avant votre réponse.",
+        "A new column may say who can see a record. Nothing is published before you answer.";
+    ColumnGone, "column_gone",
+        "La colonne qui disait qui peut voir une notice a disparu, ou elle est vide. Rien n'a été changé.",
+        "The column that said who can see a record is gone, or empty. Nothing was changed.";
+    HiddenLost, "hidden_lost",
+        "Des notices que vous avez cachées ne sont plus sous leur numéro. Rien n'est publié avant votre réponse.",
+        "Records you have hidden are no longer under their number. Nothing is published before you answer.";
     Busy, "busy",
         "Une lecture de cette source est déjà en cours.",
         "A reading of this source is already running.";

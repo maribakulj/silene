@@ -207,7 +207,7 @@ fn changes_deletions_and_hidden_records_follow() {
     let agreed = bench
         .run(Request {
             allow_shrink: true,
-            full: false,
+            ..Request::default()
         })
         .unwrap();
     assert_eq!(agreed.records, 0);
@@ -275,6 +275,7 @@ fn most_of_a_catalogue_does_not_vanish_without_a_word() {
     let whole = Request {
         full: true,
         allow_shrink: false,
+        ..Request::default()
     };
     assert_eq!(bench.run(whole).unwrap_err().code, Code::Shrunk);
     let before = bench.server.requests().len();
@@ -282,6 +283,7 @@ fn most_of_a_catalogue_does_not_vanish_without_a_word() {
         .run(Request {
             full: true,
             allow_shrink: true,
+            ..Request::default()
         })
         .unwrap();
     assert_eq!(agreed.records, 3);
@@ -412,6 +414,7 @@ fn a_collection_no_longer_published_is_not_named_by_what_is_deleted() {
     let all = Request {
         full: true,
         allow_shrink: true,
+        ..Request::default()
     };
     assert_eq!(bench.run(all).unwrap().records, 2);
     std::fs::write(&file, format!("{head}{}", row(1))).unwrap();
@@ -431,6 +434,164 @@ fn a_collection_no_longer_published_is_not_named_by_what_is_deleted() {
     let left = named(&bench);
     assert!(left.contains("deleted"), "{left}");
     assert!(!left.contains("bequest"), "{left}");
+}
+
+/// A table read under a mapping, as a person answered for it.
+struct Table(Bench);
+
+impl Table {
+    fn new() -> Self {
+        use silene_formats::mapping::{Column, Mapping, Target};
+        let mut bench = Bench::new(0);
+        let file = bench._folder.0.join("list.csv");
+        bench.source.connection = Connection::new(Kind::File, file.to_string_lossy());
+        bench.source.policy.unknown_visibility_is_public = false;
+        let web = Column {
+            public_values: vec!["yes".to_owned()],
+            closed_values: vec!["no".to_owned()],
+            ..Target::Visibility.into()
+        };
+        bench.source.mapping = Some(Mapping {
+            columns: [
+                ("Number".to_owned(), Target::Id.into()),
+                ("Title".to_owned(), Target::Title.into()),
+                ("Web".to_owned(), web),
+            ]
+            .into(),
+            ..Mapping::default()
+        });
+        Self(bench)
+    }
+
+    fn write(&self, text: &str) {
+        let file = std::fs::File::create(&self.0.source.connection.address).unwrap();
+        std::io::Write::write_all(&mut &file, text.as_bytes()).unwrap();
+        // Written long enough ago not to be looked at twice.
+        let before = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        file.set_modified(before).unwrap();
+        self.0.later(24);
+    }
+
+    /// As the administration does, with the records hidden by now.
+    fn read(&mut self, request: Request) -> (Result<Report, Failure>, Report) {
+        self.0.source.policy.hidden = self.0.store.hidden_of("test").unwrap();
+        let network = quick();
+        let access = Access {
+            network: &network,
+            secrets: &NoSecrets,
+            cancel: &Cancel::default(),
+            today: None,
+        };
+        let mut told = Report::default();
+        let (store, source) = (&self.0.store, &self.0.source);
+        let ended = sync(store, source, &access, request, &mut |r| told = r.clone());
+        (ended, told)
+    }
+
+    fn public(&self) -> Vec<String> {
+        let all = silene_store::Among::default();
+        let page = self.0.store.changes(None, None, &all, None, 50).unwrap();
+        let of = |c: &silene_store::Change| match c {
+            silene_store::Change::Present(item) => Some(item.id.clone()),
+            silene_store::Change::Deleted { .. } => None,
+        };
+        let mut ids: Vec<String> = page.changes.iter().filter_map(of).collect();
+        ids.sort();
+        ids
+    }
+}
+
+#[test]
+fn a_column_that_may_say_who_sees_a_record_is_not_passed_over() {
+    let mut table = Table::new();
+    table.write("Number;Title;Web\n1;One;yes\n2;Two;no\n3;Three;yes\n");
+    assert_eq!(table.read(Request::default()).0.unwrap().records, 2);
+
+    // One that nobody was asked about.
+    table.write("Number;Title;Web;Confidential\n1;One;yes;yes\n3;Three;yes;no\n4;Four;yes;no\n");
+    let (ended, told) = table.read(Request::default());
+    let failure = ended.unwrap_err();
+    assert_eq!(
+        (failure.code, &*failure.detail),
+        (Code::NewColumn, "Confidential")
+    );
+    assert_eq!(told.unanswered["Confidential"], ["yes", "no"]);
+    assert_eq!(
+        table.public(),
+        ["test_1", "test_3"],
+        "what was public stays"
+    );
+    // Something else new is only counted.
+    table.write("Number;Title;Web;Remarks\n1;One;yes;a long story\n3;Three;yes;\n");
+    let report = table.read(Request::default()).0.unwrap();
+    assert_eq!((report.records, report.unread["Remarks"]), (2, 1));
+
+    // The one that decided is gone, or says nothing.
+    for gone in [
+        "Number;Title\n1;One\n3;Three\n",
+        "Number;Title;Web\n1;One;\n3;Three;\n",
+    ] {
+        table.write(gone);
+        let (ended, told) = table.read(Request::default());
+        assert_eq!(ended.unwrap_err().code, Code::ColumnGone);
+        assert_eq!(told.unanswered["Web"], [""; 0]);
+        assert_eq!(table.public(), ["test_1", "test_3"]);
+    }
+
+    // A new answer hides its record, and is told.
+    table.write("Number;Title;Web\n1;One;yes\n3;Three;later\n5;Five;No\n6;Six;yes\n");
+    let report = table.read(Request::default()).0.unwrap();
+    assert_eq!(table.public(), ["test_1", "test_6"]);
+    assert_eq!(report.unanswered["Web"], ["later"]);
+    assert_eq!(report.unanswered.len(), 1);
+}
+
+#[test]
+fn a_hidden_record_does_not_come_back_under_another_number() {
+    let mut table = Table::new();
+    let rows = |rows: &[(u32, &str)]| {
+        let row = |(n, title): &(u32, &str)| format!("{n};{title};yes\n");
+        let rows: String = rows.iter().map(row).collect();
+        format!("Number;Title;Web\n{rows}")
+    };
+    table.write(&rows(&[(1, "One"), (2, "Two"), (3, "Three")]));
+    assert_eq!(table.read(Request::default()).0.unwrap().records, 3);
+    table.0.later(1);
+    table.0.store.hide("test", "2", None).unwrap();
+    // Nothing is asked while it is there, nor when it is gone and nothing
+    // came that could be it.
+    table.write(&rows(&[(1, "One"), (2, "Two"), (3, "Three"), (4, "Four")]));
+    assert_eq!(table.read(Request::default()).0.unwrap().records, 3);
+    table.write(&rows(&[(1, "One"), (3, "Three"), (4, "Four")]));
+    assert_eq!(table.read(Request::default()).0.unwrap().records, 3);
+
+    table.write(&rows(&[
+        (11, "One"),
+        (12, "Two"),
+        (13, "Three"),
+        (4, "Four"),
+    ]));
+    let (ended, told) = table.read(Request::default());
+    assert_eq!(ended.unwrap_err().code, Code::HiddenLost);
+    assert_eq!(told.lost, ["2"]);
+    assert_eq!(table.public(), ["test_1", "test_3", "test_4"]);
+
+    // The person hides it again, and says so.
+    table.0.store.hide("test", "12", None).unwrap();
+    let known = Request {
+        allow_lost: true,
+        ..Request::default()
+    };
+    assert_eq!(table.read(known).0.unwrap().records, 3);
+    assert_eq!(table.public(), ["test_11", "test_13", "test_4"]);
+    // Asked once.
+    table.write(&rows(&[
+        (11, "One"),
+        (12, "Two"),
+        (13, "Three"),
+        (5, "Five"),
+    ]));
+    assert_eq!(table.read(Request::default()).0.unwrap().records, 3);
 }
 
 /// PMB may give for a day the copy it made of a record that has changed since.

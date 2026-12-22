@@ -10,7 +10,10 @@ use silene_formats::{
     mapping::{Column, Confidence, Mapping, Target, suggest},
     table::Row,
 };
-use silene_sources::config::{Kind, Source};
+use silene_sources::{
+    config::{Kind, Source},
+    sync::Report,
+};
 use std::collections::BTreeSet;
 
 const EXAMPLES: usize = 3;
@@ -95,7 +98,54 @@ fn asked(draft: &Draft, rows: &[Row]) -> BTreeSet<String> {
         }
     };
     let asked = proposal.columns.iter().filter(|c| c.asked);
-    asked.map(|c| c.path.clone()).collect()
+    let met = draft.unanswered.keys().cloned();
+    asked.map(|c| c.path.clone()).chain(met).collect()
+}
+
+/// Whether a column that may say who sees each record was never answered for.
+pub fn waits(draft: &Draft, rows: &[Row]) -> bool {
+    let mapping = draft.source.as_ref().and_then(|s| s.mapping.as_ref());
+    let mut asked = asked(draft, rows).into_iter();
+    mapping.is_some_and(|m| asked.any(|path| !m.columns.contains_key(&path)))
+}
+
+/// The answers shown for a column: those of the rows looked at, and those the
+/// last reading met.
+fn answers(draft: &Draft, rows: &[Row], path: &str) -> Vec<String> {
+    let mut all = values(rows, path);
+    for value in draft.unanswered.get(path).into_iter().flatten() {
+        if !all.contains(value) {
+            // Never beyond the end of the list.
+            all.insert(0, value.clone());
+        }
+    }
+    all.truncate(MOST_VALUES);
+    all
+}
+
+/// What a reading met that nobody has answered for since.
+pub fn unanswered(source: &Source, report: &Report) -> Vec<(String, Vec<String>)> {
+    let mapping = source.mapping.as_ref();
+    let mut out = Vec::new();
+    for (path, values) in &report.unanswered {
+        let column = mapping.and_then(|m| Some((m, m.columns.get(path)?)));
+        let mut values = values.clone();
+        match column {
+            Some((_, c)) if c.target != Target::Visibility => continue,
+            Some((m, c)) if !values.is_empty() => values.retain(|v| m.is_unanswered(c, v)),
+            _ => {}
+        }
+        if !values.is_empty() || report.unanswered[path].is_empty() {
+            out.push((path.clone(), values));
+        }
+    }
+    out
+}
+
+fn deciding(mapping: &Mapping) -> BTreeSet<String> {
+    let columns = mapping.columns.iter();
+    let columns = columns.filter(|(_, c)| c.target == Target::Visibility);
+    columns.map(|(path, _)| path.clone()).collect()
 }
 
 /// The values of a visibility column that open a record.
@@ -141,6 +191,9 @@ impl Page {
             _ => {}
         }
         let asked = asked(draft, rows);
+        let listed: BTreeSet<&String> = paths.iter().map(|p| p.0).collect();
+        let new: Vec<_> = asked.iter().filter(|p| !listed.contains(p)).collect();
+        paths.extend(new.into_iter().map(|p| (p, None, Confidence::None)));
         let mut deciding = Vec::new();
         for (path, guessed, confidence) in paths {
             let held = values(rows, path);
@@ -166,15 +219,22 @@ impl Page {
                     (Some(false), _) => chosen,
                     (_, guess) => guess.map(|c| c.target).filter(|t| *t != Target::Visibility),
                 };
-                let all: Vec<Value> = held
+                let answers = answers(draft, rows, path);
+                let new = mapping.zip(column).filter(|(_, c)| {
+                    draft.unanswered.contains_key(path) && c.target == Target::Visibility
+                });
+                let all: Vec<Value> = answers
                     .iter()
-                    .take(MOST_VALUES)
-                    .map(|v| context!(value => v, on => open.contains(v)))
+                    .map(|v| {
+                        let new = new.is_some_and(|(m, c)| m.is_unanswered(c, v));
+                        context!(value => v, on => open.contains(v), new)
+                    })
                     .collect();
                 deciding.push(context! {
                     column => path,
                     decides => true,
                     says,
+                    gone => says == Some(true) && all.is_empty() && !rows.is_empty(),
                     values => all,
                     target => target.unwrap_or(Target::Ignore).name(),
                 });
@@ -217,10 +277,30 @@ impl Page {
 pub fn take(draft: &mut Draft, fields: &Fields, rows: &[Row]) -> Option<&'static str> {
     let unsaid = |path: &String| !matches!(fields.get(&format!("who:{path}")), "yes" | "no");
     let unanswered: Vec<String> = asked(draft, rows).into_iter().filter(unsaid).collect();
+    let decided = draft.source.as_ref().and_then(|s| s.mapping.as_ref());
+    let decided = decided.map(deciding).unwrap_or_default();
     let missing = write(draft, fields);
-    let mapping = draft.source.as_mut()?.mapping.as_mut()?;
+    let seen: Vec<(String, Vec<String>)> = {
+        let mapping = draft.source.as_ref()?.mapping.as_ref()?;
+        let now = deciding(mapping).into_iter();
+        now.map(|p| (p.clone(), answers(draft, rows, &p))).collect()
+    };
+    let source = draft.source.as_mut()?;
+    let mapping = source.mapping.as_mut()?;
     for path in &unanswered {
         mapping.columns.remove(path);
+    }
+    for (path, seen) in seen {
+        if let Some(column) = mapping.columns.get_mut(&path) {
+            let closed = seen
+                .into_iter()
+                .filter(|v| !column.public_values.contains(v));
+            column.closed_values = closed.collect();
+        }
+    }
+    if !decided.is_subset(&deciding(mapping)) {
+        // That all lines may be seen was said, if at all, while it decided.
+        source.policy.unknown_visibility_is_public = false;
     }
     // The page shows what was answered so far.
     draft.done.insert(Step::Columns);
@@ -266,10 +346,13 @@ pub fn write(draft: &mut Draft, fields: &Fields) -> Option<&'static str> {
             });
         column.target = target;
         let open = format!("public_value:{path}");
-        column.public_values = match target {
-            Target::Visibility => fields.all(&open).map(str::to_owned).collect(),
-            _ => Vec::new(),
-        };
+        let before = std::mem::take(&mut column.public_values);
+        if target == Target::Visibility {
+            column.public_values = fields.all(&open).map(str::to_owned).collect();
+        }
+        column.closed_values.extend(before);
+        let (open, closed) = (&column.public_values, &mut column.closed_values);
+        closed.retain(|v| target == Target::Visibility && !open.contains(v));
         // Only the advanced settings ask for the rest.
         if fields.has(&format!("separator:{path}")) {
             let raw = fields.0.iter().find(|f| f.0 == format!("separator:{path}"));

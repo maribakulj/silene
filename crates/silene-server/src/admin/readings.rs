@@ -4,6 +4,7 @@
 
 use super::state::{AdminState, Kept, Outcome};
 use serde::{Deserialize, Serialize};
+use silene_formats::mapping::Mapping;
 use silene_model::{SourceRecord, Visibility};
 use silene_policy::{Context, Decision, Field, Policy, Selector};
 use silene_sources::{
@@ -68,8 +69,17 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 fn is_same(a: &Source, b: &Source) -> bool {
     a.domain == b.domain
         && a.connection == b.connection
-        && a.mapping == b.mapping
+        && reads(a.mapping.as_ref()) == reads(b.mapping.as_ref())
         && rules(&a.policy) == rules(&b.policy)
+}
+
+/// Without the answers known to hide: a new one hides as well.
+fn reads(mapping: Option<&Mapping>) -> Option<Mapping> {
+    let mut mapping = mapping?.clone();
+    for column in mapping.columns.values_mut() {
+        column.closed_values.clear();
+    }
+    Some(mapping)
 }
 
 /// Without the records hidden one by one: the store keeps to those by itself,
@@ -107,7 +117,7 @@ pub fn hold(old: &Source, new: &Source) -> Option<Hold> {
             options.parts.clone_from(&a.options.parts);
         }
         (a.kind, &a.address, &a.options) != (b.kind, &b.address, &options)
-            || old.mapping != new.mapping
+            || reads(old.mapping.as_ref()) != reads(new.mapping.as_ref())
     };
     if moved
         || (old.policy.unknown_visibility_is_public && !new.policy.unknown_visibility_is_public)
@@ -225,13 +235,16 @@ impl AdminState {
         Ok(())
     }
 
-    /// The reading of a source that would empty it waits for the operator.
+    /// A reading waits for the operator: it would empty the source, or records
+    /// they have hidden may come back.
     fn waits_for(&self, key: &str) -> silene_store::Result<Option<Outcome>> {
         Ok(self.outcome(key)?.filter(|o| {
             !o.settled
-                && o.failure
-                    .as_ref()
-                    .is_some_and(|f| f.0 == Code::Shrunk.name())
+                && o.failure.as_ref().is_some_and(|f| {
+                    [Code::Shrunk, Code::HiddenLost]
+                        .iter()
+                        .any(|c| c.name() == f.0)
+                })
         }))
     }
 
@@ -295,7 +308,13 @@ impl AdminState {
             let waits = |f: &Failure| {
                 matches!(
                     f.code,
-                    Code::Shrunk | Code::NoSpace | Code::Busy | Code::Store
+                    Code::Shrunk
+                        | Code::NewColumn
+                        | Code::ColumnGone
+                        | Code::HiddenLost
+                        | Code::NoSpace
+                        | Code::Busy
+                        | Code::Store
                 )
             };
             if !stopped && outcome.as_ref().is_err_and(|f| !waits(f)) {
@@ -459,11 +478,20 @@ impl AdminState {
             Err(failure) => {
                 // The detail may hold an address: the page shows it, not the log.
                 tracing::warn!(source = key, code = failure.code.name(), "not read");
+                let asks = matches!(
+                    failure.code,
+                    Code::NewColumn | Code::ColumnGone | Code::HiddenLost
+                );
+                let told = self.progress(key).filter(|_| asks).map(|p| Report {
+                    unanswered: p.report.unanswered,
+                    lost: p.report.lost,
+                    ..before.report.clone().unwrap_or_default()
+                });
                 Outcome {
                     ended: self.store().now(),
                     failure: Some((failure.code.name().to_owned(), failure.detail)),
                     settled: false,
-                    report: before.report,
+                    report: told.or(before.report),
                     succeeded: before.succeeded,
                 }
             }
@@ -479,10 +507,28 @@ impl AdminState {
         let kept = self.source(key).ok().flatten();
         let file = kept.and_then(|kept| self.newer_file(&kept));
         let there = file.as_ref().is_some_and(|file| file.is_file());
-        if let Some(folder) = file.as_ref().and_then(|file| file.parent()) {
+        let Some(file) = file else { return false };
+        if let Some(folder) = file.parent() {
             std::fs::remove_dir_all(folder).ok();
         }
+        // The questions about it have no object any more.
+        let draft = self.draft(key).ok().flatten().and_then(|d| d.source);
+        if draft.is_some_and(|s| *s.connection.address == *file.to_string_lossy()) {
+            self.drop_draft(key).ok();
+        }
         there
+    }
+
+    /// The address of a source once the file that waits has taken its place.
+    pub(super) fn settle_address(&self, source: &mut Source) -> silene_store::Result<()> {
+        let kept = self.source(&source.key)?;
+        let newer = kept.as_ref().and_then(|kept| self.newer_file(kept));
+        if let Some((kept, newer)) = kept.zip(newer)
+            && *source.connection.address == *newer.to_string_lossy()
+        {
+            source.connection.address = kept.source.connection.address;
+        }
+        Ok(())
     }
 
     fn hold(&self, key: &str, hold: Option<Hold>) -> silene_store::Result<()> {

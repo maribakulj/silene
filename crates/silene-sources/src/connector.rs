@@ -1,6 +1,7 @@
 //! What every way of reading a source has in common.
 
 use crate::failure::{Code, Failure};
+use crate::rows::News;
 use serde::Serialize;
 use silene_formats::table::Row;
 use silene_model::SourceRecord;
@@ -91,6 +92,11 @@ pub trait Connector {
     /// records hold nothing to publish.
     fn unmapped(&self) -> Vec<Row> {
         Vec::new()
+    }
+
+    /// What the rows read so far hold that the mapping does not answer for.
+    fn news(&self) -> News {
+        News::default()
     }
 
     /// The bytes of a [`silene_model::MediaKind::LocalFile`] a record names.

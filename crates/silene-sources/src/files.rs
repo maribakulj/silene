@@ -9,7 +9,7 @@ use crate::connector::{self, Connector, Item, Plan, Sink, Start};
 use crate::failure::{Code, Failure};
 use crate::http::{Client, failure_of_io};
 use crate::profiles::Access;
-use crate::rows::Mapper;
+use crate::rows::{Mapper, News};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use silene_formats::mapping::Mapping;
@@ -371,6 +371,10 @@ impl Connector for Files {
 
     fn unmapped(&self) -> Vec<Row> {
         self.mapper.unmapped()
+    }
+
+    fn news(&self) -> News {
+        self.mapper.news()
     }
 
     fn plan(&self, since: Option<&str>) -> Result<Plan, Failure> {

@@ -9,7 +9,7 @@ use crate::failure::{Code, Failure};
 use crate::http::Client;
 use crate::json::{at, text_at};
 use crate::profiles::Access;
-use crate::rows::Mapper;
+use crate::rows::{Mapper, News};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use silene_formats::mapping::Mapping;
@@ -260,6 +260,10 @@ impl Connector for Index {
 
     fn unmapped(&self) -> Vec<Row> {
         self.mapper.unmapped()
+    }
+
+    fn news(&self) -> News {
+        self.mapper.news()
     }
 
     fn read(&self, start: &Start, sink: Sink<'_>) -> Result<Cursor, Failure> {

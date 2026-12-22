@@ -28,7 +28,7 @@ const SHRINK_FROM: u64 = 10;
 
 const SAME: i64 = 0;
 const PUT: i64 = 1;
-const GONE: i64 = 2;
+pub(crate) const GONE: i64 = 2;
 
 /// One reading of one source. Dropped without [`Reading::commit`], it leaves
 /// what is published untouched, and nothing of itself.
@@ -240,7 +240,8 @@ pub(crate) fn given(body: &str, held: Option<&str>) -> Result<PublicRecord> {
 
 impl Reading {
     /// Adds a record, or replaces it. The last one given for an identifier wins.
-    pub fn put(&mut self, record: &PublicRecord) -> Result<()> {
+    /// `true`: the public does not have it yet.
+    pub fn put(&mut self, record: &PublicRecord) -> Result<bool> {
         let id = public_id(&self.source, &record.id);
         let record = unnamed(record.clone());
         let json = serde_json::to_string(&record)?;
@@ -253,6 +254,7 @@ impl Reading {
                 .query_row([&id], |r| Ok((r.get(0)?, r.get(1)?)))
                 .optional()?)
         })?;
+        let new = kept.is_none();
         let same = match kept {
             None => false,
             // Read again only when the names of links make the difference.
@@ -263,11 +265,11 @@ impl Reading {
                         && given(&body, None)? == record
             }
         };
-        if same {
-            self.stage(&id, SAME, None)
-        } else {
-            self.stage(&id, PUT, Some(&json))
+        match same {
+            true => self.stage(&id, SAME, None)?,
+            false => self.stage(&id, PUT, Some(&json))?,
         }
+        Ok(new)
     }
 
     /// Takes a record out, by the source's own identifier.

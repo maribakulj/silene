@@ -8,7 +8,7 @@ use crate::connector::{Connector, Cursor, Item, Plan, Sink, Start};
 use crate::failure::{Code, Failure};
 use crate::http::Client;
 use crate::json::{Api, PageStyle, Size, at, text_at};
-use crate::rows::Mapper;
+use crate::rows::{Mapper, News};
 use serde_json::Value;
 use silene_formats::mapping::Mapping;
 use silene_formats::table::Row;
@@ -84,6 +84,10 @@ impl Connector for Phraseanet {
 
     fn unmapped(&self) -> Vec<Row> {
         self.mapper.unmapped()
+    }
+
+    fn news(&self) -> News {
+        self.mapper.news()
     }
 
     fn read(&self, start: &Start, sink: Sink<'_>) -> Result<Cursor, Failure> {

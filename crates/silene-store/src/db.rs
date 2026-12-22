@@ -27,6 +27,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("schema.sql"),
     include_str!("closed.sql"),
     include_str!("hidden.sql"),
+    include_str!("hidden_met.sql"),
 ];
 
 /// Silene's store. Cheap to clone: every clone is the same store.

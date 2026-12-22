@@ -19,11 +19,19 @@
 {% if s.reading %}<p class="notice" role="status">{% if s.reading.total and s.reading.total >= s.reading.read %}{{ t("progress.of", read=number(s.reading.read), total=number(s.reading.total)) }}{% else %}{{ t("progress.read", n=s.reading.read) }}{% endif %}</p>
 {% elif s.problem %}<div class="notice bad" role="alert">
 <p>{{ s.problem.text }}</p>
+{% if s.problem.action == "columns" %}<ul class="lines">{% for a in s.asks %}<li>{{ t("columns.from", column=a.column) }}{% if a["values"] %} <span class="count">{{ a["values"] }}</span>{% endif %}</li>{% endfor %}</ul>
+{% elif s.problem.action == "lost" %}{% set lost = s.lost %}{% include "lost.html" %}{% endif %}
 {% if s.silent %}<p>{{ t("silent.since", date=s.silent.since) }} {% if s.closed is not none %}{{ t("silent.closed", n=s.closed) }}{% elif s.silent.until %}{{ t("silent.until", date=s.silent.until) }}{% endif %}</p>{% endif %}
 {% if s.held %}<p>{{ t("dashboard.held") }}</p>{% elif s.records %}<p>{{ t("dashboard.kept") }}</p>{% endif %}
 {% if expert %}<p><code>{{ s.problem.code }}</code> {{ s.problem.detail }}</p>{% endif %}
 <div class="actions">
-{% if s.problem.action == "shrunk" %}
+{% if s.problem.action == "columns" %}
+<form method="post" action="/admin/s/{{ s.key }}/change">{% include "proof.html" %}<input type="hidden" name="to" value="columns"><button>{{ t("asks.answer") }}</button></form>
+{% if s.newer %}<form method="post" action="/admin/s/{{ s.key }}/keep">{% include "proof.html" %}<button class="second">{{ t("shrunk.keep") }}</button></form>{% endif %}
+{% elif s.problem.action == "lost" %}
+<form method="post" action="/admin/s/{{ s.key }}/accept">{% include "proof.html" %}{% include "looked.html" %}<button data-busy="{{ t('busy.read') }}">{{ t("lost.accept") }}</button></form>
+<form method="post" action="/admin/s/{{ s.key }}/keep">{% include "proof.html" %}<button class="second">{{ t("shrunk.keep") }}</button></form>
+{% elif s.problem.action == "shrunk" %}
 <form method="post" action="/admin/s/{{ s.key }}/keep">{% include "proof.html" %}<button>{{ t("shrunk.keep") }}</button></form>
 <form method="post" action="/admin/s/{{ s.key }}/accept">{% include "proof.html" %}<button class="second" data-busy="{{ t('busy.read') }}">{{ t("shrunk.accept") }}</button></form>
 {% elif s.problem.action == "account" %}
@@ -32,6 +40,9 @@
 {% else %}<form method="post" action="/admin/s/{{ s.key }}/read">{% include "proof.html" %}<button data-busy="{{ t('busy.read') }}">{{ t("again") }}</button></form>{% endif %}
 </div></div>
 {% elif s.lacks_file %}<p class="notice">{{ t("dashboard.lacks_file") }}</p>{% endif %}
+{% if s.asks and not s.reading and not s.problem %}<div class="notice"><p>{{ t("asks.new") }}</p>
+<ul class="lines">{% for a in s.asks %}<li>{{ t("columns.from", column=a.column) }} <span class="count">{{ a["values"] }}</span></li>{% endfor %}</ul>
+<form class="actions" method="post" action="/admin/s/{{ s.key }}/change">{% include "proof.html" %}<input type="hidden" name="to" value="columns"><button>{{ t("asks.answer") }}</button></form></div>{% endif %}
 {% if s.words and not s.reading and not s.problem %}<div class="notice"><p>{{ t("people.waiting") }}</p>
 <ul class="lines">{% for w in s.words %}<li>{{ t("people.word", word=w.word) }} · {{ t("things." ~ s.trade, n=w.n) }}</li>{% endfor %}</ul>
 <form class="actions" method="post" action="/admin/s/{{ s.key }}/change">{% include "proof.html" %}<input type="hidden" name="to" value="people"><button>{{ t("people.say") }}</button></form></div>{% endif %}

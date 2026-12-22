@@ -12,8 +12,9 @@ use crate::failure::{Code, Failure};
 use crate::pictures;
 use crate::profiles::{Access, open};
 use crate::reconcile::Links;
+use crate::rows::MAX_ANSWERS;
 use serde::{Deserialize, Serialize};
-use silene_formats::mapping::suggest;
+use silene_formats::{mapping::suggest, table::Row};
 use silene_model::{Domain, Media, MediaKind, Point, SourceRecord};
 use silene_policy::{Context, Decision, Field, Refusal};
 use silene_store::{Error, Mode, Reading, Scope, Store, rfc3339};
@@ -37,9 +38,13 @@ pub struct Request {
     pub full: bool,
     /// Publish even if most of the records are gone.
     pub allow_shrink: bool,
+    /// Publish even if records hidden one by one are no longer there under
+    /// their number: the operator has looked.
+    pub allow_lost: bool,
 }
 
-/// What happened, without a single value of a record.
+/// What happened, without a single value of a record but those that say who
+/// sees it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Report {
@@ -64,6 +69,13 @@ pub struct Report {
     /// explained yet, and in how many records: these people are held back.
     /// See [`crate::config::Options::parts`].
     pub unknown_parts: BTreeMap<String, u64>,
+    /// The columns that say who sees a record, or may, and what the operator
+    /// has to say of them: the values met for the first time. None: the column
+    /// is gone.
+    pub unanswered: BTreeMap<String, Vec<String>>,
+    /// The records hidden one by one that are no longer there, by the source's
+    /// identifiers.
+    pub lost: Vec<String>,
     /// The photographs of a folder that no copy could be made of: their
     /// records are published without them.
     pub pictures_failed: u64,
@@ -92,6 +104,9 @@ struct Saved {
     full_at: i64,
     /// Changes with the connection and the mapping: another catalogue.
     source: String,
+    /// Records came that the public did not have, since everything was read.
+    #[serde(default)]
+    fresh: bool,
 }
 
 /// What a checkpoint keeps of a reading in progress.
@@ -105,6 +120,18 @@ struct Progress {
     /// The revision of the links its first records were staged with.
     #[serde(default)]
     links: u64,
+    /// Records came that the public did not have.
+    #[serde(default)]
+    fresh: bool,
+    /// The records hidden one by one that the source still holds.
+    #[serde(default)]
+    met: BTreeSet<String>,
+    /// Those it says are gone.
+    #[serde(default)]
+    left: BTreeSet<String>,
+    /// The operator knows about those that are missing.
+    #[serde(default)]
+    lost_known: bool,
 }
 
 impl From<Error> for Failure {
@@ -168,10 +195,13 @@ pub fn sync(
 
     let itself = identity(source);
     let state = store.source_state(key)?;
-    let saved: Option<Saved> = state
-        .filter(|s| s.policy_revision == revision)
-        .and_then(|s| serde_json::from_str(&s.cursor?).ok())
-        .filter(|s: &Saved| s.source == itself);
+    let had: Option<Saved> = state
+        .as_ref()
+        .and_then(|s| serde_json::from_str(s.cursor.as_ref()?).ok());
+    let was_fresh = had.as_ref().is_none_or(|s| s.fresh);
+    let saved = had
+        .filter(|_| state.is_some_and(|s| s.policy_revision == revision))
+        .filter(|s| s.source == itself);
     // Everything is read again when the next reading would be too late for it.
     let every = i64::from(source.schedule.full_every_hours) * 3600;
     let next = now + source.schedule.longest_wait();
@@ -194,7 +224,8 @@ pub fn sync(
         at = serde_json::from_str(token).unwrap_or_default();
         // What was staged a day ago may have been hidden since; and one that
         // waited for the operator's word may only have met a bad moment.
-        let refused = at.done.is_some() && !request.allow_shrink;
+        let agreed = request.allow_shrink || request.allow_lost;
+        let refused = at.done.is_some() && !agreed;
         if at.source != itself || refused || now - at.report.started >= DAY {
             left = None;
             at = Progress::default();
@@ -221,6 +252,7 @@ pub fn sync(
             since: since.filter(|_| mode == Mode::Incremental),
             resume: at.resume.take(),
         };
+        let whole = mode == Mode::Full && start.resume.is_none();
         let mut ear = Ear {
             source,
             store,
@@ -242,6 +274,7 @@ pub fn sync(
             }
             ear.hear(item)
         });
+        let read = read.and_then(|cursor| ear.learn(whole).map(|()| cursor));
         let had = ear.before + ear.seen.len() as u64;
         match read {
             Ok(cursor) => {
@@ -264,6 +297,28 @@ pub fn sync(
         }
     }
 
+    at.lost_known |= request.allow_lost;
+    let hidden = store.hidden()?.into_iter();
+    let hidden = hidden
+        .filter(|h| h.source == key && h.met)
+        .map(|h| h.record);
+    // One hidden while this was read may have gone by before that.
+    let hidden = hidden.filter(|id| source.policy.hidden.contains(id));
+    let missing: BTreeSet<String> = hidden
+        .filter(|id| match mode {
+            Mode::Full => !at.met.contains(id),
+            Mode::Incremental => at.left.contains(id),
+        })
+        .collect();
+    // Under another number, it would be one the public does not have.
+    if !missing.is_empty() && !at.lost_known && (at.fresh || was_fresh) {
+        at.report.lost = missing.into_iter().collect();
+        progress(&at.report);
+        let token = serde_json::to_string(&at).unwrap_or_default();
+        reading.checkpoint(&token)?;
+        reading.keep();
+        return Err(Code::HiddenLost.into());
+    }
     let full_at = match (mode, &saved) {
         (Mode::Incremental, Some(saved)) => saved.full_at,
         _ => at.report.started,
@@ -272,6 +327,7 @@ pub fn sync(
         since: at.done.clone().flatten(),
         full_at,
         source: itself,
+        fresh: mode == Mode::Incremental && (at.fresh || was_fresh),
     };
     let cursor = serde_json::to_string(&cursor).unwrap_or_default();
     // To publish it later, if it shrinks too much and the operator agrees.
@@ -288,7 +344,12 @@ pub fn sync(
             if links.revision != staged_with {
                 store.revise(Scope::Source(key), &|record| links.apply(record))?;
             }
+            store.set_met(key, &at.met, true)?;
+            if at.lost_known {
+                store.set_met(key, &missing, false)?;
+            }
             let mut report = at.report;
+            report.lost.clear();
             report.records = state.records;
             Ok(report)
         }
@@ -336,6 +397,9 @@ impl Ear<'_> {
             Item::Record(record) => self.record(placed(*record, self.source))?,
             Item::Gone(id) => {
                 self.at.report.gone += 1;
+                if self.source.policy.hidden.contains(&id) {
+                    self.at.left.insert(id.clone());
+                }
                 self.note(&id);
                 self.reading.delete(&id)?;
             }
@@ -349,6 +413,7 @@ impl Ear<'_> {
                 match id {
                     Some(id) => {
                         self.note(&id);
+                        self.meet(&id);
                         self.reading.delete(&id)?;
                     }
                     None => self.note(&format!("\0{}", self.at.report.failed)),
@@ -357,6 +422,8 @@ impl Ear<'_> {
             Item::Announced(n) => self.at.report.announced = Some(n),
             Item::Checkpoint(point) => {
                 if self.last.is_none_or(|l| l.elapsed() >= CHECKPOINT_EVERY) {
+                    // A reading taken up again starts after these rows.
+                    self.learn(false)?;
                     self.at.resume = Some(point);
                     let token = serde_json::to_string(&self.at).unwrap_or_default();
                     self.reading.checkpoint(&token)?;
@@ -365,6 +432,56 @@ impl Ear<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Stops before anything is published when what says who sees a record is
+    /// no longer what the operator answered for. `whole`: every row was read.
+    fn learn(&mut self, whole: bool) -> Result<(), Failure> {
+        let news = self.connector.news();
+        let row: Row = news.columns.into_iter().collect();
+        let proposed = suggest(std::slice::from_ref(&row), Some(self.source.domain)).columns;
+        let new: Vec<(String, Vec<String>)> = row
+            .into_iter()
+            .filter(|(path, _)| proposed.iter().any(|c| c.asked && c.path == *path))
+            .collect();
+        let named = |mut paths: Vec<&str>| {
+            paths.truncate(10);
+            paths.join(", ")
+        };
+        let stop = if !new.is_empty() {
+            let names = new.iter().map(|(path, _)| path.as_str()).collect();
+            Some(Failure::new(Code::NewColumn, named(names)))
+        } else if whole && self.at.report.read > 0 && !news.gone.is_empty() {
+            let names = news.gone.iter().map(String::as_str).collect();
+            Some(Failure::new(Code::ColumnGone, named(names)))
+        } else {
+            None
+        };
+        let unanswered = &mut self.at.report.unanswered;
+        let values = news.values.into_iter();
+        let values = values.map(|(path, values)| (path, values.into_iter().collect()));
+        for (path, values) in new.into_iter().chain(values) {
+            let held = unanswered.entry(path).or_default();
+            for value in values {
+                if held.len() < MAX_ANSWERS && !held.contains(&value) {
+                    held.push(value);
+                }
+            }
+        }
+        let Some(failure) = stop else {
+            return Ok(());
+        };
+        if failure.code == Code::ColumnGone {
+            unanswered.extend(news.gone.into_iter().map(|path| (path, Vec::new())));
+        }
+        (self.progress)(&self.at.report);
+        Err(failure)
+    }
+
+    fn meet(&mut self, id: &str) {
+        if self.source.policy.hidden.contains(id) {
+            self.at.met.insert(id.to_owned());
+        }
     }
 
     fn note(&mut self, id: &str) {
@@ -376,6 +493,7 @@ impl Ear<'_> {
     fn record(&mut self, mut record: SourceRecord) -> Result<(), Failure> {
         let id = record.record.id.clone();
         self.note(&id);
+        self.meet(&id);
         let report = &mut self.at.report;
         report.read += 1;
         let count = |all: &mut BTreeMap<String, u64>, name: &str| {
@@ -411,7 +529,7 @@ impl Ear<'_> {
                 for name in withheld {
                     *report.withheld.entry(name).or_default() += 1;
                 }
-                self.reading.put(&self.links.apply(*record))?;
+                self.at.fresh |= self.reading.put(&self.links.apply(*record))?;
             }
             Decision::Refuse(why) => {
                 let name = refusal_name(&why).to_owned();

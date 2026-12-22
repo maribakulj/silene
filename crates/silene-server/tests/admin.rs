@@ -1030,6 +1030,139 @@ async fn every_column_that_may_say_who_sees_a_record_waits_for_an_answer() {
     assert!(page.contains("8 objects"), "{page}");
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_column_that_may_hide_records_is_asked_about_before_the_file_is_accepted() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    desk.publish(20).await;
+    let with = |more: &dyn Fn(usize) -> (&'static str, &'static str), rows: usize| {
+        let lines = table(rows);
+        let mut out = String::new();
+        for (n, line) in lines.lines().enumerate() {
+            let (title, value) = more(n);
+            out += &format!("{line};{}\n", if n == 0 { title } else { value });
+        }
+        out
+    };
+    let embargo = |n: usize| ("Confidential", if n % 2 == 1 { "yes" } else { "no" });
+    let upload = "/admin/s/objects/replace";
+    let (_, page) = desk.upload(upload, "new.csv", &with(&embargo, 24)).await;
+    assert!(page.contains("A new column may say"), "{page}");
+    assert!(page.contains("Column “Confidential”"), "{page}");
+    assert_eq!(desk.total().await, 18, "what was public stays");
+    let (_, page) = desk.send("/admin/s/objects/keep", "").await;
+    assert!(!page.contains("Confidential"), "{page}");
+    assert_eq!(desk.total().await, 18);
+
+    desk.upload(upload, "new.csv", &with(&embargo, 24)).await;
+    // Silene is stopped, and the question is still there.
+    let desk = desk.again();
+    let (at, page) = desk.send("/admin/s/objects/change", "to=columns").await;
+    assert_eq!(at, "/admin/s/objects/columns");
+    assert!(page.contains("name=\"who:Confidential\""), "{page}");
+    // No way around it.
+    let (at, _) = desk.send("/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/s/objects/columns");
+    let answer = "&column:Confidential=ignore&who:Confidential=yes&public_value:Confidential=no";
+    desk.send("/admin/s/objects/columns", &format!("{COLUMNS}{answer}"))
+        .await;
+    desk.send("/admin/s/objects/fields", FIELDS).await;
+    let (at, page) = desk.send("/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/s/objects/done", "{page}");
+    // The even ones, without the tenth and the twentieth.
+    assert_eq!(desk.total().await, 10);
+
+    // An answer nobody gave yet stays private, and is told until it is given.
+    let later = |n: usize| ("Confidential", if n == 2 { "in 2030" } else { "no" });
+    let (_, page) = desk.upload(upload, "new.csv", &with(&later, 20)).await;
+    assert_eq!(desk.total().await, 17);
+    assert!(page.contains("holds a new answer"), "{page}");
+    assert!(page.contains("in 2030"), "{page}");
+    let (_, page) = desk.send("/admin/s/objects/change", "to=columns").await;
+    assert!(page.contains("in 2030 <span class=\"count\">new"), "{page}");
+    desk.send("/admin/s/objects/columns", &format!("{COLUMNS}{answer}"))
+        .await;
+    desk.send("/admin/s/objects/fields", FIELDS).await;
+    desk.send("/admin/s/objects/publish", "").await;
+    let (_, page) = desk.page("/admin").await;
+    assert!(!page.contains("in 2030"), "{page}");
+    assert_eq!(desk.total().await, 17);
+
+    // The columns that decided are gone.
+    let plain = "Inventory number;Title\n1990.1;Teapot 1\n1990.2;Teapot 2\n";
+    let (_, page) = desk.upload(upload, "new.csv", plain).await;
+    assert!(page.contains("is gone, or empty"), "{page}");
+    assert_eq!(desk.total().await, 17);
+    let (_, page) = desk.send("/admin/s/objects/change", "to=columns").await;
+    assert!(page.contains("It is meant"), "{page}");
+    let gone = "column:Inventory+number=inventory&column:Title=title&column:Public=ignore\
+        &who:Public=no&column:Confidential=ignore&who:Confidential=no";
+    desk.send("/admin/s/objects/columns", gone).await;
+    // Nothing says any more that the public may see them: this is asked too.
+    let (at, page) = desk.send("/admin/s/objects/fields", FIELDS).await;
+    assert_eq!(at, "/admin/s/objects/allowed", "{page}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hidden_record_whose_number_changes_does_not_come_back_unseen() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    desk.publish(20).await;
+    hide(&desk, "1990.3", "A family asked").await;
+    assert_eq!(desk.total().await, 17);
+    let renumbered = table(20).replace("1990.", "A-");
+    let upload = "/admin/s/objects/replace";
+    let (_, page) = desk.upload(upload, "new.csv", &renumbered).await;
+    assert!(page.contains("no longer under their number"), "{page}");
+    assert!(page.contains("1990.3") && page.contains("A family asked"));
+    let teapot = desk.public("/v1/search?q=%22Teapot+3%22").await.text;
+    assert!(!teapot.contains("A-3"), "{teapot}");
+    assert_eq!(desk.total().await, 17);
+
+    // The box cannot be passed by.
+    let accept = "/admin/s/objects/accept";
+    let body = format!("proof={}", desk.proof().await);
+    let reply = ask(&desk.private, sending(accept, &body)).await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST);
+    assert_eq!(desk.total().await, 17);
+    hide(&desk, "A-3", "").await;
+    let (_, page) = desk.send(accept, "looked=yes").await;
+    assert!(!page.contains("role=\"alert\""), "{page}");
+    assert_eq!(desk.total().await, 17);
+    assert!(
+        desk.public("/v1/search?q=Teapot")
+            .await
+            .text
+            .contains("A-4")
+    );
+
+    // The same when the catalogue moves to other software.
+    let again = table(20).replace("1990.", "B-");
+    let change = "--cut\r\nContent-Disposition: form-data; name=\"instead\"\r\n\r\nobjects\r\n";
+    desk.upload_with("/admin/new", change, "other.csv", &again)
+        .await;
+    desk.send("/admin/s/objects/columns", COLUMNS).await;
+    let (_, page) = desk.send("/admin/s/objects/fields", FIELDS).await;
+    assert!(
+        page.contains("1 record you have hidden could come back"),
+        "{page}"
+    );
+    let body = format!("proof={}", desk.proof().await);
+    let reply = ask(&desk.private, sending("/admin/s/objects/publish", &body)).await;
+    assert!(reply.text.contains("then tick the box"), "{}", reply.text);
+    assert_eq!(desk.total().await, 17);
+    hide(&desk, "B-3", "").await;
+    let (at, page) = desk.send("/admin/s/objects/publish", "looked=yes").await;
+    assert_eq!(at, "/admin/s/objects/done", "{page}");
+    assert_eq!(desk.total().await, 17);
+    assert!(
+        desk.public("/v1/search?q=Teapot")
+            .await
+            .text
+            .contains("B-4")
+    );
+}
+
 /// Puts a copy of the store in its place, as a restored backup does.
 fn restore(desk: Desktop, copy: &Path) -> Desktop {
     put_back(desk, copy, false)

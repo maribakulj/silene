@@ -468,6 +468,36 @@ fn a_record_can_be_hidden_whatever_the_state_of_its_source() {
     b.store.hide("b", "3", None).unwrap();
 }
 
+#[test]
+fn a_hidden_record_remembers_whether_its_source_held_it() {
+    let b = Bench::new();
+    b.full("a", &[titled("1", "Un"), titled("2", "Deux")]);
+    for record in ["1", "2", "ahead"] {
+        b.store.hide("a", record, None).unwrap();
+        b.store.hide("a", record, None).unwrap();
+    }
+    let met = |b: &Bench| {
+        let hidden = b.store.hidden().unwrap().into_iter();
+        let mut met: Vec<_> = hidden.filter(|h| h.met).map(|h| h.record).collect();
+        met.sort();
+        met
+    };
+    assert_eq!(met(&b), ["1", "2"]);
+    b.store
+        .set_met("a", &["1".to_owned()].into(), false)
+        .unwrap();
+    assert_eq!(met(&b), ["2"]);
+    b.store.close_source("a").unwrap();
+    b.store.hide("a", "3", None).unwrap();
+    assert_eq!(met(&b), ["2", "3"]);
+
+    // Written by a Silene that did not know.
+    let old =
+        r#"{"id":"a_1","source":"a","record":"1","since":"2026-12-22T10:00:00Z","reason":null}"#;
+    let old: silene_store::Hidden = serde_json::from_str(old).unwrap();
+    assert!(old.met);
+}
+
 /// The identifier, after a dash when it is said to be deleted.
 fn told(change: &Change) -> String {
     match change {

@@ -123,6 +123,7 @@ fn run(store: &Store, source: &Source) -> Report {
     let request = Request {
         full: true,
         allow_shrink: true,
+        ..Request::default()
     };
     quietly(&NoSecrets, |a| {
         sync(store, source, a, request, &mut |_| ()).unwrap()

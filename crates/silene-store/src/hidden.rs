@@ -3,7 +3,7 @@
 
 use crate::{
     Error, Result, Store, public_id,
-    reading::{Leaves, Writer},
+    reading::{GONE, Leaves, Writer},
     rfc3339,
 };
 use rusqlite::{OptionalExtension, Transaction, params};
@@ -25,6 +25,15 @@ pub struct Hidden {
     /// RFC 3339, UTC.
     pub since: String,
     pub reason: Option<String>,
+    /// The source held it when it was last read. When it does not any more,
+    /// its number may have changed.
+    #[serde(default = "yes")]
+    pub met: bool,
+}
+
+/// A list written before this was known: rather one question too many.
+fn yes() -> bool {
+    true
 }
 
 impl Store {
@@ -46,15 +55,19 @@ impl Store {
             if count >= MAX_HIDDEN && !known {
                 return Err(Error::TooManyHidden);
             }
-            tx.execute(
-                "INSERT INTO hidden (id, source, record, since, reason) VALUES (?1, ?2, ?3, ?4, ?5)
-                 ON CONFLICT (id) DO UPDATE SET reason = coalesce(excluded.reason, reason)",
-                params![id, source, record, self.now(), reason],
-            )?;
-            let mut writer = Writer::new(tx, source, 1)?;
-            let doc = tx
+            let doc: Option<i64> = tx
                 .query_row("SELECT doc FROM docs WHERE id = ?1", [&id], |r| r.get(0))
                 .optional()?;
+            // A closed source may have held it: nobody knows.
+            tx.execute(
+                "INSERT INTO hidden (id, source, record, since, reason, met)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6 OR EXISTS
+                     (SELECT 1 FROM sources WHERE key = ?2 AND closed IS NOT NULL))
+                 ON CONFLICT (id) DO UPDATE SET reason = coalesce(excluded.reason, reason),
+                     met = max(met, excluded.met)",
+                params![id, source, record, self.now(), reason, doc.is_some()],
+            )?;
+            let mut writer = Writer::new(tx, source, 1)?;
             if let Some(doc) = doc {
                 writer.remove(doc, Leaves::Trace)?;
                 tx.execute(
@@ -89,7 +102,8 @@ impl Store {
         self.read(|tx| {
             Ok(tx
                 .prepare_cached(
-                    "SELECT id, source, record, since, reason FROM hidden ORDER BY since DESC, id",
+                    "SELECT id, source, record, since, reason, met FROM hidden
+                     ORDER BY since DESC, id",
                 )?
                 .query_map([], |r| {
                     Ok(Hidden {
@@ -98,9 +112,24 @@ impl Store {
                         record: r.get(2)?,
                         since: rfc3339(r.get(3)?),
                         reason: r.get(4)?,
+                        met: r.get(5)?,
                     })
                 })?
                 .collect::<Result<_, _>>()?)
+        })
+    }
+
+    /// Writes whether a source holds these of the records hidden from it, by
+    /// its own identifiers. The others keep what was known.
+    pub fn set_met(&self, source: &str, records: &BTreeSet<String>, met: bool) -> Result<()> {
+        self.write(|tx| {
+            for record in records {
+                tx.execute(
+                    "UPDATE hidden SET met = ?3 WHERE source = ?1 AND record = ?2",
+                    params![source, record, met],
+                )?;
+            }
+            Ok(())
         })
     }
 
@@ -117,6 +146,11 @@ impl Store {
 
 /// Drops from what a reading staged the records hidden since.
 pub(crate) fn leave_out(tx: &Transaction) -> Result<()> {
+    tx.execute(
+        "UPDATE main.hidden SET met = 1
+         WHERE id IN (SELECT id FROM staged.items WHERE state != ?1)",
+        [GONE],
+    )?;
     tx.execute(
         "DELETE FROM staged.items WHERE id IN (SELECT id FROM main.hidden)",
         [],
