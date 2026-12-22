@@ -177,9 +177,15 @@ fn a_small_file_cannot_become_a_large_one() {
          <t:table-cell t:number-columns-repeated='16384'/></t:table-row>"
     ));
     assert_eq!(rows.unwrap().len(), 1);
+    let long = format!(
+        "<t:table-row t:number-rows-repeated='1000000'><t:table-cell><p>{}</p></t:table-cell></t:table-row>",
+        "x".repeat(1_000_000)
+    );
     for bomb in [
         "<t:table-row><t:table-cell t:number-columns-repeated='99999999'><p>x</p></t:table-cell></t:table-row>",
         "<t:table-row t:number-rows-repeated='99999999999'><t:table-cell><p>x</p></t:table-cell></t:table-row>",
+        // A million times a million letters, under the limits of a row.
+        &long,
     ] {
         let refused = read_ods(&format!("{header}{bomb}"));
         assert!(matches!(refused, Err(ReadError::TooLarge(_))), "{bomb}");

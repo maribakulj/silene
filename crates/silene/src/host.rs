@@ -4,6 +4,7 @@
 use std::fs::{self, File};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::path::Path;
+use std::process::Command;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
@@ -112,6 +113,33 @@ impl Host {
         *door = Some(Door { port, close });
         Ok(())
     }
+}
+
+/// As its neighbours know it, `.local` left out.
+pub fn name_of_computer() -> Option<String> {
+    let name = if cfg!(windows) {
+        std::env::var("COMPUTERNAME").ok()?
+    } else if cfg!(target_os = "macos") {
+        let asked = Command::new("/usr/sbin/scutil")
+            .args(["--get", "LocalHostName"])
+            .output();
+        String::from_utf8(asked.ok()?.stdout).ok()?
+    } else {
+        fs::read_to_string("/proc/sys/kernel/hostname").ok()?
+    };
+    Some(name.trim().to_owned()).filter(|name| !name.is_empty())
+}
+
+/// The names this computer answers to besides its addresses.
+pub fn names_of_computer() -> Vec<String> {
+    let name = name_of_computer();
+    // Windows says which domain it belongs to.
+    let domain = std::env::var("USERDNSDOMAIN")
+        .ok()
+        .filter(|_| cfg!(windows));
+    let full = name.iter().zip(domain);
+    let full = full.map(|(name, domain)| format!("{name}.{domain}"));
+    full.collect::<Vec<_>>().into_iter().chain(name).collect()
 }
 
 /// The address of this computer on its network. Nothing is sent: the system
@@ -363,4 +391,18 @@ fn last_lines(data: &Path) -> Result<String> {
         Some((_, whole)) if size > LOG_SHOWN => whole.to_owned(),
         _ => text,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn this_computer_has_a_name() {
+        let names = super::names_of_computer();
+        assert!(!names.is_empty());
+        let plain = |c: char| c.is_ascii_alphanumeric() || "-._".contains(c);
+        assert!(
+            names.iter().all(|name| name.chars().all(plain)),
+            "{names:?}"
+        );
+    }
 }

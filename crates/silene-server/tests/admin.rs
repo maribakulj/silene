@@ -569,6 +569,8 @@ fn is_private(path: &Path) -> bool {
     {
         let path = path.to_str().unwrap().replace('\'', "''");
         let told = std::process::Command::new("powershell")
+            // That of a newer PowerShell above us hides the module we need.
+            .env_remove("PSModulePath")
             .args([
                 "-NoProfile",
                 "-Command",
@@ -576,8 +578,9 @@ fn is_private(path: &Path) -> bool {
             ])
             .output()
             .unwrap();
+        let failed = String::from_utf8_lossy(&told.stderr).into_owned();
         let told = String::from_utf8(told.stdout).unwrap();
-        assert!(told.contains("D:"), "{told}");
+        assert!(told.contains("D:"), "{told}{failed}");
         // Everyone, the users of this computer, whoever signed in.
         !["WD)", "BU)", "AU)"].iter().any(|who| told.contains(who))
     }
@@ -1304,7 +1307,7 @@ async fn a_configuration_names_no_file_outside_the_data() {
     std::fs::write(&outside, "mine").unwrap();
     let (_, text) = desk.page("/admin/expert/configuration.toml").await;
     for name in ["../../mine.txt", &outside.to_string_lossy()] {
-        let changed = text.replace("file = \"objects.csv\"", &format!("file = \"{name}\""));
+        let changed = text.replace("file = \"objects.csv\"", &format!("file = '{name}'"));
         assert_ne!(changed, text, "{text}");
         let body = format!("text={}", form_urlencoded(&changed));
         desk.import(&body).await;

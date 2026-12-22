@@ -9,12 +9,13 @@ grep -q "const VERSION = '$VERSION';" "$WORK/atom/apps/qubit/config/qubitConfigu
 mkdir -p "$WORK/seed"
 cat >"$WORK/seed/records.csv" <<CSV
 legacyId,parentId,identifier,title,levelOfDescription,scopeAndContent,publicationStatus,culture
-1,,Q1,Silene visible 1,Fonds,Lettres,Published,en
-2,,Q2,Silene visible 2,Fonds,Lettres,Published,en
-3,,Q3,Silene visible 3,Fonds,Lettres,Published,en
+1,,Q1,$ONE,Fonds,Lettres,Published,en
+2,,Q2,$TWO,Fonds,Lettres,Published,en
+3,,Q3,$THREE,Fonds,Lettres,Published,en
 4,,Q4,$CANARY draft,Fonds,$CANARY,Draft,en
 5,,Q5,$CANARY closed,Fonds,$CANARY,Published,en
 CSV
+sed -n "1p; s/$ONE/$CHANGED/p" "$WORK/seed/records.csv" >"$WORK/seed/changed.csv"
 cat >"$WORK/seed/seed.sql" <<'SQL'
 UPDATE setting_i18n si JOIN setting s ON s.id = si.id SET si.value = '0' WHERE s.name = 'oai_authentication_enabled';
 UPDATE setting_i18n si JOIN setting s ON s.id = si.id SET si.value = 'q' WHERE s.name = 'oai_repository_code';
@@ -35,6 +36,10 @@ if [ "$1" = install ]; then
         --admin-email=q@example.org --admin-username=silene-q --admin-password="$(head -c 12 /dev/urandom | base64)"
     symfony tools:atom-plugins add arOaiPlugin
     symfony csv:import /silene/records.csv --source-name=q --no-confirmation
+elif [ "$1" = later ]; then
+    symfony csv:import /silene/changed.csv --source-name=q --update=match-and-update --skip-unmatched --no-confirmation
+    symfony tools:update-publication-status --no-confirm draft silene-visible-hautbois
+    symfony tools:delete-description --no-confirmation silene-visible-clavecin
 else
     symfony search:populate
     symfony cc
@@ -64,4 +69,8 @@ db <"$WORK/seed/seed.sql"
 compose exec -T -e "URL=$URL" atom bash /silene/seed.sh index >&2
 compose restart atom
 wait_for "$URL/;oai?verb=Identify" 120
+later WORK URL CHANGED compose say shows <<'SH'
+compose exec -T atom bash /silene/seed.sh later >&2
+shows "$URL/;oai?verb=ListRecords&metadataPrefix=oai_dc" "$CHANGED"
+SH
 tell "SILENE_Q_URL=$URL/"

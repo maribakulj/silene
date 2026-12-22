@@ -109,13 +109,17 @@ sudo silene restore /var/lib/silene/backups/silene-daily-….zip
 sudo systemctl start silene
 ```
 
+Si la sauvegarde rendait public quelque chose qui ne l'est plus, le site reste fermé jusqu'à votre réponse : ouvrez l'administration, qui en donne la liste. Pour répondre d'avance : `sudo silene restore … --publish`. Les réglages de la machine ne viennent jamais d'une sauvegarde.
+
+La commande est lancée par root, mais c'est le service, sous son propre compte, qui touche à son dossier.
+
 Ce que la sauvegarde remplace est gardé trente jours dans le même dossier. Le certificat et l'adresse restent en place. Sur une machine neuve : installez le paquet, restaurez, puis `sudo silene online` avec le nom. Les mots de passe des sources sont à saisir à nouveau, et les fichiers envoyés sont à redonner au prochain changement ; en attendant, ce qui était publié le reste. Pour une sauvegarde qui les contient : `sudo silene backup copie.zip --files`.
 
 ## Reprendre un catalogue préparé sur un autre ordinateur
 
 Dans le navigateur, **Reprendre un catalogue préparé ailleurs**. Ou, service arrêté, `sudo silene import transfert.zip`. Le fichier vient de Windows, de macOS ou de Linux.
 
-Ce qui était publié l'est aussitôt sur le serveur. Une source lue dans un fichier ou un dossier de l'autre ordinateur garde ses notices, mais ne se met plus à jour : envoyez le fichier, ou indiquez un dossier du serveur. Les réglages propres à l'autre ordinateur, comme son adresse et son port, ne suivent pas.
+Rien n'est public avant votre accord : l'administration montre ce qui le deviendrait, source par source. `--publish` donne cet accord d'avance. Une source lue dans un fichier ou un dossier de l'autre ordinateur garde ses notices, mais ne se met plus à jour : envoyez le fichier, ou indiquez un dossier du serveur. Les réglages propres à l'autre ordinateur, comme son adresse et son port, ne suivent pas.
 
 ## Retirer l'adresse
 

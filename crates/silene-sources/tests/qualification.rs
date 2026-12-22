@@ -16,8 +16,10 @@ use silene_sources::http::Network;
 use silene_sources::profiles::Access;
 use silene_sources::schedule::Schedule;
 use silene_sources::sync::{Request, sync};
-use silene_store::Store;
+use silene_store::{Change, Query, Store, system_clock};
 use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
 
 fn env(name: &str) -> Option<String> {
     let value = std::env::var(format!("SILENE_Q_{name}")).ok();
@@ -50,8 +52,58 @@ fn confirmed(proposal: Proposal) -> Mapping {
     mapping
 }
 
-/// Finds the software from its address, reads all of it, then its changes.
-fn qualify(software: &str, kind: Kind, domain: Domain, public: Public) {
+/// The three records of `tools/qualification/common.sh`. Later the first
+/// becomes the fourth, the second is hidden and the third deleted.
+const ONE: &str = "Silene visible violon";
+const TWO: &str = "Silene visible hautbois";
+const THREE: &str = "Silene visible clavecin";
+const CHANGED: &str = "Silene visible basson";
+
+/// When Silene learns that a record was hidden or deleted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Learns {
+    /// At its next reading.
+    Next,
+    /// When it reads everything again: within a day.
+    Day,
+}
+use Learns::{Day, Next};
+
+/// Public identifiers by title, as a visitor finds them.
+fn found(store: &Store) -> BTreeMap<String, String> {
+    let page = store.search(&Query {
+        limit: 100,
+        ..Query::default()
+    });
+    let hits = page.unwrap().hits.into_iter().map(|h| h.item);
+    hits.map(|i| (i.record.title().unwrap().value.clone(), i.id))
+        .collect()
+}
+
+/// Nothing the store answers knows this record any more.
+fn assert_gone(store: &Store, title: &str, id: &str) {
+    let word = title.rsplit(' ').next().unwrap();
+    let query = Query {
+        text: Some(word.to_owned()),
+        ..Query::default()
+    };
+    assert_eq!(store.search(&query).unwrap().total, 0, "{title}");
+    assert!(store.get(id).unwrap().is_none(), "{title}");
+    let change = store.change(id).unwrap();
+    assert!(!matches!(change, Some(Change::Present(_))), "{title}");
+    assert!(store.suggest(word, 10).unwrap().is_empty(), "{title}");
+}
+
+/// Finds the software from its address, reads all of it, then its changes:
+/// `hidden` and `deleted` say how late it learns of them.
+fn qualify(
+    software: &str,
+    kind: Kind,
+    domain: Domain,
+    public: Public,
+    hidden: Learns,
+    deleted: Learns,
+) {
     let url = env("URL").expect("SILENE_Q_URL");
     let secrets = secrets();
     let (mut connection, mapping) = quietly(&secrets, |access| {
@@ -104,7 +156,11 @@ fn qualify(software: &str, kind: Kind, domain: Domain, public: Public) {
     };
     let folder = std::env::temp_dir().join(format!("silene-q-{software}-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
-    let store = Store::open(folder.join("silene.db")).unwrap();
+    let ahead = Arc::new(AtomicI64::new(0));
+    let hands = ahead.clone();
+    let system = system_clock();
+    let clock = Arc::new(move || system() + hands.load(Ordering::SeqCst));
+    let store = Store::open_with_clock(folder.join("silene.db"), clock).unwrap();
     store.set_serving(true).unwrap();
     quietly(&secrets, |access| {
         let network = Network {
@@ -116,36 +172,63 @@ fn qualify(software: &str, kind: Kind, domain: Domain, public: Public) {
             network: &network,
             ..*access
         };
-        let first = sync(&store, &source, access, Request::default(), &mut |_| ()).unwrap();
+        let read = || sync(&store, &source, access, Request::default(), &mut |_| ()).unwrap();
+        let first = read();
         println!("{}", serde_json::to_string(&first).unwrap());
         assert_eq!(first.records, 3, "the public records and no other");
-        let again = sync(&store, &source, access, Request::default(), &mut |_| ()).unwrap();
-        assert_eq!(again.records, 3);
+        assert_eq!(read().records, 3);
+
+        let before = found(&store);
+        assert_eq!(Vec::from_iter(before.keys()), [THREE, TWO, ONE]);
+        let later = env("LATER").expect("SILENE_Q_LATER");
+        let done = std::process::Command::new("bash")
+            .arg(later)
+            .stdout(std::process::Stdio::null())
+            .status();
+        assert!(done.unwrap().success(), "the changes were not made");
+        let next = read();
+        println!("{}", serde_json::to_string(&next).unwrap());
+        let after = found(&store);
+        assert_eq!(after.get(CHANGED), before.get(ONE), "changed in place");
+        assert!(!after.contains_key(ONE));
+        let learnt = |title| if after.contains_key(title) { Day } else { Next };
+        assert_eq!((learnt(TWO), learnt(THREE)), (hidden, deleted));
+
+        // The last ordinary reading of the day.
+        ahead.fetch_add(18 * 3600, Ordering::SeqCst);
+        assert!(read().full);
+        assert_eq!(Vec::from_iter(found(&store).keys()), [CHANGED]);
+        for title in [ONE, TWO, THREE] {
+            let id = &before[title];
+            if title == ONE {
+                assert_eq!(store.get(id).unwrap().unwrap().record.titles.len(), 1);
+            } else {
+                assert_gone(&store, title, id);
+            }
+        }
     });
-    // Whatever the store holds, the hidden record left no trace in it.
+    // Whatever the store holds, what is hidden left no trace in it. Words are
+    // kept without their beginning when the one before has the same.
     drop(store);
     let mut titles = 0;
     for file in std::fs::read_dir(&folder).unwrap() {
         let bytes = std::fs::read(file.unwrap().path()).unwrap();
-        let has = |what: &str| {
-            bytes
-                .windows(what.len())
-                .filter(|w| *w == what.as_bytes())
-                .count()
-        };
-        assert_eq!(has(CANARY), 0);
-        titles += usize::from(has("Silene visible") > 0);
+        let has = |what: &str| bytes.windows(what.len()).any(|w| w == what.as_bytes());
+        for gone in [CANARY, "canary", "iolon", "utbois", "avecin"] {
+            assert!(!has(gone), "{gone}");
+        }
+        titles += usize::from(has(CHANGED));
     }
     assert!(titles > 0);
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
 macro_rules! software {
-    ($($name:ident: $id:literal, $kind:ident, $domain:ident, $public:ident;)*) => {$(
+    ($($name:ident: $id:literal, $kind:ident, $domain:ident, $public:ident, $hidden:ident, $deleted:ident;)*) => {$(
         #[test]
         #[ignore = "needs the software: see .github/workflows/qualification.yml"]
         fn $name() {
-            qualify($id, Kind::$kind, Domain::$domain, Public::$public);
+            qualify($id, Kind::$kind, Domain::$domain, Public::$public, $hidden, $deleted);
         }
     )*};
 }
@@ -156,7 +239,7 @@ macro_rules! asked_directly {
         #[test]
         #[ignore = "needs the software: see .github/workflows/qualification.yml"]
         fn $name() {
-            qualify($id, Kind::$kind, Domain::Library, Public::Ask);
+            qualify($id, Kind::$kind, Domain::Library, Public::Ask, Next, Next);
             works::ask_directly(Kind::$kind, &env("URL").expect("SILENE_Q_URL"));
         }
     )*};
@@ -168,15 +251,16 @@ asked_directly! {
     solr: "solr", Solr;
 }
 
+// Those that say Day list what changed, and nothing of what went.
 software! {
-    koha: "koha", Koha, Library, Yes;
-    pmb: "pmb", Pmb, Library, Ask;
-    atom: "atom", Atom, Archive, Yes;
-    archivesspace: "archivesspace", Archivesspace, Archive, Yes;
-    collectiveaccess: "collectiveaccess", Collectiveaccess, Museum, Yes;
-    omeka_s: "omeka_s", OmekaS, Museum, Yes;
-    omeka_classic: "omeka_classic", OmekaClassic, Museum, Yes;
-    dspace: "dspace", Dspace, Library, Yes;
-    piwigo: "piwigo", Piwigo, Photo, Yes;
-    resourcespace: "resourcespace", Resourcespace, Photo, Ask;
+    koha: "koha", Koha, Library, Yes, Next, Next;
+    pmb: "pmb", Pmb, Library, Ask, Next, Next;
+    atom: "atom", Atom, Archive, Yes, Day, Day;
+    archivesspace: "archivesspace", Archivesspace, Archive, Yes, Next, Next;
+    collectiveaccess: "collectiveaccess", Collectiveaccess, Museum, Yes, Next, Next;
+    omeka_s: "omeka_s", OmekaS, Museum, Yes, Day, Day;
+    omeka_classic: "omeka_classic", OmekaClassic, Museum, Yes, Day, Day;
+    dspace: "dspace", Dspace, Library, Yes, Day, Day;
+    piwigo: "piwigo", Piwigo, Photo, Yes, Next, Next;
+    resourcespace: "resourcespace", Resourcespace, Photo, Ask, Next, Next;
 }

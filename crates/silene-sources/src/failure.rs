@@ -83,8 +83,8 @@ codes! {
         "Le site a rencontré une erreur de son côté. Réessayez plus tard, puis prévenez son informatique.",
         "The site met an error on its side. Try again later, then tell its IT service.";
     TooLarge, "too_large",
-        "La réponse dépasse la taille permise. Silene s'est arrêté.",
-        "The answer is larger than allowed. Silene stopped.";
+        "Le fichier ou la réponse dépasse la taille permise. Silene s'est arrêté.",
+        "The file or the answer is larger than allowed. Silene stopped.";
     NotUnderstood, "not_understood",
         "Le site a répondu, mais pas dans la forme attendue.",
         "The site answered, but not in the expected form.";

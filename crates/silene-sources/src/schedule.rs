@@ -30,6 +30,14 @@ impl Default for Schedule {
     }
 }
 
+impl Schedule {
+    /// From one reading to the next, when all goes well.
+    pub fn longest_wait(&self) -> i64 {
+        let every = i64::from(self.every_minutes) * MINUTE;
+        every + every / 10
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default)]
 struct Entry {
     running: bool,

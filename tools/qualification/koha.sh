@@ -38,7 +38,7 @@ mkdir -p "$WORK/seed"
 {
     echo '<collection xmlns="http://www.loc.gov/MARC21/slim">'
     n=0
-    for title in "Silene visible 1" "Silene visible 2" "Silene visible 3" "$CANARY"; do
+    for title in "$ONE" "$TWO" "$THREE" "$CANARY"; do
         n=$((n + 1))
         hidden=0; [ "$title" != "$CANARY" ] || hidden=1
         cat <<XML
@@ -82,6 +82,25 @@ echo flush_all >/dev/tcp/memcached/11211
 service apache2 restart
 service koha-common restart
 SH
+cat >"$WORK/seed/later.pl" <<'PERL'
+use Modern::Perl;
+use Koha::Script;
+use Koha::Biblios;
+use C4::Biblio qw( ModBiblio DelBiblio );
+my ( $one, $two, $three, $changed ) = @ARGV;
+sub change {
+    my ( $title, $tag, $code, $value ) = @_;
+    my $biblio = Koha::Biblios->search( { title => $title } )->next or die "no $title";
+    my $record = $biblio->metadata->record;
+    $record->field($tag)->update( $code => $value );
+    ModBiblio( $record, $biblio->biblionumber, $biblio->frameworkcode );
+}
+change( $one, '200', 'a', $changed );
+change( $two, '942', 'n', 1 );
+my $gone  = Koha::Biblios->search( { title => $three } )->next or die "no $three";
+my $error = DelBiblio( $gone->biblionumber );
+die $error if $error;
+PERL
 
 compose() { docker compose -p silene-koha -f "$WORK/ktd/docker-compose-light.yml" -f "$WORK/pinned.yml" "$@"; }
 compose up -d
@@ -92,4 +111,8 @@ done
 compose exec -T koha test -e /ktd_ready || { compose logs --tail 80 >&2; exit 1; }
 compose exec -T koha bash /silene/seed.sh >&2
 wait_for "$URL/cgi-bin/koha/oai.pl?verb=Identify" 180
+later WORK URL ONE TWO THREE CHANGED compose say shows <<'SH'
+compose exec -T koha koha-shell kohadev -c "perl /silene/later.pl '$ONE' '$TWO' '$THREE' '$CHANGED'" >&2
+shows "$URL/cgi-bin/koha/oai.pl?verb=ListRecords&metadataPrefix=marcxml&set=silene" "$CHANGED"
+SH
 tell "SILENE_Q_URL=$URL/" SILENE_Q_SET=silene
