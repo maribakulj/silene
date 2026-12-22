@@ -4,9 +4,9 @@
 source "$(dirname "$0")/common.sh"
 VERSION="$1" PORT="${SILENE_Q_PORT:-8421}"
 URL="http://127.0.0.1:$PORT"
-fetch "https://github.com/omeka/omeka-s/releases/download/v$VERSION/omeka-s-$VERSION.zip" "$WORK/omeka.zip"
+fetch "https://github.com/omeka/omeka-s/releases/download/v$VERSION/omeka-s-$VERSION.zip" "omeka-s-$VERSION.zip"
 rm -rf "$WORK"/omeka-*/
-unzip -qo "$WORK/omeka.zip" -d "$WORK"
+unzip -qo "$ARCHIVES/omeka-s-$VERSION.zip" -d "$WORK"
 database omeka_s
 cat >"$WORK/omeka-s/config/database.ini" <<INI
 user = "silene"

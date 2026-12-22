@@ -9,7 +9,6 @@ use crate::{
 use rusqlite::{OptionalExtension, Row, Transaction, params, types::Type};
 use silene_formats::names::public_id;
 use silene_policy::{PublicRecord, Published};
-use std::collections::HashSet;
 
 const PUBLISHED: &str = "SELECT d.id, d.source, b.json, c.at, d.changed, d.doc FROM docs d
      JOIN bodies b USING (doc) JOIN commits c ON c.no = d.changed";
@@ -133,20 +132,6 @@ impl Store {
         })
     }
 
-    /// Which of these public identifiers a published record has.
-    pub fn published(&self, ids: &[String]) -> Result<HashSet<String>> {
-        self.read(|tx| {
-            let mut one = tx.prepare_cached("SELECT 1 FROM docs WHERE id = ?1")?;
-            let mut out = HashSet::new();
-            for id in ids {
-                if one.exists([id])? {
-                    out.insert(id.clone());
-                }
-            }
-            Ok(out)
-        })
-    }
-
     /// The direct parts of a record, in the order of the source.
     pub fn children(&self, id: &str, offset: u32, limit: u32) -> Result<Page> {
         self.read(|tx| {
@@ -247,6 +232,19 @@ impl Store {
         })
     }
 
+    /// The collections of a source are no longer published: what is deleted
+    /// stays deleted, without the names of those it was in.
+    pub fn forget_collections(&self, source: &str) -> Result<()> {
+        self.write(|tx| {
+            tx.execute(
+                "UPDATE tombstones SET collections = '[]'
+                 WHERE source = ?1 AND collections <> '[]'",
+                [source],
+            )?;
+            Ok(())
+        })
+    }
+
     /// The collections a record belongs to, by slug: its sets.
     pub fn collections_of(item: &Published) -> Vec<String> {
         let code = facet_code(Facet::Collection);
@@ -285,7 +283,7 @@ fn changed_docs(
     let allowed = |doc| in_set.iter().chain(&of_kind).all(|bits| bits.has(doc));
     // The deletions of the first change are all that is left of it.
     let (commit, doc) = if start.deletions {
-        (start.commit + 1, 0)
+        (start.commit.saturating_add(1), 0)
     } else {
         (start.commit, start.doc)
     };

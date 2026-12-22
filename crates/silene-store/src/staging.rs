@@ -9,7 +9,7 @@ use std::{
 };
 
 /// The shape of the file; one of another shape is not resumed.
-pub(crate) const VERSION: i64 = 2;
+pub(crate) const VERSION: i64 = 3;
 /// A stopped reading is worth resuming this long.
 const KEPT_FOR: i64 = 7 * 86_400;
 

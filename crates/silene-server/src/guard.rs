@@ -2,7 +2,9 @@
 //! whether anything is published at all.
 
 use crate::{
-    Access, ApiKey, AppState, Settings, answer::Problem, answer::ask, hash_key, is_read, page,
+    Access, ApiKey, AppState, Settings,
+    answer::{self, Problem, ask},
+    hash_key, is_read, page,
 };
 use axum::{
     extract::{ConnectInfo, Request, State},
@@ -22,6 +24,7 @@ const MAX_ADDRESS: usize = 8 * 1024;
 /// Pictures allowed for one request of another kind.
 const PICTURES: u32 = 20;
 const MAX_TIME: Duration = Duration::from_secs(30);
+const REQUEST_ID: header::HeaderName = header::HeaderName::from_static("x-request-id");
 
 /// Scripts are never needed; pictures are where the institution keeps them.
 const POLICY: &str = "default-src 'none'; style-src 'self'; img-src 'self' https: http:; \
@@ -71,7 +74,23 @@ fn route_name(path: &str) -> &'static str {
         .unwrap_or("other")
 }
 
-pub(crate) async fn outer(State(state): State<AppState>, request: Request, next: Next) -> Response {
+pub(crate) async fn outer(state: State<AppState>, request: Request, next: Next) -> Response {
+    let id = answer::new_request();
+    let mut response = answer::REQUEST
+        .scope(id.clone(), watched(state, request, next, &id))
+        .await;
+    if let Ok(id) = HeaderValue::from_str(&id) {
+        response.headers_mut().insert(REQUEST_ID, id);
+    }
+    response
+}
+
+async fn watched(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+    id: &str,
+) -> Response {
     let started = Instant::now();
     let settings = state.settings();
     let route = route_name(request.uri().path());
@@ -120,7 +139,7 @@ pub(crate) async fn outer(State(state): State<AppState>, request: Request, next:
         .entry((route, status))
         .or_default() += 1;
     state.0.spent.fetch_add(spent, Ordering::Relaxed);
-    tracing::info!(target: "silene::access", %method, route, status, milliseconds = spent);
+    tracing::info!(target: "silene::access", %method, route, status, milliseconds = spent, request = id);
     response
 }
 
@@ -199,6 +218,7 @@ pub(crate) async fn gate(
     mut request: Request,
     next: Next,
 ) -> Response {
+    let since = state.withdrawals();
     let settings = state.settings();
     let head = Head::of(&request);
     let open = is_open(&head.path);
@@ -209,7 +229,13 @@ pub(crate) async fn gate(
             Err(problem) => head.refuse(&state, problem),
             Ok(who) => {
                 request.extensions_mut().insert(who);
-                next.run(request).await
+                let response = next.run(request).await;
+                // It was read before something was withdrawn.
+                if state.withdrawals() == since {
+                    response
+                } else {
+                    head.refuse(&state, Problem::busy())
+                }
             }
         }
     };
@@ -220,7 +246,7 @@ pub(crate) async fn gate(
         );
         response.headers_mut().insert(
             header::ACCESS_CONTROL_EXPOSE_HEADERS,
-            HeaderValue::from_static("etag, last-modified, link, retry-after"),
+            HeaderValue::from_static("etag, last-modified, link, retry-after, x-request-id"),
         );
     }
     if settings.access == Access::KeysOnly {
@@ -246,7 +272,7 @@ fn preflight() -> Response {
             (header::ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD, POST"),
             (
                 header::ACCESS_CONTROL_ALLOW_HEADERS,
-                "accept, authorization, x-api-key, if-none-match, if-modified-since",
+                "accept, authorization, x-api-key, if-none-match",
             ),
             (header::ACCESS_CONTROL_MAX_AGE, "86400"),
         ],
@@ -290,6 +316,13 @@ fn admit(state: &AppState, settings: &Settings, request: &Request) -> Result<Who
                 format!("At most {allowed} requests a minute."),
             )
         });
+    }
+    // No address of ours is written so, and the router would answer in its way.
+    if percent_encoding::percent_decode_str(path)
+        .decode_utf8()
+        .is_err()
+    {
+        return Err(Problem::not_found());
     }
     if !state.published() && path != "/robots.txt" {
         return Err(Problem {
@@ -405,7 +438,7 @@ pub(crate) enum Who {
 
 impl Who {
     /// One subscriber holds a whole /64 in IPv6.
-    fn of(ip: IpAddr) -> Self {
+    pub(crate) fn of(ip: IpAddr) -> Self {
         Self::Address(match ip {
             IpAddr::V4(_) => ip,
             IpAddr::V6(v6) => IpAddr::V6(Ipv6Addr::from_bits(v6.to_bits() >> 64 << 64)),

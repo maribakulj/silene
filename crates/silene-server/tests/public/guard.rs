@@ -16,7 +16,7 @@ const ROUTES: [&str; 9] = [
 ];
 
 impl App {
-    fn set(&self, change: impl FnOnce(&mut Settings)) {
+    pub(super) fn set(&self, change: impl FnOnce(&mut Settings)) {
         let mut settings = settings();
         change(&mut settings);
         self.state.set_settings(settings);
@@ -234,4 +234,111 @@ async fn figures_are_for_the_operator() {
     let proxied = [own, ("x-forwarded-for", "192.0.2.1")];
     let through = app.from("127.0.0.1", "/metrics", &proxied).await;
     assert_eq!(through.status, StatusCode::NOT_FOUND);
+}
+
+/// Addresses made of what breaks readers: paths inside identifiers, broken
+/// encodings, the grammars behind the search, half a token.
+#[tokio::test]
+async fn no_address_breaks_silene() {
+    const PIECES: [&str; 40] = [
+        "ark:/12148/btv1b8449691v",
+        "hdl:10.1000/182",
+        "musee_expo-2019",
+        "musee",
+        "_",
+        "/",
+        "%2F",
+        "%252F",
+        "..",
+        "%2e%2e/",
+        "%5C",
+        "%00",
+        "%FF",
+        "%E2%82",
+        "%C3%A9",
+        "%F0%9F%8F%9B",
+        "%E2%80%AE",
+        "%20",
+        "+",
+        "'",
+        "%22",
+        "%22*",
+        "OR%201=1--",
+        "NEAR(",
+        "*",
+        ":",
+        "!",
+        "!!9999999999!!",
+        "-1",
+        "99999999999999999999",
+        "0",
+        "e5",
+        ".json",
+        ".ead.xml",
+        ".ttl",
+        "%3Cscript%3E",
+        "%26",
+        "=",
+        "%0D%0A",
+        "source.musee",
+    ];
+    const PLACES: [&str; 22] = [
+        "/{}",
+        "/records/{}",
+        "/records/{}/manifest",
+        "/entities/{}",
+        "/media/{}/large.jpg",
+        "/media/musee_expo-2019/{}",
+        "/la/object/{}",
+        "/la/{}/x",
+        "/v1/{}",
+        "/v1/records/{}",
+        "/v1/records/{}/parts",
+        "/v1/entities/{}",
+        "/v1/export/{}",
+        "/v1/collections/{}/manifest",
+        "/v1/search?q={}",
+        "/v1/search?maker={}&sort={}",
+        "/v1/search?from={}&page={}",
+        "/v1/facets?{}={}",
+        "/v1/suggest?q={}",
+        "/oai?verb=GetRecord&metadataPrefix={}&identifier={}",
+        "/oai?verb=ListRecords&metadataPrefix=oai_dc&set={}&from={}",
+        "/oai?verb=ListRecords&resumptionToken={}",
+    ];
+    let app = App::full();
+    let mut seed = 20_261_222_u64;
+    let mut below = |most: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % most as u64) as usize
+    };
+    let mut answered = 0;
+    for _ in 0..4_000 {
+        let mut path = PLACES[below(PLACES.len())].to_owned();
+        while path.contains("{}") {
+            let hostile: String = (0..=below(4))
+                .map(|_| PIECES[below(PIECES.len())])
+                .collect();
+            path = path.replacen("{}", &hostile, 1);
+        }
+        let Ok(request) = Request::get(&path).body(Body::empty()) else {
+            continue;
+        };
+        let reply = app.send(request).await;
+        answered += 1;
+        assert!(!reply.status.is_server_error(), "{path}: {}", reply.status);
+        let kind = reply.header("content-type");
+        if reply.status.is_client_error() && path.starts_with("/v1/") {
+            assert_eq!(kind, "application/problem+json", "{path}");
+        }
+        if kind.starts_with("text/html") {
+            assert!(!reply.text().contains("<script>"), "{path}");
+        }
+        if path.starts_with("/oai?") {
+            uppsala::parse(reply.text()).unwrap_or_else(|e| panic!("{path}: {e}"));
+        }
+    }
+    assert!(answered > 3_500, "{answered}");
 }

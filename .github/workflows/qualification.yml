@@ -54,6 +54,7 @@ jobs:
     timeout-minutes: 60
     env:
       SILENE_Q_WORK: /tmp/silene-q
+      SILENE_Q_ARCHIVES: /tmp/silene-archives
     steps: &steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -72,7 +73,21 @@ jobs:
       # For the Elasticsearch that AtoM brings.
       - if: matrix.test == 'atom'
         run: sudo sysctl -w vm.max_map_count=262144
+      # A supplier's site that is down must not hide a result. What comes back
+      # is checked like what is downloaded.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: archives
+        with:
+          path: /tmp/silene-archives
+          key: archives ${{ matrix.install }} ${{ hashFiles('tools/qualification/archives.sha256') }}
+          restore-keys: "archives ${{ matrix.install }} "
       - run: tools/qualification/${{ matrix.install }}
+      # Before the trial: kept even if it fails.
+      - if: steps.archives.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/silene-archives
+          key: ${{ steps.archives.outputs.cache-primary-key }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: qualification
@@ -99,7 +114,7 @@ jobs:
           - { test: resourcespace, install: resourcespace.sh 10.6, php: "8.3" }
           - { test: archivesspace, install: archivesspace.sh 4.1.1 }
           - test: pmb
-            install: pmb.sh 8.1.1.8 5640 1ac4ce35c9b77cf437bf42a6c342d4c7494683d8d60e4c648533a33bedf017e7
+            install: pmb.sh 8.1.1.8 5640
             php: "8.3"
     name: ${{ matrix.install }}
     runs-on: ubuntu-24.04
@@ -115,4 +130,5 @@ jobs:
           --health-interval=5s --health-timeout=5s --health-retries=20
     env:
       SILENE_Q_WORK: /tmp/silene-q
+      SILENE_Q_ARCHIVES: /tmp/silene-archives
     steps: *steps

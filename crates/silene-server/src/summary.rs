@@ -2,8 +2,7 @@
 
 use silene_formats::names;
 use silene_model::{
-    Agent, Certainty, Concept, DateSpan, EventKind, Kind, Link, Media, MediaKind, Place, Record,
-    Relation, SubjectKind,
+    Agent, Certainty, Concept, DateSpan, EventKind, Kind, Media, MediaKind, Place, SubjectKind,
 };
 use silene_policy::Published;
 use silene_store::{EntityKind, Picture};
@@ -164,29 +163,5 @@ impl Citations {
     fn named(&mut self, kind: EntityKind, c: &Concept) {
         let id = names::entity_id(kind, &c.ids, c.first_label());
         self.add(kind, id, &c.ids, c.first_label());
-    }
-}
-
-/// Every link of a record to another.
-pub(crate) fn links_of(r: &Record) -> impl Iterator<Item = &Link> {
-    let subjects = r.subjects.iter().filter_map(|s| match &s.kind {
-        SubjectKind::Work { link } => Some(link),
-        _ => None,
-    });
-    r.archival
-        .iter()
-        .flat_map(|a| &a.ancestors)
-        .chain(r.relations.iter().map(relation_link))
-        .chain(subjects)
-}
-
-pub(crate) fn relation_link(relation: &Relation) -> &Link {
-    match relation {
-        Relation::PartOf { link }
-        | Relation::HasPart { link }
-        | Relation::Reproduces { link }
-        | Relation::ShownIn { link }
-        | Relation::Shows { link }
-        | Relation::Related { link, .. } => link,
     }
 }

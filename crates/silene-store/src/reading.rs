@@ -10,8 +10,10 @@ use crate::{
     text::fold,
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use sha2::{Digest, Sha256};
 use silene_formats::names::public_id;
-use silene_policy::PublicRecord;
+use silene_model::{Record, Text, Title};
+use silene_policy::{PublicRecord, Withheld};
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
     path::PathBuf,
@@ -166,6 +168,7 @@ impl Store {
                 tx.execute("DELETE FROM sources WHERE key = ?1", [source])?;
                 writer.finish(self.now())
             })?;
+            Self::settle(&self.writer());
             self.sweep(source, &uncited)
         });
         self.release(source);
@@ -189,20 +192,45 @@ fn numbers(tx: &Transaction, sql: &str, source: &str) -> Result<Vec<i64>> {
         .collect::<Result<_, _>>()?)
 }
 
+/// The record without what it calls the others: this alone is written, even
+/// while a reading is prepared.
+fn unnamed(record: PublicRecord) -> PublicRecord {
+    record.linked(|_| Some(None), &mut Withheld::new())
+}
+
+/// The record as the last reading gave it, from what is kept of it.
+pub(crate) fn given(body: &str, held: Option<&str>) -> Result<PublicRecord> {
+    Ok(match held {
+        Some(held) => PublicRecord::from_store(held)?,
+        None => unnamed(PublicRecord::from_store(body)?),
+    })
+}
+
 impl Reading {
     /// Adds a record, or replaces it. The last one given for an identifier wins.
     pub fn put(&mut self, record: &PublicRecord) -> Result<()> {
         let id = public_id(&self.source, &record.id);
-        let json = serde_json::to_string(record)?;
-        let same = self.store.read(|tx| {
+        let record = unnamed(record.clone());
+        let json = serde_json::to_string(&record)?;
+        let kept: Option<(String, Option<String>)> = self.store.read(|tx| {
             Ok(tx
                 .prepare_cached(
-                    "SELECT b.json = ?2 FROM docs d JOIN bodies b USING (doc) WHERE d.id = ?1",
+                    "SELECT b.json, h.json FROM docs d
+                     JOIN bodies b USING (doc) LEFT JOIN held h USING (doc) WHERE d.id = ?1",
                 )?
-                .query_row([&id, &json], |r| r.get(0))
-                .optional()?
-                .unwrap_or(false))
+                .query_row([&id], |r| Ok((r.get(0)?, r.get(1)?)))
+                .optional()?)
         })?;
+        let same = match kept {
+            None => false,
+            // Read again only when the names of links make the difference.
+            Some((body, held)) => {
+                held.as_ref().unwrap_or(&body) == &json
+                    || held.is_none()
+                        && record.links().any(|l| l.record_id.is_some())
+                        && given(&body, None)? == record
+            }
+        };
         if same {
             self.stage(&id, SAME, None)
         } else {
@@ -273,9 +301,7 @@ impl Reading {
             Ok(applied)
         })();
         db.execute_batch("DETACH DATABASE staged")?;
-        // Empties the journal, which still holds what was replaced. A reader in
-        // the way only delays it to the next time.
-        let _ = db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+        Store::settle(&db);
         drop(db);
         let (state, uncited) = applied?;
         self.done = true;
@@ -322,6 +348,7 @@ impl Reading {
 
         let replaced = count("SELECT count(*) FROM staged.items WHERE state = 1")? - added;
         let mut writer = Writer::new(tx, source, replaced + gone.len() as u64)?;
+        writer.staged = true;
         for doc in gone {
             writer.remove(doc, true)?;
         }
@@ -331,7 +358,7 @@ impl Reading {
         while let Some(item) = items.next()? {
             let id: String = item.get(0)?;
             let json: String = item.get(1)?;
-            writer.put(&id, &json)?;
+            writer.put(&id, &PublicRecord::from_store(&json)?)?;
         }
         let now = self.store.now();
         let uncited = writer.finish(now)?;
@@ -394,6 +421,12 @@ pub(crate) struct Writer<'a> {
     uncited: HashSet<String>,
     /// The records something was taken from below.
     lighter: HashSet<String>,
+    /// Whether what a reading staged is about to be published too.
+    staged: bool,
+    /// The records that appeared, are gone, or have another title.
+    moved: HashSet<String>,
+    /// What [`Writer::named`] answered lately.
+    names: HashMap<String, Option<Option<Text>>>,
 }
 
 #[derive(Default)]
@@ -410,8 +443,18 @@ pub(crate) const LABEL: u8 = 0;
 pub(crate) const GIVEN: u8 = 1;
 pub(crate) const VALIDATED: u8 = 2;
 
+/// How `links` writes a public identifier.
+fn target(id: &str) -> i64 {
+    let digest = Sha256::digest(id.as_bytes());
+    let mut first = [0; 8];
+    first.copy_from_slice(&digest[..8]);
+    i64::from_be_bytes(first)
+}
+
 /// Pairs held in memory before they are written.
 const PAIRS: usize = 1_000_000;
+/// And names of linked records.
+const NAMES: usize = 50_000;
 
 impl<'a> Writer<'a> {
     pub(crate) fn new(tx: &'a Transaction<'a>, source: &'a str, removals: u64) -> Result<Self> {
@@ -429,6 +472,9 @@ impl<'a> Writer<'a> {
             pairs: Vec::new(),
             uncited: HashSet::new(),
             lighter: HashSet::new(),
+            staged: false,
+            moved: HashSet::new(),
+            names: HashMap::new(),
         })
     }
 
@@ -440,17 +486,74 @@ impl<'a> Writer<'a> {
         Ok(*self.commit.insert(self.tx.last_insert_rowid()))
     }
 
-    pub(crate) fn put(&mut self, id: &str, json: &str) -> Result<()> {
+    /// The title a record has once this change is made; nothing if it is not
+    /// published.
+    fn named(&mut self, id: String) -> Result<Option<Option<Text>>> {
+        if let Some(known) = self.names.get(&id) {
+            return Ok(known.clone());
+        }
+        let staged = "SELECT json_extract(json, '$.titles') FROM staged.items
+                      WHERE id = ?1 AND state = 1";
+        let standing = "SELECT json_extract(b.json, '$.titles') FROM docs JOIN bodies b USING (doc)
+                        WHERE id = ?1";
+        let mut titles: Option<Option<String>> = None;
+        for sql in self.staged.then_some(staged).into_iter().chain([standing]) {
+            if titles.is_none() {
+                let mut find = self.tx.prepare_cached(sql)?;
+                titles = find.query_row([&id], |r| r.get(0)).optional()?;
+            }
+        }
+        let name = match titles {
+            None => None,
+            Some(None) => Some(None),
+            Some(Some(titles)) => {
+                let titles: Vec<Title> = serde_json::from_str(&titles)?;
+                let record = Record {
+                    titles,
+                    ..Record::default()
+                };
+                Some(record.title().cloned())
+            }
+        };
+        if self.names.len() >= NAMES {
+            self.names.clear();
+        }
+        self.names.insert(id, name.clone());
+        Ok(name)
+    }
+
+    /// The record as the public sees it, its links named, and whether some
+    /// lead to what is not published and were left out.
+    fn shown(&mut self, full: &PublicRecord) -> Result<(PublicRecord, bool)> {
+        let mut names = HashMap::new();
+        for id in full.links().filter_map(|l| l.record_id.as_deref()) {
+            if !names.contains_key(id) {
+                names.insert(id, self.named(public_id(self.source, id))?);
+            }
+        }
+        let mut withheld = Withheld::new();
+        let named = |id: &str| names.get(id).cloned().flatten();
+        let record = full.clone().linked(named, &mut withheld);
+        Ok((record, !withheld.is_empty()))
+    }
+
+    /// `full` is the record as [`given`]: with links the public may not see.
+    pub(crate) fn put(&mut self, id: &str, full: &PublicRecord) -> Result<()> {
         let changed = self.commit()?;
-        let record = PublicRecord::from_store(json)?;
+        let (record, held) = self.shown(full)?;
+        let above = index::above(self.source, full);
         let of = index(self.source, &record);
         let before: Option<(i64, bool)> = self
             .tx
             .prepare_cached("SELECT doc, served FROM docs WHERE id = ?1")?
             .query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()?;
-        if let Some((doc, _)) = before {
-            self.remove(doc, false)?;
+        let title = match before {
+            Some((doc, _)) => Some(self.remove(doc, false)?),
+            None => None,
+        };
+        if title.is_none_or(|before| before.as_ref() != record.title()) {
+            self.moved.insert(id.to_owned());
         }
         // A record keeps its number: the parts of an archive keep their order.
         self.tx
@@ -467,12 +570,22 @@ impl<'a> Writer<'a> {
                 of.title_key,
                 of.years.map(|y| y.0),
                 of.years.map(|y| y.1),
-                (!of.above.is_empty()).then(|| of.above.join("\n")),
+                (!above.is_empty()).then(|| above.join("\n")),
             ])?;
         let doc = self.tx.last_insert_rowid();
         self.tx
             .prepare_cached("INSERT INTO bodies (doc, json) VALUES (?1, ?2)")?
-            .execute(params![doc, json])?;
+            .execute(params![doc, serde_json::to_string(&record)?])?;
+        if held {
+            self.tx
+                .prepare_cached("INSERT INTO held (doc, json) VALUES (?1, ?2)")?
+                .execute(params![doc, serde_json::to_string(full)?])?;
+        }
+        for target in self.targets(full) {
+            self.tx
+                .prepare_cached("INSERT INTO links (target, doc) VALUES (?1, ?2)")?
+                .execute(params![target, doc])?;
+        }
         for picture in media::cited(&record) {
             self.tx
                 .prepare_cached("INSERT INTO media (id, doc) VALUES (?1, ?2)")?
@@ -499,19 +612,39 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
-    /// Takes a record out of every table; `gone` leaves a tombstone if the
-    /// public had seen it.
-    fn remove(&mut self, doc: i64, gone: bool) -> Result<()> {
+    fn targets(&self, full: &PublicRecord) -> BTreeSet<i64> {
+        let ids = full.links().filter_map(|l| l.record_id.as_deref());
+        ids.map(|id| target(&public_id(self.source, id))).collect()
+    }
+
+    /// Takes a record out of every table, and gives the title it had; `gone`
+    /// leaves a tombstone if the public had seen it.
+    fn remove(&mut self, doc: i64, gone: bool) -> Result<Option<Text>> {
         let changed = self.commit()?;
-        let (id, served, json, parent): (String, bool, String, Option<String>) = self
+        type Row = (String, bool, String, Option<String>, Option<String>);
+        let (id, served, json, full, parent): Row = self
             .tx
             .prepare_cached(
-                "SELECT d.id, d.served, b.json, d.parent FROM docs d JOIN bodies b USING (doc)
-                 WHERE d.doc = ?1",
+                "SELECT d.id, d.served, b.json, h.json, d.parent FROM docs d
+                 JOIN bodies b USING (doc) LEFT JOIN held h USING (doc) WHERE d.doc = ?1",
             )?
-            .query_row([doc], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+            .query_row([doc], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            })?;
         self.lighter.extend(parent);
         let record = PublicRecord::from_store(&json)?;
+        let targets = match full {
+            Some(full) => self.targets(&PublicRecord::from_store(&full)?),
+            None => self.targets(&record),
+        };
+        for target in targets {
+            self.tx
+                .prepare_cached("DELETE FROM links WHERE target = ?1 AND doc = ?2")?
+                .execute(params![target, doc])?;
+        }
+        if gone {
+            self.moved.insert(id.clone());
+        }
         let of = index(self.source, &record);
         if gone && served {
             let collection = facet_code(Facet::Collection);
@@ -544,7 +677,7 @@ impl<'a> Writer<'a> {
                 .execute(params![picture, doc])?;
             self.uncited.insert(picture.to_owned());
         }
-        for table in ["docs", "bodies", "doc_facets"] {
+        for table in ["docs", "bodies", "held", "doc_facets"] {
             self.tx
                 .prepare_cached(&format!("DELETE FROM {table} WHERE doc = ?1"))?
                 .execute([doc])?;
@@ -555,7 +688,7 @@ impl<'a> Writer<'a> {
                  VALUES ('delete', ?1, ?2, ?3, ?4, ?5)",
             )?
             .execute(params![doc, of.title, of.text, of.title_one, of.text_one])?;
-        Ok(())
+        Ok(record.title().cloned())
     }
 
     /// Adds `by` to each term of a record, and gives their numbers.
@@ -652,6 +785,41 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
+    /// Writes again the records whose links open, close or change their name
+    /// with this change.
+    fn relink(&mut self, no: i64) -> Result<()> {
+        let tx = self.tx;
+        // Those of this change were written with what it publishes in mind.
+        let mut naming = tx.prepare(
+            "SELECT l.doc FROM links l JOIN docs d USING (doc)
+             WHERE l.target = ?1 AND d.changed <> ?2 AND d.source = ?3",
+        )?;
+        let mut docs: BTreeSet<i64> = BTreeSet::new();
+        for id in std::mem::take(&mut self.moved) {
+            let found = naming.query_map(params![target(&id), no, self.source], |r| r.get(0))?;
+            for doc in found {
+                docs.insert(doc?);
+            }
+        }
+        if docs.len() as u64 > BULK && !self.bulk {
+            configure_words(tx, "'secure-delete', 0")?;
+            self.bulk = true;
+        }
+        let mut one = tx.prepare(
+            "SELECT d.id, b.json, h.json FROM docs d
+             JOIN bodies b USING (doc) LEFT JOIN held h USING (doc) WHERE d.doc = ?1",
+        )?;
+        for doc in docs {
+            let (id, before, held): (String, String, Option<String>) =
+                one.query_row([doc], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            let full = given(&before, held.as_deref())?;
+            if serde_json::to_string(&self.shown(&full)?.0)? != before {
+                self.put(&id, &full)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Puts every record under the nearest level that is published, and marks
     /// as changed the top of each tree where anything changed: its finding aid
     /// did.
@@ -712,6 +880,9 @@ impl<'a> Writer<'a> {
     /// The date is the second that follows: whoever listed the changes before
     /// this one, up to their own present, has not passed it.
     pub(crate) fn finish(mut self, now: i64) -> Result<HashSet<String>> {
+        if let Some(no) = self.commit {
+            self.relink(no)?;
+        }
         self.flush()?;
         if self.bulk {
             for table in ["words", "term_words"] {

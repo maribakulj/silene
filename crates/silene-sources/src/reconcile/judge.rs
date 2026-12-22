@@ -303,7 +303,11 @@ fn weigh(slot: Slot, known: &Known, names: &[Vec<String>], entry: Entry) -> Opti
             }
             if let Some(works) = known.active {
                 if entry.born.is_some_and(|b| works.to < b.from + YOUNGEST) {
-                    excluded = true;
+                    // A manufacture is founded again under another name.
+                    match entry.kind {
+                        AgentKind::Group => doubtful = true,
+                        _ => excluded = true,
+                    }
                     reasons.push(Reason::BornAfter { works });
                 } else if entry.died.is_some_and(|d| works.from > d.to + POSTHUMOUS) {
                     // A plate is printed again, a bronze cast again.

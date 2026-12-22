@@ -7,11 +7,11 @@ use crate::{
     answer::{Problem, ask},
     api::in_form,
     direct,
-    formats::{LINKED_ART, outgoing},
+    formats::LINKED_ART,
     guard::Who,
     linked_art::preferred,
     params::Params,
-    summary::{first_date, links_of, makers, media_url, relation_link, title},
+    summary::{first_date, makers, media_url, title},
 };
 use axum::{
     Extension,
@@ -95,7 +95,9 @@ fn look(store: &Store, settings: &Settings, id: &str, page: (u32, u32)) -> Resul
         Some(Change::Present(item)) => *item,
     };
     let given = item.record.archival.iter().flat_map(|a| &a.ancestors);
-    let ids: Vec<&str> = links_of(&item.record)
+    let ids: Vec<&str> = item
+        .record
+        .links()
         .filter_map(|l| l.record_id.as_deref())
         .take(MAX_LINKS)
         .collect();
@@ -116,7 +118,7 @@ fn look(store: &Store, settings: &Settings, id: &str, page: (u32, u32)) -> Resul
     }
     let parts = store.children(id, (page.0 - 1) * page.1, page.1)?;
     Ok(Around {
-        outgoing: outgoing(store, settings, &item)?,
+        outgoing: item.absolute(&settings.site.base_url),
         item,
         ancestors,
         linked,
@@ -553,7 +555,7 @@ impl Sections<'_> {
                 Relation::Shows { .. } => ("shows", None),
                 Relation::Related { label, .. } => ("related", label.as_ref()),
             };
-            if let Some(value) = self.link(relation_link(r)) {
+            if let Some(value) = self.link(r.link()) {
                 let label = own.map_or(self.say(&format!("field.{key}")), |l| &l.value);
                 rows.add(label, value);
             }
