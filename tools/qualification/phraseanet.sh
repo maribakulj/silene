@@ -120,6 +120,17 @@ installed() {
 for _ in $(seq 1 120); do ! installed || break; sleep 5; done
 installed || { compose ps -a >&2; compose logs --tail 60 setup db >&2; exit 1; }
 wait_for "$URL/login/"
+# A record is announced in these queues. Phraseanet's workers declare them when
+# they start, later than its pages answer: one that is read is there and bound.
+read_queues() {
+    local queues
+    queues="$(compose exec -T rabbitmq rabbitmqctl -q list_queues --no-table-headers name consumers)" || return 1
+    for name in subdefCreation writeMetadatas mainQueue populateIndex deleteRecord; do
+        awk -v name="$name" '$1 == name && $2 > 0 { found = 1 } END { exit !found }' <<<"$queues" || return 1
+    done
+}
+for _ in $(seq 1 60); do ! read_queues 2>/dev/null || break; sleep 2; done
+read_queues || { say "no worker reads its queues"; compose logs --tail 60 worker rabbitmq >&2; exit 1; }
 inside "php /silene/seed.php '$ONE' '$TWO' '$THREE' '$CANARY'"
 index
 TOKEN="$(cat "$WORK/seed/token")"
