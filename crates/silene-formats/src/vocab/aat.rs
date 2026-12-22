@@ -10,6 +10,11 @@ pub enum Facet {
     Type,
     Material,
     Technique,
+    /// What is measured: a height, a weight.
+    Dimension,
+    Unit,
+    /// By code or by name.
+    Language,
 }
 
 /// A concept of the AAT.
@@ -40,6 +45,9 @@ fn table() -> &'static Table {
                 "type" => Facet::Type,
                 "material" => Facet::Material,
                 "technique" => Facet::Technique,
+                "dimension" => Facet::Dimension,
+                "unit" => Facet::Unit,
+                "language" => Facet::Language,
                 _ => continue,
             };
             out.labels.insert(id, label);
@@ -105,6 +113,9 @@ mod tests {
         // Gold in French, nothing in English.
         assert!(of(Facet::Material, "or", Some("fr")).is_some());
         assert_eq!(of(Facet::Material, "or", Some("en")), None);
+        // Without its language, "d" is a depth or a diameter.
+        assert_eq!(of(Facet::Dimension, "d", None), None);
+        assert_eq!(of(Facet::Unit, "cm", None), Some(format!("{AAT}300379098")));
         let given = Concept {
             labels: vec!["whatever".into()],
             ids: vec![format!("{AAT}300015050")],

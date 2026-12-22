@@ -321,6 +321,25 @@ fn damage_never_panics_nor_goes_out_invalid() {
     assert!(read > 300);
 }
 
+#[test]
+fn related_records_are_named_by_their_own_key() {
+    let samples = samples();
+    let wanted = "DE-MUS-048017/lido/18";
+    let sample = samples.iter().find(|s| s.read.record.id == wanted).unwrap();
+    let keys: Vec<_> = sample
+        .read
+        .record
+        .relations
+        .iter()
+        .filter_map(|r| match r {
+            Relation::Related { link, .. } => link.record_id.as_deref(),
+            _ => None,
+        })
+        .collect();
+    // The source says "DE-MUS-048017/object/19".
+    assert!(keys.contains(&"DE-MUS-048017/lido/19"), "{keys:?}");
+}
+
 /// The words of every string and number of a value.
 fn words(v: &serde_json::Value, out: &mut BTreeSet<String>) {
     match v {

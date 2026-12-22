@@ -13,6 +13,7 @@ pub mod lido;
 pub mod mapping;
 pub mod marc;
 mod mods;
+pub mod names;
 pub mod table;
 mod text;
 pub mod vocab;

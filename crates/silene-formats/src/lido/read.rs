@@ -677,7 +677,9 @@ impl Reader<'_> {
                         (1, Some(_)) => uri.clone().or(address.clone()),
                         _ => address.clone(),
                     },
-                    record_id: if address.is_some() { None } else { value },
+                    record_id: value
+                        .filter(|_| address.is_none())
+                        .map(|v| self.record_key(v)),
                 });
             }
             if ids.is_empty() && (uri.is_some() || label.is_some()) {
@@ -695,6 +697,23 @@ impl Reader<'_> {
             });
         }
         out
+    }
+
+    /// Some records name each other by their objects ("m/object/12") where
+    /// their own keys differ ("m/lido/12"): this record, which has both,
+    /// shows how one becomes the other.
+    fn record_key(&self, id: String) -> String {
+        let cut = |v: &'_ str| v.rfind('/').map(|at| at + 1);
+        let own = &self.record.id;
+        let Some((stem, key)) = cut(own).map(|at| own.split_at(at)) else {
+            return id;
+        };
+        let translated = self.record.identifiers.iter().find_map(|i| {
+            let object_stem = i.value.strip_suffix(key)?;
+            let other = id.strip_prefix(object_stem)?;
+            (object_stem.ends_with('/') && !other.contains('/')).then(|| format!("{stem}{other}"))
+        });
+        translated.unwrap_or(id)
     }
 
     fn related(&mut self, set: &Element) {
