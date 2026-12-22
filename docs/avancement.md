@@ -13,7 +13,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) : tous les formats servis ; à 250 000 notices, recherche simple en moins de 304 ms et avec filtres en moins de 486 ms (95 % des cas) |
 | R5 Assistant | écrit ; un navigateur piloté publie dans cinq situations en 5 à 12 clics, 40 parcours sur 40 ([rapport](essais/r5-2026-12-22.md)) ; aucune personne ne l'a encore essayé |
 | R6 Connexion générique | fait ; sur 189 catalogues réels, 18 lus sans démarche et 32 avec une marche à suivre ([rapport](essais/r6-reconnaissance-2026-12-22.md)) |
-| R7 à R9 Profils par métier | douze logiciels certifiés en dix-sept versions ([liste](certification.md)) ; DSpace corrigé, à rejouer ; notices cachées ou supprimées après coup pas encore essayées sur les vrais logiciels ; CollectionSpace, museum-digital et Phraseanet non essayés sur un logiciel installé |
+| R7 à R9 Profils par métier | treize logiciels certifiés en dix-neuf versions ([liste](certification.md)) ; notices cachées ou supprimées après coup pas encore essayées sur les vrais logiciels ; CollectionSpace, museum-digital et Phraseanet non essayés sur un logiciel installé |
 | R10 Moteurs de recherche | lecture des index et recherche directe certifiées sur six versions d'Elasticsearch, OpenSearch et Solr |
 | R11 Mode expert, rapprochements | réglages avancés et rapprochements écrits ; mesures sur de vraies autorités en cours |
 | R12 Mise en ligne | jouée sous Linux contre un serveur de certificats d'essai (Pebble) ; service système et catalogues venus de Windows et macOS à prouver en CI |
