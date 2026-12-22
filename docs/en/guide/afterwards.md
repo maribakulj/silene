@@ -17,7 +17,7 @@ Open Silene: its home page says whether the catalogue can be seen, by whom, how 
 | show the catalogue beyond this computer | **Change who can see it**; for the Internet, [Putting it online](online.md) |
 | link your makers and your terms to VIAF, ULAN or the AAT | [Linking names and terms](links.md) |
 | keep a safety copy | **Maintenance**, **Make a backup** |
-| go back to that copy | **Maintenance**, **Put a backup back**. What you had withdrawn since does not become public again unless you agree |
+| go back to that copy | **Maintenance**, **Restore a backup**. What you had withdrawn since does not become public again unless you agree |
 
 **The public sees no change until you click Apply.** Information you withdraw is gone from every record the moment you click.
 
