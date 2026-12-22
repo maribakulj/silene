@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # dspace.sh VERSION: the containers its publisher makes. Hidden: a withdrawn
-# item.
+# item, and the collection of them all.
 source "$(dirname "$0")/common.sh"
 VERSION="$1"
 URL="http://127.0.0.1:8080"
@@ -17,8 +17,8 @@ services:
     volumes: ["$WORK/seed:/silene"]
 YAML
 mkdir -p "$WORK/seed/items"
-cat >"$WORK/seed/structure.xml" <<'XML'
-<import_structure><community><name>Q</name><collection><name>Q</name></collection></community></import_structure>
+cat >"$WORK/seed/structure.xml" <<XML
+<import_structure><community><name>Q</name><collection><name>$CANARY set</name></collection></community></import_structure>
 XML
 n=0
 for title in "$ONE" "$TWO" "$THREE" "$CANARY"; do
@@ -50,6 +50,8 @@ withdraw() { # NUMBER
         "$(tail -1 "$WORK/seed/$1.csv" | cut -d, -f1 | tr -d '"')" "$COLLECTION" >"$WORK/seed/withdraw.csv"
     tool metadata-import -e q@example.org -s -f /silene/withdraw.csv
 }
+compose exec -T dspacedb psql -q -v ON_ERROR_STOP=1 -U dspace -d dspace -c \
+    "DELETE FROM resourcepolicy WHERE action_id = 0 AND dspace_object IN (SELECT uuid FROM collection)"
 withdraw 4
 tool index-discovery -b
 tool oai import -c

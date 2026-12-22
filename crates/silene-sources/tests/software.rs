@@ -166,6 +166,18 @@ fn collectiveaccess_reads_the_access_codes_again() {
     let refused = read(&connection, None, &account).unwrap_err();
     assert_eq!(refused.code, Code::PrivateServed);
     assert!(!format!("{refused:?}").contains(CANARY));
+
+    // What another row says of itself is not asked for: it may be hidden.
+    for field in [
+        "ca_collections.idno",
+        "ca_objects.parent.idno",
+        "ca_sets.set_code",
+    ] {
+        let mut connection = connect(Kind::Collectiveaccess, server.address.clone());
+        connection.options.fields = vec![field.to_owned()];
+        let refused = read(&connection, None, &account).unwrap_err();
+        assert_eq!(refused.code, Code::BadConfiguration, "{field}");
+    }
 }
 
 #[test]
@@ -247,9 +259,11 @@ fn omeka_classic_keeps_private_items_private() {
             };
             json(value!([item(1, true, "A map"), item(2, false, CANARY)]))
         }
-        "/api/collections" if page(r, "page") == 1 => json(value!([{"id": 5, "element_texts": [
+        "/api/collections" if page(r, "page") == 1 => {
+            json(value!([{"id": 5, "public": true, "element_texts": [
             {"html": false, "text": "Maps", "element_set": {"name": "Dublin Core"},
-             "element": {"name": "Title"}}]}])),
+             "element": {"name": "Title"}}]}]))
+        }
         _ => json("[]"),
     });
     let connection = Connection::new(
@@ -260,6 +274,45 @@ fn omeka_classic_keeps_private_items_private() {
     let public = published(records, Domain::Museum);
     assert_eq!(public.len(), 1);
     assert!(public[0].contains("Maps") && !public[0].contains(CANARY));
+}
+
+/// Constructed, as Omeka S 4.2.1 answered: `display_title` is a title the set
+/// keeps private.
+#[test]
+fn omeka_s_names_a_set_by_the_title_it_shows() {
+    let set = |id: u32, public: bool, titles: Value| value!({"o:id": id, "o:is_public": public, "o:title": CANARY, "dcterms:title": titles});
+    let title = |text: &str, public: bool| value!({"@value": text, "is_public": public});
+    let link = |id: u32, name: &str| {
+        value!({"type": "resource", "is_public": true, "value_resource_id": id,
+            "value_resource_name": name, "display_title": CANARY})
+    };
+    let server = Server::start(move |r| match r.path() {
+        _ if page(r, "page") > 1 => json("[]"),
+        "/api/item_sets" => json(value!([
+            set(1, true, value!([title(CANARY, false), title("Open", true)])),
+            set(2, true, value!([title(CANARY, false)])),
+            set(3, false, value!([title(CANARY, true)])),
+        ])),
+        "/api/items" => json(value!([{
+            "o:id": 9, "o:is_public": true, "o:item_set": [{"o:id": 1}, {"o:id": 2}, {"o:id": 3}],
+            "dcterms:title": [title("A map", true)],
+            "dcterms:isPartOf": [link(1, "item_sets"), link(2, "item_sets"), link(3, "item_sets")],
+            "dcterms:relation": [link(8, "items"), link(7, "media")],
+        }])),
+        _ => json("[]"),
+    });
+    let connection = Connection::new(Kind::OmekaS, server.address.clone());
+    let (records, _) = read(&connection, None, &NoSecrets).unwrap();
+    assert!(!format!("{records:?}").contains(CANARY), "{records:?}");
+    let record = &records[0].record;
+    assert_eq!(record.collections.len(), 1);
+    let ids: Vec<_> = record
+        .relations
+        .iter()
+        .filter_map(|r| r.link().record_id.as_deref())
+        .collect();
+    assert_eq!((record.relations.len(), &ids[..]), (2, &["8"][..]));
+    assert_eq!(records[0].unread.len(), 3);
 }
 
 #[test]
