@@ -1,0 +1,44 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "Apache-2.0"
+repository = "https://github.com/maribakulj/silene-r"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+
+[workspace.dependencies]
+silene-model = { path = "crates/silene-model" }
+silene-policy = { path = "crates/silene-policy" }
+silene-formats = { path = "crates/silene-formats" }
+silene-store = { path = "crates/silene-store" }
+silene-sources = { path = "crates/silene-sources" }
+silene-server = { path = "crates/silene-server" }
+
+anyhow = "1"
+axum = "0.8"
+quick-xml = "0.43"
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
+
+[profile.release]
+strip = true
+lto = "thin"
+
+[profile.dev]
+debug = "line-tables-only"

@@ -1,0 +1,16 @@
+[package]
+name = "silene-policy"
+description = "What may leave Silene: the only door between a source and the public."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+silene-model.workspace = true

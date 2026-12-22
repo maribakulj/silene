@@ -1,0 +1,17 @@
+[package]
+name = "silene"
+description = "Publishes the catalogue of a library, an archive, a museum, a gallery or a photo library."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+silene-server.workspace = true
+silene-store.workspace = true
+tokio.workspace = true
