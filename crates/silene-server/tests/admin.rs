@@ -245,7 +245,8 @@ impl Desktop {
     /// A page, once whatever Silene does behind it has ended.
     async fn page(&self, address: &str) -> (String, String) {
         let mut at = address.to_owned();
-        for _ in 0..200 {
+        let started = std::time::Instant::now();
+        while started.elapsed() < Duration::from_secs(60) {
             let reply = ask(&self.private, asking(&at)).await;
             if reply.status == StatusCode::SEE_OTHER {
                 at = reply.to;
@@ -1039,8 +1040,15 @@ fn put_back(desk: Desktop, copy: &Path, agreed: bool) -> Desktop {
     let (current, public) = (desk.data.path().join("silene.sqlite"), desk.public);
     drop((public, desk.private));
     desk.admin.stop();
+    let held = desk.admin.store().clone();
     desk.admin.close();
-    admin::restored::compare(desk.data.path(), &current, copy, agreed).unwrap();
+    let compare = || admin::restored::compare(desk.data.path(), &current, copy, agreed);
+    assert!(matches!(compare(), Err(silene_store::Error::InUse)));
+    drop(held);
+    while silene_store::Store::is_open(&current) {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    compare().unwrap();
     for beside in ["-wal", "-shm"] {
         std::fs::remove_file(current.with_extension(format!("sqlite{beside}"))).ok();
     }

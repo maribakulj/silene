@@ -391,13 +391,8 @@ fn a_hidden_record_is_brought_back_by_no_reading() {
         assert_eq!(told.as_deref(), Some("-a_1"));
     };
     gone(&b);
-    let files = std::fs::read_dir(b.folder.path()).unwrap();
-    for file in files.map(|f| f.unwrap().path()) {
-        let bytes = std::fs::read(&file).unwrap();
-        let staged = file.to_string_lossy().contains("reading");
-        let text = String::from_utf8_lossy(&bytes).to_lowercase();
-        assert!(staged || !text.contains("zqphare"), "{file:?}");
-    }
+    let telling = telling(&b, "zqphare");
+    assert!(telling.iter().all(|f| f.contains("reading")), "{telling:?}");
     assert_eq!(under_way.commit(None, false).unwrap().records, 2);
     drop(under_way);
     gone(&b);

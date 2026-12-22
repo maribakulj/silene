@@ -70,12 +70,16 @@ pub struct Becomes {
 /// change it: give a copy of `incoming` if an older Silene has to read it.
 /// `agreed`: nothing is asked, the catalogue is as public as where it was.
 pub fn compare(data: &Path, current: &Path, incoming: &Path, agreed: bool) -> Result<()> {
-    let current = match current.exists() {
+    let current = match current.exists().then(|| Store::open(current)) {
+        Some(Ok(store)) => Some(store),
+        // It knows what was hidden: nothing is replaced until it is closed.
+        Some(Err(silene_store::Error::InUse)) => return Err(silene_store::Error::InUse),
         // One that cannot be read shows nothing: everything is asked about.
-        true => Store::open(current)
-            .inspect_err(|error| tracing::error!(%error, "what was public cannot be read"))
-            .ok(),
-        false => None,
+        Some(Err(error)) => {
+            tracing::error!(%error, "what was public cannot be read");
+            None
+        }
+        None => None,
     };
     let ours: Prefs = match &current {
         Some(store) => store.state_get(ADMIN, PREFS)?.unwrap_or_default(),
