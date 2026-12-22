@@ -87,6 +87,8 @@ class System:
     package_updates_itself = True
     # The uninstaller asks what to do with the data. Elsewhere the page does.
     uninstaller_erases = False
+    # Elsewhere the entry stays, and the system ignores it.
+    uninstall_forgets_login = False
 
     def quit_before_upgrade(self):
         """Whether the person has to quit Silene before installing over it."""
@@ -95,6 +97,7 @@ class System:
 
 class Windows(System):
     uninstaller_erases = True
+    uninstall_forgets_login = True
     folder = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/Silene"
     program = folder / "silene.exe"
     data = Path(os.environ.get("LOCALAPPDATA", "")) / "Silene"
@@ -543,11 +546,15 @@ def update_from_page(person, package, following, folder):
 
 def last_day(person, package):
     system = person.system
-    say("Uninstall, keeping the data")
+    say("Uninstall while it runs, keeping the data")
+    if system.uninstall_forgets_login:
+        person.open()
+        person.page().post("/login", on="on")
+        check(system.login_command(), "starts at login")
     system.uninstall(erase=False)
     check(not system.program.exists(), "the program is gone")
     check((system.data / "preferences.toml").exists(), "the data are still there")
-    if system.log_in and not isinstance(system, Mac):
+    if system.uninstall_forgets_login:
         check(not system.login_command(), "nothing starts at login")
 
     say("Install again, find the data, then erase them")

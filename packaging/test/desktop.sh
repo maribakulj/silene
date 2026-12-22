@@ -15,7 +15,8 @@ xfconf-query --channel xfce4-panel --create --property /panels/panel-1/plugin-id
 xfconf-query --channel xfce4-panel --create --property /panels/panel-1/position --type string --set "p=6;x=0;y=0"
 xfconf-query --channel xfce4-panel --create --property /panels/panel-1/length --type int --set 100
 xfconf-query --channel xfce4-panel --create --property /plugins/plugin-1 --type string --set systray
-xfce4-panel &
+xfce4-panel --disable-wm-check &
 panel=$!
 trap 'kill "$panel"' EXIT
+gdbus wait --session --timeout 60 org.kde.StatusNotifierWatcher
 "$@"

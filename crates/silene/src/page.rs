@@ -271,7 +271,12 @@ async fn download_backup(State(app): State<Arc<App>>) -> Result<Response, Failur
         let folder = backup::folder(&app.settings.data);
         crate::instance::create_private_dir(&folder)?;
         let path = folder.join(format!("{}.zip", crate::access::secret()?));
-        backup::make(&app.settings.data, app.settings.config.as_deref(), &path)?;
+        backup::make(
+            &app.settings.data,
+            app.settings.config.as_deref(),
+            false,
+            &path,
+        )?;
         let file = std::fs::File::open(&path)?;
         // Its content stays readable until the file is closed.
         std::fs::remove_file(&path)?;
