@@ -1,6 +1,8 @@
 //! JSON: an array of objects, wherever it stands, or one object a line.
 
-use super::{Allowance, Layout, MAX_COLUMNS, Options, Row, RowSink, malformed, skip_bom, text};
+use super::{
+    Allowance, Fields, Layout, MAX_COLUMNS, Options, Row, RowSink, malformed, skip_bom, text,
+};
 use crate::{FileKind, ReadError, ReadSummary};
 use serde::de::{DeserializeSeed, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::Value;
@@ -231,12 +233,12 @@ impl Give<'_, '_> {
 /// The row of a JSON object: "a/b" for a field within a field, the items of a
 /// list under one name.
 pub fn row(value: &Value) -> Row {
-    let mut row = Row::new();
-    flatten("", value, &mut row);
-    row
+    let mut fields = Fields::default();
+    flatten("", value, &mut fields);
+    fields.row
 }
 
-fn flatten(path: &str, value: &Value, row: &mut Row) {
+fn flatten(path: &str, value: &Value, row: &mut Fields) {
     let text = match value {
         Value::Null => return,
         Value::Bool(b) => b.to_string(),
@@ -258,13 +260,7 @@ fn flatten(path: &str, value: &Value, row: &mut Row) {
             return;
         }
     };
-    if text.trim().is_empty() {
-        return;
-    }
-    match row.iter_mut().find(|(name, _)| name == path) {
-        Some((_, values)) => values.push(text),
-        None => row.push((path.to_owned(), vec![text])),
-    }
+    row.put(path, text);
 }
 
 /// Goes down to the array at `path` and gives its items.

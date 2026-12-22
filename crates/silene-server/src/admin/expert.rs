@@ -498,6 +498,9 @@ async fn import(Posted { page, fields }: Posted) -> Response {
                 None => kept.source.connection.credential = None,
             }
             move_to(&mut kept.source, address);
+            if kept.own_file().is_none() {
+                kept.file = None;
+            }
             // The account may only be the source's own.
             kept.source
                 .connection

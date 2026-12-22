@@ -124,6 +124,14 @@ struct Unit {
     handed: bool,
 }
 
+impl Unit {
+    /// Nothing is said of it, not even where it stands above another.
+    fn is_closed(&self, today: Option<Point>) -> bool {
+        let closed = |t: &Text| access::judge(&t.value, today) == Access::Closed;
+        self.hidden.is_some() || self.access.iter().any(closed)
+    }
+}
+
 enum Frame {
     Unit,
     /// `ead`, `dsc`, and anything around a finding aid.
@@ -386,7 +394,8 @@ impl<'a> State<'a> {
         let ancestors = above
             .iter()
             .map(|u| Link {
-                label: u.label.clone(),
+                // Its title may be why it is closed.
+                label: u.label.clone().filter(|_| !u.is_closed(self.options.today)),
                 record_id: Some(u.id.clone()),
                 uri: None,
             })

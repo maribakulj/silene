@@ -1,12 +1,20 @@
 //! Connections, with the bounds a public address needs.
 
+use crate::guard::Who;
 use axum::{Router, extract::ConnectInfo};
 use hyper_util::{
     rt::{TokioIo, TokioTimer},
     server::graceful::GracefulShutdown,
     service::TowerToHyperService,
 };
-use std::{future::Future, io, net::SocketAddr, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    future::Future,
+    io,
+    net::{IpAddr, SocketAddr},
+    sync::{Arc, Mutex, PoisonError},
+    time::Duration,
+};
 use tokio::{
     io::{AsyncRead, AsyncWrite},
     net::{TcpListener, TcpStream},
@@ -14,10 +22,51 @@ use tokio::{
 };
 
 const CONNECTIONS: usize = 1024;
+/// For one visitor: a browser opens six, a school behind one address a
+/// hundred.
+const EACH: usize = 256;
 /// A client that sends its request by drops is let go.
 const HEADERS_IN: Duration = Duration::from_secs(15);
 /// How long what is being answered may take once asked to stop.
 const LAST_ANSWERS: Duration = Duration::from_secs(10);
+
+/// How many connections each visitor holds.
+#[derive(Clone, Default)]
+struct Crowd(Arc<Mutex<HashMap<Who, usize>>>);
+
+/// One of them, until it is dropped.
+struct Held(Crowd, Option<Who>);
+
+impl Crowd {
+    /// `None` when this visitor has enough. This computer may be a proxy that
+    /// speaks for everybody: it has no other limit than the total.
+    fn enter(&self, address: IpAddr) -> Option<Held> {
+        if address.is_loopback() {
+            return Some(Held(self.clone(), None));
+        }
+        let who = Who::of(address);
+        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let held = all.entry(who).or_default();
+        if *held >= EACH {
+            return None;
+        }
+        *held += 1;
+        Some(Held(self.clone(), Some(who)))
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        let Some(who) = self.1 else { return };
+        let mut all = self.0.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(held) = all.get_mut(&who) {
+            *held -= 1;
+            if *held == 0 {
+                all.remove(&who);
+            }
+        }
+    }
+}
 
 /// Serves `router` until `stop` completes, then lets the answers under way end.
 pub async fn serve(
@@ -40,6 +89,7 @@ where
     F: Future<Output = io::Result<S>> + Send + 'static,
 {
     let places = Arc::new(Semaphore::new(CONNECTIONS));
+    let crowd = Crowd::default();
     let running = GracefulShutdown::new();
     let mut stop = std::pin::pin!(stop);
     loop {
@@ -62,6 +112,9 @@ where
         };
         // An IPv4 visitor of a socket that serves both is written in IPv6.
         let peer = SocketAddr::new(peer.ip().to_canonical(), peer.port());
+        let Some(held) = crowd.enter(peer.ip()) else {
+            continue;
+        };
         let service = router
             .clone()
             .layer(axum::Extension(ConnectInfo(peer)))
@@ -77,9 +130,31 @@ where
                     .serve_connection(TokioIo::new(stream), TowerToHyperService::new(service));
                 let _ = watcher.watch(connection).await;
             }
-            drop(place);
+            drop((place, held));
         });
     }
     let _ = tokio::time::timeout(LAST_ANSWERS, running.shutdown()).await;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_visitor_does_not_take_every_place() {
+        let crowd = Crowd::default();
+        let ip = |text: &str| text.parse::<IpAddr>().expect("valid");
+        let mut held: Vec<Held> = (0..EACH)
+            .map(|n| crowd.enter(ip(&format!("2001:db8::{n:x}"))).expect("room"))
+            .collect();
+        assert!(crowd.enter(ip("2001:db8::ffff")).is_none(), "the same /64");
+        assert!(crowd.enter(ip("192.0.2.1")).is_some());
+        held.pop();
+        assert!(crowd.enter(ip("2001:db8::ffff")).is_some());
+        let proxy: Vec<_> = (0..=EACH).map(|_| crowd.enter(ip("127.0.0.1"))).collect();
+        assert!(proxy.iter().all(Option::is_some));
+        drop(held);
+        assert!(crowd.0.lock().expect("lock").is_empty());
+    }
 }

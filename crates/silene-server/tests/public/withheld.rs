@@ -287,3 +287,49 @@ async fn a_link_shows_and_hides_with_what_it_names() {
 fn hidden_title(word: &str) -> bool {
     ["zqfondsqz", "zqseriesqz", "zqotherqz"].contains(&word)
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_download_under_way_ends_when_something_is_withdrawn() {
+    use axum::body::HttpBody;
+    async fn next(body: &mut Body) -> Option<Result<Vec<u8>, axum::Error>> {
+        let frame = std::future::poll_fn(|cx| std::pin::Pin::new(&mut *body).poll_frame(cx));
+        let data = |f: hyper::body::Frame<axum::body::Bytes>| f.into_data().unwrap().to_vec();
+        frame.await.map(|frame| frame.map(data))
+    }
+    let app = App::empty();
+    let long = "x".repeat(20_000);
+    let records = |word: &str| {
+        let title = format!("{word} {long}");
+        (0..150)
+            .map(|n| catalogue::simple(&n.to_string(), &title))
+            .collect::<Vec<_>>()
+    };
+    catalogue::full(&app.store, "musee", records("zqoldqz"));
+    let request = Request::get("/v1/export/jsonl")
+        .body(Body::empty())
+        .unwrap();
+    let mut body = app
+        .router
+        .clone()
+        .oneshot(request)
+        .await
+        .unwrap()
+        .into_body();
+    let first = next(&mut body).await.unwrap().unwrap();
+    assert!(holds(&first, "zqoldqz"));
+    // The reader is slow, and all that may wait for it is made. Meanwhile a
+    // rule changes: the publication closes,
+    // what is stored is filtered, and it opens again.
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    app.state.set_published(false).unwrap();
+    catalogue::full(&app.store, "musee", records("zqnewqz"));
+    app.state.set_published(true).unwrap();
+    let mut whole = true;
+    while let Some(piece) = next(&mut body).await {
+        match piece {
+            Ok(piece) => assert!(!holds(&piece, "zqoldqz")),
+            Err(_) => whole = false,
+        }
+    }
+    assert!(!whole, "the client knows it does not have everything");
+}
