@@ -1,12 +1,14 @@
 //! Software read through its OAI-PMH server.
 
-use crate::config::{Connection, Kind, under};
-use crate::connector::{Connector, Item, Outcome, Sink, Start};
+use super::{Access, koha};
+use crate::config::{Connection, Kind, under, with_query};
+use crate::connector::{Connector, Cursor, Item, Plan, Sink, Start};
 use crate::failure::{Code, Failure};
 use crate::formats::{Vocabulary, records};
 use crate::http::Client;
+use crate::json::{Api, PageStyle, Size, text_at};
 use crate::oai::{Harvested, Oai, Set};
-use silene_model::{Concept, Media, MediaKind, SourceRecord, Text, Visibility};
+use silene_model::{Concept, Domain, Media, MediaKind, Point, SourceRecord, Text, Visibility};
 use std::collections::HashMap;
 use url::Url;
 
@@ -96,10 +98,17 @@ pub struct Harvest {
     kind: Kind,
     format: Option<String>,
     set: Option<String>,
+    check_pages: bool,
+    today: Option<Point>,
 }
 
 impl Harvest {
-    pub fn new(connection: &Connection, server: Server, client: Client) -> Result<Self, Failure> {
+    pub fn new(
+        connection: &Connection,
+        server: Server,
+        access: &Access<'_>,
+    ) -> Result<Self, Failure> {
+        let client = access.client(connection)?;
         let typed = connection.url()?;
         let end = server.path.trim_end_matches('/');
         let mut endpoint = typed.clone();
@@ -120,6 +129,8 @@ impl Harvest {
             kind: connection.kind,
             format: connection.options.format.clone(),
             set: connection.options.set.clone(),
+            check_pages: connection.options.check_pages,
+            today: access.today,
         })
     }
 
@@ -148,30 +159,93 @@ impl Harvest {
         chosen.ok_or_else(|| Failure::new(Code::NoKnownFormat, "OAI-PMH"))
     }
 
+    /// museum-digital: its OAI-PMH server has no sets, and one instance holds
+    /// hundreds of museums. Its search ("institution:1") lists the objects of
+    /// one, and OAI-PMH gives each.
+    fn searched(
+        &self,
+        oai: &Oai<'_>,
+        prefix: &str,
+        search: &str,
+        start: &Start,
+        sink: Sink<'_>,
+    ) -> Result<Cursor, Failure> {
+        let api = Api {
+            records: String::new(),
+            id: "objekt_id".to_owned(),
+            paging: PageStyle::Offset {
+                param: "startwert".to_owned(),
+                size: Size::new("limit", 100),
+            },
+            total: Some("total".to_owned()),
+        };
+        let url = with_query(&under(&self.site, "json/objects"), &[("s", search)]);
+        let since = start.since.as_deref().and_then(|s| s.get(..10));
+        api.read(
+            &self.client,
+            &url,
+            start,
+            |row| {
+                let Some(id) = text_at(row, "objekt_id") else {
+                    return Ok(Vec::new());
+                };
+                let changed = text_at(row, "objekt_erfasst_am");
+                if let (Some(changed), Some(since)) = (&changed, since)
+                    && changed.as_str() < since
+                {
+                    return Ok(Vec::new());
+                }
+                let Some(record) = oai.record(&id, prefix)? else {
+                    return Ok(vec![Item::Gone(id)]);
+                };
+                let Some(metadata) = record.first("metadata").and_then(|m| m.elements().next())
+                else {
+                    return Ok(vec![Item::Gone(id)]);
+                };
+                let harvested = Harvested {
+                    id,
+                    datestamp: record
+                        .at(&["header", "datestamp"])
+                        .and_then(silene_formats::xml::Element::value),
+                    sets: Vec::new(),
+                    metadata,
+                };
+                self.convert(&harvested, &HashMap::new(), false)
+            },
+            sink,
+        )
+    }
+
     fn page(&self, id: &str) -> Option<String> {
         let last = id.rsplit(':').next()?;
         let path = self.server.page?.replace("{}", last);
         Some(under(&self.site, &path).into())
     }
 
-    fn convert(&self, harvested: &Harvested<'_>, sets: &HashMap<String, String>) -> Vec<Item> {
+    fn convert(
+        &self,
+        harvested: &Harvested<'_>,
+        sets: &HashMap<String, String>,
+        look: bool,
+    ) -> Result<Vec<Item>, Failure> {
         let id = &harvested.id;
-        let mut found = match records(harvested.metadata, Some(id)) {
+        let mut found = match records(harvested.metadata, Some(id), self.today) {
             Ok(found) => found,
             Err(reason) => {
-                return vec![Item::Failed {
+                return Ok(vec![Item::Failed {
                     id: Some(id.clone()),
                     reason,
-                }];
+                }]);
             }
         };
+        let hidden = look && !koha::is_shown(&self.client, &self.site, id)?;
         for source in &mut found {
             self.complete(source, harvested, sets);
+            if hidden {
+                source.visibility = Visibility::Hidden("no public page".to_owned());
+            }
         }
-        found
-            .into_iter()
-            .map(|r| Item::Record(Box::new(r)))
-            .collect()
+        Ok(found.into_iter().map(Item::from).collect())
     }
 
     fn complete(
@@ -184,19 +258,27 @@ impl Harvest {
             source.visibility = Visibility::Public;
         }
         let record = &mut source.record;
+        if self.kind == Kind::Atom {
+            // Its Dublin Core does not say that it describes archives.
+            record.domain = Domain::Archive;
+            record.kind = silene_model::Kind::ArchivalUnit;
+        }
         let whole = record.id == harvested.id;
         if whole && !record.media.iter().any(|m| m.kind == MediaKind::Page) {
-            record.media.extend(self.page(&harvested.id).map(|url| Media {
-                url,
-                kind: MediaKind::Page,
-                ..Media::default()
-            }));
+            record
+                .media
+                .extend(self.page(&harvested.id).map(|url| Media {
+                    url,
+                    kind: MediaKind::Page,
+                    ..Media::default()
+                }));
         }
         record.modified = record.modified.take().or(harvested.datestamp.clone());
         for name in harvested.sets.iter().filter_map(|s| sets.get(s)) {
-            let known = record.collections.iter().any(|c| {
-                c.labels.iter().any(|l| l.value.eq_ignore_ascii_case(name))
-            });
+            let known = record
+                .collections
+                .iter()
+                .any(|c| c.labels.iter().any(|l| l.value.eq_ignore_ascii_case(name)));
             if !known {
                 record.collections.push(Concept {
                     labels: vec![Text::new(name)],
@@ -211,35 +293,46 @@ impl Harvest {
 const MAX_SETS: usize = 5000;
 
 impl Connector for Harvest {
-    fn read(&self, start: &Start, sink: Sink<'_>) -> Result<Outcome, Failure> {
+    fn plan(&self, since: Option<&str>) -> Result<Plan, Failure> {
+        if since.is_none() {
+            return Ok(Plan::Full);
+        }
+        // A finding aid is many records and its deletion names only one of
+        // them: only a full reading sees the others go.
+        let (_, vocabulary) = self.prefix(&self.oai())?;
+        Ok(match vocabulary {
+            Vocabulary::Ead => Plan::Full,
+            _ => Plan::Changes,
+        })
+    }
+
+    fn read(&self, start: &Start, sink: Sink<'_>) -> Result<Cursor, Failure> {
+        let mut look = false;
         if self.kind == Kind::Koha {
-            super::koha::check(&self.client, &self.site)?;
+            match koha::check(&self.client, &self.site) {
+                Err(f) if f.code == Code::UnsafeVersion && self.check_pages => look = true,
+                checked => checked?,
+            }
         }
         let oai = self.oai();
-        let (prefix, vocabulary) = self.prefix(&oai)?;
+        let (prefix, _) = self.prefix(&oai)?;
+        if let (Kind::MuseumDigital, Some(search)) = (self.kind, &self.set) {
+            return self.searched(&oai, &prefix, search, start, sink);
+        }
         let sets: HashMap<String, String> = if self.server.sets_are_collections {
             let list = oai.sets(MAX_SETS)?;
-            list.into_iter().map(|Set { spec, name }| (spec, name)).collect()
+            list.into_iter()
+                .map(|Set { spec, name }| (spec, name))
+                .collect()
         } else {
             HashMap::new()
         };
-        // A finding aid is many records and its deletion names only one of
-        // them: only a full reading sees the others go.
-        let whole = vocabulary == Vocabulary::Ead && start.since.is_some();
-        let from = Start {
-            since: start.since.clone().filter(|_| !whole),
-            resume: start.resume.clone(),
-        };
-        let outcome = oai.harvest(
+        oai.harvest(
             &prefix,
             self.set.as_deref(),
-            &from,
-            |h| self.convert(h, &sets),
+            start,
+            |h| self.convert(h, &sets, look),
             sink,
-        )?;
-        Ok(Outcome {
-            was_full: whole,
-            ..outcome
-        })
+        )
     }
 }

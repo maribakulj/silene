@@ -1,9 +1,9 @@
 //! From an element inside an OAI-PMH or SRU answer to records: which reader
 //! reads it, and what the record is called in its source.
 
-use silene_formats::xml::{self, Element};
+use silene_formats::xml::Element;
 use silene_formats::{ReadError, dc, ead, lido, marc};
-use silene_model::{Identifier, IdentifierKind, Link, Relation, SourceRecord, SubjectKind};
+use silene_model::{Identifier, IdentifierKind, Link, Point, Relation, SourceRecord, SubjectKind};
 
 /// A vocabulary Silene reads, the richest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -35,7 +35,12 @@ impl Vocabulary {
             Self::Mods
         } else if any(&["purl.org/dc/terms", "qualifieddc", "qdc", "dcterms"]) {
             Self::DcTerms
-        } else if any(&["oai_dc", "purl.org/dc/elements", "dublincore", "dublin-core"]) || name == "dc"
+        } else if any(&[
+            "oai_dc",
+            "purl.org/dc/elements",
+            "dublincore",
+            "dublin-core",
+        ]) || name == "dc"
         {
             Self::Dc
         } else {
@@ -45,18 +50,27 @@ impl Vocabulary {
 }
 
 /// The records of `data`, under the names the source gives them.
+/// `today` tells which archives are communicable by now.
 ///
 /// `id` is what the source calls the whole answer (the OAI header's
 /// identifier, SRU's `recordIdentifier`): deletions name it, so it is the
 /// record's identifier whatever the format holds.
-pub fn records(data: &Element, id: Option<&str>) -> Result<Vec<SourceRecord>, String> {
+pub fn records(
+    data: &Element,
+    id: Option<&str>,
+    today: Option<Point>,
+) -> Result<Vec<SourceRecord>, String> {
     let read = |r: Result<SourceRecord, ReadError>| r.map(|r| vec![r]).map_err(|e| e.to_string());
     let mut found = if let Some(one) = within(data, |e| e.name == "lido") {
         read(lido::from_xml(one))?
     } else if data.name == "record" && data.first("leader").is_some() {
         read(marc::from_xml(data, &marc::Options::default()))?
     } else if let Some(one) = within(data, |e| e.name == "ead") {
-        ead::from_xml(one).map_err(|e| e.to_string())?
+        let options = ead::Options {
+            today,
+            fallback_id: id.map(str::to_owned),
+        };
+        ead::from_xml_with(one, &options).map_err(|e| e.to_string())?
     } else {
         read(dc::from_xml(data))?
     };
@@ -75,11 +89,12 @@ fn within(data: &Element, is: impl Fn(&Element) -> bool) -> Option<&Element> {
     std::iter::once(data).chain(data.elements()).find(|e| is(e))
 }
 
-/// Gives the first record the source's identifier, and every other name the
+/// Gives the main record the source's identifier, and every other name the
 /// same change, so that links between records still lead somewhere.
 fn rename(records: &mut [SourceRecord], id: &str) {
-    let Some(first) = records.first() else { return };
-    let own = first.record.id.clone();
+    // The fonds comes after its parts.
+    let Some(main) = records.last() else { return };
+    let own = main.record.id.clone();
     let several = records.len() > 1;
     let inside: Vec<String> = records.iter().map(|r| r.record.id.clone()).collect();
     // "KOHA-OAI:12" holds record 12, so record 34 is "KOHA-OAI:34".
@@ -134,10 +149,4 @@ fn rename(records: &mut [SourceRecord], id: &str) {
             relink(link);
         }
     }
-}
-
-/// The same for an answer that is text.
-pub fn records_of_text(text: &[u8], id: Option<&str>) -> Result<Vec<SourceRecord>, String> {
-    let root = xml::parse(text).map_err(|e| e.to_string())?;
-    records(&root, id)
 }

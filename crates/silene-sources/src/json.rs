@@ -2,7 +2,7 @@
 //! unknown one.
 
 use crate::config::with_query;
-use crate::connector::{Item, Outcome, Paging, Sink, Start};
+use crate::connector::{Cursor, Item, Paging, Sink, Start};
 use crate::failure::{Code, Failure};
 use crate::http::{Answer, Client};
 use serde::{Deserialize, Serialize};
@@ -191,7 +191,7 @@ impl Api {
         start: &Start,
         mut convert: impl FnMut(&Value) -> Result<Vec<Item>, Failure>,
         sink: Sink<'_>,
-    ) -> Result<Outcome, Failure> {
+    ) -> Result<Cursor, Failure> {
         let mut at_now: Position = match &start.resume {
             Some(saved) => serde_json::from_str(saved).unwrap_or_default(),
             None => Position::default(),
@@ -204,7 +204,6 @@ impl Api {
             };
         }
         let mut paging = Paging::new();
-        let mut announced;
         loop {
             paging.next(&at_now.page)?;
             let answer = client.get(&self.page(base, &at_now.page))?;
@@ -221,7 +220,9 @@ impl Api {
                     .map(|r| text_at(r, &self.id).unwrap_or_else(|| r.to_string())),
             )?;
             at_now.read += rows.len() as u64;
-            announced = self.total(&answer, &body);
+            if let Some(total) = self.total(&answer, &body) {
+                sink(Item::Announced(total))?;
+            }
             for row in &rows {
                 for item in convert(row)? {
                     sink(item)?;
@@ -235,11 +236,7 @@ impl Api {
                 serde_json::to_string(&at_now).unwrap_or_default(),
             ))?;
         }
-        Ok(Outcome {
-            cursor: at_now.began,
-            announced,
-            was_full: false,
-        })
+        Ok(at_now.began)
     }
 }
 

@@ -79,6 +79,18 @@ pub struct Options {
     /// such a field and the account can see others.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub public_when: Option<PublicWhen>,
+    /// The institution's own fields to read too, by their code, where the
+    /// software only gives what is asked for.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<String>,
+    /// Koha: for a version whose server also gives the records its catalogue
+    /// hides, look at the public page of each before publishing it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub check_pages: bool,
+    /// A folder where each export replaces the one before: only the most
+    /// recent file counts.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub newest_only: bool,
     /// An unknown JSON API, as [`crate::json::propose_api`] found it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub api: Option<crate::json::Api>,

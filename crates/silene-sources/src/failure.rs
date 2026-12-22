@@ -118,12 +118,21 @@ codes! {
     FileMissing, "file_missing",
         "Ce fichier ou ce dossier n'existe plus, ou Silene n'a pas le droit de le lire.",
         "This file or folder no longer exists, or Silene may not read it.";
+    FileChanging, "file_changing",
+        "Un fichier est en cours d'écriture. Silene attendra qu'il soit complet.",
+        "A file is being written. Silene will wait until it is complete.";
     OutsideFolder, "outside_folder",
         "Ce fichier mène hors du dossier choisi. Silene ne le lit pas.",
         "This file leads outside the chosen folder. Silene does not read it.";
     UnknownFormat, "unknown_format",
         "Silene ne reconnaît pas la forme de ce fichier.",
         "Silene does not recognise the form of this file.";
+    NoKnownFormat, "no_known_format",
+        "Le logiciel ne propose aucun format que Silene sait lire (LIDO, MARC, EAD, MODS, Dublin Core).",
+        "The software offers no format Silene can read (LIDO, MARC, EAD, MODS, Dublin Core).";
+    QueryNeeded, "query_needed",
+        "Ce catalogue ne sait pas donner toutes ses notices d'un coup. Indiquez la recherche qui trouve celles à publier.",
+        "This catalogue cannot give all its records at once. Give the search that finds those to publish.";
     BadConfiguration, "bad_configuration",
         "Un réglage de cette source est incomplet ou contradictoire.",
         "A setting of this source is incomplete or contradictory.";
@@ -177,6 +186,7 @@ impl Failure {
                 | Code::RateLimited
                 | Code::ServerError
                 | Code::Busy
+                | Code::FileChanging
                 | Code::Cancelled
                 | Code::Incomplete
         )

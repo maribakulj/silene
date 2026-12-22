@@ -1,0 +1,375 @@
+//! From a source to the store: read, pass through the policy, publish at once
+//! or not at all.
+//!
+//! What a reading does not find, or can no longer read, is withdrawn. What
+//! may be missing by accident is not: a reading that got fewer records than
+//! the source announced changes nothing, and one that would empty most of the
+//! source waits for the operator's word.
+
+use crate::config::Source;
+use crate::connector::{Item, Plan, Start};
+use crate::failure::{Code, Failure};
+use crate::profiles::{Access, open};
+use serde::{Deserialize, Serialize};
+use silene_model::{Domain, Point, SourceRecord};
+use silene_policy::{Context, Decision, Refusal};
+use silene_store::{Error, Mode, Reading, Store, rfc3339};
+use std::collections::{BTreeMap, HashSet};
+use std::time::{Duration, Instant};
+
+const DAY: i64 = 86_400;
+/// How much is lost at worst when the program stops.
+const CHECKPOINT_EVERY: Duration = Duration::from_secs(10);
+/// Failures told one by one; the others are counted.
+const MAX_FAILURES: usize = 200;
+const MAX_PATHS: usize = 1000;
+/// A source changes while it is read: one record in a hundred may be missing.
+const MAY_MISS: u64 = 100;
+
+/// What the operator asks of one reading.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Request {
+    /// Read everything, whatever the schedule says.
+    pub full: bool,
+    /// Publish even if most of the records are gone.
+    pub allow_shrink: bool,
+}
+
+/// What happened, without a single value of a record.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Report {
+    /// Everything was read, not only the changes.
+    pub full: bool,
+    /// The source had not changed at all.
+    pub unchanged: bool,
+    pub started: i64,
+    /// How many records the source said it has.
+    pub announced: Option<u64>,
+    pub read: u64,
+    pub published: u64,
+    /// Said by the source to be deleted, or no longer public.
+    pub gone: u64,
+    /// By [`refusal_name`].
+    pub refused: BTreeMap<String, u64>,
+    /// The fields held back, and in how many records.
+    pub withheld: BTreeMap<String, u64>,
+    /// The places of a record no field of Silene holds, and how often.
+    pub unread: BTreeMap<String, u64>,
+    pub failed: u64,
+    /// The first ones: the source's identifier, and why.
+    pub failures: Vec<(Option<String>, String)>,
+    /// How many the source publishes now.
+    pub records: u64,
+}
+
+/// The stable name of a refusal, for reports and translations.
+pub fn refusal_name(refusal: &Refusal) -> &'static str {
+    match refusal {
+        Refusal::Hidden => "hidden",
+        Refusal::VisibilityUnknown => "visibility_unknown",
+        Refusal::OutOfScope => "out_of_scope",
+        Refusal::Unsafe => "unsafe",
+    }
+}
+
+/// What the store keeps between two readings.
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct Saved {
+    since: Option<String>,
+    full_at: i64,
+    /// Changes with the connection and the mapping: another catalogue.
+    source: String,
+}
+
+/// What a checkpoint keeps of a reading in progress.
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct Progress {
+    resume: Option<String>,
+    source: String,
+    report: Report,
+    /// The end was reached, and this was the cursor.
+    done: Option<Option<String>>,
+}
+
+impl From<Error> for Failure {
+    fn from(error: Error) -> Self {
+        let code = match error {
+            Error::Busy => Code::Busy,
+            Error::Shrunk { .. } => Code::Shrunk,
+            _ => Code::Store,
+        };
+        Self::new(code, error.to_string())
+    }
+}
+
+fn today(now: i64) -> Option<Point> {
+    Point::parse_iso(rfc3339(now).get(..10)?)
+}
+
+/// Fits a record to its source: a format does not always know its trade.
+fn placed(mut record: SourceRecord, source: &Source) -> SourceRecord {
+    if record.record.domain == Domain::General {
+        record.record.domain = source.domain;
+    }
+    record
+}
+
+/// Reads `source` as needed, and publishes what its policy allows.
+///
+/// `progress` hears of the reading as it goes. Everything here blocks: call it
+/// from a thread that may.
+pub fn sync(
+    store: &Store,
+    source: &Source,
+    access: &Access<'_>,
+    request: Request,
+    progress: &mut dyn FnMut(&Report),
+) -> Result<Report, Failure> {
+    let now = store.now();
+    let access = &Access {
+        today: today(now),
+        ..*access
+    };
+    let context = Context {
+        today: access
+            .today
+            .ok_or_else(|| Failure::new(Code::BadConfiguration, "clock"))?,
+    };
+    let revision = source.policy.revision;
+    let key = source.key.as_str();
+    let connector = open(&source.connection, access)?;
+
+    let itself = identity(source);
+    let state = store.source_state(key)?;
+    let saved: Option<Saved> = state
+        .filter(|s| s.policy_revision == revision)
+        .and_then(|s| serde_json::from_str(&s.cursor?).ok())
+        .filter(|s: &Saved| s.source == itself);
+    let every = i64::from(source.schedule.full_every_hours) * 3600;
+    let since = saved
+        .as_ref()
+        .filter(|s| !request.full && now - s.full_at < every)
+        .and_then(|s| s.since.clone());
+    let plan = match &since {
+        Some(since) => connector.plan(Some(since))?,
+        None => Plan::Full,
+    };
+    let mode = match plan {
+        Plan::Full => Mode::Full,
+        Plan::Changes | Plan::Nothing => Mode::Incremental,
+    };
+
+    let mut left = store.resume(key, mode, revision)?;
+    let mut at = Progress::default();
+    if let Some((_, token)) = &left {
+        at = serde_json::from_str(token).unwrap_or_default();
+        // What was staged a day ago may have been hidden since; and one that
+        // waited for the operator's word may only have met a bad moment.
+        let refused = at.done.is_some() && !request.allow_shrink;
+        if at.source != itself || refused || now - at.report.started >= DAY {
+            left = None;
+            at = Progress::default();
+        }
+    }
+    let mut reading = match left {
+        Some((reading, _)) => reading,
+        None => {
+            at.source.clone_from(&itself);
+            at.report.started = now;
+            at.report.full = mode == Mode::Full;
+            store.begin(key, mode, revision)?
+        }
+    };
+
+    if plan == Plan::Nothing {
+        at.report.unchanged = true;
+        at.done = Some(since.clone());
+    }
+    if at.done.is_none() {
+        let start = Start {
+            since: since.filter(|_| mode == Mode::Incremental),
+            resume: at.resume.take(),
+        };
+        let mut ear = Ear {
+            source,
+            context,
+            reading: &mut reading,
+            at: &mut at,
+            seen: HashSet::new(),
+            before: 0,
+            last: None,
+            progress,
+        };
+        ear.before = ear.at.report.read + ear.at.report.gone + ear.at.report.failed;
+        let read = connector.read(&start, &mut |item| ear.hear(item));
+        let had = ear.before + ear.seen.len() as u64;
+        match read {
+            Ok(cursor) => {
+                let report = &at.report;
+                if let Some(announced) = report.announced.filter(|_| report.full)
+                    && announced.saturating_sub(had) * MAY_MISS > announced
+                {
+                    let detail = format!("{had} of {announced}");
+                    return Err(Failure::new(Code::Incomplete, detail));
+                }
+                at.done = Some(cursor);
+            }
+            Err(failure) => {
+                if failure.is_passing() {
+                    reading.keep();
+                }
+                return Err(failure);
+            }
+        }
+    }
+
+    let full_at = match (mode, &saved) {
+        (Mode::Incremental, Some(saved)) => saved.full_at,
+        _ => at.report.started,
+    };
+    let cursor = Saved {
+        since: at.done.clone().flatten(),
+        full_at,
+        source: itself,
+    };
+    let cursor = serde_json::to_string(&cursor).unwrap_or_default();
+    // To publish it later, if it shrinks too much and the operator agrees.
+    let token = serde_json::to_string(&at).unwrap_or_default();
+    reading.checkpoint(&token)?;
+    match reading.commit(Some(cursor), request.allow_shrink) {
+        Ok(state) => {
+            let mut report = at.report;
+            report.records = state.records;
+            Ok(report)
+        }
+        Err(error) => {
+            if matches!(error, Error::Shrunk { .. }) {
+                reading.keep();
+            }
+            Err(error.into())
+        }
+    }
+}
+
+/// What makes a source the same from one reading to the next.
+fn identity(source: &Source) -> String {
+    use sha2::Digest;
+    let text = serde_json::to_vec(&(&source.connection, &source.mapping, source.domain));
+    let hash = sha2::Sha256::digest(text.unwrap_or_default());
+    hash.iter().take(16).map(|b| format!("{b:02x}")).collect()
+}
+
+struct Ear<'a> {
+    source: &'a Source,
+    context: Context,
+    reading: &'a mut Reading,
+    at: &'a mut Progress,
+    /// The records of this run, by hash: a list may give one twice.
+    seen: HashSet<u64>,
+    /// How many an interrupted run had.
+    before: u64,
+    last: Option<Instant>,
+    progress: &'a mut dyn FnMut(&Report),
+}
+
+impl Ear<'_> {
+    fn hear(&mut self, item: Item) -> Result<(), Failure> {
+        match item {
+            Item::Record(record) => self.record(placed(*record, self.source))?,
+            Item::Gone(id) => {
+                self.at.report.gone += 1;
+                self.note(&id);
+                self.reading.delete(&id)?;
+            }
+            Item::Failed { id, reason } => {
+                let report = &mut self.at.report;
+                report.failed += 1;
+                if report.failures.len() < MAX_FAILURES {
+                    report.failures.push((id.clone(), reason));
+                }
+                // It changed and nobody can tell how: it is not shown as it was.
+                match id {
+                    Some(id) => {
+                        self.note(&id);
+                        self.reading.delete(&id)?;
+                    }
+                    None => self.note(&format!("\0{}", self.at.report.failed)),
+                }
+            }
+            Item::Announced(n) => self.at.report.announced = Some(n),
+            Item::Checkpoint(point) => {
+                (self.progress)(&self.at.report);
+                if self.last.is_none_or(|l| l.elapsed() >= CHECKPOINT_EVERY) {
+                    self.at.resume = Some(point);
+                    let token = serde_json::to_string(&self.at).unwrap_or_default();
+                    self.reading.checkpoint(&token)?;
+                    self.last = Some(Instant::now());
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn note(&mut self, id: &str) {
+        use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
+        let hash = BuildHasherDefault::<DefaultHasher>::default().hash_one(id);
+        self.seen.insert(hash);
+    }
+
+    fn record(&mut self, record: SourceRecord) -> Result<(), Failure> {
+        let id = record.record.id.clone();
+        self.note(&id);
+        let report = &mut self.at.report;
+        report.read += 1;
+        for unread in &record.unread {
+            if report.unread.len() < MAX_PATHS || report.unread.contains_key(&unread.path) {
+                *report.unread.entry(unread.path.clone()).or_default() += 1;
+            }
+        }
+        match self.source.policy.apply(record, &self.context) {
+            Decision::Publish { record, withheld } => {
+                report.published += 1;
+                for name in withheld {
+                    *report.withheld.entry(name).or_default() += 1;
+                }
+                self.reading.put(&record)?;
+            }
+            Decision::Refuse(why) => {
+                let name = refusal_name(&why).to_owned();
+                *report.refused.entry(name).or_default() += 1;
+                // It may have been published before it was hidden.
+                self.reading.delete(&id)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The first `n` records of a source as it gives them, and what the public
+/// would see of each. Nothing is stored.
+pub fn preview(
+    source: &Source,
+    access: &Access<'_>,
+    now: i64,
+    n: usize,
+) -> Result<Vec<(SourceRecord, Decision)>, Failure> {
+    let access = &Access {
+        today: today(now),
+        ..*access
+    };
+    let context = Context {
+        today: access
+            .today
+            .ok_or_else(|| Failure::new(Code::BadConfiguration, "clock"))?,
+    };
+    let records = open(&source.connection, access)?.sample(n)?;
+    Ok(records
+        .into_iter()
+        .map(|record| {
+            let record = placed(record, source);
+            let decision = source.policy.apply(record.clone(), &context);
+            (record, decision)
+        })
+        .collect())
+}

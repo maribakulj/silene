@@ -231,7 +231,7 @@ fn harvest(server: &Server) -> (usize, Result<(), Failure>) {
         "x",
         None,
         &Start::default(),
-        |h| vec![Item::Gone(h.id.clone())],
+        |h| Ok(vec![Item::Gone(h.id.clone())]),
         &mut |item| {
             read += usize::from(matches!(item, Item::Gone(_)));
             Ok(())

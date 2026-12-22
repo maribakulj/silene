@@ -5,7 +5,7 @@
 //! wrong and is never followed.
 
 use crate::config::with_query;
-use crate::connector::{Item, Outcome, Paging, Sink, Start};
+use crate::connector::{Cursor, Item, Paging, Sink, Start};
 use crate::failure::{Code, Failure};
 use crate::http::{Answer, Client};
 use serde::{Deserialize, Serialize};
@@ -182,9 +182,9 @@ impl Oai<'_> {
         prefix: &str,
         set: Option<&str>,
         start: &Start,
-        mut convert: impl FnMut(&Harvested<'_>) -> Vec<Item>,
+        mut convert: impl FnMut(&Harvested<'_>) -> Result<Vec<Item>, Failure>,
         sink: Sink<'_>,
-    ) -> Result<Outcome, Failure> {
+    ) -> Result<Cursor, Failure> {
         let from = match &start.since {
             Some(since) => Some(self.from(since)?),
             None => None,
@@ -195,7 +195,6 @@ impl Oai<'_> {
             .and_then(|c| serde_json::from_str(c).ok())
             .unwrap_or_default();
         let mut paging = Paging::new();
-        let mut announced = None;
         let mut restarted = false;
         loop {
             paging.next(&at.token)?;
@@ -230,17 +229,30 @@ impl Oai<'_> {
             let Some(list) = page.root.first("ListRecords") else {
                 return Err(Failure::new(Code::NotUnderstood, "no ListRecords"));
             };
-            paging.got(list.all("record").filter_map(header_id))?;
-            for item in list.all("record").flat_map(|r| items(r, &mut convert)) {
-                sink(item)?;
+            let errors = list.all("error").map(Element::text);
+            paging.got(list.all("record").filter_map(header_id).chain(errors))?;
+            for record in list.all("record") {
+                for item in items(record, &mut convert)? {
+                    sink(item)?;
+                }
+            }
+            // AtoM, for a description without the format asked for.
+            for error in list.all("error") {
+                let reason: String = error.text().chars().take(200).collect();
+                let id = reason.split_whitespace().rfind(|w| w.starts_with("oai:"));
+                let id = id.map(|w| w.trim_end_matches('.').to_owned());
+                sink(Item::Failed { id, reason })?;
             }
             for (id, reason) in page.unreadable {
                 sink(Item::Failed { id, reason })?;
             }
             let token = list.first("resumptionToken");
-            announced = announced.or(token
+            let total = token
                 .and_then(|t| t.attr("completeListSize"))
-                .and_then(|n| n.trim().parse().ok()));
+                .and_then(|n| n.trim().parse().ok());
+            if let Some(total) = total {
+                sink(Item::Announced(total))?;
+            }
             match token.and_then(Element::value) {
                 Some(next) => at.token = next,
                 None => break,
@@ -249,11 +261,7 @@ impl Oai<'_> {
                 serde_json::to_string(&at).unwrap_or_default(),
             ))?;
         }
-        Ok(Outcome {
-            cursor: at.began,
-            announced,
-            was_full: false,
-        })
+        Ok(at.began)
     }
 
     /// The `from` of an incremental reading, at the server's granularity.
@@ -319,19 +327,22 @@ fn header_id(record: &Element) -> Option<String> {
     record.at(&["header", "identifier"])?.value()
 }
 
-fn items(record: &Element, convert: &mut impl FnMut(&Harvested<'_>) -> Vec<Item>) -> Vec<Item> {
+fn items(
+    record: &Element,
+    convert: &mut impl FnMut(&Harvested<'_>) -> Result<Vec<Item>, Failure>,
+) -> Result<Vec<Item>, Failure> {
     let Some(id) = header_id(record) else {
         let reason = "a record without an identifier".to_owned();
-        return vec![Item::Failed { id: None, reason }];
+        return Ok(vec![Item::Failed { id: None, reason }]);
     };
     if is_deleted(record) {
-        return vec![Item::Gone(id)];
+        return Ok(vec![Item::Gone(id)]);
     }
     let Some(metadata) = record.first("metadata").and_then(|m| m.elements().next()) else {
-        return vec![Item::Failed {
+        return Ok(vec![Item::Failed {
             id: Some(id),
             reason: "a record without content".to_owned(),
-        }];
+        }]);
     };
     let header = |name| {
         let values = record.first("header").into_iter();

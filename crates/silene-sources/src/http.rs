@@ -7,13 +7,12 @@
 //! HTTPS or to this machine, and appear in no message.
 
 use crate::failure::{Code, Failure};
-use crate::guard::{Class, Perimeter, class, is_loopback};
+use crate::guard::{Perimeter, is_loopback};
 use reqwest::blocking::{Body, Client as Inner};
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::Read;
-use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
@@ -241,6 +240,14 @@ impl Resolve for GuardedDns {
 static PACE: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Mutex::default);
 
 /// A client for one source.
+/// Whether a password may be sent there without anyone reading it.
+pub fn check_secure(address: &Url) -> Result<(), Failure> {
+    if address.scheme() != "https" && !is_loopback(address) {
+        return Err(Failure::new(Code::InsecureCredentials, host(address)));
+    }
+    Ok(())
+}
+
 #[derive(Clone)]
 pub struct Client {
     inner: Inner,
@@ -302,9 +309,7 @@ impl Client {
     }
 
     fn with_auth(mut self, address: &Url, auth: Auth) -> Result<Self, Failure> {
-        if address.scheme() != "https" && !is_loopback(address) {
-            return Err(Failure::new(Code::InsecureCredentials, host(address)));
-        }
+        check_secure(address)?;
         self.auth = Some((address.origin(), auth));
         Ok(self)
     }
@@ -591,12 +596,4 @@ fn retry_after(value: &str) -> Option<Duration> {
     }
     let at = httpdate::parse_http_date(value).ok()?;
     Some(at.duration_since(SystemTime::now()).unwrap_or_default())
-}
-
-/// Whether a literal address is not public: used by the detection's advice.
-pub fn is_internal_literal(url: &Url) -> bool {
-    host(url)
-        .trim_matches(['[', ']'])
-        .parse::<IpAddr>()
-        .is_ok_and(|ip| class(ip) != Class::Public)
 }

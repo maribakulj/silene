@@ -4,7 +4,7 @@
 //! full, and the operator answers for the database.
 
 use crate::config::{Split, with_query};
-use crate::connector::{Item, Outcome, Paging, Sink, Start};
+use crate::connector::{Cursor, Item, Paging, Sink, Start};
 use crate::failure::{Code, Failure};
 use crate::http::Client;
 use serde::{Deserialize, Serialize};
@@ -64,7 +64,6 @@ struct Checkpoint {
     /// What is left, the current part last.
     parts: Vec<Option<Span>>,
     position: u64,
-    announced: u64,
 }
 
 /// The element a record holds, as XML or as text.
@@ -188,12 +187,12 @@ impl Sru<'_> {
     /// Reads every record the query finds.
     pub fn read(
         &self,
+        about: &Explain,
         what: &Reading<'_>,
         start: &Start,
-        mut convert: impl FnMut(&Found<'_>) -> Vec<Item>,
+        mut convert: impl FnMut(&Found<'_>) -> Result<Vec<Item>, Failure>,
         sink: Sink<'_>,
-    ) -> Result<Outcome, Failure> {
-        let about = self.explain()?;
+    ) -> Result<Cursor, Failure> {
         let whole = what.split.map(|s| Span {
             from: s.from,
             to: s.to,
@@ -206,7 +205,6 @@ impl Sru<'_> {
                 // Everything first: its count is what the parts must add up to.
                 parts: vec![None],
                 position: 1,
-                announced: 0,
             });
         let mut paging = Paging::new();
         while let Some(part) = at.parts.last().copied() {
@@ -221,14 +219,15 @@ impl Sru<'_> {
                 _ => what.query.to_owned(),
             };
             paging.next(&format!("{query} {}", at.position))?;
-            let root = self.page(&about, &query, what.schema, at.position)?;
+            let root = self.page(about, &query, what.schema, at.position)?;
             if let Some(d) = root.at(&["diagnostics", "diagnostic"]) {
                 let (number, message) = diagnostic(d);
                 // 60 and 61: too many answers, or too far in the list.
-                let code = if matches!(number, 60 | 61) {
-                    Code::LimitReached
-                } else {
-                    Code::ProtocolError
+                let code = match number {
+                    60 | 61 => Code::LimitReached,
+                    // 10 to 49 are about the query: here, Silene's own.
+                    10..=49 if what.query == ALL_RECORDS => Code::QueryNeeded,
+                    _ => Code::ProtocolError,
                 };
                 return Err(Failure::new(
                     code,
@@ -239,8 +238,8 @@ impl Sru<'_> {
                 .first("numberOfRecords")
                 .and_then(|n| n.text().parse().ok())
                 .ok_or_else(|| Failure::new(Code::NotUnderstood, "no numberOfRecords"))?;
-            if part.is_none() {
-                at.announced = total;
+            if part.is_none() && at.position == 1 {
+                sink(Item::Announced(total))?;
             }
             if at.position == 1 && total > CUT_ABOVE {
                 let span = part.or(whole);
@@ -268,7 +267,7 @@ impl Sru<'_> {
                         id,
                         reason: diagnostic(&d).1,
                     }],
-                    Some(data) => convert(&Found { id, data: &data }),
+                    Some(data) => convert(&Found { id, data: &data })?,
                     None => vec![Item::Failed {
                         id,
                         reason: "a record without content".to_owned(),
@@ -292,10 +291,6 @@ impl Sru<'_> {
                 serde_json::to_string(&at).unwrap_or_default(),
             ))?;
         }
-        Ok(Outcome {
-            cursor: None,
-            announced: Some(at.announced),
-            was_full: start.since.is_some(),
-        })
+        Ok(None)
     }
 }

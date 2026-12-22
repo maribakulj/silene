@@ -14,9 +14,17 @@ pub enum Item {
         id: Option<String>,
         reason: String,
     },
+    /// How many records the source says there are to read.
+    Announced(u64),
     /// Everything before it was handed out: a reading interrupted later can
     /// resume from here. Opaque.
     Checkpoint(String),
+}
+
+impl From<SourceRecord> for Item {
+    fn from(record: SourceRecord) -> Self {
+        Self::Record(Box::new(record))
+    }
 }
 
 /// Receives the items. An error stops the reading, which returns it.
@@ -32,21 +40,33 @@ pub struct Start {
     pub resume: Option<String>,
 }
 
-/// How a reading ended, when it went to the end.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Outcome {
-    /// To pass as [`Start::since`] next time. `None`: this source can only be
-    /// read in full.
-    pub cursor: Option<String>,
-    /// How many records the source said it has, if it did.
-    pub announced: Option<u64>,
-    /// `since` was given and could not be honoured: everything was read.
-    pub was_full: bool,
+/// What a reading that went to its end returns, to pass as [`Start::since`]
+/// next time. `None`: the source cannot tell what changes.
+pub type Cursor = Option<String>;
+
+/// How the next reading will go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Plan {
+    Full,
+    /// Only what changed since the last one.
+    Changes,
+    /// The source is exactly as it was.
+    Nothing,
 }
 
 pub trait Connector {
+    /// What a reading can be, given the cursor of the last one. Most sources
+    /// can tell what changed.
+    fn plan(&self, since: Option<&str>) -> Result<Plan, Failure> {
+        Ok(if since.is_some() {
+            Plan::Changes
+        } else {
+            Plan::Full
+        })
+    }
+
     /// Hands out the records of the source.
-    fn read(&self, start: &Start, sink: Sink<'_>) -> Result<Outcome, Failure>;
+    fn read(&self, start: &Start, sink: Sink<'_>) -> Result<Cursor, Failure>;
 
     /// The first `n` records, for a preview. The rest is not asked for.
     fn sample(&self, n: usize) -> Result<Vec<SourceRecord>, Failure> {

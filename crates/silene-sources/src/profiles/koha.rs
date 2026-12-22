@@ -57,6 +57,22 @@ pub fn is_safe(version: Version) -> bool {
     }
 }
 
+/// Whether the public page of a record is there. For one it hides, Koha leads
+/// to an error page.
+pub fn is_shown(client: &Client, site: &Url, id: &str) -> Result<bool, Failure> {
+    let number = id.rsplit(':').next().unwrap_or(id);
+    let path = format!("cgi-bin/koha/opac-detail.pl?biblionumber={number}");
+    let page = client.ask(&under(site, &path))?;
+    if page.status == 404 || page.status == 410 {
+        return Ok(false);
+    }
+    let page = page.ok()?;
+    if page.is_bot_wall() {
+        return Err(Code::BotProtection.into());
+    }
+    Ok(page.url.path().ends_with("opac-detail.pl"))
+}
+
 /// Refuses a Koha that would give hidden records, or does not say which it is.
 pub fn check(client: &Client, site: &Url) -> Result<(), Failure> {
     let page = client.get(&under(site, "cgi-bin/koha/opac-main.pl"))?;
@@ -80,7 +96,9 @@ mod tests {
     #[test]
     fn the_version_is_in_the_names_of_the_assets() {
         let page = |a: &str, b: &str| {
-            format!("<link href=\"/css/opac_{a}.css\"/><script src=\"/js/x_1.2.js\"></script><script src=\"/lib/jquery_{b}.js\">")
+            format!(
+                "<link href=\"/css/opac_{a}.css\"/><script src=\"/js/x_1.2.js\"></script><script src=\"/lib/jquery_{b}.js\">"
+            )
         };
         assert_eq!(
             version(&page("25.1105000", "25.1105000")),
@@ -93,10 +111,22 @@ mod tests {
 
     #[test]
     fn versions_that_serve_hidden_records_are_refused() {
-        for safe in [(25, 11, 5), (25, 11, 11), (26, 5, 0), (26, 11, 0), (27, 5, 1)] {
+        for safe in [
+            (25, 11, 5),
+            (25, 11, 11),
+            (26, 5, 0),
+            (26, 11, 0),
+            (27, 5, 1),
+        ] {
             assert!(is_safe(safe), "{safe:?}");
         }
-        for unsafe_ in [(25, 11, 4), (25, 12, 0), (25, 5, 9), (24, 11, 12), (25, 10, 0)] {
+        for unsafe_ in [
+            (25, 11, 4),
+            (25, 12, 0),
+            (25, 5, 9),
+            (24, 11, 12),
+            (25, 10, 0),
+        ] {
             assert!(!is_safe(unsafe_), "{unsafe_:?}");
         }
     }
