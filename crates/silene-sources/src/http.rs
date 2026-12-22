@@ -427,9 +427,7 @@ impl Client {
             match next {
                 // A question sent by POST is not sent again elsewhere.
                 Some(next) if matches!(payload, Payload::None) => {
-                    if url.scheme() == "https" && next.scheme() != "https" {
-                        return Err(Failure::new(Code::Moved, "from HTTPS to HTTP"));
-                    }
+                    stays_secure(&url, &next)?;
                     if self.stays && !same_site(asked, &next) {
                         return Ok(Answer {
                             status: response.status().as_u16(),
@@ -542,7 +540,10 @@ impl Client {
                 url.join(l).ok()
             });
             match next {
-                Some(next) => url = next,
+                Some(next) => {
+                    stays_secure(&url, &next)?;
+                    url = next;
+                }
                 None if status.is_success() => {
                     let mut bounded = Bounded::new(response, limit, self);
                     bounded.deadline = Instant::now() + Duration::from_secs(6 * 3600);
@@ -561,6 +562,14 @@ impl Client {
         }
         Err(Failure::new(Code::Moved, "too many redirections"))
     }
+}
+
+/// Someone on the way could answer in the place of the server.
+fn stays_secure(from: &Url, to: &Url) -> Result<(), Failure> {
+    if from.scheme() == "https" && to.scheme() != "https" {
+        return Err(Failure::new(Code::Moved, "from HTTPS to HTTP"));
+    }
+    Ok(())
 }
 
 struct Bounded<R> {
@@ -653,4 +662,27 @@ pub(crate) fn same_site(a: &Url, b: &Url) -> bool {
         host.strip_prefix("www.").map(str::to_owned).unwrap_or(host)
     };
     name(a) == name(b)
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_redirection_never_leaves_https() {
+        let at = |text: &str| Url::parse(text).unwrap();
+        for (from, to, allowed) in [
+            ("https://a.example/1", "http://a.example/2", false),
+            ("https://a.example/1", "https://b.example/", true),
+            ("http://a.example/1", "https://a.example/", true),
+            ("http://a.example/1", "http://a.example/2", true),
+        ] {
+            assert_eq!(
+                stays_secure(&at(from), &at(to)).is_ok(),
+                allowed,
+                "{from} {to}"
+            );
+        }
+    }
 }

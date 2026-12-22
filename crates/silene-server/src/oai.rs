@@ -8,7 +8,7 @@ use crate::{
     AppState, Settings,
     answer::{self, Problem, ask},
     download,
-    formats::{Format, OaiFormat, Writer, outgoing, write_tree},
+    formats::{Format, OaiFormat, Writer, write_tree},
     guard::Who,
     params::Params,
 };
@@ -157,7 +157,7 @@ async fn respond(state: AppState, who: Who, asked: HeaderMap, query: String) -> 
                 out.write_all(before.as_bytes())?;
                 if let Writer::Tree(write) = format.writer {
                     let mut out = Undeclared { out, begun: false };
-                    write_tree(write, store.tree(item), &store, &settings, &mut out)?;
+                    write_tree(write, store.tree(item), &settings, &mut out)?;
                 }
                 out.write_all(after.as_bytes())
             })
@@ -420,15 +420,15 @@ fn find(store: &Store, settings: &Settings, identifier: &str) -> Result<Change, 
             "No record has this identifier.".to_owned(),
         ))
     })?;
-    Ok(sent(store, settings, found)?)
+    Ok(sent(settings, found))
 }
 
 /// A line of the change list as others receive it.
-fn sent(store: &Store, settings: &Settings, change: Change) -> silene_store::Result<Change> {
-    Ok(match change {
-        Change::Present(item) => Change::Present(Box::new(outgoing(store, settings, &item)?)),
+fn sent(settings: &Settings, change: Change) -> Change {
+    match change {
+        Change::Present(item) => Change::Present(Box::new(item.absolute(&settings.site.base_url))),
         gone => gone,
-    })
+    }
 }
 
 fn write_header(w: &mut XmlWriter, settings: &Settings, change: &Change) {
@@ -657,7 +657,7 @@ fn list(
     let mut long = None;
     for change in changes {
         if records {
-            let change = sent(store, settings, change)?;
+            let change = sent(settings, change);
             long = write_record(w, settings, &format, &change).or(long);
         } else {
             write_header(w, settings, &change);

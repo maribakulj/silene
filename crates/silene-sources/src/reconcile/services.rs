@@ -452,6 +452,10 @@ fn gnd(client: &Client, address: &Url, question: &Question) -> Result<Answers, F
     // Words in quotes: neither quotes nor wildcards may stay in it.
     let plain = |c: char| c.is_alphanumeric() || matches!(c, '-' | '\'' | '’');
     let name = question.words.replace(|c| !plain(c), " ");
+    let said = name
+        .split(' ')
+        .filter(|w| w.contains(char::is_alphanumeric));
+    let name = said.collect::<Vec<_>>().join(" ");
     // All the words, in any order: as one phrase it misses "Hogenberg, Frans".
     let of = |index: &str, kind: &str| format!("({index} all \"{name}\" and BBG={kind}*)");
     let query = match (question.slot, question.kind) {

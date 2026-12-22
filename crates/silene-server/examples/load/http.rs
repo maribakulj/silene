@@ -2,8 +2,9 @@
 //! answered, as visitors do.
 
 use crate::{
+    Outcome,
     corpus::{Random, word},
-    report,
+    percentiles,
 };
 use silene_server::{AppState, Settings, public_router, serve};
 use silene_store::{Among, Store};
@@ -15,8 +16,6 @@ use std::{
 
 const PER_SECOND: u32 = 5;
 const REQUESTS: u32 = 300;
-
-type Outcome<T> = Result<T, Box<dyn std::error::Error>>;
 
 fn get(address: SocketAddr, path: &str) -> std::io::Result<Vec<u8>> {
     let mut stream = TcpStream::connect(address)?;
@@ -50,7 +49,7 @@ fn arrive(address: SocketAddr, name: &str, paths: &[String]) -> Outcome<()> {
         times.push(time);
         failed += u32::from(!good);
     }
-    report(name, times);
+    percentiles(name, times);
     if failed > 0 {
         println!("  {failed} failed");
     }
@@ -99,5 +98,14 @@ pub fn measure(store: Store) -> Outcome<()> {
     arrive(address, "page of results, 11 facets", &pages)?;
     arrive(address, "home page", &["/".to_owned()])?;
     arrive(address, "page of a record", &records)?;
+    for form in ["jsonl", "nt", "lido.xml"] {
+        let start = Instant::now();
+        let size = get(address, &format!("/v1/export/{form}"))?.len();
+        println!(
+            "whole catalogue in {form}: {:.1} s, {} MB on the wire",
+            start.elapsed().as_secs_f64(),
+            size / 1_000_000
+        );
+    }
     Ok(())
 }

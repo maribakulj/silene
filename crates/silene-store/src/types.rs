@@ -18,6 +18,9 @@ pub enum Error {
     Io(#[from] std::io::Error),
     #[error("another reading of this source is running")]
     Busy,
+    /// See [`crate::Store::close_source`].
+    #[error("this source is closed until it can be read again")]
+    SourceClosed,
     /// What an older policy let through can only be corrected by reading
     /// everything again.
     #[error("the publication rules changed since the last reading: a full one is needed")]
@@ -234,4 +237,7 @@ pub struct SourceState {
     /// Where an incremental reading resumes: opaque, the connector's own.
     pub cursor: Option<String>,
     pub policy_revision: u32,
+    /// How many records were put away when the source was closed; `None` while
+    /// it is open. See [`crate::Store::close_source`].
+    pub closed: Option<u64>,
 }

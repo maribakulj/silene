@@ -15,7 +15,7 @@ use crate::reconcile::Links;
 use serde::{Deserialize, Serialize};
 use silene_formats::mapping::suggest;
 use silene_model::{Domain, Media, MediaKind, Point, SourceRecord};
-use silene_policy::{Context, Decision, Refusal};
+use silene_policy::{Context, Decision, Field, Refusal};
 use silene_store::{Error, Mode, Reading, Scope, Store, rfc3339};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::time::{Duration, Instant};
@@ -279,6 +279,9 @@ pub fn sync(
     let staged_with = at.links;
     match reading.commit(Some(cursor), request.allow_shrink) {
         Ok(state) => {
+            if !source.policy.allows(&Field::Collections) {
+                store.forget_collections(key)?;
+            }
             // Someone decided while this was read.
             let links = Links::load(store)?;
             if links.revision != staged_with {

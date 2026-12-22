@@ -2,6 +2,7 @@
 // one: `node run.js [scenario…] [--all | --guide]`. See README.md.
 "use strict";
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
@@ -20,8 +21,8 @@ const SCENARIOS = {
   csv: { file: "objets du musée.csv", trade: "museum", records: 24, search: "Vase", institution: "Musée de Saint-Aubert", link: "material" },
   xlsx: { file: "museum objects.xlsx", trade: "museum", records: 27, search: "Teapot", institution: "Fairlie Museum" },
   ead: { file: "fonds-12Fi.xml", trade: "archive", records: 16, search: "Écoles", institution: "Archives de Saint-Aubert" },
-  photos: { folder: "Photographies", trade: "photo", records: 6, search: "phare", institution: "Agence Tanguy", tick: [/^(Photographies|Photographs)/], withdraw: /^(Photographies|Photographs)/ },
-  koha: { address: true, trade: "library", records: 60, search: "Navigation", institution: "Médiathèque de Port-Aubert", withdraw: /^(Auteurs|Authors)/ },
+  photos: { folder: "Photographies", trade: "photo", records: 6, search: "phare", institution: "Agence Tanguy", tick: [/^(Photographies|Photographs)/], withdraw: /^(Photographies|Photographs)/, named: /^(Images|Photographies|Photographs|Pictures)$/ },
+  koha: { address: true, trade: "library", records: 60, search: "Navigation", institution: "Médiathèque de Port-Aubert", withdraw: /^(Auteurs|Authors)/, named: /^(Auteurs|Authors)$/ },
 };
 
 /** The screens shown in the guide. */
@@ -143,9 +144,11 @@ async function publish(browser, name, { lang, js, phone, guide }) {
     await checkPublic(page, scenario, folder);
     await checkNothingLeaks(server, new URL(page.url()).origin, context.request);
     await dailyPage(person, new URL(page.url()).origin);
+    if (name === "csv") await checkBackups(page, folder);
+    if (name === "csv") await withoutFile(person, server);
     if (scenario.file) await sendAgain(person, new URL(page.url()).origin, scenario);
     if (scenario.link) await linkTerms(person, new URL(page.url()).origin, scenario);
-    if (scenario.withdraw) await withdraw(person, new URL(page.url()).origin, scenario, T[lang]);
+    if (scenario.withdraw) await withdraw(person, new URL(page.url()).origin, scenario, T[lang], server);
     assert.deepEqual(person.errors, []);
     return figures;
   } catch (error) {
@@ -171,6 +174,26 @@ async function checkPublic(page, scenario, folder) {
   await page.screenshot({ path: path.join(folder, "public-record.png"), fullPage: true });
   assert(!/\b(None|undefined|null)\b/.test(await page.locator("main").innerText()), "an empty value shows");
   assert((await page.locator("h1").innerText()).toLowerCase().includes(scenario.search.toLowerCase()));
+}
+
+async function saveBackup(page, file, withFiles = false) {
+  await page.goto(new URL("/admin/maintenance", page.url()).href);
+  if (withFiles) await page.locator("input[name=files]").check();
+  const [made] = await Promise.all([page.waitForEvent("download"), page.locator("form[action='/admin/backup'] button").click()]);
+  await made.saveAs(file);
+}
+
+/** The file the person sent leaves this computer only if they ask for it. */
+async function checkBackups(page, folder) {
+  const saved = async (box) => {
+    const file = path.join(folder, "backup.zip");
+    await saveBackup(page, file, box);
+    const held = execFileSync("unzip", ["-p", file], { maxBuffer: 1 << 28 });
+    fs.rmSync(file);
+    return held.includes("CANARI");
+  };
+  assert(!(await saved(false)), "a backup holds what is withheld");
+  assert(await saved(true), "the file was asked for");
 }
 
 /** No canary in any public answer, in the log, nor in the store. */
@@ -217,6 +240,16 @@ async function dailyPage(person, origin) {
 }
 
 /** Next month's export: one file, one button, and the catalogue follows. */
+/** As after a move to a server: published, but the file stayed behind. */
+async function withoutFile(person, server) {
+  const { page } = person;
+  fs.rmSync(path.join(server.data, "uploads"), { recursive: true });
+  await page.goto(new URL("/admin", page.url()).href);
+  await person.look("without-file");
+  await person.click(page.locator("form[action$='/change'] button"));
+  await person.look("file-again");
+}
+
 async function sendAgain(person, origin, scenario) {
   const { page } = person;
   await page.goto(`${origin}/admin`);
@@ -261,8 +294,10 @@ async function linkTerms(person, origin, scenario) {
 
 /** Withdraws a field: what it held must be gone at the first click, before the
  * catalogue has been made again. */
-async function withdraw(person, origin, scenario, t) {
+async function withdraw(person, origin, scenario, t, server) {
   const { page } = person;
+  const backup = path.join(server.home, "backup.zip");
+  await saveBackup(page, backup);
   const ask = async (address) => {
     const answer = await page.request.get(origin + address);
     return [answer.status(), await answer.text()];
@@ -275,12 +310,15 @@ async function withdraw(person, origin, scenario, t) {
   assert(pictures.length || makers.test(before), "nothing to withdraw");
 
   await page.goto(`${origin}/admin`);
-  await person.click(page.locator("form[action$='/change'] button"));
-  await person.look("review");
-  await person.click(page.locator("a[href$='/fields']"));
-  await person.click(page.getByRole("checkbox", { name: scenario.withdraw }).first());
-  await person.click(person.button(t.go));
-  await person.look("changes");
+  const untick = async () => {
+    await person.click(page.locator("form[action$='/change'] button"));
+    await person.look("review");
+    await person.click(page.locator("a[href$='/fields']"));
+    await person.click(page.getByRole("checkbox", { name: scenario.withdraw }).first());
+    await person.click(person.button(t.go));
+    await person.look("changes");
+  };
+  await untick();
   // Until then, the public sees what it saw.
   assert.equal((await ask("/v1/search?include=record&page_size=100"))[1], before);
   await person.click(page.locator("form[action$='/publish'] button"));
@@ -299,6 +337,30 @@ async function withdraw(person, origin, scenario, t) {
     assert(Date.now() < end, "the catalogue did not come back");
     await page.waitForTimeout(200);
   }
+  await check();
+
+  // The backup of before puts it back only with a yes.
+  await page.goto(`${origin}/admin/maintenance`);
+  await page.locator("form[action='/admin/restore']").evaluate((e) => (e.parentElement.open = true));
+  await page.locator("#backup-file").setInputFiles(backup);
+  await person.click(page.locator("form[action='/admin/restore'] button"));
+  await silene.broughtBack(page, server);
+  // It was away for a moment.
+  person.errors = person.errors.filter((e) => !e.includes("ERR_CONNECTION_REFUSED"));
+  origin = new URL(page.url()).origin;
+  await person.look("restored");
+  const more = page.locator("main dl div", { hasText: /Informations en plus|More information/ }).locator("dd");
+  assert.match(await more.innerText(), scenario.named, "what was withdrawn, and only that");
+  assert.equal((await ask("/v1/search"))[0], 503, "closed until then");
+  await check();
+  await untick();
+  await person.click(page.locator("form[action$='/publish'] button"));
+  await page.waitForURL((url) => url.pathname === "/admin/restored", { timeout: WAIT });
+  assert.equal(await more.count(), 0, "withdrawn again");
+  await person.look("restored-again");
+  await person.click(page.locator("form[action='/admin/restored'] button"));
+  await page.waitForURL((url) => url.pathname === "/admin");
+  assert.equal(JSON.parse((await ask("/v1/search"))[1]).total, scenario.records);
   await check();
 }
 

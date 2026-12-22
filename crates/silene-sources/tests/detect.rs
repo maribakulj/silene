@@ -174,7 +174,7 @@ fn a_table_on_this_computer() {
 struct Password;
 
 impl Secrets for Password {
-    fn get(&self, _: &str) -> Option<Credential> {
+    fn get(&self, _: &str, _: &str) -> Option<Credential> {
         Some(Credential::Password {
             user: "silene".to_owned(),
             password: CANARY.to_owned(),

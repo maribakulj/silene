@@ -4,27 +4,26 @@
 use std::fs::{self, File};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::path::Path;
+use std::process::Command;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 use axum::Router;
 use silene_server::Language;
 use silene_server::admin::{
-    About, Authority, DomainReport, Finding, News, NewsState, Online, Program, Reach, Said,
+    About, Authority, DomainReport, Extras, Finding, News, NewsState, Online, Program, Reach, Said,
 };
 use tokio::runtime::Handle;
 use tokio_util::sync::CancellationToken;
 
 use crate::app::{App, Exit, Update};
-use crate::backup::Bring;
+use crate::backup::Origin;
 use crate::config::save_preference;
 use crate::install::Install;
 use crate::lang::Lang;
-use crate::{VERSION, backup, say, update};
-
-/// What is read back of the log.
-const LOG_SHOWN: u64 = 200 * 1024;
+use crate::{VERSION, backup, logs, say, update};
 
 pub struct Host {
     app: Arc<App>,
@@ -111,6 +110,33 @@ impl Host {
         *door = Some(Door { port, close });
         Ok(())
     }
+}
+
+/// As its neighbours know it, `.local` left out.
+pub fn name_of_computer() -> Option<String> {
+    let name = if cfg!(windows) {
+        std::env::var("COMPUTERNAME").ok()?
+    } else if cfg!(target_os = "macos") {
+        let asked = Command::new("/usr/sbin/scutil")
+            .args(["--get", "LocalHostName"])
+            .output();
+        String::from_utf8(asked.ok()?.stdout).ok()?
+    } else {
+        fs::read_to_string("/proc/sys/kernel/hostname").ok()?
+    };
+    Some(name.trim().to_owned()).filter(|name| !name.is_empty())
+}
+
+/// The names this computer answers to besides its addresses.
+pub fn names_of_computer() -> Vec<String> {
+    let name = name_of_computer();
+    // Windows says which domain it belongs to.
+    let domain = std::env::var("USERDNSDOMAIN")
+        .ok()
+        .filter(|_| cfg!(windows));
+    let full = name.iter().zip(domain);
+    let full = full.map(|(name, domain)| format!("{name}.{domain}"));
+    full.collect::<Vec<_>>().into_iter().chain(name).collect()
 }
 
 /// The address of this computer on its network. Nothing is sent: the system
@@ -250,13 +276,13 @@ impl Program for Host {
         Ok(())
     }
 
-    fn backup(&self, pictures: bool) -> Said<(String, File)> {
+    fn backup(&self, extras: Extras) -> Said<(String, File)> {
         let settings = &self.app.settings;
         let make = || {
             let folder = backup::folder(&settings.data);
             crate::instance::create_private_dir(&folder)?;
             let path = folder.join(format!("{}.zip", crate::access::secret()?));
-            backup::make(&settings.data, settings.config.as_deref(), pictures, &path)?;
+            backup::make(&settings.data, extras, &path)?;
             let file = File::open(&path)?;
             // Its content stays readable until the file is closed.
             fs::remove_file(&path)?;
@@ -267,16 +293,28 @@ impl Program for Host {
 
     fn restore(&self, from: &Path) -> Said<()> {
         said(backup::check(from))?;
-        self.app
-            .stop(Exit::Restore(from.to_owned(), Bring::Everything));
+        self.app.stop(Exit::Restore(from.to_owned(), Origin::Here));
         Ok(())
     }
 
     fn import(&self, from: &Path) -> Said<()> {
         said(backup::check(from))?;
         self.app
-            .stop(Exit::Restore(from.to_owned(), Bring::Catalogue));
+            .stop(Exit::Restore(from.to_owned(), Origin::Elsewhere));
         Ok(())
+    }
+
+    fn replaced_until(&self) -> Option<i64> {
+        backup::replaced_until(&self.app.settings.data)
+            .ok()
+            .flatten()
+    }
+
+    fn forget_replaced(&self) -> Said<()> {
+        said(backup::forget_replaced(
+            &self.app.settings.data,
+            Duration::ZERO,
+        ))
     }
 
     fn online(&self) -> Online {
@@ -330,24 +368,39 @@ impl Program for Host {
     }
 
     fn log(&self) -> String {
-        last_lines(&self.app.settings.data).unwrap_or_default()
+        logs::last_lines(&self.app.settings.data).unwrap_or_default()
+    }
+
+    fn last_errors(&self, most: usize) -> Vec<(i64, String)> {
+        logs::last_errors(&self.app.settings.data, most).unwrap_or_default()
+    }
+
+    fn log_days(&self) -> u32 {
+        self.app.log_days.load(Ordering::Relaxed)
+    }
+
+    fn set_log_days(&self, days: u32) -> Said<()> {
+        let (days, data) = (days.max(1), &self.app.settings.data);
+        said(save_preference(data, |layer| layer.log_days = Some(days)))?;
+        self.app.log_days.store(days, Ordering::Relaxed);
+        said(logs::forget(data, days))
+    }
+
+    fn free_space(&self) -> Option<u64> {
+        fs4::available_space(&self.app.settings.data).ok()
     }
 }
 
-/// The end of the most recent log.
-fn last_lines(data: &Path) -> Result<String> {
-    use std::io::{Read, Seek, SeekFrom};
-    let logs = fs::read_dir(data.join("logs"))?;
-    // Their names end with the date.
-    let last = logs.flatten().map(|entry| entry.path()).max();
-    let mut file = File::open(last.context("no log")?)?;
-    let size = file.metadata()?.len();
-    file.seek(SeekFrom::Start(size.saturating_sub(LOG_SHOWN)))?;
-    let mut bytes = Vec::new();
-    file.take(LOG_SHOWN).read_to_end(&mut bytes)?;
-    let text = String::from_utf8_lossy(&bytes).into_owned();
-    Ok(match text.split_once('\n') {
-        Some((_, whole)) if size > LOG_SHOWN => whole.to_owned(),
-        _ => text,
-    })
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn this_computer_has_a_name() {
+        let names = super::names_of_computer();
+        assert!(!names.is_empty());
+        let plain = |c: char| c.is_ascii_alphanumeric() || "-._".contains(c);
+        assert!(
+            names.iter().all(|name| name.chars().all(plain)),
+            "{names:?}"
+        );
+    }
 }

@@ -18,8 +18,8 @@ mod withheld;
 
 use axum::{
     Router,
-    body::Body,
-    http::{HeaderMap, Request, StatusCode},
+    body::{Body, HttpBody},
+    http::{HeaderMap, HeaderValue, Request, Response, StatusCode, header::HOST},
 };
 use silene_server::{AppState, Settings, public_router};
 use silene_store::{Store, public_id};
@@ -108,8 +108,15 @@ impl App {
         self.time.fetch_add(seconds, Ordering::SeqCst);
     }
 
+    /// Asks under the public name, unless the request says another.
+    async fn ask(&self, mut request: Request<Body>) -> Response<Body> {
+        let host = HeaderValue::from_static("catalogue.example.org");
+        request.headers_mut().entry(HOST).or_insert(host);
+        self.router.clone().oneshot(request).await.unwrap()
+    }
+
     async fn send(&self, request: Request<Body>) -> Reply {
-        let answer = self.router.clone().oneshot(request).await.unwrap();
+        let answer = self.ask(request).await;
         let (head, body) = answer.into_parts();
         Reply {
             status: head.status,
@@ -129,6 +136,13 @@ impl App {
     async fn get(&self, path: &str) -> Reply {
         self.with(path, &[]).await
     }
+}
+
+/// The next piece of a long answer.
+async fn next(body: &mut Body) -> Option<Result<Vec<u8>, axum::Error>> {
+    let frame = std::future::poll_fn(|cx| std::pin::Pin::new(&mut *body).poll_frame(cx));
+    let data = |f: hyper::body::Frame<axum::body::Bytes>| f.into_data().unwrap().to_vec();
+    frame.await.map(|frame| frame.map(data))
 }
 
 /// A page, with the characters of its addresses as they are.

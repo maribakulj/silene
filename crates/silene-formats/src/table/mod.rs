@@ -16,7 +16,7 @@ use crate::{FileKind, ReadError, ReadSummary};
 use serde::{Deserialize, Serialize};
 use std::{
     cell::Cell,
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     io::{BufRead, Read, Seek, SeekFrom},
     ops::ControlFlow,
     rc::Rc,
@@ -24,6 +24,29 @@ use std::{
 
 /// The values of one row, by column, or by path in JSON and XML.
 pub type Row = Vec<(String, Vec<String>)>;
+
+/// A row under construction, whose columns are found at once: a hostile
+/// object may have a million.
+#[derive(Default)]
+struct Fields {
+    row: Row,
+    places: HashMap<String, usize>,
+}
+
+impl Fields {
+    fn put(&mut self, name: &str, value: String) {
+        if value.trim().is_empty() {
+            return;
+        }
+        match self.places.get(name) {
+            Some(place) => self.row[*place].1.push(value),
+            None => {
+                self.places.insert(name.to_owned(), self.row.len());
+                self.row.push((name.to_owned(), vec![value]));
+            }
+        }
+    }
+}
 
 /// Receives each row. `Break` stops the reading.
 pub type RowSink<'a> = &'a mut dyn FnMut(Row) -> ControlFlow<()>;

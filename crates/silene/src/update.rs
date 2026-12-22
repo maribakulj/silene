@@ -17,8 +17,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::access::hex;
-use crate::backup::Bring;
-use crate::config::{Settings, write_whole};
+use crate::backup::Origin;
+use crate::config::{Settings, preferences_path, write_whole};
 use crate::install::Install;
 use crate::instance::create_private_dir;
 use crate::{VERSION, backup, say};
@@ -250,7 +250,7 @@ fn program(install: &Install) -> Vec<PathBuf> {
 /// last step, once this process has ended, and starts the new version.
 pub fn apply(settings: &Settings, install: &Install, ready: &Ready) -> Result<()> {
     let data = &settings.data;
-    let backup = backup::keep(data, settings.config.as_deref(), "before-update-")?;
+    let backup = backup::keep(data, false, "before-update-")?;
 
     let aside = folder(data).join("previous");
     fs::remove_file(folder(data).join("previous.json")).ok();
@@ -258,6 +258,11 @@ pub fn apply(settings: &Settings, install: &Install, ready: &Ready) -> Result<()
     create_private_dir(&aside)?;
     for path in program(install) {
         copy_program(&path, &aside.join(path.file_name().context("name")?))?;
+    }
+    // The next version may write settings that this one does not know.
+    let chosen = preferences_path(data);
+    if chosen.exists() {
+        fs::copy(&chosen, aside.join("preferences.toml"))?;
     }
     let previous = Previous {
         version: current(),
@@ -311,8 +316,11 @@ pub fn roll_back(settings: &Settings, install: &Install) -> Result<Version> {
         )
     })?;
     check_replaceable(install)?;
-    backup::restore(data, &previous.backup, Bring::Everything)?;
+    backup::restore(data, backup::open(&previous.backup)?, Origin::Here, false)?;
     let aside = folder(data).join("previous");
+    let chosen = preferences_path(data);
+    remove(&chosen).ok();
+    fs::rename(aside.join("preferences.toml"), &chosen).ok();
     for path in program(install) {
         replace(&aside.join(path.file_name().context("name")?), &path)?;
     }

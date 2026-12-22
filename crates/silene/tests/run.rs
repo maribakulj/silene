@@ -90,10 +90,22 @@ impl Silene {
             .unwrap()
     }
 
+    /// Ends well, and soon: a failure may show a window that waits for a click.
+    fn ended(&mut self) -> bool {
+        let end = Instant::now() + Duration::from_secs(60);
+        while Instant::now() < end {
+            if let Some(status) = self.process.try_wait().unwrap() {
+                return status.success();
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        false
+    }
+
     fn quit(mut self) {
         let (ok, text) = output(&self.data, &["quit"]);
         assert!(ok, "{text}");
-        assert!(self.process.wait().unwrap().success());
+        assert!(self.ended());
     }
 }
 
@@ -170,8 +182,11 @@ fn a_backup_downloaded_from_the_page_can_be_restored() {
     let other = tempfile::tempdir().unwrap();
     let (ok, text) = output(other.path(), &restore);
     assert!(ok, "{text}");
-    let kept = std::fs::read_to_string(other.path().join("preferences.toml")).unwrap();
-    assert!(kept.contains("language = \"fr\""));
+    assert!(other.path().join("silene.sqlite").exists());
+    assert!(
+        !other.path().join("preferences.toml").exists(),
+        "a setting of the first computer"
+    );
 }
 
 #[test]
@@ -188,6 +203,10 @@ fn another_page_of_this_computer_cannot_act() {
         .send()
         .unwrap();
     assert_eq!(check.status(), StatusCode::FORBIDDEN);
+    // A name that another site points at this server.
+    let public = |host: &str| get(&page).header(HOST, host).send().unwrap().status();
+    assert_eq!(public("example.org"), StatusCode::MISDIRECTED_REQUEST);
+    assert_eq!(public("localhost"), StatusCode::SERVICE_UNAVAILABLE);
     let quit = client().post(format!("{page}local/quit")).send().unwrap();
     assert_eq!(quit.status(), StatusCode::UNAUTHORIZED);
     silene.quit();
@@ -229,7 +248,7 @@ fn erasing_asks_for_a_word_then_leaves_nothing() {
     assert_eq!(erase("yes"), StatusCode::BAD_REQUEST);
     assert!(data.exists());
     assert_eq!(erase("erase"), StatusCode::OK);
-    assert!(silene.process.wait().unwrap().success());
+    assert!(silene.ended());
     assert!(!data.exists());
 }
 

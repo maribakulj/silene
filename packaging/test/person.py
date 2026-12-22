@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -262,6 +263,11 @@ class Mac(System):
         script = Path(__file__).with_name("menubar.swift")
         return run("swift", script).strip()
 
+    @property
+    def why_no_icon(self):
+        script = Path(__file__).with_name("menubar.swift")
+        return "the menu bar holds\n" + run("swift", script, "all")
+
     def notice(self):
         """Its words belong to the system: only the picture shows them."""
         script = Path(__file__).with_name("menubar.swift")
@@ -463,15 +469,28 @@ class Person:
 def no_browser(person):
     """A computer whose browser does not open: Silene says where to go."""
     say("The browser does not open")
+    person.quit()
     system = person.system
     system.shot = person.shot
-    nothing = "where.exe" if os.name == "nt" else shutil.which("true")
+    folder = Path(tempfile.mkdtemp())
+    nothing, asked = "where.exe", folder / "asked"
+    if os.name != "nt":
+        nothing = folder / "browser"
+        nothing.write_text(f'#!/bin/sh\nprintf %s "$1" >"{asked}"\n')
+        nothing.chmod(0o755)
     program = subprocess.Popen(
         [system.program],
-        env=os.environ | {"SILENE_BROWSER": nothing},
+        env=os.environ | {"SILENE_BROWSER": str(nothing)},
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
+    if os.name != "nt":
+        # Every account of the computer reads the command line of the browser.
+        wait("Silene asks for a browser", asked.exists, 60)
+        link = asked.read_text()
+        theirs = ["sudo", "-n", "-u", "nobody", "curl", "-s", "-o", os.devnull]
+        status = run(*theirs, "-w", "%{http_code}", link).strip()
+        check(status == "403", f"the link is no use to another account ({status})")
     words = wait("Silene shows how to open its page", system.notice, 120)
     print(f"   {words}")
     if words != "a window":
@@ -480,8 +499,14 @@ def no_browser(person):
         page = Page(address.removesuffix("admin") + f"enter?code={code}")
         check(page.request(address)[0] == 401, "the address asks for the code")
         page.enter()
-    person.quit()
+    if os.name != "nt":
+        Page(link).enter()
+        check(True, "the link still opens the page for the account of Silene")
+    person.silene("quit")
+    # Ours to bury: until then, Linux counts it.
     program.wait(30)
+    wait("the program has ended", lambda: system.processes() == 0)
+    shutil.rmtree(folder)
 
 
 def erase_word(page):
@@ -525,6 +550,7 @@ def first_day(person, package):
     try:
         icon = wait("the system shows the icon", system.icon, 60)
     except AssertionError:
+        person.shot("no-icon")
         say(f"No icon: {system.why_no_icon}")
         raise
     check(icon, "where the system says")

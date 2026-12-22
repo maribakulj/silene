@@ -239,7 +239,7 @@ impl Drop for Incoming {
 
 /// The last part of a name, without what a file system or a page could take
 /// for something else.
-fn safe_name(called: &str) -> String {
+pub(super) fn safe_name(called: &str) -> String {
     let last = called.rsplit(['/', '\\']).next().unwrap_or_default();
     let clean: String = last
         .chars()
@@ -463,6 +463,9 @@ impl Page {
             Some(Found::ConfirmInternal) => {
                 self.show("internal.html", context!(key, typed => &draft.typed))
             }
+            Some(Found::ConfirmImported) => {
+                self.show("internal.html", context!(key, imported => &draft.typed))
+            }
             Some(Found::Nothing(code))
                 if code == Code::Moved.name() && draft.elsewhere.is_some() =>
             {
@@ -519,6 +522,7 @@ impl Page {
                 key,
                 kind => name_of(kind),
                 software => &draft.software,
+                address => draft.source.as_ref().map(|s| &s.connection.address),
                 refused => refused.map(|code| self.code(code)),
                 letter => finder::guidance(draft, self.language).ask,
             },
@@ -592,7 +596,8 @@ async fn account(Path(key): Path<String>, Posted { page, fields }: Posted) -> Re
                 password: secret,
             },
         };
-        page.admin.0.secrets.set(&key, secret)?;
+        let address = &source.connection.address;
+        page.admin.0.secrets.set(&key, address, secret)?;
         source.connection.credential = Some(key.clone());
         draft.found = Some(Found::Ready);
         draft.examined = false;
@@ -607,11 +612,13 @@ async fn account(Path(key): Path<String>, Posted { page, fields }: Posted) -> Re
 async fn confirm_internal(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response {
     page.run(move |page| {
         let mut draft = page.admin.draft(&key)?.ok_or_else(Trouble::missing)?;
+        let imported = draft.found == Some(Found::ConfirmImported);
+        draft.found = imported.then_some(Found::Ready);
         match draft.elsewhere.take() {
+            _ if imported => {}
             Some(address) => draft.typed = address,
             None => draft.internal = true,
         }
-        draft.found = None;
         page.admin.set_draft(&key, &draft)?;
         page.admin.look_a_while(&key, PATIENCE)?;
         go(format!("/admin/s/{key}"))

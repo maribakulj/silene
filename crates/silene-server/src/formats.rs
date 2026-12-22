@@ -2,11 +2,11 @@
 //! the record page and the documentation all read it, so a format added here
 //! is everywhere at once.
 
-use crate::{Settings, summary::links_of};
+use crate::Settings;
 use silene_formats::{Site, crm, dc, ead, iiif, lido, linked_art};
 use silene_model::Kind;
 use silene_policy::Published;
-use silene_store::{Store, Tree, public_id};
+use silene_store::Tree;
 use std::io;
 
 /// How a format is offered to harvesters.
@@ -89,39 +89,18 @@ fn is_top(item: &Published) -> bool {
         .all(|id| id == item.record.id)
 }
 
-/// A record as others receive it: its pictures by their whole address, and
-/// links only to records that are published.
-pub(crate) fn outgoing(
-    store: &Store,
-    settings: &Settings,
-    item: &Published,
-) -> silene_store::Result<Published> {
-    let ids: Vec<String> = links_of(&item.record)
-        .filter_map(|l| l.record_id.as_deref())
-        .map(|id| public_id(&item.source, id))
-        .collect();
-    let item = item.absolute(&settings.site.base_url);
-    if ids.is_empty() {
-        return Ok(item);
-    }
-    let open = store.published(&ids)?;
-    let source = item.source.clone();
-    Ok(item.linked(|id| open.contains(&public_id(&source, id))))
-}
-
 /// Writes the document of a tree; a store that fails cuts it short, with an
 /// error.
 pub(crate) fn write_tree(
     write: fn(Units, &Site, &mut dyn io::Write) -> io::Result<()>,
     tree: Tree,
-    store: &Store,
     settings: &Settings,
     out: &mut dyn io::Write,
 ) -> io::Result<()> {
     checked(
         tree.map(|unit| {
             let (depth, item) = unit?;
-            Ok((depth, outgoing(store, settings, &item)?))
+            Ok((depth, item.absolute(&settings.site.base_url)))
         }),
         |units| write(units, &settings.site, out),
     )

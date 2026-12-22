@@ -20,7 +20,7 @@ use silene_formats::mapping::{Mapping, Target, apply};
 use silene_formats::names::{direct_id, direct_record_id};
 use silene_formats::table::Row;
 use silene_model::{SourceRecord, Visibility};
-use silene_policy::{Context, Policy, PublicRecord, Published, Selector};
+use silene_policy::{Context, Policy, PublicRecord, Published, Selector, Withheld};
 use silene_store::{Facet, FacetValue, Hit, MAX_DEPTH, Page, Query, Sort, rfc3339};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -604,6 +604,8 @@ impl Direct {
             }
             let id = direct_id(&self.source.key, &found.record.id)?;
             let record = self.source.policy.apply(found, &context).published()?;
+            // Nothing tells whether what it cites is public.
+            let record = record.linked(|_| None, &mut Withheld::new());
             let item = Published {
                 id,
                 source: self.source.key.clone(),
@@ -612,8 +614,7 @@ impl Direct {
                 record,
             };
             Some(Hit {
-                // Nothing tells whether what it cites is public.
-                item: item.linked(|_| false),
+                item,
                 snippet: None,
             })
         };

@@ -9,12 +9,25 @@ use axum::{
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use silene_store::{Store, parse_rfc3339};
-use std::time::{Duration, SystemTime};
+use std::{
+    hash::{BuildHasher, RandomState},
+    time::{Duration, SystemTime},
+};
+
+tokio::task_local! {
+    /// Of the request being answered: an error repeats it, and so does the log.
+    pub(crate) static REQUEST: String;
+}
+
+pub(crate) fn new_request() -> String {
+    format!("{:016x}", RandomState::new().hash_one(()))
+}
 
 /// What went wrong, for the public: RFC 9457.
 #[derive(Debug, Clone)]
 pub(crate) struct Problem {
     pub status: StatusCode,
+    /// Programs know the error by it, as `code`: it does not change.
     pub title: &'static str,
     pub detail: String,
     /// The parameter at fault.
@@ -65,6 +78,15 @@ impl From<silene_store::Error> for Problem {
         match error {
             silene_store::Error::BadRequest(what) => Self::parameter(&what, "Out of bounds."),
             silene_store::Error::TooSlow => Self::busy(),
+            silene_store::Error::SourceClosed => Self {
+                retry_after: Some(24 * 60 * 60),
+                ..Self::new(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "Source closed",
+                    "This catalogue could not be checked for too long. \
+                     It opens again as soon as it can be read.",
+                )
+            },
             // The cause is for the operator's log, not for the public.
             other => {
                 tracing::error!(error = %other, "the store failed");
@@ -83,11 +105,15 @@ impl IntoResponse for Problem {
         let mut body = json!({
             "type": "about:blank",
             "title": self.title,
+            "code": self.title.to_lowercase().replace(' ', "_"),
             "status": self.status.as_u16(),
             "detail": self.detail,
         });
         if let Some(name) = self.parameter {
             body["parameter"] = Value::String(name);
+        }
+        if let Ok(request) = REQUEST.try_with(String::clone) {
+            body["request_id"] = Value::String(request);
         }
         let mut out = (
             self.status,
@@ -111,12 +137,18 @@ pub(crate) async fn ask<T: Send + 'static>(
     state: &AppState,
     work: impl FnOnce(&Store) -> Result<T, Problem> + Send + 'static,
 ) -> Result<T, Problem> {
-    let waited = tokio::time::timeout(Duration::from_secs(5), state.0.workers.acquire()).await;
-    let Ok(Ok(_permit)) = waited else {
+    let place = state.0.workers.clone().acquire_owned();
+    let Ok(Ok(place)) = tokio::time::timeout(Duration::from_secs(5), place).await else {
         return Err(Problem::busy());
     };
     let store = state.store().clone();
-    match tokio::task::spawn_blocking(move || work(&store)).await {
+    let work = move || {
+        // The work goes on when the client leaves: its place is taken until
+        // it ends, not until nobody waits for it.
+        let _place = place;
+        work(&store)
+    };
+    match tokio::task::spawn_blocking(work).await {
         Ok(out) => out,
         Err(error) => {
             tracing::error!(%error, "an answer could not be made");
@@ -145,19 +177,15 @@ pub(crate) fn body(
         .and_then(parse_rfc3339)
         .and_then(|s| u64::try_from(s).ok())
         .map(|s| SystemTime::UNIX_EPOCH + Duration::from_secs(s));
-    let value = |name| asked.get(name).and_then(|v: &HeaderValue| v.to_str().ok());
-    let same = match value(header::IF_NONE_MATCH) {
-        Some(tags) => tags.split(',').any(|t| {
-            let t = t.trim();
-            t == "*" || t.trim_start_matches("W/") == tag.trim_start_matches("W/")
-        }),
-        None => match (updated, value(header::IF_MODIFIED_SINCE)) {
-            (Some(updated), Some(since)) => {
-                httpdate::parse_http_date(since).is_ok_and(|since| since >= updated)
-            }
-            _ => false,
-        },
-    };
+    // A date alone proves nothing: a setting changes an answer without changing
+    // the date of its record, and two changes may fall in one second.
+    let same = asked
+        .get_all(header::IF_NONE_MATCH)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|tags| tags.split(','))
+        .map(str::trim)
+        .any(|t| t == "*" || t.trim_start_matches("W/") == tag.trim_start_matches("W/"));
     let mut out = if same {
         StatusCode::NOT_MODIFIED.into_response()
     } else {
@@ -178,4 +206,31 @@ pub(crate) fn body(
 
 pub(crate) fn json(asked: &HeaderMap, value: &Value, updated: Option<&str>) -> Response {
     body(asked, "application/json", format!("{value:#}\n"), updated)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Settings;
+
+    #[tokio::test]
+    async fn work_nobody_waits_for_keeps_its_place() {
+        let folder = tempfile::tempdir().expect("folder");
+        let store = Store::open(folder.path().join("s.db")).expect("store");
+        let state = AppState::new(store, Settings::default()).expect("state");
+        let free = state.0.workers.available_permits();
+        let (end, wait) = std::sync::mpsc::channel::<()>();
+        let slow = ask(&state, move |_| {
+            wait.recv().ok();
+            Ok(())
+        });
+        // The client leaves.
+        let left = tokio::time::timeout(Duration::from_millis(200), slow).await;
+        assert!(left.is_err());
+        assert_eq!(state.0.workers.available_permits(), free - 1);
+        end.send(()).expect("still at work");
+        while state.0.workers.available_permits() < free {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }
 }

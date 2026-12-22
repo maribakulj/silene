@@ -7,16 +7,17 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | Lot | État |
 |---|---|
 | R0 Preuves | fait ([rapport](essais/r0-2026-12-22.md)) |
-| R1 Produit vide installable | serveurs Linux verts sur six distributions ; installation réussie sur macOS 15 (Apple et Intel) et Windows Server 2022 et 2025 ; encore rouges : bureau Ubuntu, Windows 11 ARM, MSIX sur Windows Server 2022, installateur Windows depuis un autre compte ; macOS 26 sans réponse |
+| R1 Produit vide installable | installation réussie sur six distributions Linux serveur, le bureau Ubuntu, Windows Server 2022 et 2025, Windows 11 ARM, macOS 15 (Apple et Intel) et macOS 26 sur Intel ; message sans navigateur vu sur les trois systèmes. macOS 26 sur puce Apple non prouvé, faute de machine. Retour en arrière et effacement sous Windows à rejouer après correction |
 | R2 Modèle, dates, politique | fait : sur des dates jamais vues, 155 justes, 1 fausse, 12,4 % d'abstentions ([rapport](essais/r2-dates-2026-12-22.md)) |
 | R3 LIDO, CRM, Linked Art, vocabulaires | fait : aucune perte non signalée, aucune fausse attribution, 489 auteurs sur 499 et toutes les matières face à Yale ([rapport](essais/r3-2026-12-22.md)). LIDO-MC n'a été relu par aucune équipe du ministère |
-| R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) : tous les formats sont servis ; mesures à 250 000 notices à refaire avec eux |
+| R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) : tous les formats servis ; à 250 000 notices, recherche simple en moins de 304 ms et avec filtres en moins de 486 ms (95 % des cas) |
 | R5 Assistant | écrit ; un navigateur piloté publie dans cinq situations en 5 à 12 clics, 40 parcours sur 40 ([rapport](essais/r5-2026-12-22.md)) ; aucune personne ne l'a encore essayé |
 | R6 Connexion générique | fait ; sur 189 catalogues réels, 18 lus sans démarche et 32 avec une marche à suivre ([rapport](essais/r6-reconnaissance-2026-12-22.md)) |
-| R7 à R9 Profils par métier | écrits ; plusieurs essayés localement sur le vrai logiciel ; aucun certifié tant que ces essais ne sont pas verts en CI (`qualification.yml`) |
-| R10 Moteurs de recherche | lecture des index et recherche directe écrites, essayées localement sur six versions d'Elasticsearch, OpenSearch et Solr ; à qualifier en CI |
-| R11 Mode expert, rapprochements | écrits. Les liens vers la table AAT embarquée sont joués jusqu'à la notice publique ; aucun référentiel en ligne n'a été interrogé depuis ces écrans |
-| R12, R13 | à faire |
+| R7 à R9 Profils par métier | treize logiciels certifiés en dix-neuf versions ([liste](certification.md)) ; notices changées, cachées et supprimées dans le vrai logiciel : quinze versions vertes sur GitHub, PMB et Omeka S 4.1 corrigés et verts ici, Koha et AtoM à prouver ; CollectionSpace, museum-digital et Phraseanet non essayés sur un logiciel installé |
+| R10 Moteurs de recherche | lecture des index et recherche directe certifiées sur six versions d'Elasticsearch, OpenSearch et Solr |
+| R11 Mode expert, rapprochements | fait, mesuré sur 1 824 notices réelles ([rapport](essais/r11-rapprochements-2026-12-22.md)) ; IdRef et BnF restent à mesurer depuis GitHub |
+| R12 Mise en ligne | écrans joués dans un navigateur ; sous le vrai service Linux (Ubuntu 22.04 et 24.04), ports 80 et 443, certificat d'une autorité d'essai (Pebble) et HTTPS prouvés sur GitHub ; la suite du même essai est corrigée et à rejouer. Jamais essayé avec un vrai nom et Let's Encrypt |
+| R13 Recette | mesure d'adresses faite ; relecture de sécurité faite, 14 défauts corrigés par elle et les points ouverts corrigés ensuite, à confirmer sur GitHub ([rapport](essais/r13-securite-2026-12-22.md)) ; comparaison avec l'ancien Silene faite, 71 exigences tenues sur 114, 10 autrement, 24 en partie, 6 non ([rapport](essais/r13-exigences-2026-12-22.md)) ; ses manques sont répartis |
 
 ## Arbitrages
 
@@ -41,6 +42,21 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Une colonne inconnue qui ne contient que des oui et des non fait l'objet d'une question, sans réponse d'avance | Une colonne « Web » non reconnue publiait des objets réservés |
 | 2026-12-22 | Le titre du tableau de bord dit qui voit le catalogue ; « en ligne » est réservé à Internet | Sinon on croit publié sur Internet ce que seul cet ordinateur montre |
 | 2026-12-22 | Un lien vers un référentiel n'est jamais posé sans qu'une personne l'ait accepté, un par un, et les mots envoyés sont montrés avant de partir | Un mauvais lien se propage chez les moissonneurs |
+| 2026-12-22 | Le fichier donné par une personne reste entier dans le dossier privé de son ordinateur ; ni sauvegarde ni transfert ne l'emportent sans son accord | Il peut contenir des valeurs d'assurance et des emplacements ; il faut le renvoyer pour changer ce qui est publié ailleurs |
+| 2026-12-22 | Un lien vers une notice non publiée de la même source perd son adresse et son intitulé | L'intitulé est souvent le titre de la notice cachée |
+| 2026-12-22 | La recherche rapproche singulier et pluriel par règle, en français et en anglais, les formes exactes d'abord | Pas de dictionnaire à tenir ; 68 groupes faux sur 93 496 mots français |
+| 2026-12-22 | Sans contact donné, OAI-PMH annonce une adresse volontairement invalide et l'administration le signale | La norme exige une adresse ; en inventer une plausible tromperait |
+| 2026-12-22 | Une sauvegarde, un transfert ou une configuration importée n'apporte jamais les réglages de la machine (navigateur, mises à jour, réseau) | Un fichier forgé pouvait faire lancer un programme |
+| 2026-12-22 | Après une restauration ou un transfert, le catalogue reste fermé jusqu'à ce qu'une personne confirme ce qui redeviendrait public | Une ancienne sauvegarde republierait ce qui a été retiré depuis |
+| 2026-12-22 | Les mesures du serveur ne se lisent qu'avec leur propre clé ; la porte publique ne répond qu'aux noms connus de la machine | Un mandataire mal réglé les aurait exposées ; un site visité par le personnel aurait pu lire un catalogue interne |
+| 2026-12-22 | Une proposition dont l'année de mort est exacte et l'année de naissance à 15 ans près est « à vérifier », et non écartée | La règle stricte écartait la bonne personne (Fra Angelico, Claude Lorrain) |
+| 2026-12-22 | Un type, une matière ou une technique ne reçoit un identifiant de l'AAT que de la source ou d'une personne | Quelques mots proches y désignent un procédé et non un objet |
+| 2026-12-22 | Une source sans lecture réussie est signalée au bout de 48 heures, et n'est plus publique au bout de 30 jours ; réglable par source (1, 7, 30 jours, jamais) (en cours) | L'ancien Silene fermait après 24 heures : un petit établissement qui éteint son ordinateur le week-end ou en été perdrait son catalogue |
+| 2026-12-22 | Un catalogue ainsi fermé n'annonce pas ses notices comme supprimées | OAI-PMH n'a qu'un mot, « supprimé », et les portails effaceraient leurs copies |
+| 2026-12-22 | Le code qui ouvre l'administration ne sert qu'au compte qui a lancé Silene | Un autre compte du même ordinateur peut le lire sur la ligne de commande du navigateur |
+| 2026-12-22 | Une personne dont le rôle est un mot propre à l'établissement est cachée, comptée et signalée ; l'administrateur dit ce qu'elle est | Une donatrice prise pour une autrice serait publiée ; un silence priverait de tout auteur |
+| 2026-12-22 | Les licences des bibliothèques sont dans le programme ; leur liste, leurs failles connues et leur origine sont contrôlées à chaque changement, et chaque nuit une fois le travail dans `main` (GitHub ne lance les tâches planifiées que de là) | Elles doivent accompagner chaque copie distribuée |
+| 2026-12-22 | Un acheteur qui n'est pas l'établissement compte comme ancien propriétaire, même dans une acquisition | C'est souvent une personne privée : « mode d'acquisition » ne doit pas suffire à le nommer |
 
 ## Ce qui dépend d'une personne
 
@@ -48,4 +64,5 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 - Une institution pilote par métier.
 - Un panel d'au moins dix personnes non informaticiennes.
 - Un audit de sécurité indépendant.
-- La fusion vers `main`, les publications de versions et le changement de nom des dépôts.
+- La fusion vers `main` (les contrôles planifiés ne partent que de là), les publications de versions et le changement de nom des dépôts.
+- Le signalement privé des failles, à activer dans les réglages du dépôt.

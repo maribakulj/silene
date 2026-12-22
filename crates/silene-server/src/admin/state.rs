@@ -2,12 +2,15 @@
 //! prepared, and what the last readings gave. No value of a record is here.
 
 use super::{
+    draft::Account,
     links::Linking,
     looks::Looks,
     online::Checked,
-    program::Program,
+    program::{Program, Reach},
     readings::{Hold, Readings},
+    restored::{self, Before},
     secrets::{self, SecretFile},
+    setup::safe_name,
 };
 use crate::{Access, ApiKey, AppState, Language, Settings, default_formats};
 use serde::{Deserialize, Serialize};
@@ -24,9 +27,9 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
-const ADMIN: &str = "admin";
-const PREFS: &str = "prefs";
-const SOURCES: &str = "source";
+pub(super) const ADMIN: &str = "admin";
+pub(super) const PREFS: &str = "prefs";
+pub(super) const SOURCES: &str = "source";
 const DRAFTS: &str = "draft";
 const OUTCOMES: &str = "reading";
 /// The proxy's address may hold a password: it is kept with the secrets.
@@ -78,7 +81,7 @@ impl Default for SiteInfo {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Key {
     pub name: String,
     pub hash: String,
@@ -95,6 +98,18 @@ pub struct Kept {
     /// The file the person sent, by its own name.
     #[serde(default)]
     pub file: Option<String>,
+    /// The account its software asks for: the account itself is elsewhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<Account>,
+}
+
+impl Kept {
+    /// The name of the file, if it can only be in the folder of the source: a
+    /// configuration or a backup may come from anyone.
+    pub(super) fn own_file(&self) -> Option<&str> {
+        let name = self.file.as_deref()?;
+        (safe_name(name) == name).then_some(name)
+    }
 }
 
 /// How a reading ended.
@@ -125,6 +140,7 @@ pub(super) struct Inner {
     pub readings: Readings,
     pub linking: Linking,
     pub checked: Checked,
+    pub before: Mutex<Option<Before>>,
 }
 
 impl AdminState {
@@ -136,7 +152,7 @@ impl AdminState {
         let store = public.store();
         let mut prefs: Prefs = store.state_get(ADMIN, PREFS)?.unwrap_or_default();
         let secrets = SecretFile::open(data.join(secrets::FILE))?;
-        if let Some(Credential::Key { key, .. }) = secrets.get(PROXY) {
+        if let Some(Credential::Key { key, .. }) = secrets.get(PROXY, PROXY) {
             prefs.network.proxy = Some(key);
         }
         let admin = Self(Arc::new(Inner {
@@ -149,18 +165,41 @@ impl AdminState {
             readings: Readings::default(),
             linking: Linking::default(),
             checked: Checked::default(),
+            before: Mutex::new(restored::read(data)?),
             public,
         }));
         admin.settle_files()?;
+        admin.take_restored()?;
         admin.refresh()?;
         Ok(admin)
     }
 
     /// The files people sent are in this folder, even when what is here was
-    /// prepared on another computer, where it had another name.
+    /// prepared on another computer, where it had another name. Nothing else
+    /// stays there: not what a stopped program was receiving, nor the file of
+    /// a source that is gone.
     fn settle_files(&self) -> silene_store::Result<()> {
-        for (key, mut kept) in self.sources()? {
-            let Some(name) = &kept.file else { continue };
+        let sources = self.sources()?;
+        let drafts = self.drafts()?;
+        let sent = std::fs::read_dir(self.0.data.join(super::UPLOADS));
+        for entry in sent.into_iter().flatten().flatten() {
+            let (path, name) = (entry.path(), entry.file_name());
+            let name = name.to_string_lossy();
+            let removed = if !path.is_dir() {
+                std::fs::remove_file(&path)
+            } else if sources.contains_key(&*name) || drafts.iter().any(|(k, _)| *k == name) {
+                continue;
+            } else {
+                std::fs::remove_dir_all(&path)
+            };
+            if let Err(error) = removed {
+                tracing::warn!(%error, "a file sent stays");
+            }
+        }
+        for (key, mut kept) in sources {
+            let Some(name) = kept.own_file() else {
+                continue;
+            };
             let place = self.uploads(&key).join(name);
             let place = place.to_string_lossy();
             if kept.source.connection.address != place {
@@ -199,6 +238,7 @@ impl AdminState {
     pub(super) fn set_network(&self, network: Network) -> Result<(), super::view::Trouble> {
         match &network.proxy {
             Some(proxy) => self.0.secrets.set(
+                PROXY,
                 PROXY,
                 Credential::Key {
                     user: None,
@@ -243,6 +283,8 @@ impl AdminState {
                 .filter(|(_, name)| !name.is_empty())
                 .collect(),
             hosts: kept.hosts.clone(),
+            open_to_sites: about.reach == Reach::Internet,
+            metrics_key: kept.metrics_key.clone(),
             trusted_proxies: kept.trusted_proxies.clone(),
             access: if site.keys_only {
                 Access::KeysOnly
@@ -261,7 +303,6 @@ impl AdminState {
             per_minute: site.per_minute,
             formats,
             direct,
-            ..Settings::default()
         });
         self.settle()
     }
@@ -270,7 +311,7 @@ impl AdminState {
     /// was withdrawn could still show; closes them otherwise.
     pub(super) fn settle(&self) -> silene_store::Result<()> {
         let prefs = self.lock();
-        let open = prefs.open && prefs.held.is_empty();
+        let open = prefs.open && prefs.held.is_empty() && !self.waits_for_an_answer();
         if self.0.public.published() != open {
             self.0.public.set_published(open)?;
         }
@@ -321,6 +362,22 @@ impl AdminState {
 
     pub(super) fn set_outcome(&self, key: &str, outcome: &Outcome) -> silene_store::Result<()> {
         self.store().state_set(OUTCOMES, key, outcome)
+    }
+
+    /// The file a person sent is not here: a backup leaves it out unless
+    /// asked. What it published stays, until they send it again.
+    pub(super) fn lacks_file(&self, kept: &Kept) -> bool {
+        let folder = self.uploads(&kept.source.key);
+        let here = |name: &str| folder.join(name).is_file();
+        kept.file.is_some() && !kept.own_file().is_some_and(here)
+    }
+
+    /// Some of the files people sent are here.
+    pub(super) fn has_files(&self) -> silene_store::Result<bool> {
+        let sources = self.sources()?;
+        Ok(sources
+            .values()
+            .any(|kept| kept.file.is_some() && !self.lacks_file(kept)))
     }
 
     /// Where the files a person sends are kept.

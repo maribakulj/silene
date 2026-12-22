@@ -389,6 +389,50 @@ fn a_folder_is_read_when_it_changes_and_never_left() {
     }
 }
 
+#[test]
+fn a_collection_no_longer_published_is_not_named_by_what_is_deleted() {
+    use silene_policy::Field;
+    let name = "Bequest of Mrs Hidden";
+    let mut bench = Bench::new(3);
+    let row = |n: u32| format!("{n};Title {n};{name}\n");
+    let head = "Inventory number;Title;Collection\n";
+    let file = bench._folder.0.join("list.csv");
+    std::fs::write(&file, format!("{head}{}{}", row(1), row(2))).unwrap();
+    bench.source.connection = Connection::new(Kind::File, file.to_string_lossy());
+    let rows = "Inventory number;Title;Collection".split(';');
+    use silene_formats::mapping::Target::{Collection, Id, Title};
+    bench.source.mapping = Some(silene_formats::mapping::Mapping {
+        columns: rows
+            .map(str::to_owned)
+            .zip([Id.into(), Title.into(), Collection.into()])
+            .collect(),
+        ..Default::default()
+    });
+    bench.source.policy.fields.insert(Field::Collections);
+    let all = Request {
+        full: true,
+        allow_shrink: true,
+    };
+    assert_eq!(bench.run(all).unwrap().records, 2);
+    std::fs::write(&file, format!("{head}{}", row(1))).unwrap();
+    assert_eq!(bench.run(all).unwrap().records, 1);
+    let named = |bench: &Bench| {
+        let list = bench
+            .store
+            .changes(None, None, &silene_store::Among::default(), None, 10)
+            .unwrap();
+        format!("{:?}", list.changes).to_lowercase()
+    };
+    assert!(named(&bench).contains("bequest"), "{}", named(&bench));
+
+    bench.source.policy.fields.remove(&Field::Collections);
+    bench.source.policy.revision += 1;
+    assert_eq!(bench.run(all).unwrap().records, 1);
+    let left = named(&bench);
+    assert!(left.contains("deleted"), "{left}");
+    assert!(!left.contains("bequest"), "{left}");
+}
+
 /// PMB may give for a day the copy it made of a record that has changed since.
 #[test]
 fn pmb_is_asked_again_for_the_changes_of_a_day() {

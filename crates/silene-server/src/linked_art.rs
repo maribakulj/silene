@@ -6,7 +6,7 @@ use crate::{
     AppState, Settings,
     answer::{self, Problem, ask},
     api,
-    formats::{LINKED_ART, outgoing},
+    formats::LINKED_ART,
 };
 use axum::{
     http::{HeaderMap, HeaderValue, header},
@@ -86,7 +86,7 @@ pub(crate) fn offered(settings: &Settings) -> bool {
 /// The document of an entity, as the record that says most of it gives it.
 fn entity_document(store: &Store, settings: &Settings, id: &str) -> Result<Option<Value>, Problem> {
     let told = |item: &Published| -> Result<Option<Value>, Problem> {
-        let item = outgoing(store, settings, item)?;
+        let item = item.absolute(&settings.site.base_url);
         let all = linked_art::entities(&item, &settings.site);
         Ok(all.into_iter().find(|e| e.id == id).map(|e| e.document))
     };
@@ -136,7 +136,7 @@ pub(crate) async fn typed(
     }
     let (document, updated) = ask(state, move |s| match s.change(&id)? {
         Some(Change::Present(item)) => {
-            let item = outgoing(s, &settings, &item)?;
+            let item = item.absolute(&settings.site.base_url);
             let document = linked_art::object(&item, &settings.site);
             Ok((document, Some(item.updated)))
         }

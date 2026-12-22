@@ -373,7 +373,11 @@ fn xlsx_rows<R: Read + Seek>(
             DataRef::DateTimeIso(s) | DataRef::DurationIso(s) => s.clone(),
         };
         size += text.len();
-        if column >= MAX_COLUMNS && !text.trim().is_empty() {
+        if column >= MAX_COLUMNS {
+            if text.trim().is_empty() {
+                purse.pay(0, 1)?;
+                continue;
+            }
             return Err(ReadError::TooLarge("more than 4096 columns"));
         }
         if size > MAX_ROW_BYTES || row.1.len() > MAX_COLUMNS {
@@ -664,5 +668,59 @@ mod tests {
             }
         }
         assert!(weigh(&mut Cursor::new(&lying), 1 << 40, 999_999).is_err());
+    }
+
+    #[test]
+    fn a_blank_cell_far_to_the_right_makes_no_wide_row() {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let plain = zip::write::SimpleFileOptions::default();
+        let main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        let links = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        let package = "http://schemas.openxmlformats.org/package/2006/relationships";
+        for (name, text) in [
+            (
+                "_rels/.rels",
+                format!(
+                    "<Relationships xmlns=\"{package}\"><Relationship Id=\"r1\" \
+                     Type=\"{links}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+                ),
+            ),
+            (
+                "xl/workbook.xml",
+                format!(
+                    "<workbook xmlns=\"{main}\" xmlns:r=\"{links}\"><sheets>\
+                     <sheet name=\"A\" sheetId=\"1\" r:id=\"r1\"/></sheets></workbook>"
+                ),
+            ),
+            (
+                "xl/_rels/workbook.xml.rels",
+                format!(
+                    "<Relationships xmlns=\"{package}\"><Relationship Id=\"r1\" \
+                     Type=\"{links}/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"
+                ),
+            ),
+            (
+                "xl/worksheets/sheet1.xml",
+                format!(
+                    "<worksheet xmlns=\"{main}\"><sheetData><row r=\"1\">\
+                     <c r=\"A1\" t=\"str\"><v>Title</v></c>\
+                     <c r=\"XFD1\" t=\"str\"><v> </v></c></row></sheetData></worksheet>"
+                ),
+            ),
+        ] {
+            zip.start_file(name, plain).unwrap();
+            zip.write_all(text.as_bytes()).unwrap();
+        }
+        let bytes = zip.finish().unwrap().into_inner();
+        let mut widest = 0;
+        let kind = FileKind::Xlsx;
+        let mut book =
+            Book::open(Cursor::new(bytes), kind, MAX_BOOK_BYTES, MAX_BOOK_CELLS).unwrap();
+        book.rows(Some("A"), &mut |_, _, cells| {
+            widest = cells.iter().map(|c| c.0 + 1).max().unwrap_or(0);
+            ControlFlow::Continue(())
+        })
+        .unwrap();
+        assert_eq!(widest, 1);
     }
 }

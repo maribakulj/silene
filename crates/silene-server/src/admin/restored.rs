@@ -1,0 +1,218 @@
+//! A catalogue that comes from a backup or from another computer is not public
+//! until a person has seen what it would show that is not shown today: what
+//! was withdrawn since, or what somebody else wrote.
+
+use super::{
+    readings::is_looser,
+    state::{ADMIN, AdminState, Kept, PREFS, Prefs, SOURCES},
+};
+use serde::{Deserialize, Serialize};
+use silene_policy::Field;
+use silene_sources::{config::Source, http::Network};
+use silene_store::{Result, Store};
+use std::{
+    collections::BTreeMap,
+    fs, io,
+    path::Path,
+    sync::{MutexGuard, PoisonError},
+};
+
+/// In the data folder until a person has answered; in no backup.
+pub const FILE: &str = "restored.json";
+
+/// What was public when the backup was put in place.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(super) struct Before {
+    sources: BTreeMap<String, Source>,
+    counts: BTreeMap<String, Count>,
+    /// That of this computer: it does not come with a catalogue.
+    network: Option<Network>,
+    /// The person who restored it agreed beforehand.
+    agreed: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+struct Count {
+    all: u64,
+    new: u64,
+}
+
+/// What the catalogue would show that was not public before it was restored.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Restored {
+    pub sources: Vec<Becomes>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Becomes {
+    pub key: String,
+    pub name: String,
+    /// Whoever made the catalogue chose it: it may be a folder of this
+    /// computer.
+    pub address: String,
+    pub fields: Vec<Field>,
+    /// The next readings may show records that were withheld: other
+    /// collections, fewer exclusions, another place.
+    pub looser: bool,
+    /// As they were restored.
+    pub records: u64,
+    /// Among them, those that were not public, or not in this form.
+    pub new_records: u64,
+}
+
+/// Compares two stores that nothing uses, before `incoming` takes the place of
+/// `current`, and leaves the question in the folder `data`. Opening a store may
+/// change it: give a copy of `incoming` if an older Silene has to read it.
+/// `agreed`: nothing is asked, the catalogue is as public as where it was.
+pub fn compare(data: &Path, current: &Path, incoming: &Path, agreed: bool) -> Result<()> {
+    let current = match current.exists() {
+        // One that cannot be read shows nothing: everything is asked about.
+        true => Store::open(current)
+            .inspect_err(|error| tracing::error!(%error, "what was public cannot be read"))
+            .ok(),
+        false => None,
+    };
+    let ours: Prefs = match &current {
+        Some(store) => store.state_get(ADMIN, PREFS)?.unwrap_or_default(),
+        None => Prefs::default(),
+    };
+    let incoming = Store::open(incoming)?;
+    let theirs: Prefs = incoming.state_get(ADMIN, PREFS)?.unwrap_or_default();
+    let (ours_only, theirs_only) = (ours.site.keys_only, theirs.site.keys_only);
+    let known = |key| ours.site.keys.contains(key);
+    let same_readers = !ours_only || (theirs_only && theirs.site.keys.iter().all(known));
+    let shown = match current {
+        Some(store) if store.serving()? && same_readers => Some(store),
+        _ => None,
+    };
+
+    let mut before = Before {
+        network: Some(ours.network),
+        agreed,
+        ..Before::default()
+    };
+    if let Some(store) = &shown {
+        for (key, kept) in store.state_list::<Kept>(SOURCES)? {
+            before.sources.insert(key, kept.source);
+        }
+    }
+    for item in incoming.records() {
+        let item = item?;
+        let known = match &shown {
+            Some(store) => store.get(&item.id)?,
+            None => None,
+        };
+        let count = before.counts.entry(item.source).or_default();
+        count.all += 1;
+        count.new += u64::from(known.is_none_or(|known| known.record != item.record));
+    }
+    write(data, &before)?;
+    Ok(())
+}
+
+/// The answer was given.
+fn forget(data: &Path) -> io::Result<()> {
+    match fs::remove_file(data.join(FILE)) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
+fn write(data: &Path, before: &Before) -> Result<()> {
+    let beside = data.join("restored.new");
+    fs::write(&beside, serde_json::to_vec(before)?)?;
+    fs::rename(beside, data.join(FILE))?;
+    Ok(())
+}
+
+/// One that cannot be read still asks, about everything.
+pub(super) fn read(data: &Path) -> io::Result<Option<Before>> {
+    match fs::read(data.join(FILE)) {
+        Ok(text) => Ok(Some(serde_json::from_slice(&text).unwrap_or_default())),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+impl Before {
+    fn becomes(&self, key: String, source: Source) -> Becomes {
+        let known = self.sources.get(&key);
+        let is_new =
+            |field: &&Field| known.is_none_or(|before| !before.policy.fields.contains(field));
+        let Count { all, new } = self.counts.get(&key).copied().unwrap_or_default();
+        Becomes {
+            fields: source
+                .policy
+                .fields
+                .iter()
+                .filter(is_new)
+                .cloned()
+                .collect(),
+            looser: known.is_none_or(|before| is_looser(before, &source)),
+            name: source.name,
+            address: source.connection.address,
+            records: all,
+            new_records: new,
+            key,
+        }
+    }
+}
+
+impl AdminState {
+    /// What a person has to confirm before anything is public again, with the
+    /// sources as they are now.
+    pub fn restored(&self) -> Result<Option<Restored>> {
+        let Some(before) = self.before().clone() else {
+            return Ok(None);
+        };
+        let sources = self.sources()?.into_iter();
+        let mut sources: Vec<Becomes> = sources
+            .map(|(key, kept)| before.becomes(key, kept.source))
+            .collect();
+        sources.retain(|s| s.looser || !s.fields.is_empty() || s.new_records > 0);
+        Ok(Some(Restored { sources }))
+    }
+
+    /// The person has seen the list, and agrees.
+    pub fn confirm_restored(&self) -> Result<()> {
+        forget(&self.0.data)?;
+        *self.before() = None;
+        self.settle()
+    }
+
+    pub(super) fn waits_for_an_answer(&self) -> bool {
+        self.before().is_some()
+    }
+
+    fn before(&self) -> MutexGuard<'_, Option<Before>> {
+        let before = self.0.before.lock();
+        before.unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// At the start: gives this computer its network settings back, and drops
+    /// the question if there is nothing to ask.
+    pub(super) fn take_restored(&self) -> Result<()> {
+        let Some(mut before) = self.before().clone() else {
+            return Ok(());
+        };
+        let Some(network) = before.network.take() else {
+            return Ok(());
+        };
+        self.change(|prefs| {
+            // The proxy is not in the store.
+            let proxy = prefs.network.proxy.take();
+            prefs.network = Network { proxy, ..network };
+        })?;
+        if before.agreed
+            || self
+                .restored()?
+                .is_some_and(|asked| asked.sources.is_empty())
+        {
+            return self.confirm_restored();
+        }
+        write(&self.0.data, &before)?;
+        *self.before() = Some(before);
+        Ok(())
+    }
+}

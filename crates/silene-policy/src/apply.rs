@@ -110,6 +110,7 @@ impl Policy {
         if !ties.is_empty() {
             gate.withheld.insert("unknown_parts".to_owned());
         }
+        let keeper = record.holder.clone();
         // Every part is named: a new one does not compile until it is decided.
         let Record {
             id,
@@ -175,7 +176,7 @@ impl Policy {
             notes: gate.sift(notes, |n| note_field(n.kind)),
             events: events
                 .into_iter()
-                .filter_map(|e| event(&mut gate, e))
+                .filter_map(|e| event(&mut gate, e, keeper.as_ref()))
                 .collect(),
             materials: gate.keep(Field::Materials, materials),
             techniques: gate.keep(Field::Techniques, techniques),
@@ -288,7 +289,15 @@ fn subjects_of(gate: &mut Gate<'_>, subjects: Vec<Subject>) -> Vec<Subject> {
     .collect()
 }
 
-fn event(gate: &mut Gate<'_>, event: Event) -> Option<Event> {
+/// Whether both are plainly the same: an identifier or a name in common.
+fn same(a: &Agent, b: &Agent) -> bool {
+    a.ids.iter().any(|id| b.ids.contains(id))
+        || a.names
+            .iter()
+            .any(|n| b.names.iter().any(|m| m.value == n.value))
+}
+
+fn event(gate: &mut Gate<'_>, event: Event, keeper: Option<&Agent>) -> Option<Event> {
     let event = if event.kind == EventKind::Provenance && !gate.policy.allows(&Field::Provenance) {
         // The names of the owners have a field of their own.
         let owners = Event {
@@ -377,7 +386,13 @@ fn event(gate: &mut Gate<'_>, event: Event) -> Option<Event> {
                 Role::PreviousOwner => Field::PreviousOwners,
                 Role::Publisher | Role::Printer => Field::Publishers,
                 _ if making => Field::Makers,
-                Role::Acquirer => Field::AcquisitionMethod,
+                // Any other buyer is one more past owner, often a private one.
+                Role::Acquirer
+                    if kind == EventKind::Acquisition
+                        && keeper.is_some_and(|k| same(k, &p.agent)) =>
+                {
+                    Field::AcquisitionMethod
+                }
                 _ => match kind {
                     // Whoever stands in an acquisition or a provenance event
                     // without a clear role may be the donor.

@@ -1,7 +1,7 @@
 //! Looking after Silene itself: updates, backup, starting, stopping, erasing.
 
 use super::{
-    program::{Program, Reach},
+    program::{Extras, Program, Reach},
     setup::{LARGEST_UPLOAD, Received, receive},
     state::AdminState,
     view::{Page, Posted, Trouble, go, name_of},
@@ -31,6 +31,7 @@ pub fn router() -> Router<AdminState> {
         .route("/admin/update/install", post(install))
         .route("/admin/update/undo", post(undo))
         .route("/admin/update/daily", post(daily))
+        .route("/admin/replaced/erase", post(erase_replaced))
         .route("/admin/quit", post(quit))
         .route("/admin/erase", post(erase))
 }
@@ -38,6 +39,7 @@ pub fn router() -> Router<AdminState> {
 async fn show(page: Page) -> Response {
     page.run(|page| {
         let program = &page.admin.0.program;
+        let sent = page.admin.has_files()?;
         let (about, news) = (program.about(), program.news());
         page.show(
             "maintenance.html",
@@ -45,6 +47,8 @@ async fn show(page: Page) -> Response {
                 program_version => about.version,
                 data => about.data.display().to_string(),
                 icon => about.icon,
+                sent,
+                replaced => page.replaced(),
                 at_login => about.at_login,
                 network => about.reach == Reach::Network,
                 url => about.public_url,
@@ -66,7 +70,10 @@ async fn show(page: Page) -> Response {
 
 async fn backup(Posted { page, fields }: Posted) -> Response {
     page.run(move |page| {
-        let made = page.admin.0.program.backup(fields.has("pictures"));
+        let made = page.admin.0.program.backup(Extras {
+            pictures: fields.has("pictures"),
+            files: fields.has("files"),
+        });
         let (name, file) = made.map_err(Trouble::Told)?;
         let body = Body::from_stream(ReaderStream::new(tokio::fs::File::from_std(file)));
         let headers = [
@@ -156,6 +163,15 @@ async fn daily(Posted { page, fields }: Posted) -> Response {
         let told = page.admin.0.program.set_update_daily(fields.has("on"));
         told.map_err(Trouble::Told)?;
         go(HERE)
+    })
+    .await
+}
+
+async fn erase_replaced(Posted { page, .. }: Posted) -> Response {
+    page.run(|page| {
+        let told = page.admin.0.program.forget_replaced();
+        told.map_err(Trouble::Told)?;
+        go("/admin")
     })
     .await
 }

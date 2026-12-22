@@ -9,7 +9,6 @@ use crate::{
 use rusqlite::{OptionalExtension, Row, Transaction, params, types::Type};
 use silene_formats::names::public_id;
 use silene_policy::{PublicRecord, Published};
-use std::collections::HashSet;
 
 const PUBLISHED: &str = "SELECT d.id, d.source, b.json, c.at, d.changed, d.doc FROM docs d
      JOIN bodies b USING (doc) JOIN commits c ON c.no = d.changed";
@@ -104,13 +103,20 @@ impl Store {
             if let Some(found) = by_id(tx, id)? {
                 return Ok(Some(Change::Present(Box::new(found))));
             }
-            Ok(tx
+            let gone = tx
                 .prepare_cached(
                     "SELECT t.id, t.source, t.collections, c.at FROM tombstones t
                      JOIN commits c ON c.no = t.changed WHERE t.id = ?1",
                 )?
                 .query_row([id], deleted)
-                .optional()?)
+                .optional()?;
+            // The same for any name in a closed source: whether there was such
+            // a record is not said.
+            match id.split_once('_') {
+                Some((source, _)) if gone.is_none() => open(tx, source)?,
+                _ => {}
+            }
+            Ok(gone)
         })
     }
 
@@ -130,20 +136,6 @@ impl Store {
                     }))
                 })
                 .collect()
-        })
-    }
-
-    /// Which of these public identifiers a published record has.
-    pub fn published(&self, ids: &[String]) -> Result<HashSet<String>> {
-        self.read(|tx| {
-            let mut one = tx.prepare_cached("SELECT 1 FROM docs WHERE id = ?1")?;
-            let mut out = HashSet::new();
-            for id in ids {
-                if one.exists([id])? {
-                    out.insert(id.clone());
-                }
-            }
-            Ok(out)
         })
     }
 
@@ -184,6 +176,10 @@ impl Store {
     /// `resume` is the [`ChangePage::next`] of the page before, with the same
     /// dates and records. Give `until`, even "now", to keep a long list closed to
     /// the changes made while it is read.
+    ///
+    /// The records of a closed source are left out without a word, for nobody
+    /// knows that they are deleted: asked alone, or when nothing else is left,
+    /// it is [`Error::SourceClosed`].
     pub fn changes(
         &self,
         from: Option<&str>,
@@ -203,6 +199,21 @@ impl Store {
         };
         let limit = limit.clamp(1, 500) as usize;
         self.read(|tx| {
+            match among.set {
+                Some(Set::Source(source)) => open(tx, source)?,
+                Some(Set::Collection(_)) => {}
+                None => {
+                    let nothing_else: bool = tx.query_row(
+                        "SELECT EXISTS (SELECT 1 FROM sources WHERE closed > 0)
+                         AND NOT EXISTS (SELECT 1 FROM docs)",
+                        [],
+                        |r| r.get(0),
+                    )?;
+                    if nothing_else {
+                        return Err(Error::SourceClosed);
+                    }
+                }
+            }
             let (first, last): (Option<i64>, Option<i64>) = tx.query_row(
                 "SELECT min(no), max(no) FROM commits WHERE at BETWEEN ?1 AND ?2",
                 [from, until],
@@ -225,6 +236,11 @@ impl Store {
             lines.sort_by(|a, b| {
                 (a.commit, a.deletions, a.doc, &a.id).cmp(&(b.commit, b.deletions, b.doc, &b.id))
             });
+            if let (None, true, Some(Set::Collection(slug))) = (resume, lines.is_empty(), among.set)
+                && put_away(tx, slug)?
+            {
+                return Err(Error::SourceClosed);
+            }
             let next = (lines.len() > limit).then(|| lines[limit - 1].write());
             lines.truncate(limit);
             let mut tombstone = tx.prepare_cached(
@@ -247,6 +263,23 @@ impl Store {
         })
     }
 
+    /// The collections of a source are no longer published: what is deleted
+    /// stays deleted, without the names of those it was in.
+    pub fn forget_collections(&self, source: &str) -> Result<()> {
+        self.write(|tx| {
+            tx.execute(
+                "UPDATE tombstones SET collections = '[]'
+                 WHERE source = ?1 AND collections <> '[]'",
+                [source],
+            )?;
+            tx.execute(
+                "UPDATE away SET collections = '[]' WHERE source = ?1",
+                [source],
+            )?;
+            Ok(())
+        })
+    }
+
     /// The collections a record belongs to, by slug: its sets.
     pub fn collections_of(item: &Published) -> Vec<String> {
         let code = facet_code(Facet::Collection);
@@ -257,6 +290,21 @@ impl Store {
             .map(|t| t.key)
             .collect()
     }
+}
+
+/// Fails when the source is closed.
+fn open(tx: &Transaction, source: &str) -> Result<()> {
+    let closed = "SELECT 1 FROM sources WHERE key = ?1 AND closed IS NOT NULL";
+    if tx.prepare_cached(closed)?.exists([source])? {
+        return Err(Error::SourceClosed);
+    }
+    Ok(())
+}
+
+/// Whether a closed source has records in this collection.
+fn put_away(tx: &Transaction, slug: &str) -> Result<bool> {
+    let inside = "SELECT 1 FROM away, json_each(away.collections) WHERE json_each.value = ?1";
+    Ok(tx.prepare_cached(inside)?.exists([slug])?)
 }
 
 fn changed_docs(
@@ -285,7 +333,7 @@ fn changed_docs(
     let allowed = |doc| in_set.iter().chain(&of_kind).all(|bits| bits.has(doc));
     // The deletions of the first change are all that is left of it.
     let (commit, doc) = if start.deletions {
-        (start.commit + 1, 0)
+        (start.commit.saturating_add(1), 0)
     } else {
         (start.commit, start.doc)
     };

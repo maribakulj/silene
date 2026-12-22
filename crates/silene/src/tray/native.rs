@@ -85,7 +85,7 @@ impl Bar {
         self.quit.set_text(quit_label());
     }
 
-    fn chosen(&self, app: &App, event: &MenuEvent) {
+    fn chosen(&self, app: &Arc<App>, event: &MenuEvent) {
         if event.id == self.open.id() {
             app.open_browser();
         } else if event.id == self.quit.id() {

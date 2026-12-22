@@ -88,13 +88,7 @@ pub fn run(settings: &Settings, wish: Wish) -> Result<ExitCode> {
 
 /// Starts the service of this computer, for its administrator.
 pub fn start_service() -> Result<()> {
-    let is_service = [
-        "/run/systemd/system",
-        "/usr/lib/systemd/system/silene.service",
-    ]
-    .iter()
-    .all(|path| Path::new(path).exists());
-    if !is_service || !crate::config::is_root() {
+    if !crate::service::is_ours_to_run() {
         return Ok(());
     }
     let done = Command::new("systemctl")

@@ -54,6 +54,8 @@ Some desktops, GNOME among them, show no icon near the clock. This does no harm:
 
 **The page is protected.** It only opens from Silene itself. A bookmark, or the address copied into another browser, shows "This page is protected": open Silene as a program.
 
+**The page did not open?** Silene then shows a message with the address and a code. Copy the address into your browser, then give the code.
+
 **Closing the page does not stop Silene.** To stop it, choose **Quit Silene** in the icon's menu or on the page.
 
 **Starting with the computer.** Click **Start by itself** on the page, or tick the box in the icon's menu. Silene then starts without opening the browser.
@@ -64,7 +66,7 @@ Silene contacts nobody without your agreement. In **Maintenance**, **Look for a 
 
 Silene then checks that the file really comes from the project, backs up your data, closes, replaces itself and opens again.
 
-**If the new version does not suit you**, the **Go back to version…** button puts the old one back, with the data as they were before the update. What you did since is kept in a backup, in the data folder.
+**If the new version does not suit you**, the **Go back to version…** button puts the old one back, with the data as they were before the update. What you did since is kept for thirty days in a backup, in the data folder.
 
 With a `.deb`, an `.rpm` or the Microsoft Store, Silene does not replace itself. The first two are updated by installing the new file over the old one; the Store does it alone.
 
@@ -72,7 +74,7 @@ With a `.deb`, an `.rpm` or the Microsoft Store, Silene does not replace itself.
 
 ## Backing up
 
-The **Make a backup** button gives a single `.zip` file, with your settings and your data. Keep it somewhere other than this computer. It is not encrypted: store it as an internal document.
+The **Make a backup** button gives a single `.zip` file, with your catalogue and your answers. The settings of this computer (language, network, updates) are not in it. Keep it somewhere other than this computer. It is not encrypted: store it as an internal document.
 
 ## Removing Silene
 
@@ -83,5 +85,7 @@ The **Make a backup** button gives a single `.zip` file, with your settings and 
 | Linux | the software centre, or deleting the AppImage file | before that, on the page: **Maintenance**, **Erase everything** |
 
 If you keep the data, Silene finds them again the day you reinstall it. Your collection software is never touched.
+
+To run Silene on a Linux server: [Putting a server online](going-online.md).
 
 The section for IT departments (folders, settings, commands, Linux service, container) is in [the French version](../installer.md#pour-un-service-informatique); the [commented settings file](../../packaging/config.example.toml) and `silene --help` are in both languages.

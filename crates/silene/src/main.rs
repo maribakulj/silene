@@ -2,6 +2,7 @@
 //! data. What Silene publishes lives in `silene-server`.
 
 mod access;
+mod account;
 mod app;
 mod backup;
 mod config;
@@ -15,11 +16,12 @@ mod logs;
 mod notice;
 mod online;
 mod page;
+mod service;
 mod tray;
 mod update;
 
 use std::ffi::OsString;
-use std::io::{IsTerminal, stdin, stdout};
+use std::io::{IsTerminal, Write, stdin, stdout};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -27,13 +29,16 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
 use lexopt::ValueExt;
-use silene_server::{AppState, admin::AdminState};
+use silene_server::{
+    AppState,
+    admin::{AdminState, Extras},
+};
 use silene_store::Store;
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 
 use app::{App, Exit};
-use backup::Bring;
+use backup::Origin;
 use config::{Options, Settings};
 use host::Host;
 use install::Install;
@@ -76,20 +81,40 @@ struct CommandLine {
 
 #[derive(Debug, PartialEq)]
 enum Action {
-    Desktop { background: bool },
+    Desktop {
+        background: bool,
+    },
     Serve,
-    Open { print: bool },
+    Open {
+        print: bool,
+    },
     Status,
     Quit,
-    Backup { to: Option<PathBuf>, pictures: bool },
-    Restore { from: PathBuf, bring: Bring },
+    Backup {
+        to: Option<PathBuf>,
+        extras: Extras,
+    },
+    Restore {
+        from: PathBuf,
+        origin: Origin,
+        publish: bool,
+    },
     Online(online::terminal::Wish),
     Doctor,
-    Update { install: bool, undo: bool },
-    UninstallData { yes: bool },
+    Update {
+        install: bool,
+        undo: bool,
+    },
+    UninstallData {
+        yes: bool,
+    },
+    Licences,
     Version,
     Help,
 }
+
+/// Those of the libraries Silene contains: packaging/licences/licences.sh.
+const LICENCES: &str = include_str!("../licences.txt");
 
 fn read_command_line(arguments: impl IntoIterator<Item = OsString>) -> Result<CommandLine> {
     use lexopt::Arg::{Long, Short, Value};
@@ -133,18 +158,22 @@ fn read_command_line(arguments: impl IntoIterator<Item = OsString>) -> Result<Co
         "quit" => Action::Quit,
         "backup" => Action::Backup {
             to: words.next().map(Into::into),
-            pictures: flag("pictures"),
+            extras: Extras {
+                pictures: flag("pictures"),
+                files: flag("files"),
+            },
         },
         "restore" | "import" => Action::Restore {
             from: words
                 .next()
                 .with_context(|| say!("quel fichier ?", "which file?"))?
                 .into(),
-            bring: if word == "import" {
-                Bring::Catalogue
+            origin: if word == "import" {
+                Origin::Elsewhere
             } else {
-                Bring::Everything
+                Origin::Here
             },
+            publish: flag("publish"),
         },
         "online" => Action::Online(online::terminal::Wish {
             domain: words.next().map(|name| name.string()).transpose()?,
@@ -160,6 +189,7 @@ fn read_command_line(arguments: impl IntoIterator<Item = OsString>) -> Result<Co
             },
         }),
         "doctor" => Action::Doctor,
+        "licences" | "licenses" => Action::Licences,
         "update" => Action::Update {
             install: flag("install"),
             undo: flag("undo"),
@@ -215,10 +245,14 @@ fn help() -> String {
   silene open [--print]       ouvre la page, ou affiche une adresse à usage unique
   silene status               dit si Silene fonctionne
   silene quit                 arrête Silene
-  silene backup [FICHIER]     sauvegarde les réglages et les données
+  silene backup [FICHIER]     sauvegarde le catalogue et vos réponses
          --pictures           avec les aperçus des photographies
-  silene restore FICHIER      remet une sauvegarde en place
-  silene import FICHIER       reprend ici le catalogue préparé sur un autre ordinateur
+         --files              avec les fichiers envoyés, parties non publiées comprises
+  silene restore FICHIER      remet une sauvegarde en place ; ce qui n'était plus
+                              public attend votre accord sur la page privée
+         --publish            sans attendre
+  silene import FICHIER       reprend ici le catalogue préparé sur un autre ordinateur,
+                              avec le même accord et la même option
   silene online [NOM]         sert le catalogue à l'adresse https://NOM, ou dit où il en est
          --contact ADRESSE    où l'autorité peut écrire ; facultatif
          --agree              accepte les conditions de l'autorité qui donne le certificat
@@ -228,6 +262,7 @@ fn help() -> String {
                               utilise le certificat de votre établissement
          --off                ne sert plus d'adresse publique
   silene doctor               vérifie l'installation
+  silene licences             montre les licences des bibliothèques qu'il contient
   silene update               cherche une nouvelle version
          --install            l'installe, après une sauvegarde
          --undo               revient à la version précédente
@@ -241,10 +276,14 @@ fn help() -> String {
   silene open [--print]       opens the page, or prints an address that works once
   silene status               says whether Silene is running
   silene quit                 stops Silene
-  silene backup [FILE]        backs up the settings and the data
+  silene backup [FILE]        backs up the catalogue and your answers
          --pictures           with the previews of the photographs
-  silene restore FILE         puts a backup back
-  silene import FILE          takes over the catalogue prepared on another computer
+         --files              with the files that were sent, unpublished parts included
+  silene restore FILE         puts a backup back; what was no longer public waits
+                              for your agreement on the private page
+         --publish            without waiting
+  silene import FILE          takes over the catalogue prepared on another computer,
+                              with the same agreement and option
   silene online [NAME]        serves the catalogue at https://NAME, or says how it is going
          --contact ADDRESS    where the authority can write; optional
          --agree              agrees to the terms of the authority that gives the certificate
@@ -254,6 +293,7 @@ fn help() -> String {
                               uses the certificate of your institution
          --off                no longer serves a public address
   silene doctor               checks the installation
+  silene licences             shows the licences of the libraries it contains
   silene update               looks for a new version
          --install            installs it, after a backup
          --undo               goes back to the previous version
@@ -272,6 +312,11 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
         }
         Action::Help => {
             println!("{}", help());
+            return Ok(ExitCode::SUCCESS);
+        }
+        Action::Licences => {
+            // Whoever reads the first page only closes the pipe.
+            stdout().write_all(LICENCES.as_bytes()).ok();
             return Ok(ExitCode::SUCCESS);
         }
         Action::Doctor => return Ok(doctor::run(&options)),
@@ -315,22 +360,51 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
             }
         }
         Action::Quit => drop(quit_running(&data)?),
-        Action::Backup { to, pictures } => {
+        Action::Backup { to, extras } => {
+            if to.as_deref() == Some(service::HANDED.as_ref()) {
+                backup::write(&data, extras, service::handed(stdout())?)?;
+                return Ok(ExitCode::SUCCESS);
+            }
             let to = to.unwrap_or_else(|| backup::file_name("").into());
-            backup::make(&data, settings.config.as_deref(), pictures, &to)?;
-            println!("{}", to.display());
+            if service::must_do_it(&data)? {
+                service::back_up(&to, extras)?;
+            } else {
+                backup::make(&data, extras, &to)?;
+                println!("{}", to.display());
+            }
         }
-        Action::Restore { from, bring } => {
+        Action::Restore {
+            from,
+            origin,
+            publish,
+        } => {
+            let from = if from == Path::new(service::HANDED) {
+                service::handed(stdin())?
+            } else if service::must_do_it(&data)? {
+                service::restore(&from, origin, publish)?;
+                return Ok(ExitCode::SUCCESS);
+            } else {
+                backup::open(&from)?
+            };
             let _lock = instance::lock_alone(&data)?;
-            let before = backup::restore(&data, &from, bring)?;
+            let before = backup::restore(&data, from, origin, publish)?;
             let before = before.display();
             println!(
                 "{}",
                 say!(
-                    "Sauvegarde remise en place. Ce qu'elle remplace est gardé dans {before}",
-                    "Backup put back. What it replaces is kept in {before}"
+                    "Sauvegarde remise en place. Ce qu'elle remplace est gardé trente jours dans {before}",
+                    "Backup put back. What it replaces is kept for thirty days in {before}"
                 )
             );
+            if !publish {
+                println!(
+                    "{}",
+                    say!(
+                        "Si elle rendait public ce qui ne l'est plus, le catalogue attend votre accord dans la page privée.",
+                        "If it would make public what no longer is, the catalogue waits for your agreement on the private page."
+                    )
+                );
+            }
         }
         Action::Update { install, undo } => update_from_terminal(&settings, install, undo)?,
         Action::UninstallData { yes } => {
@@ -358,7 +432,7 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
                 lock,
             )?;
         }
-        Action::Doctor | Action::Version | Action::Help => {}
+        Action::Doctor | Action::Licences | Action::Version | Action::Help => {}
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -391,7 +465,12 @@ fn at_login(options: &Options, settings: &Settings, install: &Install) -> Result
 fn erase(data: &Path, at_login: &AtLogin, lock: Lock) -> Result<()> {
     at_login.set(false)?;
     drop(lock);
-    backup::erase(data)
+    backup::erase(data).with_context(|| {
+        say!(
+            "Tout n'a pas pu être effacé. Fermez les programmes qui lisent ce fichier, puis recommencez.",
+            "Not everything could be erased. Close the programs that read this file, then start again."
+        )
+    })
 }
 
 fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()> {
@@ -428,8 +507,7 @@ fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()
     let ended = runtime.block_on(server);
     admin.stop();
     runtime.shutdown_timeout(Duration::from_secs(5));
-    // The files of the store are closed: they can be replaced, or erased.
-    admin.close();
+    close(admin, &settings.data);
     ended??;
     tracing::info!("stopped");
 
@@ -455,8 +533,9 @@ fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()
             update::relaunch(&install, &settings.data)?;
             done.map(drop)
         }
-        Exit::Restore(from, bring) => {
-            let done = backup::restore(&settings.data, &from, bring);
+        Exit::Restore(from, origin) => {
+            let done = backup::open(&from)
+                .and_then(|file| backup::restore(&settings.data, file, origin, false));
             std::fs::remove_file(&from).ok();
             drop(lock);
             // It opens again either way, on what is there.
@@ -470,10 +549,12 @@ fn serve(options: &Options) -> Result<()> {
     let settings = Settings::load(options)?;
     logs::start(&settings.data, settings.log)?;
     // The same process goes on: a container ends with it.
-    while let Exit::Restore(from, bring) = serve_once(Settings::load(options)?)? {
+    while let Exit::Restore(from, origin) = serve_once(Settings::load(options)?)? {
         let lock = instance::lock_alone(&settings.data)?;
         // It serves again either way, on what is there.
-        if let Err(error) = backup::restore(&settings.data, &from, bring) {
+        let done = backup::open(&from)
+            .and_then(|file| backup::restore(&settings.data, file, origin, false));
+        if let Err(error) = done {
             tracing::error!("nothing was replaced: {error:#}");
         }
         std::fs::remove_file(&from).ok();
@@ -489,20 +570,30 @@ fn serve_once(settings: Settings) -> Result<Exit> {
     let app = App::new(settings, Install::detect()?, None, address)?;
     let runtime = Runtime::new()?;
     let (server, admin) = start(&runtime, &app, listener)?;
-    let (url, code) = (app.url(), app.access.new_code()?);
+    let url = app.url();
     println!(
         "{}",
         say!(
-            "Silene sert sur {address}\nAdresse : {url}/\nCode, valable une fois pendant 30 minutes : {code}\nPour un autre code : silene open --print",
-            "Silene is serving on {address}\nAddress: {url}/\nCode, valid once within 30 minutes: {code}\nFor another code: silene open --print"
+            "Silene sert sur {address}\nAdresse : {url}/\nPour un code d'entrée : silene open --print",
+            "Silene is serving on {address}\nAddress: {url}/\nFor a code to come in: silene open --print"
         )
     );
+    // A journal has more readers than Silene has administrators.
+    if !app.access.is_known() {
+        let code = app.access.new_code()?;
+        println!(
+            "{}",
+            say!(
+                "Premier code, valable une fois pendant 30 minutes : {code}",
+                "First code, valid once within 30 minutes: {code}"
+            )
+        );
+    }
     let ended = runtime.block_on(server);
     let exit = runtime.block_on(app.stopped());
     admin.stop();
     runtime.shutdown_timeout(Duration::from_secs(5));
-    // The files of the store are closed: they can be replaced, or erased.
-    admin.close();
+    close(admin, &app.settings.data);
     ended??;
     tracing::info!("stopped");
     drop(lock);
@@ -523,6 +614,7 @@ fn start(
     let state = AppState::new(
         store,
         silene_server::Settings {
+            hosts: host::names_of_computer(),
             trusted_proxies: app.settings.proxies.clone(),
             ..Default::default()
         },
@@ -536,7 +628,7 @@ fn start(
     let private = silene_server::admin::router(admin.clone());
     let server = runtime.spawn(app.clone().serve(listener, private, public));
     runtime.spawn(app.clone().look_for_updates_daily());
-    runtime.spawn(app.clone().back_up_daily());
+    runtime.spawn(app.clone().tend_data());
     // The public pages cite their own address.
     let (mut address, told) = (app.front.watch(), admin.clone());
     runtime.spawn(async move {
@@ -581,6 +673,22 @@ async fn asked_to_stop() {
         _ = tokio::signal::ctrl_c() => {}
         _ = close.recv() => {}
         _ = shutdown.recv() => {}
+    }
+}
+
+/// Closes the files of the store: they can then be replaced, or erased.
+/// Windows refuses to touch a file that this program still holds.
+fn close(admin: AdminState, data: &Path) {
+    admin.close();
+    let store = data.join(backup::STORE);
+    let end = Instant::now() + Duration::from_secs(5);
+    while Store::is_open(&store) {
+        if Instant::now() > end {
+            tracing::error!("the store is still open");
+            debug_assert!(false, "something keeps the store open");
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(20));
     }
 }
 
@@ -639,7 +747,7 @@ fn show_failure(error: &anyhow::Error) {
     if stdout().is_terminal() {
         return;
     }
-    let failed = say!("Silene n'a pas pu démarrer.", "Silene could not start.");
+    let failed = say!("Silene s'est arrêté.", "Silene has stopped.");
     notice::show(&format!("{failed}\n\n{error:#}"));
 }
 
@@ -663,7 +771,8 @@ mod tests {
             action("restore a.zip").unwrap(),
             Action::Restore {
                 from: "a.zip".into(),
-                bring: Bring::Everything,
+                origin: Origin::Here,
+                publish: false,
             }
         );
         assert_eq!(
@@ -676,6 +785,7 @@ mod tests {
             })
         );
         assert_eq!(action("serve --version").unwrap(), Action::Version);
+        assert_eq!(action("licences").unwrap(), Action::Licences);
     }
 
     #[test]

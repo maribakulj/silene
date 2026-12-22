@@ -489,8 +489,8 @@ impl Describe {
             }), &[]),
             "Problem": {
                 "type": "object",
-                "properties": {"type": string, "title": string, "status": {"type": "integer"}, "detail": string, "parameter": string},
-                "required": ["type", "title", "status", "detail"],
+                "properties": {"type": string, "title": string, "status": {"type": "integer"}, "detail": string, "code": string, "parameter": string, "request_id": string},
+                "required": ["type", "title", "status", "detail", "code", "request_id"],
             },
         })
     }

@@ -37,6 +37,10 @@
 # "error", "warn", "info" ou/or "debug".
 #: log = "info"
 
+# Combien de jours de journal garder. Se choisit aussi dans Silene.
+# How many days of log to keep. Also chosen within Silene.
+#: log_days = 14
+
 # Programme qui ouvre la page, au lieu du navigateur par défaut.
 # Program that opens the page, instead of the default browser.
 #: browser = "/usr/bin/firefox"
@@ -67,10 +71,12 @@
 
 # Une sauvegarde par jour, sans les aperçus de photographies. Par défaut, oui
 # sur un serveur. « keep » dit combien en garder ; un dossier sur un autre
-# disque protège d'une panne.
+# disque protège d'une panne. Le service systemd n'écrit que dans
+# /var/lib/silene : faites copier /var/lib/silene/backups par un autre outil.
 # One backup a day, without the previews of photographs. By default, yes on a
 # server. "keep" says how many to keep; a folder on another disk protects
-# against a failure.
+# against a failure. The systemd service only writes in /var/lib/silene: have
+# /var/lib/silene/backups copied by another tool.
 #: daily = true
 #: keep = 7
 #: folder = "/mnt/backups/silene"

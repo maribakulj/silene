@@ -1,17 +1,23 @@
 //! Loads a made-up corpus and measures the store, then the server.
 //!
 //! `cargo run --release -p silene-server --example load -- <folder> [records]`
+//!
+//! With `trial <folder> [records] [seconds]`, the server lives through steady
+//! visits, a crowd, a stop and a crash: see `trial.rs`.
 
 mod corpus;
 mod http;
+mod trial;
 
 use corpus::{Random, public, record, word};
 use silene_store::{Among, Facet, Mode, Query, Sort, Store};
-use std::{path::PathBuf, time::Instant};
+use std::{path::PathBuf, time::Duration, time::Instant};
 
-fn fill(store: &Store, count: usize, seed: u64) -> Result<(), Box<dyn std::error::Error>> {
+type Outcome<T> = Result<T, Box<dyn std::error::Error>>;
+
+fn fill(store: &Store, count: usize, seed: u64) -> Outcome<()> {
     let mut random = Random(seed);
-    let mut spent = std::time::Duration::ZERO;
+    let mut spent = Duration::ZERO;
     let mut reading = store.begin("essai", Mode::Full, 1)?;
     for number in 0..count {
         let item = public(record(number, &mut random));
@@ -30,7 +36,10 @@ fn fill(store: &Store, count: usize, seed: u64) -> Result<(), Box<dyn std::error
     Ok(())
 }
 
-fn report(name: &str, mut times: Vec<f64>) {
+fn percentiles(name: &str, mut times: Vec<f64>) {
+    if times.is_empty() {
+        return;
+    }
     times.sort_by(f64::total_cmp);
     let at = |q: f64| times[((times.len() - 1) as f64 * q).round() as usize];
     println!(
@@ -42,10 +51,23 @@ fn report(name: &str, mut times: Vec<f64>) {
     );
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Outcome<()> {
     let mut args = std::env::args().skip(1);
-    let folder = PathBuf::from(args.next().ok_or("a folder is needed")?);
+    let mut first = args.next().ok_or("a folder is needed")?;
+    let what = first.clone();
+    if matches!(what.as_str(), "trial" | "serve") {
+        first = args.next().ok_or("a folder is needed")?;
+    }
+    let folder = PathBuf::from(first);
+    if what == "serve" {
+        let mut number = || args.next().ok_or("a number is needed");
+        return trial::serve_alone(&folder, number()?.parse()?, number()?.parse()?);
+    }
     let count = args.next().map_or(Ok(250_000), |n| n.parse())?;
+    if what == "trial" {
+        let seconds = args.next().map_or(Ok(600), |n| n.parse())?;
+        return trial::run(&folder, count, Duration::from_secs(seconds));
+    }
     let path = folder.join("silene.db");
     let start = Instant::now();
     let store = Store::open(&path)?;
@@ -128,7 +150,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             store.search(q)?;
             times.push(start.elapsed().as_secs_f64() * 1e3);
         }
-        report(&name, times);
+        percentiles(&name, times);
     }
     let mut times = Vec::new();
     for typed in ["b", "co", "cor", "di", "a", "livre", "m", "z"] {
@@ -136,7 +158,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         store.suggest(typed, 10)?;
         times.push(start.elapsed().as_secs_f64() * 1e3);
     }
-    report("suggest", times);
+    println!("first suggestion: {:.1} ms", times.remove(0));
+    percentiles("suggest", times);
     let start = Instant::now();
     let page = store.changes(None, None, &Among::default(), None, 100)?;
     store.changes(None, None, &Among::default(), page.next.as_deref(), 100)?;

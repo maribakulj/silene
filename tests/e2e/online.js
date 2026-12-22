@@ -73,20 +73,17 @@ exports.online = async ({ context, language, person: sit }) => {
     await page.setInputFiles("#transfer", transfer);
     await person.click(page.locator("form[action$='/take'] button"));
     await person.look("taken");
-    // It starts again with what it was given.
-    const found = async () => {
-      try {
-        await page.goto(machine.link());
-        return await page.locator("a[href='/admin/links']").count();
-      } catch {
-        return 0;
-      }
-    };
-    for (let i = 0; !(await found()); i++) {
-      assert(i < 100, "the catalogue never came");
-      await page.waitForTimeout(200);
-    }
+    // It starts again with what it was given, closed.
+    await silene.broughtBack(page, machine);
+    await person.look("restored");
+    assert.equal((await page.request.get(new URL("/v1/search", page.url()).href)).status(), 503);
+    await person.click(page.locator("form[action='/admin/restored'] button"));
     await person.look("server-home");
+    // What the server held before may hold files that people sent.
+    const forget = page.locator("form[action='/admin/replaced/erase'] button");
+    await person.click(forget);
+    await page.waitForURL((url) => url.pathname === "/admin");
+    assert.equal(await forget.count(), 0, "the copy is erased");
 
     await at("/admin/online");
     const check = async (name) => {

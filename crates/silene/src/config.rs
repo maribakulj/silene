@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use silene_server::Network;
 
 use crate::lang::Lang;
-use crate::say;
+use crate::{say, service};
 
 /// "SILE" on a telephone keypad.
 pub const PREFERRED_PORT: u16 = 7453;
@@ -27,13 +27,14 @@ const UPDATE_URL: &str =
 const UPDATE_KEY: &str = include_str!("../../../packaging/update.pub");
 
 /// Every key of `config.toml`; documented in `packaging/config.example.toml`.
-const KEYS: [&str; 18] = [
+const KEYS: [&str; 19] = [
     "address",
     "port",
     "public_url",
     "network",
     "language",
     "log",
+    "log_days",
     "browser",
     "proxies",
     "online.authority",
@@ -64,6 +65,8 @@ pub struct Layer {
     pub language: Option<Lang>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub log: Option<LogLevel>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub log_days: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub browser: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -122,6 +125,7 @@ impl Layer {
             network: self.network.or(below.network),
             language: self.language.or(below.language),
             log: self.log.or(below.log),
+            log_days: self.log_days.or(below.log_days),
             browser: self.browser.or(below.browser),
             proxies: self.proxies.or(below.proxies),
             online: OnlineLayer {
@@ -213,6 +217,7 @@ pub struct Settings {
     pub network: bool,
     pub language: Lang,
     pub log: LogLevel,
+    pub log_days: u32,
     pub browser: Option<PathBuf>,
     /// Those whose word is taken for the address of a visitor.
     pub proxies: Vec<Network>,
@@ -270,7 +275,7 @@ impl Settings {
             .or_else(|| path_from_env("SILENE_DATA"))
         {
             Some(path) => path,
-            None if service_exists() => SERVICE_DATA.into(),
+            None if service_exists() => service::DATA.into(),
             None => default_data_dir()?,
         };
         // The program started at login must find the same folder. Going through
@@ -282,7 +287,7 @@ impl Settings {
             .or_else(|| path_from_env("SILENE_CONFIG"))
             .or_else(|| {
                 let written = PathBuf::from("/etc/silene/config.toml");
-                (data == Path::new(SERVICE_DATA) && written.exists()).then_some(written)
+                (data == Path::new(service::DATA) && written.exists()).then_some(written)
             });
         let config = named.or_else(|| Some(data.join("config.toml")).filter(|path| path.exists()));
         let written = match &config {
@@ -309,6 +314,7 @@ impl Settings {
             network: all.network.unwrap_or(false),
             language: all.language.unwrap_or_else(Lang::of_system),
             log: all.log.unwrap_or(LogLevel::Info),
+            log_days: all.log_days.unwrap_or(14).max(1),
             browser: all.browser,
             proxies: networks(all.proxies.as_deref().unwrap_or("127.0.0.0/8, ::1"))
                 .context("proxies")?,
@@ -330,17 +336,25 @@ impl Settings {
     }
 }
 
-fn preferences_path(data: &Path) -> PathBuf {
+pub fn preferences_path(data: &Path) -> PathBuf {
     data.join("preferences.toml")
 }
 
-/// What was chosen on the page. Lenient, because the version before this one
-/// may have to read what this one wrote.
+/// What was chosen on the page, and nothing else: a program to run or a key to
+/// trust only comes from the file that a person wrote. Lenient, because the version before this one may have to read what this one wrote.
 fn preferences(data: &Path) -> Layer {
-    fs::read_to_string(preferences_path(data))
+    let written: Layer = fs::read_to_string(preferences_path(data))
         .ok()
         .and_then(|text| toml::from_str(&text).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    let mut chosen = Layer {
+        language: written.language,
+        network: written.network,
+        log_days: written.log_days,
+        ..Layer::default()
+    };
+    chosen.update.daily = written.update.daily;
+    chosen
 }
 
 pub fn save_preference(data: &Path, change: impl FnOnce(&mut Layer)) -> Result<()> {
@@ -364,12 +378,9 @@ fn path_from_env(name: &str) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-/// The folder systemd gives to the service, as `silene.service` says.
-const SERVICE_DATA: &str = "/var/lib/silene";
-
 /// An administrator who types `sudo silene open` means the service.
 fn service_exists() -> bool {
-    is_root() && Path::new(SERVICE_DATA).exists()
+    service::is_ours_to_run() || (is_root() && Path::new(service::DATA).exists())
 }
 
 /// On Linux, where Silene can be a service of the system.
@@ -468,5 +479,18 @@ mod tests {
             (kept.language, kept.update.daily),
             (Some(Lang::Fr), Some(true))
         );
+    }
+
+    #[test]
+    fn preferences_say_nothing_the_page_does_not_offer() {
+        let data = tempfile::tempdir().unwrap();
+        let text = "language = \"en\"\nbrowser = \"/tmp/theirs\"\naddress = \"0.0.0.0\"\n\
+                    [update]\ndaily = true\nurl = \"https://theirs.example/\"\nkey = \"theirs\"\n";
+        fs::write(preferences_path(data.path()), text).unwrap();
+        let layer = preferences(data.path());
+        assert_eq!(layer.language, Some(Lang::En));
+        assert_eq!(layer.update.daily, Some(true));
+        assert!(layer.browser.is_none() && layer.address.is_none());
+        assert!(layer.update.url.is_none() && layer.update.key.is_none());
     }
 }

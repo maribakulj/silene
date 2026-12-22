@@ -266,3 +266,22 @@ fn damaged_sheets_never_panic() {
         });
     }
 }
+
+#[test]
+fn a_row_of_very_many_fields_is_passed_over_without_delay() {
+    let fields: String = (0..100_000).map(|n| format!("\"f{n}\":1,")).collect();
+    let json = format!("[{{{fields}\"last\":1}},{{\"title\":\"A cup\"}}]");
+    let fields: String = (0..100_000).map(|n| format!("<f{n}>1</f{n}>")).collect();
+    let xml = format!("<all><one>{fields}</one><one><title>A cup</title></one></all>");
+    for (text, kind) in [(json, FileKind::Json), (xml, FileKind::Xml)] {
+        let begun = std::time::Instant::now();
+        let read = anything(text.as_bytes(), kind).unwrap();
+        assert_eq!((read.read, read.failed.len()), (1, 1), "{kind:?}");
+        // It took four minutes when each name was looked for among the others.
+        assert!(
+            begun.elapsed().as_secs() < 60,
+            "{kind:?} {:?}",
+            begun.elapsed()
+        );
+    }
+}

@@ -27,7 +27,7 @@ say "Serve"
 export SILENE_DATA=/srv/silene SILENE_LANGUAGE=en
 silene serve >/tmp/said &
 for _ in 1 2 3 4 5 6 7 8 9 10; do silene status && break; sleep 1; done
-grep -E 'Code, valid once.*: [0-9A-Z-]{23}$' /tmp/said
+grep -E '^First code, valid once.*: [0-9A-Z-]{23}$' /tmp/said
 silene open --print | grep -E '^http://127.0.0.1:7453/enter\?code=[0-9A-Z-]{23}$'
 silene backup /tmp/backup.zip
 silene quit
@@ -40,7 +40,8 @@ install "$NEXT"
 silene --version | grep "$NEXT"
 grep fr "$SILENE_DATA/preferences.toml"
 silene restore /tmp/backup.zip
-test ! -e "$SILENE_DATA/preferences.toml"
+# A backup brings no setting of the computer.
+grep fr "$SILENE_DATA/preferences.toml"
 
 say "Remove"
 remove

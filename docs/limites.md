@@ -1,0 +1,34 @@
+# Ce que Silene ne fait pas, ou n'a pas prouvé
+
+Une seule page pour ce qu'il faut savoir avant de s'y fier. Les mesures sont dans les [rapports d'essai](essais/), l'état des travaux dans [avancement.md](avancement.md).
+
+## Ce qu'il ne fait pas
+
+- **Il ne lit pas n'importe quel catalogue par sa seule adresse.** Sur 189 catalogues réels, 18 se lisaient sans démarche. Le plus souvent, l'établissement ouvre d'abord une interface ou exporte un fichier ; Silene dit comment pour chaque logiciel qu'il reconnaît.
+- **Il ne contourne aucune protection contre les robots.** L'établissement doit autoriser Silene lui-même.
+- **Il n'écrit jamais dans le logiciel lu.** Une erreur se corrige à la source.
+- Il n'a ni comptes de lecteurs, ni prêts, ni réservations.
+- Un ordinateur éteint ne montre rien : pour un catalogue ouvert à tous en permanence, il faut un serveur ([mettre en ligne](mettre-en-ligne.md)).
+- Une source interrogée à chaque visite, sans copie, n'est offerte ni à la moisson ni à l'export, et ses noms n'ont pas de liens vers les référentiels.
+
+## Ce qui prend du temps
+
+- Une notice supprimée ou masquée disparaît à la lecture suivante, six heures par défaut, quand le logiciel l'annonce. **Certains ne l'annoncent pas** : c'est alors dans la journée. La [liste](certification.md) le dit pour chacun. Pour la cacher tout de suite, faites-le dans Silene.
+- Un moissonneur qui a déjà pris une notice en garde une copie. Silene lui annonce la suppression ; il ne peut pas l'imposer.
+
+## Ce qui se trompe parfois
+
+- **Les colonnes d'un tableau** sont bien proposées huit fois sur dix. Chacune est montrée avec ses valeurs : c'est à vous de regarder avant de publier.
+- **Les dates écrites en toutes lettres** : une fausse sur 156 lues, et une sur huit laissée sans interprétation. Le texte d'origine est toujours montré.
+- **Les liens proposés vers les référentiels** sont bons au premier rang neuf fois sur dix pour les personnes, moins souvent pour les lieux et les sujets. Aucun n'est posé sans votre accord. Les mesures portent surtout sur des notices allemandes et américaines.
+
+## Ce qui n'a pas été vérifié
+
+- Aucun établissement ne s'en est encore servi, et aucune personne extérieure n'a essayé de l'installer seule.
+- Aucun audit de sécurité indépendant.
+- Aucun lecteur d'écran essayé ; les contrôles automatiques d'accessibilité passent.
+- macOS 26 sur puce Apple.
+- Les logiciels qui ne sont pas dans la [liste des essais](certification.md), et ceux de la liste avec les réglages particuliers d'un établissement.
+- Au-delà de 250 000 notices.
+- Les correspondances LIDO et les libellés français n'ont pas été relus par un documentaliste.
+- Les paquets ne sont signés ni par Apple ni par Microsoft : le système affiche un avertissement à l'installation.
