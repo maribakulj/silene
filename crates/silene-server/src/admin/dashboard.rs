@@ -27,6 +27,7 @@ pub fn router() -> Router<AdminState> {
     let sending = post(send_again).layer(DefaultBodyLimit::max(LARGEST_UPLOAD));
     Router::new()
         .route("/admin", get(home))
+        .route("/admin/restored", get(restored).post(agree))
         .route("/admin/pause", post(pause))
         .route("/admin/contact", post(contact))
         .route("/admin/open", post(open))
@@ -136,7 +137,15 @@ async fn home(page: Page) -> Response {
         let prefs = admin.prefs();
         let sources = admin.sources()?;
         let drafts = admin.drafts()?;
+        let waits = admin.waits_for_an_answer();
+        if waits && !sources.is_empty() {
+            return go("/admin/restored");
+        }
         if sources.is_empty() {
+            if waits {
+                // All of it was removed: nothing is left to agree to.
+                admin.confirm_restored()?;
+            }
             // The first time: the language, then straight to the question.
             return go(match (&prefs.language, drafts.last()) {
                 (None, _) => "/admin/language".to_owned(),
@@ -273,6 +282,46 @@ async fn change(Path(key): Path<String>, Posted { page, fields }: Posted) -> Res
             "expert" => format!("/admin/expert/s/{key}"),
             _ => format!("/admin/s/{key}/review"),
         })
+    })
+    .await
+}
+
+/// What a backup or a transfer would make public that is not today.
+async fn restored(page: Page) -> Response {
+    page.run(|page| {
+        let Some(asked) = page.admin.restored()? else {
+            return go("/admin");
+        };
+        let kept = page.admin.sources()?;
+        let sources: Vec<Value> = asked
+            .sources
+            .iter()
+            .filter_map(|s| Some((s, kept.get(&s.key)?)))
+            .map(|(s, kept)| {
+                let trade = kept.source.domain;
+                let fields = s.fields.iter().map(|f| page.field_label(f, trade));
+                context! {
+                    key => &s.key,
+                    name => page.name_of_source(&s.key, kept),
+                    address => kept.file.as_ref().unwrap_or(&s.address),
+                    trade => name_of(trade),
+                    fields => fields.collect::<Vec<_>>(),
+                    looser => s.looser,
+                    records => s.records,
+                    new_records => s.new_records,
+                }
+            })
+            .collect();
+        page.show("restored.html", context!(sources))
+    })
+    .await
+}
+
+async fn agree(Posted { page, .. }: Posted) -> Response {
+    page.run(|page| {
+        page.admin.change(|p| p.open = true)?;
+        page.admin.confirm_restored()?;
+        go("/admin")
     })
     .await
 }

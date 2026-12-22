@@ -310,6 +310,7 @@ fn after_reading(page: &Page, key: &str) -> Result<Response, Trouble> {
     let ended = page.admin.progress(key).is_none();
     let failed = page.admin.outcome(key)?.is_none_or(|o| o.failure.is_some());
     go(match (ended, failed) {
+        (true, false) if page.admin.waits_for_an_answer() => "/admin".to_owned(),
         (false, _) => format!("/admin/s/{key}/progress"),
         (true, false) => format!("/admin/s/{key}/done"),
         (true, true) => "/admin".to_owned(),

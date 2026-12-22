@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ t("restored.title") }}{% endblock %}
+{% block content %}
+<h1>{% if sources %}{{ t("restored.title") }}{% else %}{{ t("restored.nothing") }}{% endif %}</h1>
+<p class="lead">{% if sources %}{{ t("restored.text") }}{% else %}{{ t("restored.nothing_text") }}{% endif %}</p>
+{% for s in sources %}
+<section class="card" aria-labelledby="s-{{ s.key }}">
+<h2 id="s-{{ s.key }}">{{ s.name }}</h2>
+<p class="kind">{{ s.address }}</p>
+<dl>
+<div><dt>{{ t("restored.records") }}</dt><dd>{{ t("things." ~ s.trade, n=s.records) }}{% if s.new_records %}{{ t("restored.new", n=s.new_records) }}{% endif %}</dd></div>
+{% if s.fields %}<div><dt>{{ t("restored.fields") }}</dt><dd>{{ s.fields | join(", ") }}</dd></div>{% endif %}
+</dl>
+{% if s.looser %}<p>{{ t("restored.looser") }}</p>{% endif %}
+<div class="actions"><form method="post" action="/admin/s/{{ s.key }}/change">{% include "proof.html" %}<button class="second">{{ t("dashboard.change") }}</button></form>
+<a class="quiet" href="/admin/s/{{ s.key }}/remove">{{ t("dashboard.remove") }}</a></div>
+</section>
+{% endfor %}
+<form class="actions" method="post" action="/admin/restored">{% include "proof.html" %}<button>{{ t("restored.open") }}</button></form>
+<p class="aside">{{ t("restored.left") }}</p>
+{% endblock %}
