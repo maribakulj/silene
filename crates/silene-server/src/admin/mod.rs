@@ -9,6 +9,7 @@ mod dashboard;
 mod draft;
 mod expert;
 mod finder;
+mod links;
 mod looks;
 mod preview;
 mod program;
@@ -56,6 +57,7 @@ pub fn router(admin: AdminState) -> Router {
         .merge(dashboard::router())
         .merge(upkeep::router())
         .merge(expert::router())
+        .merge(links::router())
         .route(
             "/admin/assets/admin.css",
             get(|| asset("text/css; charset=utf-8", STYLE)),

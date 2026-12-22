@@ -218,17 +218,19 @@ impl Desktop {
 }
 
 const COLUMNS: &str = "column:Inventory+number=inventory&column:Title=title\
-    &column:Artist=creator&column:Description=description&column:Insurance+value=insurance\
+    &column:Artist=creator&column:Description=description&column:Material=material&column:Insurance+value=insurance\
     &column:Public=visibility&public_of=Public&public_value=yes";
-const FIELDS: &str = "field=titles&field=identifiers&field=makers&field=descriptions";
+const FIELDS: &str =
+    "field=titles&field=identifiers&field=makers&field=descriptions&field=materials";
 
 /// One row in ten is not public.
 fn table(rows: usize) -> String {
-    let mut out = "Inventory number;Title;Artist;Description;Insurance value;Public\n".to_owned();
+    let mut out =
+        "Inventory number;Title;Artist;Description;Material;Insurance value;Public\n".to_owned();
     for n in 1..=rows {
         let public = if n % 10 == 0 { "no" } else { "yes" };
         out.push_str(&format!(
-            "1990.{n};Teapot {n};Ada Fairlie;In good condition;CANARY-{n};{public}\n"
+            "1990.{n};Teapot {n};Ada Fairlie;In good condition;earthenware;CANARY-{n};{public}\n"
         ));
     }
     out
@@ -285,6 +287,71 @@ async fn a_draft_changes_nothing_and_what_it_withdraws_goes_at_once() {
     let after = desk.public(records).await.text;
     assert!(!after.contains("Fairlie"), "{after}");
     assert_eq!(desk.total().await, 18);
+}
+
+/// The address a button of the page sends to, and what it says.
+fn button(page: &str, says: &str) -> (String, String) {
+    let at = page.find(says).unwrap_or_else(|| panic!("{says}: {page}"));
+    let before = &page[..at];
+    let last = |mark: &str| {
+        let rest = before.rsplit(mark).next().unwrap();
+        rest.split('"').next().unwrap().replace("&#x2f;", "/")
+    };
+    (last("action=\""), last("name=\"say\" value=\""))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_link_is_proposed_decided_published_and_undone() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    let (_, page) = desk.page("/admin/links").await;
+    assert!(page.contains("0 linked out of 1"), "{page}");
+    let list = "/admin/links/material?with=aat";
+    let (_, page) = desk.page(list).await;
+    assert!(page.contains("a sure proposal"), "{page}");
+    let (address, iri) = button(&page, "aria-label=\"Link");
+    assert!(!address.contains("earthenware"), "a value in an address");
+    let search = "/v1/search?include=record";
+    assert!(!desk.public(search).await.text.contains(&iri));
+
+    let said = format!("with=aat&list=1&say={iri}");
+    let (at, page) = desk.send(&address, &said).await;
+    assert_eq!(at, list);
+    assert!(page.contains("/admin/links/publish"), "{page}");
+    assert!(!desk.public(search).await.text.contains(&iri), "not yet");
+    desk.send("/admin/links/publish", "").await;
+    assert!(desk.public(search).await.text.contains(&iri));
+    assert_eq!(desk.total().await, 18);
+
+    // A new reading keeps the decision; undone, the link goes.
+    desk.upload("/admin/s/objects/replace", "new.csv", &table(20))
+        .await;
+    assert!(desk.public(search).await.text.contains(&iri));
+    let (_, page) = desk.page(&format!("{list}&show=accepted")).await;
+    let (address, _) = button(&page, "aria-label=\"Undo");
+    desk.send(&address, "with=aat&say=undo&show=accepted").await;
+    desk.send("/admin/links/publish", "").await;
+    assert!(!desk.public(search).await.text.contains(&iri));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_name_leaves_before_the_person_has_seen_it_and_agreed() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    let (_, page) = desk.page("/admin/links/agent?with=viaf").await;
+    assert!(page.contains("not looked for yet"), "{page}");
+    assert!(page.contains("Look at viaf.org too"), "{page}");
+    let term = page.split("/admin/links/agent/").skip(1);
+    let term = term
+        .map(|t| t.split('?').next().unwrap())
+        .find(|t| t.len() == 24);
+    let address = format!("/admin/links/agent/{}", term.unwrap());
+    let (_, page) = desk.page(&format!("{address}?with=viaf")).await;
+    assert!(page.contains("Ada Fairlie</p>"), "the words sent: {page}");
+    assert!(page.contains("viaf.org"));
+    let body = format!("proof={}&with=viaf", desk.proof().await);
+    let refused = ask(&desk.private, sending(&format!("{address}/ask"), &body)).await;
+    assert!(!refused.status.is_success() && !refused.status.is_redirection());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -360,6 +427,7 @@ fn posts() -> Vec<String> {
     let code = [
         include_str!("../src/admin/dashboard.rs"),
         include_str!("../src/admin/expert.rs"),
+        include_str!("../src/admin/links.rs"),
         include_str!("../src/admin/preview.rs"),
         include_str!("../src/admin/setup.rs"),
         include_str!("../src/admin/upkeep.rs"),
@@ -373,7 +441,9 @@ fn posts() -> Vec<String> {
         })
         .map(|r| {
             let path = r.split('"').nth(1).unwrap();
-            path.replace("{key}", "objects").replace("{step}", "fields")
+            path.replace("{key}", "objects")
+                .replace("{step}", "fields")
+                .replace("{slot}", "material")
         })
         .collect()
 }

@@ -135,6 +135,7 @@ impl AdminState {
     pub fn stop(&self) {
         self.0.readings.stopping.store(true, Ordering::Relaxed);
         self.0.looks.stop();
+        self.0.linking.stop();
         self.0.readings.changed.notify_all();
         let end = Instant::now() + Duration::from_secs(5);
         let mut live = lock(&self.0.readings.live);
