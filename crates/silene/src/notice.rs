@@ -15,15 +15,16 @@ pub fn no_browser(url: &str, code: &str) {
 /// Blocks until it is read, on Windows and macOS.
 #[cfg(not(target_os = "linux"))]
 pub fn show(text: &str) {
-    // macOS keeps the main thread for programs with windows of their own.
-    std::thread::scope(|scope| {
-        scope.spawn(|| {
-            rfd::MessageDialog::new()
-                .set_title("Silene")
-                .set_description(text)
-                .show();
-        });
-    });
+    // The other kind of dialog holds the main thread of macOS until it is
+    // read: the icon no longer answers, and Silene cannot quit.
+    let dialog = rfd::AsyncMessageDialog::new()
+        .set_title("Silene")
+        .set_description(text)
+        .show();
+    match tokio::runtime::Builder::new_current_thread().build() {
+        Ok(runtime) => drop(runtime.block_on(dialog)),
+        Err(error) => tracing::error!(%error, "no message"),
+    }
 }
 
 /// Stays until it is closed. Also written, for a desktop that shows none.

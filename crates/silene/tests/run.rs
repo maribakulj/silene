@@ -47,12 +47,12 @@ fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
 
 impl Silene {
     fn start(data: &Path, arguments: &[&str]) -> Self {
-        let process = command(data, arguments)
-            .stdout(Stdio::null())
-            .spawn()
-            .unwrap();
+        Self::run(command(data, arguments).stdout(Stdio::null()), data)
+    }
+
+    fn run(command: &mut Command, data: &Path) -> Self {
         let silene = Self {
-            process,
+            process: command.spawn().unwrap(),
             data: data.into(),
         };
         wait_for("Silene answers", || output(data, &["status"]).0);
@@ -157,6 +157,55 @@ fn the_page_opens_with_a_link_that_works_once() {
     assert!(open.text().unwrap().contains("proof"));
 
     assert_eq!(get(&link).send().unwrap().status(), StatusCode::FORBIDDEN);
+    silene.quit();
+}
+
+/// A program opened from the Finder may have 256 files open.
+#[cfg(unix)]
+#[test]
+fn many_visitors_at_once_are_answered() {
+    use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
+    use std::io::{Read, Write};
+    // This test holds the other end of each connection.
+    let limit = getrlimit(Resource::Nofile);
+    let raised = Rlimit {
+        current: Some(limit.maximum.map_or(4096, |most| most.min(4096))),
+        ..limit
+    };
+    setrlimit(Resource::Nofile, raised).unwrap();
+
+    let data = tempfile::tempdir().unwrap();
+    let ours = command(data.path(), &["serve", "--port", "0"]);
+    let mut limited = Command::new("sh");
+    limited
+        .args(["-c", "ulimit -Sn 256 && exec \"$0\" serve --port 0"])
+        .arg(ours.get_program())
+        .stdout(Stdio::null());
+    limited.envs(
+        ours.get_envs()
+            .filter_map(|(name, value)| Some((name, value?))),
+    );
+    let silene = Silene::run(&mut limited, data.path());
+
+    let (_, page) = silene.link();
+    let address = page.trim_start_matches("http://").trim_end_matches('/');
+    let visitors: Vec<_> = (0..400)
+        .map(|_| {
+            let mut visitor = std::net::TcpStream::connect(address).unwrap();
+            visitor
+                .set_read_timeout(Some(Duration::from_secs(10)))
+                .unwrap();
+            write!(visitor, "GET /healthz HTTP/1.1\r\nHost: {address}\r\n\r\n").unwrap();
+            visitor
+        })
+        .collect();
+    for mut visitor in &visitors {
+        let mut start = [0; 12];
+        visitor.read_exact(&mut start).unwrap();
+        assert_eq!(&start, b"HTTP/1.1 200");
+    }
+    silene.session();
+    drop(visitors);
     silene.quit();
 }
 

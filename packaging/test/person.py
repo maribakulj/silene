@@ -506,6 +506,9 @@ def no_browser(person):
     # Ours to bury: until then, Linux counts it.
     program.wait(30)
     wait("the program has ended", lambda: system.processes() == 0)
+    if words == "a window":
+        # It belongs to the system, which may leave it until it is read.
+        print(f"   its message is {'still there' if system.notice() else 'gone too'}")
     shutil.rmtree(folder)
 
 
