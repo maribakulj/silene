@@ -67,6 +67,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Sur un serveur, un navigateur peut garder son accès 90 jours après chaque visite ; il est listé et se retire. Jamais sur un ordinateur personnel | Celui qui tient le catalogue n'est pas celui qui peut faire un code sur le serveur ; sur un ordinateur, l'icône suffit |
 | 2026-12-22 | Sans clé de signature dans le programme, Silene ne propose pas de chercher les nouvelles versions et donne la page où les prendre | Il ne pourrait croire aucune d'elles, et n'a donc aucune raison de contacter qui que ce soit |
 | 2026-12-22 | Une sauvegarde ne remplace jamais une base que Silene tient encore ouverte | Il en tire la liste des notices cachées une à une ; la croire vide les rendrait publiques |
+| 2026-12-22 | Une lecture s'arrête avant de publier quand une colonne nouvelle, disparue ou une notice cachée qui a changé de numéro peut rendre public ce qui ne l'était pas | Le public garde l'ancienne version, et une personne répond. Une réponse inconnue dans une colonne connue n'arrête rien : elle cache |
 
 ## Ce qui dépend d'une personne
 
