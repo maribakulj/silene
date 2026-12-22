@@ -445,6 +445,7 @@ impl AdminState {
             .source(key)?
             .and_then(|k| k.source.connection.credential);
         self.store().forget_source(key)?;
+        self.0.public.cut();
         self.forget_source(key)?;
         self.drop_draft(key)?;
         self.0.looks.forget(key);

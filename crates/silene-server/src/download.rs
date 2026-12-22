@@ -68,9 +68,24 @@ impl Drop for Place {
     }
 }
 
+/// Whether nothing was withdrawn since a download began.
+#[derive(Clone)]
+struct Since(AppState, u64);
+
+impl Since {
+    fn check(&self) -> io::Result<()> {
+        if self.0.withdrawals() == self.1 && self.0.published() {
+            Ok(())
+        } else {
+            Err(io::Error::other("something was withdrawn"))
+        }
+    }
+}
+
 /// The writer's end: what is written waits for the client to take it.
 struct Pipe {
-    place: Place,
+    _place: Place,
+    since: Since,
     send: mpsc::Sender<io::Result<Bytes>>,
     held: Vec<u8>,
 }
@@ -96,15 +111,13 @@ impl io::Write for Pipe {
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        if !self.place.0.published() {
-            return Err(io::Error::other("the publication was closed"));
-        }
+        self.since.check()?;
         let piece = std::mem::take(&mut self.held);
         self.send(Ok(piece.into()))
     }
 }
 
-struct Taken(mpsc::Receiver<io::Result<Bytes>>);
+struct Taken(mpsc::Receiver<io::Result<Bytes>>, Since);
 
 impl HttpBody for Taken {
     type Data = Bytes;
@@ -114,7 +127,12 @@ impl HttpBody for Taken {
         mut self: Pin<&mut Self>,
         cx: &mut Context<'_>,
     ) -> Poll<Option<io::Result<Frame<Bytes>>>> {
-        self.0.poll_recv(cx).map(|p| p.map(|p| p.map(Frame::data)))
+        let next = std::task::ready!(self.0.poll_recv(cx));
+        // What waited for the client is not given to it either.
+        Poll::Ready(next.map(|piece| {
+            self.1.check()?;
+            piece.map(Frame::data)
+        }))
     }
 }
 
@@ -127,10 +145,13 @@ pub(crate) fn stream(
     write: impl FnOnce(&mut dyn io::Write) -> io::Result<()> + Send + 'static,
 ) -> Result<Response, Problem> {
     let place = Place::take(state, who)?;
+    let since = Since(state.clone(), state.withdrawals());
     let (send, taken) = mpsc::channel(2);
+    let body = Body::new(Taken(taken, since.clone()));
     tokio::task::spawn_blocking(move || {
         let mut pipe = Pipe {
-            place,
+            _place: place,
+            since,
             send,
             held: Vec::new(),
         };
@@ -146,5 +167,5 @@ pub(crate) fn stream(
         (header::CONTENT_TYPE, mime),
         (header::CACHE_CONTROL, "no-cache"),
     ];
-    Ok((headers, Body::new(Taken(taken))).into_response())
+    Ok((headers, body).into_response())
 }

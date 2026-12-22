@@ -199,6 +199,7 @@ pub(crate) async fn gate(
     mut request: Request,
     next: Next,
 ) -> Response {
+    let since = state.withdrawals();
     let settings = state.settings();
     let head = Head::of(&request);
     let open = is_open(&head.path);
@@ -209,7 +210,13 @@ pub(crate) async fn gate(
             Err(problem) => head.refuse(&state, problem),
             Ok(who) => {
                 request.extensions_mut().insert(who);
-                next.run(request).await
+                let response = next.run(request).await;
+                // It was read before something was withdrawn.
+                if state.withdrawals() == since {
+                    response
+                } else {
+                    head.refuse(&state, Problem::busy())
+                }
             }
         }
     };
