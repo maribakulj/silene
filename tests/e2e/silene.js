@@ -67,7 +67,9 @@ exports.start = async ({ server = false, settings = {} } = {}) => {
       return all;
     },
     stop: async () => {
-      const ended = new Promise((done) => child.once("exit", done));
+      const gone = () => child.exitCode !== null || child.signalCode !== null;
+      const ended = gone() ? null : new Promise((done) => child.once("exit", done));
+      // On a desktop, another one may have taken its place after a backup.
       if (server) child.kill();
       else run("quit");
       await ended;

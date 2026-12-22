@@ -481,7 +481,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("undo.text", "Silene redémarre. Cette page se rouvrira dans un instant.", "Silene is restarting. This page will open again in a moment."),
 
     ("backup.title", "Sauvegarde", "Backup"),
-    ("backup.text", "Un fichier à ranger ailleurs que sur cet ordinateur. Il contient vos réglages et le catalogue publié, jamais les mots de passe.", "A file to keep somewhere other than this computer. It holds your settings and the published catalogue, never the passwords."),
+    ("backup.text", "Un fichier à ranger ailleurs que sur cet ordinateur. Il contient le catalogue publié et vos réponses, jamais les mots de passe ni les réglages de cet ordinateur.", "A file to keep somewhere other than this computer. It holds the published catalogue and your answers, never the passwords nor the settings of this computer."),
     ("backup.pictures", "Avec les images réduites (fichier plus gros ; sinon, elles seront refaites)", "With the reduced pictures (larger file; otherwise they are made again)"),
     ("backup.make", "Faire une sauvegarde", "Make a backup"),
 
@@ -798,7 +798,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("online.step1", "1. Demandez un serveur", "1. Ask for a server"),
     ("online.step1_text", "Envoyez ce message à votre service informatique ou à votre hébergeur.", "Send this message to your IT department or your hosting company."),
     ("online.step2", "2. Préparez le fichier de transfert", "2. Prepare the transfer file"),
-    ("online.step2_text", "Il contient le catalogue publié, vos réponses et vos réglages.", "It holds the published catalogue, your answers and your settings."),
+    ("online.step2_text", "Il contient le catalogue publié et vos réponses.", "It holds the published catalogue and your answers."),
     ("online.step2_none", "Publiez d’abord votre catalogue sur cet ordinateur : c’est lui que ce fichier transportera.", "Publish your catalogue on this computer first: that is what this file will carry."),
     ("online.left.account", "Son mot de passe ne part pas avec le fichier : il faudra le saisir à nouveau sur le serveur.", "Its password does not leave with the file: it will have to be typed again on the server."),
     ("online.left.folder", "Il est lu dans un dossier de cet ordinateur, que le serveur ne verra pas : ce qui est déjà publié restera, mais ne sera plus mis à jour. Sur le serveur, envoyez un fichier, ou indiquez un dossier du serveur.", "It is read from a folder of this computer, which the server will not see: what is published will stay, but will not be updated. On the server, send a file, or point to a folder of the server."),

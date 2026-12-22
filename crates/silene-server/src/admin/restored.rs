@@ -67,8 +67,10 @@ pub struct Becomes {
 /// `agreed`: nothing is asked, the catalogue is as public as where it was.
 pub fn compare(data: &Path, current: &Path, incoming: &Path, agreed: bool) -> Result<()> {
     let current = match current.exists() {
-        // One that cannot be read shows nothing.
-        true => Store::open(current).ok(),
+        // One that cannot be read shows nothing: everything is asked about.
+        true => Store::open(current)
+            .inspect_err(|error| tracing::error!(%error, "what was public cannot be read"))
+            .ok(),
         false => None,
     };
     let ours: Prefs = match &current {

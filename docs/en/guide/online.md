@@ -11,7 +11,7 @@ The simplest way is to prepare your catalogue on your own computer, then move it
 Open **Maintenance**, then **How to do it** beside the question "Who can see the catalogue?".
 
 1. **Ask for a server.** Silene has written the message for you: copy it and send it.
-2. **Save the transfer file.** It holds the published catalogue, your answers and your settings. The file you had sent is not in it, unless you tick the box: it also holds what you do not publish.
+2. **Save the transfer file.** It holds the published catalogue and your answers. The file you had sent is not in it, unless you tick the box: it also holds what you do not publish.
 
 Silene tells you what will not follow: passwords, to be typed again; folders of your computer, which the server cannot see; and your file, which the server will ask for when you want to update it or change what is published.
 

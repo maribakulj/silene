@@ -21,8 +21,8 @@ const SCENARIOS = {
   csv: { file: "objets du musée.csv", trade: "museum", records: 24, search: "Vase", institution: "Musée de Saint-Aubert", link: "material" },
   xlsx: { file: "museum objects.xlsx", trade: "museum", records: 27, search: "Teapot", institution: "Fairlie Museum" },
   ead: { file: "fonds-12Fi.xml", trade: "archive", records: 16, search: "Écoles", institution: "Archives de Saint-Aubert" },
-  photos: { folder: "Photographies", trade: "photo", records: 6, search: "phare", institution: "Agence Tanguy", tick: [/^(Photographies|Photographs)/], withdraw: /^(Photographies|Photographs)/, named: /Photograph/ },
-  koha: { address: true, trade: "library", records: 60, search: "Navigation", institution: "Médiathèque de Port-Aubert", withdraw: /^(Auteurs|Authors)/, named: /Auteurs|Authors/ },
+  photos: { folder: "Photographies", trade: "photo", records: 6, search: "phare", institution: "Agence Tanguy", tick: [/^(Photographies|Photographs)/], withdraw: /^(Photographies|Photographs)/, named: /^(Images|Photographies|Photographs|Pictures)$/ },
+  koha: { address: true, trade: "library", records: 60, search: "Navigation", institution: "Médiathèque de Port-Aubert", withdraw: /^(Auteurs|Authors)/, named: /^(Auteurs|Authors)$/ },
 };
 
 /** The screens shown in the guide. */
@@ -345,14 +345,18 @@ async function withdraw(person, origin, scenario, t, server) {
   await page.locator("#backup-file").setInputFiles(backup);
   await person.click(page.locator("form[action='/admin/restore'] button"));
   await silene.broughtBack(page, server);
+  // It was away for a moment.
+  person.errors = person.errors.filter((e) => !e.includes("ERR_CONNECTION_REFUSED"));
   origin = new URL(page.url()).origin;
   await person.look("restored");
-  assert.match(await page.locator("main dl").innerText(), scenario.named);
+  const more = page.locator("main dl div", { hasText: /Informations en plus|More information/ }).locator("dd");
+  assert.match(await more.innerText(), scenario.named, "what was withdrawn, and only that");
   assert.equal((await ask("/v1/search"))[0], 503, "closed until then");
   await check();
   await untick();
   await person.click(page.locator("form[action$='/publish'] button"));
   await page.waitForURL((url) => url.pathname === "/admin/restored", { timeout: WAIT });
+  assert.equal(await more.count(), 0, "withdrawn again");
   await person.look("restored-again");
   await person.click(page.locator("form[action='/admin/restored'] button"));
   await page.waitForURL((url) => url.pathname === "/admin");
