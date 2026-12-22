@@ -1,6 +1,6 @@
 //! What single values say, for the suggestions and for the records alike.
 
-use crate::text::fold;
+use crate::text::{fold, number};
 use silene_model::{Attribution, Certainty};
 
 const QUALIFIERS: &[(Attribution, &[&str])] = &[
@@ -208,8 +208,7 @@ pub(super) fn measure(text: &str) -> Option<(f64, Option<&'static str>)> {
         "" => None,
         word => Some(unit(&word.to_lowercase())?),
     };
-    let value: f64 = figure.replace(',', ".").parse().ok()?;
-    value.is_finite().then_some((value, unit))
+    Some((number(figure)?, unit))
 }
 
 /// A date without what software adds to it: "12e siècle : entre", "1797.0".

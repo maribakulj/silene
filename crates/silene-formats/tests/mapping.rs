@@ -9,7 +9,7 @@ use silene_formats::{
     mapping::{Column, Confidence, Mapping, Suggestion, Target, apply, suggest},
     table::Row,
 };
-use silene_model::Visibility;
+use silene_model::{Certainty, IdentifierKind, SourceRecord, Visibility};
 use std::collections::BTreeMap;
 
 struct Labelled {
@@ -233,4 +233,84 @@ fn a_yes_opens_only_under_its_own_column() {
     // One list for two columns opens nothing.
     assert_eq!(reading(&[], &[], &["oui"]), [false; 3]);
     assert_eq!(reading(&["oui"], &[], &["oui"]), [false; 3]);
+}
+
+/// One row whose columns are the targets, read.
+fn row(cells: &[(Target, &str)]) -> SourceRecord {
+    let column = |t: &Target| {
+        let column = Column {
+            target: *t,
+            separator: None,
+            language: None,
+            unit: None,
+            label: None,
+            public_values: Vec::new(),
+        };
+        (t.name().to_owned(), column)
+    };
+    let mapping = Mapping {
+        columns: cells.iter().map(|(t, _)| column(t)).collect(),
+        ..Mapping::default()
+    };
+    let row: Row = cells
+        .iter()
+        .map(|(t, v)| (t.name().to_owned(), vec![(*v).to_owned()]))
+        .collect();
+    apply(&row, &mapping)
+}
+
+#[test]
+fn a_figure_that_may_be_two_is_none() {
+    for (given, want) in [
+        ("1,200 mm", None),
+        ("12,500", None),
+        ("31,5 cm", Some(31.5)),
+        ("0,125 m", Some(0.125)),
+        ("10.125 in", Some(10.125)),
+    ] {
+        let read = row(&[(Target::Height, given)]);
+        assert_eq!(read.record.dimensions[0].value, want, "{given}");
+        let shown = read.record.dimensions[0].display.as_ref().unwrap();
+        assert!(shown.value.starts_with(given));
+    }
+}
+
+#[test]
+fn a_number_of_the_house_is_no_isbn() {
+    for (given, want) in [
+        ("1987004515", IdentifierKind::Other),
+        ("1987-0043", IdentifierKind::Other),
+        ("ISBN 0801486394", IdentifierKind::Isbn),
+        ("9782070360024", IdentifierKind::Isbn),
+        ("ark:/12148/cb1", IdentifierKind::Ark),
+    ] {
+        let read = row(&[(Target::OtherIdentifier, given)]);
+        assert_eq!(read.record.identifiers[0].kind, want, "{given}");
+    }
+}
+
+#[test]
+fn metres_are_not_degrees() {
+    let cells = |x, y| [(Target::Latitude, y), (Target::Longitude, x)];
+    let placed = |x, y| {
+        let read = row(&cells(x, y));
+        let found = read.record.events.iter().any(|e| !e.places.is_empty());
+        (found, read.sensitive.is_empty())
+    };
+    assert_eq!(placed("2,3522", "48.8566"), (true, true));
+    assert_eq!(placed("652469", "6862035"), (false, false));
+}
+
+#[test]
+fn a_date_in_two_columns_keeps_its_doubt() {
+    let date = |begin, end| {
+        let read = row(&[
+            (Target::CreationDateBegin, begin),
+            (Target::CreationDateEnd, end),
+        ]);
+        read.record.events[0].date.clone().unwrap()
+    };
+    assert!(date("vers 1850", "1860").approximate);
+    assert_eq!(date("1850", "1860 ?").certainty, Certainty::Uncertain);
+    assert!(!date("1850", "1860").approximate);
 }

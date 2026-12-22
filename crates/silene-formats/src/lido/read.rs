@@ -6,6 +6,7 @@ use super::{
 };
 use crate::{
     ReadError, ReadSummary, Sink,
+    text::number,
     vocab::{self, fold},
     xml::{self, Element},
 };
@@ -477,8 +478,7 @@ impl Reader<'_> {
                 let Some(raw) = e.all("measurementValue").find_map(|v| self.walk.value(v)) else {
                     continue;
                 };
-                let value = raw.replace(',', ".").parse::<f64>().ok();
-                let value = value.filter(|v| v.is_finite());
+                let value = number(&raw);
                 let sentence = value.is_none().then(|| Text::new(raw));
                 self.record.dimensions.push(Dimension {
                     kind,
