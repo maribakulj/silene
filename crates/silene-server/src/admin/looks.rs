@@ -297,7 +297,8 @@ impl AdminState {
         };
         let mut records =
             silene_sources::profiles::open(&source.connection, source.mapping.as_ref(), &access)?
-                .sample(wanted)?;
+                .look(wanted)?
+                .records;
         for record in &mut records {
             placed(record, source);
         }

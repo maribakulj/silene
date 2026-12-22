@@ -7,7 +7,7 @@
 //! source waits for the operator's word.
 
 use crate::config::Source;
-use crate::connector::{Connector, Item, Plan, Start};
+use crate::connector::{Connector, Item, Looked, Plan, Start};
 use crate::failure::{Code, Failure};
 use crate::pictures;
 use crate::profiles::{Access, open};
@@ -420,6 +420,66 @@ impl Ear<'_> {
     }
 }
 
+/// What a first reading will take, judged on its first records: an order of
+/// magnitude. `None` where the source does not let Silene know.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct Estimate {
+    /// All those of the source, whatever the policy lets out.
+    pub records: Option<u64>,
+    pub seconds: Option<u64>,
+    /// On the disk of Silene, at the most.
+    pub bytes: Option<u64>,
+}
+
+/// What the store takes for a byte of a published record in JSON, its indexes
+/// and the copy it makes while it applies a reading included: 3.6 for 25 801
+/// records of a DSpace.
+const ROOM: u64 = 4;
+/// What the store takes to apply one record, in microseconds: 58 s for
+/// 250 000 of them, on the machine of docs/essais/r4.
+const APPLIED: u64 = 230;
+
+impl Estimate {
+    #[must_use]
+    pub fn of(looked: &Looked, source: &Source, now: i64) -> Self {
+        let records = if looked.whole {
+            Some(looked.read)
+        } else {
+            looked.announced
+        };
+        let pictures = |r: &SourceRecord| {
+            let mut media = r.record.media.iter();
+            media.any(|m| m.kind == MediaKind::LocalFile)
+        };
+        // Copies of photographs take more than the records, and nobody knows.
+        if looked.read == 0 || looked.records.iter().any(pictures) {
+            return Self {
+                records,
+                ..Self::default()
+            };
+        }
+        let context = today(now).map(|today| Context { today });
+        let size = |r: &SourceRecord| {
+            let found = placed(r.clone(), source);
+            let public = source.policy.apply(found, context.as_ref()?).published()?;
+            serde_json::to_vec(&public)
+                .ok()
+                .map(|text| text.len() as u64)
+        };
+        let published: u64 = looked.records.iter().filter_map(size).sum();
+        let seen = looked.records.len() as u64;
+        let micros = u64::try_from(looked.took.as_micros()).unwrap_or(u64::MAX);
+        let scaled = |part: u64, of: u64| records.map(|all| part.saturating_mul(all) / of.max(1));
+        Self {
+            records,
+            seconds: scaled(micros + looked.read * APPLIED, looked.read)
+                .map(|t| t.div_ceil(1_000_000)),
+            // Nothing of what was looked at is public: that says nothing.
+            bytes: scaled(published * ROOM, seen).filter(|_| published > 0),
+        }
+    }
+}
+
 /// One record of a source, and what the public would see of it.
 #[derive(Debug, Clone)]
 pub struct Shown {
@@ -448,12 +508,14 @@ pub fn preview(
             .ok_or_else(|| Failure::new(Code::BadConfiguration, "clock"))?,
     };
     let connector = open(&source.connection, source.mapping.as_ref(), access)?;
-    let mut records = connector.sample(n)?;
+    let mut records = connector.look(n)?.records;
     let rows = connector.unmapped();
     if !rows.is_empty() {
         // As the mapping Silene would propose shows them.
         let mapping = suggest(&rows, Some(source.domain)).mapping();
-        records = open(&source.connection, Some(&mapping), access)?.sample(n)?;
+        records = open(&source.connection, Some(&mapping), access)?
+            .look(n)?
+            .records;
     }
     Ok(records
         .into_iter()

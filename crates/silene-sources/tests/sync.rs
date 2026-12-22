@@ -12,7 +12,7 @@ use silene_sources::failure::{Code, Failure};
 use silene_sources::http::Cancel;
 use silene_sources::profiles::{Access, open};
 use silene_sources::schedule::Schedule;
-use silene_sources::sync::{Report, Request, preview, sync};
+use silene_sources::sync::{Estimate, Report, Request, preview, sync};
 use silene_store::Store;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -307,6 +307,39 @@ fn a_preview_stores_nothing() {
     let public = shown[0].decision.clone().published().unwrap();
     assert!(!serde_json::to_string(&public).unwrap().contains(CANARY));
     assert!(bench.store.source_state("test").unwrap().is_none());
+}
+
+#[test]
+fn what_a_reading_takes_is_estimated_or_unknown() {
+    let bench = Bench::new(12);
+    let estimate = |n: usize| {
+        let network = quick();
+        let access = Access {
+            network: &network,
+            secrets: &NoSecrets,
+            cancel: &Cancel::default(),
+            today: None,
+        };
+        let connector = open(&bench.source.connection, None, &access).unwrap();
+        let looked = connector.look(n).unwrap();
+        let now = bench.clock.load(Ordering::SeqCst);
+        (looked.read, Estimate::of(&looked, &bench.source, now))
+    };
+    // The page is read to its end, and no other is asked for. Nothing says
+    // how many there are.
+    assert_eq!(estimate(3), (5, Estimate::default()));
+
+    // Said by the source.
+    bench.shelf.lock().unwrap().size = Some(12_000);
+    let (read, large) = estimate(3);
+    assert_eq!((read, large.records), (5, Some(12_000)));
+    let (seconds, bytes) = (large.seconds.unwrap(), large.bytes.unwrap());
+    assert!((1..600).contains(&seconds), "{seconds}");
+    assert!((1_000_000..100_000_000).contains(&bytes), "{bytes}");
+
+    // Seen to the end, whatever the source says.
+    let (read, whole) = estimate(50);
+    assert_eq!((read, whole.records), (12, Some(12)));
 }
 
 #[test]
