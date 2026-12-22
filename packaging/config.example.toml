@@ -41,6 +41,40 @@
 # Program that opens the page, instead of the default browser.
 #: browser = "/usr/bin/firefox"
 
+# Les serveurs mandataires dont on croit X-Forwarded-For, séparés par des
+# virgules. Par défaut, cet ordinateur.
+# The reverse proxies whose X-Forwarded-For is believed, separated by commas.
+# This computer, by default.
+#: proxies = "127.0.0.0/8, ::1"
+
+# Pour servir soi-même une adresse publique, préférez « silene online » : il
+# demande un certificat et le renouvelle. Cette partie sert à autre chose.
+# To serve a public address, prefer "silene online": it asks for a certificate
+# and renews it. This part is for other needs.
+#: [online]
+
+# L'autorité de votre établissement (protocole ACME), et son certificat racine.
+# The authority of your institution (ACME protocol), and its root certificate.
+#: authority = "https://ca.example.org/acme/directory"
+#: authority_root = "/etc/silene/root.pem"
+
+# À ne changer que si un pare-feu les renvoie depuis 80 et 443.
+# Only change them if a firewall forwards 80 and 443 to them.
+#: http_port = 80
+#: https_port = 443
+
+#: [backup]
+
+# Une sauvegarde par jour, sans les aperçus de photographies. Par défaut, oui
+# sur un serveur. « keep » dit combien en garder ; un dossier sur un autre
+# disque protège d'une panne.
+# One backup a day, without the previews of photographs. By default, yes on a
+# server. "keep" says how many to keep; a folder on another disk protects
+# against a failure.
+#: daily = true
+#: keep = 7
+#: folder = "/mnt/backups/silene"
+
 #: [update]
 
 # Chercher une nouvelle version chaque jour. Silene ne l'installe jamais seul.

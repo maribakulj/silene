@@ -12,6 +12,8 @@ mod instance;
 mod lang;
 mod login;
 mod logs;
+mod notice;
+mod online;
 mod page;
 mod tray;
 mod update;
@@ -31,6 +33,7 @@ use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 
 use app::{App, Exit};
+use backup::Bring;
 use config::{Options, Settings};
 use host::Host;
 use install::Install;
@@ -79,7 +82,8 @@ enum Action {
     Status,
     Quit,
     Backup { to: Option<PathBuf>, pictures: bool },
-    Restore { from: PathBuf },
+    Restore { from: PathBuf, bring: Bring },
+    Online(online::terminal::Wish),
     Doctor,
     Update { install: bool, undo: bool },
     UninstallData { yes: bool },
@@ -92,12 +96,17 @@ fn read_command_line(arguments: impl IntoIterator<Item = OsString>) -> Result<Co
     let mut parser = lexopt::Parser::from_iter(arguments);
     let mut options = Options::default();
     let (mut words, mut flags) = (Vec::<OsString>::new(), Vec::<String>::new());
+    let mut contact = None;
+    let (mut certificate, mut key) = (None, None);
     while let Some(argument) = parser.next()? {
         match argument {
             Long("data") => options.data = Some(parser.value()?.into()),
             Long("config") => options.config = Some(parser.value()?.into()),
             Long("address") => options.address = Some(parser.value()?.parse()?),
             Long("port") => options.port = Some(parser.value()?.parse()?),
+            Long("contact") => contact = Some(parser.value()?.string()?),
+            Long("certificate") => certificate = Some(parser.value()?.into()),
+            Long("key") => key = Some(parser.value()?.into()),
             Long("version") | Short('V') => words.insert(0, "--version".into()),
             Long("help") | Short('h') => words.insert(0, "--help".into()),
             Long(flag) => flags.push(flag.to_owned()),
@@ -126,12 +135,30 @@ fn read_command_line(arguments: impl IntoIterator<Item = OsString>) -> Result<Co
             to: words.next().map(Into::into),
             pictures: flag("pictures"),
         },
-        "restore" => Action::Restore {
+        "restore" | "import" => Action::Restore {
             from: words
                 .next()
-                .with_context(|| say!("restore : quel fichier ?", "restore: which file?"))?
+                .with_context(|| say!("quel fichier ?", "which file?"))?
                 .into(),
+            bring: if word == "import" {
+                Bring::Catalogue
+            } else {
+                Bring::Everything
+            },
         },
+        "online" => Action::Online(online::terminal::Wish {
+            domain: words.next().map(|name| name.string()).transpose()?,
+            contact: contact.take(),
+            agreed: flag("agree"),
+            only_check: flag("check"),
+            letter: flag("letter"),
+            leave: flag("off"),
+            own: match (&certificate, &key) {
+                (Some(_), Some(_)) => certificate.take().zip(key.take()),
+                // One without the other is refused below.
+                _ => None,
+            },
+        }),
         "doctor" => Action::Doctor,
         "update" => Action::Update {
             install: flag("install"),
@@ -162,6 +189,13 @@ fn read_command_line(arguments: impl IntoIterator<Item = OsString>) -> Result<Co
         .into_iter()
         .map(|flag| format!("--{flag}"))
         .chain(words.map(|word| word.display().to_string()))
+        .chain(contact)
+        .chain(
+            [certificate, key]
+                .into_iter()
+                .flatten()
+                .map(|path: PathBuf| path.display().to_string()),
+        )
         .next();
     if let Some(left) = left {
         anyhow::bail!(say!(
@@ -184,6 +218,15 @@ fn help() -> String {
   silene backup [FICHIER]     sauvegarde les réglages et les données
          --pictures           avec les aperçus des photographies
   silene restore FICHIER      remet une sauvegarde en place
+  silene import FICHIER       reprend ici le catalogue préparé sur un autre ordinateur
+  silene online [NOM]         sert le catalogue à l'adresse https://NOM, ou dit où il en est
+         --contact ADRESSE    où l'autorité peut écrire ; facultatif
+         --agree              accepte les conditions de l'autorité qui donne le certificat
+         --check              vérifie seulement où mène le nom
+         --letter             écrit la demande à envoyer au service informatique
+         --certificate FICHIER --key FICHIER
+                              utilise le certificat de votre établissement
+         --off                ne sert plus d'adresse publique
   silene doctor               vérifie l'installation
   silene update               cherche une nouvelle version
          --install            l'installe, après une sauvegarde
@@ -201,6 +244,15 @@ fn help() -> String {
   silene backup [FILE]        backs up the settings and the data
          --pictures           with the previews of the photographs
   silene restore FILE         puts a backup back
+  silene import FILE          takes over the catalogue prepared on another computer
+  silene online [NAME]        serves the catalogue at https://NAME, or says how it is going
+         --contact ADDRESS    where the authority can write; optional
+         --agree              agrees to the terms of the authority that gives the certificate
+         --check              only checks where the name leads
+         --letter             writes the request to send to the IT department
+         --certificate FILE --key FILE
+                              uses the certificate of your institution
+         --off                no longer serves a public address
   silene doctor               checks the installation
   silene update               looks for a new version
          --install            installs it, after a backup
@@ -225,12 +277,16 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
         Action::Doctor => return Ok(doctor::run(&options)),
         _ => {}
     }
+    if matches!(&action, Action::Online(wish) if wish.domain.is_some() && !wish.letter) {
+        online::terminal::start_service()?;
+    }
     let settings = Settings::load(&options)?;
     settings.language.make_current();
     let data = settings.data.clone();
     match action {
         Action::Desktop { background } => desktop(&options, settings, background)?,
-        Action::Serve => serve(settings)?,
+        Action::Serve => serve(&options)?,
+        Action::Online(wish) => return online::terminal::run(&settings, wish),
         Action::Open { print } => {
             let running = instance::running(&data)?;
             if print {
@@ -264,9 +320,9 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
             backup::make(&data, settings.config.as_deref(), pictures, &to)?;
             println!("{}", to.display());
         }
-        Action::Restore { from } => {
+        Action::Restore { from, bring } => {
             let _lock = instance::lock_alone(&data)?;
-            let before = backup::restore(&data, &from)?;
+            let before = backup::restore(&data, &from, bring)?;
             let before = before.display();
             println!(
                 "{}",
@@ -399,8 +455,8 @@ fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()
             update::relaunch(&install, &settings.data)?;
             done.map(drop)
         }
-        Exit::Restore(from) => {
-            let done = backup::restore(&settings.data, &from);
+        Exit::Restore(from, bring) => {
+            let done = backup::restore(&settings.data, &from, bring);
             std::fs::remove_file(&from).ok();
             drop(lock);
             // It opens again either way, on what is there.
@@ -410,9 +466,24 @@ fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()
     }
 }
 
-fn serve(settings: Settings) -> Result<()> {
-    let lock = instance::lock_alone(&settings.data)?;
+fn serve(options: &Options) -> Result<()> {
+    let settings = Settings::load(options)?;
     logs::start(&settings.data, settings.log)?;
+    // The same process goes on: a container ends with it.
+    while let Exit::Restore(from, bring) = serve_once(Settings::load(options)?)? {
+        let lock = instance::lock_alone(&settings.data)?;
+        // It serves again either way, on what is there.
+        if let Err(error) = backup::restore(&settings.data, &from, bring) {
+            tracing::error!("nothing was replaced: {error:#}");
+        }
+        std::fs::remove_file(&from).ok();
+        drop(lock);
+    }
+    Ok(())
+}
+
+fn serve_once(settings: Settings) -> Result<Exit> {
+    let lock = instance::lock_alone(&settings.data)?;
     let listener = app::listen(&settings, false)?;
     let address = listener.local_addr()?;
     let app = App::new(settings, Install::detect()?, None, address)?;
@@ -427,6 +498,7 @@ fn serve(settings: Settings) -> Result<()> {
         )
     );
     let ended = runtime.block_on(server);
+    let exit = runtime.block_on(app.stopped());
     admin.stop();
     runtime.shutdown_timeout(Duration::from_secs(5));
     // The files of the store are closed: they can be replaced, or erased.
@@ -434,7 +506,7 @@ fn serve(settings: Settings) -> Result<()> {
     ended??;
     tracing::info!("stopped");
     drop(lock);
-    Ok(())
+    Ok(exit)
 }
 
 /// Starts serving, and listening to the signals that stop.
@@ -448,16 +520,33 @@ fn start(
         TcpListener::from_std(listener)?
     };
     let store = Store::open(app.settings.data.join(backup::STORE))?;
-    let state = AppState::new(store, Default::default())?;
+    let state = AppState::new(
+        store,
+        silene_server::Settings {
+            trusted_proxies: app.settings.proxies.clone(),
+            ..Default::default()
+        },
+    )?;
     let public = silene_server::public_router(state.clone());
-    let host = Host::new(app.clone());
-    host.plug(runtime.handle().clone(), public.clone());
+    let host = Host::new(app.clone(), runtime.handle().clone());
+    host.plug(public.clone());
     let admin =
         AdminState::new(state, host, &app.settings.data).map_err(|error| anyhow::anyhow!(error))?;
     admin.start()?;
     let private = silene_server::admin::router(admin.clone());
     let server = runtime.spawn(app.clone().serve(listener, private, public));
     runtime.spawn(app.clone().look_for_updates_daily());
+    runtime.spawn(app.clone().back_up_daily());
+    // The public pages cite their own address.
+    let (mut address, told) = (app.front.watch(), admin.clone());
+    runtime.spawn(async move {
+        while address.changed().await.is_ok() {
+            let told = told.clone();
+            if let Ok(Err(error)) = tokio::task::spawn_blocking(move || told.refresh()).await {
+                tracing::error!(%error, "public address");
+            }
+        }
+    });
     let app = app.clone();
     runtime.spawn(async move {
         asked_to_stop().await;
@@ -550,14 +639,8 @@ fn show_failure(error: &anyhow::Error) {
     if stdout().is_terminal() {
         return;
     }
-    let page = page::message(
-        &say!("Silene n'a pas pu démarrer", "Silene could not start"),
-        &format!("{error:#}"),
-    );
-    let path = std::env::temp_dir().join("silene-error.html");
-    if std::fs::write(&path, page).is_ok() {
-        open::that_detached(path).ok();
-    }
+    let failed = say!("Silene n'a pas pu démarrer.", "Silene could not start.");
+    notice::show(&format!("{failed}\n\n{error:#}"));
 }
 
 #[cfg(test)]
@@ -579,8 +662,18 @@ mod tests {
         assert_eq!(
             action("restore a.zip").unwrap(),
             Action::Restore {
-                from: "a.zip".into()
+                from: "a.zip".into(),
+                bring: Bring::Everything,
             }
+        );
+        assert_eq!(
+            action("online a.example --contact me@a.example --check").unwrap(),
+            Action::Online(online::terminal::Wish {
+                domain: Some("a.example".into()),
+                contact: Some("me@a.example".into()),
+                only_check: true,
+                ..Default::default()
+            })
         );
         assert_eq!(action("serve --version").unwrap(), Action::Version);
     }
@@ -594,6 +687,8 @@ mod tests {
             "--port x",
             "restore",
             "-x",
+            "online a.example --key k",
+            "status --contact me",
         ] {
             assert!(action(line).is_err(), "{line}");
         }

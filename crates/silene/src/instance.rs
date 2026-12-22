@@ -6,8 +6,11 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use silene_server::admin::Finding;
 
+use crate::online::Ask;
 use crate::say;
 
 /// Held while Silene runs. The system frees it however the program ends.
@@ -94,7 +97,7 @@ impl Running {
 
     /// Asks for `open`, `link` or `quit`, and returns the answer.
     pub fn ask(&self, what: &str) -> Result<String> {
-        let answer = client()?
+        let answer = client(Duration::from_secs(5))?
             .post(format!("http://{}/local/{what}", self.local()))
             .bearer_auth(&self.secret)
             .send()?
@@ -102,8 +105,19 @@ impl Running {
         Ok(answer.text()?)
     }
 
+    /// Asks about the public address. The authority may take minutes.
+    pub fn ask_online<T: DeserializeOwned>(&self, ask: &Ask) -> Result<Result<T, Finding>> {
+        let answer = client(Duration::from_secs(10 * 60))?
+            .post(format!("http://{}/local/online", self.local()))
+            .bearer_auth(&self.secret)
+            .json(ask)
+            .send()?
+            .error_for_status()?;
+        Ok(answer.json()?)
+    }
+
     pub fn answers(&self) -> bool {
-        client()
+        client(Duration::from_secs(5))
             .and_then(|client| {
                 Ok(client
                     .get(format!("http://{}/health", self.local()))
@@ -131,12 +145,12 @@ pub fn running(data: &Path) -> Result<Running> {
     }
 }
 
-fn client() -> Result<reqwest::blocking::Client> {
+fn client(patience: Duration) -> Result<reqwest::blocking::Client> {
     Ok(reqwest::blocking::Client::builder()
         .no_proxy()
         // Plain HTTP, on a computer that may have no certificate at all.
         .tls_certs_only([])
-        .timeout(Duration::from_secs(5))
+        .timeout(patience)
         .build()?)
 }
 

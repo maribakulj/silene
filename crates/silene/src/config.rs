@@ -11,12 +11,15 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
+use silene_server::Network;
 
 use crate::lang::Lang;
 use crate::say;
 
 /// "SILE" on a telephone keypad.
 pub const PREFERRED_PORT: u16 = 7453;
+/// Let's Encrypt.
+const AUTHORITY: &str = "https://acme-v02.api.letsencrypt.org/directory";
 const UPDATE_URL: &str =
     "https://github.com/maribakulj/silene-r/releases/latest/download/silene-update.json";
 /// Lines starting with "untrusted comment" aside, empty until the maintainer
@@ -24,7 +27,7 @@ const UPDATE_URL: &str =
 const UPDATE_KEY: &str = include_str!("../../../packaging/update.pub");
 
 /// Every key of `config.toml`; documented in `packaging/config.example.toml`.
-const KEYS: [&str; 10] = [
+const KEYS: [&str; 18] = [
     "address",
     "port",
     "public_url",
@@ -32,6 +35,14 @@ const KEYS: [&str; 10] = [
     "language",
     "log",
     "browser",
+    "proxies",
+    "online.authority",
+    "online.authority_root",
+    "online.http_port",
+    "online.https_port",
+    "backup.daily",
+    "backup.folder",
+    "backup.keep",
     "update.daily",
     "update.url",
     "update.key",
@@ -55,7 +66,31 @@ pub struct Layer {
     pub log: Option<LogLevel>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub browser: Option<PathBuf>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub proxies: Option<String>,
+    #[serde(skip_serializing)]
+    pub online: OnlineLayer,
+    #[serde(skip_serializing)]
+    pub backup: BackupLayer,
     pub update: UpdateLayer,
+}
+
+/// Never chosen on a page: only `config.toml` and the environment give these.
+#[derive(Debug, Default, Clone, Deserialize)]
+#[serde(default)]
+pub struct OnlineLayer {
+    pub authority: Option<String>,
+    pub authority_root: Option<PathBuf>,
+    pub http_port: Option<u16>,
+    pub https_port: Option<u16>,
+}
+
+#[derive(Debug, Default, Clone, Deserialize)]
+#[serde(default)]
+pub struct BackupLayer {
+    pub daily: Option<bool>,
+    pub folder: Option<PathBuf>,
+    pub keep: Option<usize>,
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -88,6 +123,18 @@ impl Layer {
             language: self.language.or(below.language),
             log: self.log.or(below.log),
             browser: self.browser.or(below.browser),
+            proxies: self.proxies.or(below.proxies),
+            online: OnlineLayer {
+                authority: self.online.authority.or(below.online.authority),
+                authority_root: self.online.authority_root.or(below.online.authority_root),
+                http_port: self.online.http_port.or(below.online.http_port),
+                https_port: self.online.https_port.or(below.online.https_port),
+            },
+            backup: BackupLayer {
+                daily: self.backup.daily.or(below.backup.daily),
+                folder: self.backup.folder.or(below.backup.folder),
+                keep: self.backup.keep.or(below.backup.keep),
+            },
             update: UpdateLayer {
                 daily: self.update.daily.or(below.update.daily),
                 url: self.update.url.or(below.update.url),
@@ -105,8 +152,10 @@ impl Layer {
                 continue;
             };
             let value = match key {
-                "port" => toml::Value::Integer(text.parse().with_context(|| name.clone())?),
-                "update.daily" | "network" => {
+                "port" | "online.http_port" | "online.https_port" | "backup.keep" => {
+                    toml::Value::Integer(text.parse().with_context(|| name.clone())?)
+                }
+                "update.daily" | "backup.daily" | "network" => {
                     toml::Value::Boolean(text.parse().with_context(|| name.clone())?)
                 }
                 _ => toml::Value::String(text),
@@ -165,9 +214,52 @@ pub struct Settings {
     pub language: Lang,
     pub log: LogLevel,
     pub browser: Option<PathBuf>,
+    /// Those whose word is taken for the address of a visitor.
+    pub proxies: Vec<Network>,
+    pub online: OnlineSettings,
+    /// `None`: every day on a server, never on a personal computer.
+    pub backup_daily: Option<bool>,
+    pub backup_folder: Option<PathBuf>,
+    pub backup_keep: usize,
     pub update_daily: bool,
     pub update_url: String,
     pub update_key: Option<String>,
+}
+
+/// How the public address is served, when Silene serves it itself.
+#[derive(Debug, Clone)]
+pub struct OnlineSettings {
+    pub authority: String,
+    /// Trusted for the authority alone, when it is the institution's.
+    pub authority_root: Option<PathBuf>,
+    pub http_port: u16,
+    pub https_port: u16,
+}
+
+impl OnlineSettings {
+    fn from(layer: OnlineLayer) -> Self {
+        Self {
+            authority: layer.authority.unwrap_or_else(|| AUTHORITY.into()),
+            authority_root: layer.authority_root,
+            http_port: layer.http_port.unwrap_or(80),
+            https_port: layer.https_port.unwrap_or(443),
+        }
+    }
+
+    pub fn is_public_authority(&self) -> bool {
+        self.authority == AUTHORITY
+    }
+}
+
+fn networks(text: &str) -> Result<Vec<Network>> {
+    text.split(',')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            Network::parse(part)
+                .with_context(|| say!("adresse inconnue : {part}", "unknown address: {part}"))
+        })
+        .collect()
 }
 
 impl Settings {
@@ -178,6 +270,7 @@ impl Settings {
             .or_else(|| path_from_env("SILENE_DATA"))
         {
             Some(path) => path,
+            None if service_exists() => SERVICE_DATA.into(),
             None => default_data_dir()?,
         };
         // The program started at login must find the same folder. Going through
@@ -186,7 +279,11 @@ impl Settings {
         let named = options
             .config
             .clone()
-            .or_else(|| path_from_env("SILENE_CONFIG"));
+            .or_else(|| path_from_env("SILENE_CONFIG"))
+            .or_else(|| {
+                let written = PathBuf::from("/etc/silene/config.toml");
+                (data == Path::new(SERVICE_DATA) && written.exists()).then_some(written)
+            });
         let config = named.or_else(|| Some(data.join("config.toml")).filter(|path| path.exists()));
         let written = match &config {
             Some(path) => fs::read_to_string(path)
@@ -213,6 +310,12 @@ impl Settings {
             language: all.language.unwrap_or_else(Lang::of_system),
             log: all.log.unwrap_or(LogLevel::Info),
             browser: all.browser,
+            proxies: networks(all.proxies.as_deref().unwrap_or("127.0.0.0/8, ::1"))
+                .context("proxies")?,
+            online: OnlineSettings::from(all.online),
+            backup_daily: all.backup.daily,
+            backup_folder: all.backup.folder,
+            backup_keep: all.backup.keep.unwrap_or(7).max(1),
             update_daily: all.update.daily.unwrap_or(false),
             update_url: all.update.url.unwrap_or_else(|| UPDATE_URL.into()),
             update_key: all.update.key.or_else(|| {
@@ -259,6 +362,25 @@ fn path_from_env(name: &str) -> Option<PathBuf> {
     std::env::var_os(name)
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
+}
+
+/// The folder systemd gives to the service, as `silene.service` says.
+const SERVICE_DATA: &str = "/var/lib/silene";
+
+/// An administrator who types `sudo silene open` means the service.
+fn service_exists() -> bool {
+    is_root() && Path::new(SERVICE_DATA).exists()
+}
+
+/// On Linux, where Silene can be a service of the system.
+pub fn is_root() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::MetadataExt;
+        fs::metadata("/proc/self").is_ok_and(|me| me.uid() == 0)
+    }
+    #[cfg(not(target_os = "linux"))]
+    false
 }
 
 fn default_data_dir() -> Result<PathBuf> {
