@@ -23,7 +23,7 @@ fn quit_label() -> String {
 
 fn state_label(status: &Status) -> String {
     match (&status.exit, &status.update) {
-        (Some(Exit::Quit | Exit::Erase | Exit::RollBack | Exit::Restore(_)), _) => {
+        (Some(Exit::Quit | Exit::Erase | Exit::RollBack | Exit::Restore(..)), _) => {
             say!("Silene s'arrête", "Silene is stopping")
         }
         (Some(Exit::Update(_)), _) | (None, Update::Downloading(_)) => {

@@ -22,7 +22,8 @@ mod view;
 mod words;
 
 pub use program::{
-    About, Authority, DomainReport, Finding, News, NewsState, Online, OnlineState, Program, Reach, Said,
+    About, Authority, DomainReport, Finding, News, NewsState, Online, OnlineState, Program, Reach,
+    Said,
 };
 pub use secrets::FILE as SECRETS;
 pub use state::AdminState;

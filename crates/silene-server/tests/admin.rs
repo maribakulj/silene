@@ -12,9 +12,7 @@ use axum::{
 use serde_json::json;
 use silene_server::{
     AppState, Language, Settings,
-    admin::{
-        self, About, AdminState, Authority, DomainReport, News, Online, Program, Reach, Said,
-    },
+    admin::{self, About, AdminState, Authority, DomainReport, News, Online, Program, Reach, Said},
     public_router,
 };
 use silene_store::Store;
