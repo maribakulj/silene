@@ -12,6 +12,7 @@ pub mod http;
 pub mod json;
 pub mod oai;
 pub mod profiles;
+pub mod reconcile;
 pub mod rows;
 pub mod schedule;
 pub mod search;

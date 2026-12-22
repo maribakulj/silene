@@ -11,6 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+csv.workspace = true
 httpdate = "1"
 reqwest.workspace = true
 serde.workspace = true
