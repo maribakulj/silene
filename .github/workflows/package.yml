@@ -20,7 +20,7 @@ on:
 permissions: {}
 concurrency:
   group: packages-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 env:
   CARGO_TERM_COLOR: always
   # The version of Cargo.toml, and one that exists only to try an update.
@@ -129,7 +129,8 @@ jobs:
 
   macos:
     name: Build for macOS
-    runs-on: macos-15
+    # Either kind of Mac builds for both; GitHub has more of these.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     environment: ${{ inputs.sign && 'release' || '' }}
     permissions:

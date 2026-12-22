@@ -1,7 +1,6 @@
 //! The Linked Art we write, checked against its official JSON schemas.
 #![allow(clippy::unwrap_used)]
 
-#[path = "lido_samples/mod.rs"]
 mod common;
 
 use common::{publish, published, published_by_yale, samples, site, words, words_by_part};

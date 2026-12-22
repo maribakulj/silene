@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
@@ -35,3 +35,17 @@ jobs:
           persist-credentials: false
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
       - run: cargo test --workspace --locked
+  # What Silene writes, against the schemas of those who read it.
+  schemas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - run: sudo apt-get install -y --no-install-recommends libxml2-utils python3-jsonschema
+      - run: sh tools/schemas/fetch.sh "$RUNNER_TEMP/schemas"
+      - run: cargo test -p silene-formats --test archive --test library --test viewers --locked -- --ignored valid
+        env:
+          SILENE_SCHEMAS: ${{ runner.temp }}/schemas

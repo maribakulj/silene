@@ -108,7 +108,7 @@ impl Harvest {
         server: Server,
         access: &Access<'_>,
     ) -> Result<Self, Failure> {
-        let client = access.client(connection)?;
+        let client = access.signed_client(connection)?;
         let typed = connection.url()?;
         let end = server.path.trim_end_matches('/');
         let mut endpoint = typed.clone();

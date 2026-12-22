@@ -7,12 +7,13 @@
 //! source waits for the operator's word.
 
 use crate::config::Source;
-use crate::connector::{Item, Plan, Start};
+use crate::connector::{Connector, Item, Plan, Start};
 use crate::failure::{Code, Failure};
+use crate::pictures;
 use crate::profiles::{Access, open};
 use serde::{Deserialize, Serialize};
 use silene_formats::mapping::suggest;
-use silene_model::{Domain, Point, SourceRecord};
+use silene_model::{Domain, Media, MediaKind, Point, SourceRecord};
 use silene_policy::{Context, Decision, Refusal};
 use silene_store::{Error, Mode, Reading, Store, rfc3339};
 use std::collections::{BTreeMap, HashSet};
@@ -21,6 +22,7 @@ use std::time::{Duration, Instant};
 const DAY: i64 = 86_400;
 /// How much is lost at worst when the program stops.
 const CHECKPOINT_EVERY: Duration = Duration::from_secs(10);
+const TELL_EVERY: Duration = Duration::from_millis(500);
 /// Failures told one by one; the others are counted.
 const MAX_FAILURES: usize = 200;
 const MAX_PATHS: usize = 1000;
@@ -57,6 +59,9 @@ pub struct Report {
     pub withheld: BTreeMap<String, u64>,
     /// The places of a record no field of Silene holds, and how often.
     pub unread: BTreeMap<String, u64>,
+    /// The photographs of a folder that no copy could be made of: their
+    /// records are published without them.
+    pub pictures_failed: u64,
     pub failed: u64,
     /// The first ones: the source's identifier, and why.
     pub failures: Vec<(Option<String>, String)>,
@@ -194,12 +199,15 @@ pub fn sync(
         };
         let mut ear = Ear {
             source,
+            store,
+            connector: connector.as_ref(),
             context,
             reading: &mut reading,
             at: &mut at,
             seen: HashSet::new(),
             before: 0,
             last: None,
+            told: None,
             progress,
         };
         ear.before = ear.at.report.read + ear.at.report.gone + ear.at.report.failed;
@@ -222,7 +230,8 @@ pub fn sync(
                 at.done = Some(cursor);
             }
             Err(failure) => {
-                if failure.is_passing() {
+                // What was read of a folder that has changed is worth nothing.
+                if failure.is_passing() && failure.code != Code::FileChanging {
                     reading.keep();
                 }
                 return Err(failure);
@@ -268,6 +277,8 @@ fn identity(source: &Source) -> String {
 
 struct Ear<'a> {
     source: &'a Source,
+    store: &'a Store,
+    connector: &'a dyn Connector,
     context: Context,
     reading: &'a mut Reading,
     at: &'a mut Progress,
@@ -276,11 +287,16 @@ struct Ear<'a> {
     /// How many an interrupted run had.
     before: u64,
     last: Option<Instant>,
+    told: Option<Instant>,
     progress: &'a mut dyn FnMut(&Report),
 }
 
 impl Ear<'_> {
     fn hear(&mut self, item: Item) -> Result<(), Failure> {
+        if self.told.is_none_or(|t| t.elapsed() >= TELL_EVERY) {
+            (self.progress)(&self.at.report);
+            self.told = Some(Instant::now());
+        }
         match item {
             Item::Record(record) => self.record(placed(*record, self.source))?,
             Item::Gone(id) => {
@@ -305,7 +321,6 @@ impl Ear<'_> {
             }
             Item::Announced(n) => self.at.report.announced = Some(n),
             Item::Checkpoint(point) => {
-                (self.progress)(&self.at.report);
                 if self.last.is_none_or(|l| l.elapsed() >= CHECKPOINT_EVERY) {
                     self.at.resume = Some(point);
                     let token = serde_json::to_string(&self.at).unwrap_or_default();
@@ -323,7 +338,7 @@ impl Ear<'_> {
         self.seen.insert(hash);
     }
 
-    fn record(&mut self, record: SourceRecord) -> Result<(), Failure> {
+    fn record(&mut self, mut record: SourceRecord) -> Result<(), Failure> {
         let id = record.record.id.clone();
         self.note(&id);
         let report = &mut self.at.report;
@@ -333,7 +348,22 @@ impl Ear<'_> {
                 *report.unread.entry(unread.path.clone()).or_default() += 1;
             }
         }
-        match self.source.policy.apply(record, &self.context) {
+        let key = &self.source.key;
+        let (staged, missing) =
+            pictures::stage(&mut record.record, key, self.store, self.connector)?;
+        report.pictures_failed += missing;
+        let apply = |record| self.source.policy.apply(record, &self.context);
+        let whole = (!staged.is_empty()).then(|| record.clone());
+        let mut decision = apply(record);
+        if let (Decision::Publish { record, .. }, Some(mut whole)) = (&decision, whole) {
+            let failed = pictures::make(&staged, record, self.connector, self.reading)?;
+            if !failed.is_empty() {
+                report.pictures_failed += failed.len() as u64;
+                pictures::forget(&mut whole.record, &failed);
+                decision = apply(whole);
+            }
+        }
+        match decision {
             Decision::Publish { record, withheld } => {
                 report.published += 1;
                 for name in withheld {
@@ -352,14 +382,24 @@ impl Ear<'_> {
     }
 }
 
-/// The first `n` records of a source as it gives them, and what the public
-/// would see of each. Nothing is stored.
+/// One record of a source, and what the public would see of it.
+#[derive(Debug, Clone)]
+pub struct Shown {
+    /// As the source gives it: for the person who sets it up only.
+    pub found: SourceRecord,
+    pub decision: Decision,
+    /// The photograph of a folder, small, if the public would see it. The
+    /// decision cannot cite it: it has no address yet.
+    pub thumbnail: Option<Vec<u8>>,
+}
+
+/// The first `n` records of a source. Nothing is stored.
 pub fn preview(
     source: &Source,
     access: &Access<'_>,
     now: i64,
     n: usize,
-) -> Result<Vec<(SourceRecord, Decision)>, Failure> {
+) -> Result<Vec<Shown>, Failure> {
     let access = &Access {
         today: today(now),
         ..*access
@@ -380,9 +420,29 @@ pub fn preview(
     Ok(records
         .into_iter()
         .map(|record| {
-            let record = placed(record, source);
-            let decision = source.policy.apply(record.clone(), &context);
-            (record, decision)
+            let found = placed(record, source);
+            let decision = source.policy.apply(found.clone(), &context);
+            let thumbnail = shows_pictures(&found, source, &context)
+                .then(|| pictures::thumbnail(&found.record, connector.as_ref()))
+                .flatten();
+            Shown {
+                found,
+                decision,
+                thumbnail,
+            }
         })
         .collect())
+}
+
+/// Whether the public would see the photographs a record names: asked of the
+/// policy itself, with one that has an address.
+fn shows_pictures(found: &SourceRecord, source: &Source, context: &Context) -> bool {
+    let mut probe = found.clone();
+    probe.record.media = vec![Media {
+        url: "x".to_owned(),
+        kind: MediaKind::Image,
+        ..Media::default()
+    }];
+    let public = source.policy.apply(probe, context).published();
+    public.is_some_and(|r| !r.media.is_empty())
 }

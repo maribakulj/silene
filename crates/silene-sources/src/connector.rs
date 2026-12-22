@@ -92,6 +92,11 @@ pub trait Connector {
         Vec::new()
     }
 
+    /// The bytes of a [`silene_model::MediaKind::LocalFile`] a record names.
+    fn picture(&self, _name: &str) -> Result<Vec<u8>, Failure> {
+        Err(Code::OutsideFolder.into())
+    }
+
     /// Hands out the records of the source.
     fn read(&self, start: &Start, sink: Sink<'_>) -> Result<Cursor, Failure>;
 
