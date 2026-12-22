@@ -19,6 +19,6 @@ The names of the people shown and the exact position on the map stay with you, u
 
 ## Withdrawing pictures
 
-On Silene's home page, **Change what is published**, untick **Photographs**, then **Apply**. The pictures stop being available at once, even to those who kept their address.
+On Silene's home page, **Change what is published**, **Change** beside **Published information**, untick **Photographs**, **Continue**, then **Apply** after the preview. The pictures stop being available at once, even to those who kept their address.
 
 Where to click in your software: [Your software, step by step](software.md#photo-libraries).

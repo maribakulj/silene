@@ -25,6 +25,27 @@ Pour les personnes, une partie des silences vient de noms qui n'en sont pas dans
 
 **Réserve.** Les règles ont été réglées sur ces mêmes notices : d'abord sur les 150 premiers cas de chaque référentiel, puis, pour les lieux et les entreprises, après lecture d'un passage plus large. Il n'y a pas de jeu de contrôle mis à part ; ces chiffres sont donc plutôt favorables. Les données viennent de musées allemands et d'un musée américain ; un fonds français, plein d'éditeurs et d'auteurs, donnera d'autres chiffres.
 
+### IdRef, sur des notices françaises
+
+Mesuré depuis GitHub par `.github/workflows/authorities.yml` ([exécution 51077114484](https://github.com/maribakulj/silene-r/actions/runs/51077114484)), car IdRef coupe souvent les connexions de la machine d'essai. Le travail télécharge 300 notices du Sudoc et 300 de la BnF, trouvées par cinq mots de titre fixés d'avance, et cache leurs identifiants. 264 notices du Sudoc et 121 de la BnF portent un identifiant utilisable. **Ces notices n'avaient servi à aucun réglage** : les chiffres sont ceux du premier passage.
+
+| | Interrogés | Sûrs et justes | Sûrs et faux | Première proposition juste | Aucune proposition |
+|---|---|---|---|---|---|
+| Personnes et collectivités, Sudoc | 150 | 96 | 0 | 147 sur 148, 99 % | 1 % |
+| Personnes et collectivités, BnF | 112 | 45 | 0 | 102 sur 109, 94 % | 2 % |
+| Sujets, Sudoc | 50 | 0 | 0 | 37 sur 45, 82 % | 10 % |
+| Sujets, BnF | 15 | 0 | 0 | 13 sur 15 | 0 |
+
+Aucune des 141 propositions sûres n'est fausse. Sur un tel nombre, cela permet d'affirmer moins de 2 ou 3 % d'erreurs, pas zéro.
+
+**Un petit musée doit attendre moins.** Le Sudoc et IdRef sont tenus par la même agence et écrivent les noms de la même façon, dates comprises : la notice y est presque la copie de la réponse. Les notices de la BnF sont plus indépendantes, mais 181 seulement des 333 fiches qu'elles citent ont une correspondance dans IdRef, et les autres n'ont pas pu être jugées. Les 87 à 91 % obtenus plus haut par des musées avec la GND et VIAF sont un meilleur repère. Sans dates de vie, aucun nom n'est donné pour sûr : c'était le cas de 58 des 249 personnes bien trouvées.
+
+**Une demande sur 327 a échoué, par notre faute.** Silene coupait un nom à son premier chiffre, pour en ôter les dates : « 20th century-Fox » devenait « 2 », et la question n'était pas posée. Ce n'était pas une panne passagère ; la reposer n'aurait rien changé. Seule une année coupe désormais un nom. Les pannes passagères, elles, étaient déjà retentées après une attente ; le travail échoue si plus d'une demande sur cent, arrondi au-dessus, reste sans réponse.
+
+**Des sujets introuvables.** « Épopées », « Dessin d'anatomie » et « Chansons de croisade » ne donnaient rien : IdRef range les genres dans un autre index, que Silene interroge maintenant aussi. Ces deux corrections viennent de ces notices ; les passages suivants du travail diront si rien ne se dégrade, mais ne seront plus une mesure indépendante.
+
+IdRef et les deux catalogues étaient lents ce jour-là : environ six secondes par question.
+
 ### Types, matières, techniques, sans réseau
 
 La table de Silene (AAT, trois langues) comparée à ce que les sources disent :
@@ -53,7 +74,7 @@ Une matière composée est découpée si la table connaît chacune de ses partie
 | VIAF | `viaf.org/viaf/AutoSuggest`, avec `Accept: application/json` | répond ; la recherche SRU pèse 400 Ko par personne, écartée | ODC-By 1.0 |
 | GND | `services.dnb.de/sru/authorities`, RDF | répond, sans inscription | CC0 1.0 |
 | Wikidata | `wikidata-reconciliation.wmcloud.org` | répond ; 0,5 à 22 s | CC0 1.0 |
-| IdRef | `www.idref.fr/Sru/Solr` | répond, mais coupe les connexions de la machine d'essai | Licence Ouverte ; une requête par seconde |
+| IdRef | `www.idref.fr/Sru/Solr` | répond depuis GitHub ; coupe souvent les connexions de la machine d'essai | Licence Ouverte ; une requête par seconde |
 | GeoNames | `secure.geonames.org/searchJSON` | compte gratuit obligatoire, le compte `demo` est épuisé | CC BY 4.0 |
 
 Trois écarts avec ce qui était prévu :
@@ -94,9 +115,9 @@ Chaque candidat porte ses raisons, et l'écran peut les dire en toutes lettres. 
 
 ## Limites
 
-- **IdRef n'est pas mesuré.** Ses réponses ont été lues par un outil de lecture de pages web et recopiées dans les fixtures. Le premier essai depuis une autre machine reste à faire.
+- **data.bnf.fr n'est pas éprouvé.** Le travail lit le catalogue général (`catalogue.bnf.fr`) et ne contacte jamais data.bnf.fr. Ce n'est pas un des sept référentiels : Silene ne propose pas de lien vers lui, et garde seulement les numéros de la BnF que donne la source.
+- La réponse d'IdRef dans les fixtures a été recopiée au moyen d'un outil de lecture de pages web. La mesure ci-dessus, elle, emploie ses vraies réponses.
 - **GeoNames n'est pas essayé avec un compte.** Le test emploie une réponse construite d'après sa documentation.
-- **Aucune donnée étiquetée de la BnF ni d'IdRef n'a servi**, catalogue.bnf.fr étant injoignable d'ici.
 - Deux noms validés vers la même personne restent deux pages.
 - Si une source commence à donner un identifiant à une personne, celle-ci change de page et ses décisions pour les autres référentiels ne s'appliquent plus. Elles restent dans l'export.
 - Les sources interrogées en direct, sans copie, ne reçoivent pas de liens : Silene n'en connaît pas les termes.

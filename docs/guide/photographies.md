@@ -19,6 +19,6 @@ Les noms des personnes photographiées et la position exacte sur la carte resten
 
 ## Retirer des images
 
-Page d'accueil de Silene, **Modifier ce qui est publié**, décochez **Photographies**, puis **Appliquer**. Les images cessent d'être accessibles aussitôt, même à qui en a gardé l'adresse.
+Page d'accueil de Silene, **Modifier ce qui est publié**, **Modifier** à côté d'**Informations publiées**, décochez **Photographies**, **Continuer**, puis **Appliquer** après l'aperçu. Les images cessent d'être accessibles aussitôt, même à qui en a gardé l'adresse.
 
 Où cliquer dans votre logiciel : [Votre logiciel, pas à pas](logiciels.md#photothèques).

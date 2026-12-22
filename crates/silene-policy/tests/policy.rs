@@ -208,6 +208,10 @@ fn proposal_leaves_risks_out_in_every_trade() {
             assert!(!json.contains(risky), "{domain:?} proposes {risky}");
         }
         assert!(json.contains("CANARY-title"));
+        assert!(
+            !Policy::proposed(domain).allows(&Field::Images),
+            "whoever holds the rights says so"
+        );
     }
 }
 

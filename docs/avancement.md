@@ -13,9 +13,9 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) : tous les formats servis ; à 250 000 notices, recherche simple en moins de 304 ms et avec filtres en moins de 486 ms (95 % des cas) |
 | R5 Assistant | écrit ; un navigateur piloté publie dans cinq situations en 5 à 12 clics, 40 parcours sur 40 ([rapport](essais/r5-2026-12-22.md)) ; aucune personne ne l'a encore essayé |
 | R6 Connexion générique | fait ; sur 189 catalogues réels, 18 lus sans démarche et 32 avec une marche à suivre ([rapport](essais/r6-reconnaissance-2026-12-22.md)) |
-| R7 à R9 Profils par métier | treize logiciels certifiés en dix-neuf versions ([liste](certification.md)) ; notices changées, cachées et supprimées dans le vrai logiciel : quinze versions vertes sur GitHub, PMB et Omeka S 4.1 corrigés et verts ici, Koha et AtoM à prouver ; CollectionSpace, museum-digital et Phraseanet non essayés sur un logiciel installé |
+| R7 à R9 Profils par métier | treize logiciels certifiés en dix-neuf versions ([liste](certification.md)). Notices changées, cachées et supprimées dans le vrai logiciel, et aucune demande capable d'y écrire : dix-neuf versions et un serveur SRU verts sur GitHub (passage 51093719505). Phraseanet en cours d'essai, CollectionSpace en cours d'installation ; museum-digital non essayé sur un logiciel installé |
 | R10 Moteurs de recherche | lecture des index et recherche directe certifiées sur six versions d'Elasticsearch, OpenSearch et Solr |
-| R11 Mode expert, rapprochements | fait, mesuré sur 1 824 notices réelles ([rapport](essais/r11-rapprochements-2026-12-22.md)) ; IdRef et BnF restent à mesurer depuis GitHub |
+| R11 Mode expert, rapprochements | fait, mesuré sur 1 824 notices réelles ([rapport](essais/r11-rapprochements-2026-12-22.md)) ; IdRef mesuré depuis GitHub sur 385 notices françaises ; data.bnf.fr non éprouvé |
 | R12 Mise en ligne | écrans joués dans un navigateur ; sous le vrai service Linux (Ubuntu 22.04 et 24.04), ports 80 et 443, certificat d'une autorité d'essai (Pebble) et HTTPS prouvés sur GitHub ; la suite du même essai est corrigée et à rejouer. Jamais essayé avec un vrai nom et Let's Encrypt |
 | R13 Recette | mesure d'adresses faite ; relecture de sécurité faite, 14 défauts corrigés par elle et les points ouverts corrigés ensuite, à confirmer sur GitHub ([rapport](essais/r13-securite-2026-12-22.md)) ; comparaison avec l'ancien Silene faite, 71 exigences tenues sur 114, 10 autrement, 24 en partie, 6 non ([rapport](essais/r13-exigences-2026-12-22.md)) ; ses manques sont répartis |
 
@@ -57,6 +57,8 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Une personne dont le rôle est un mot propre à l'établissement est cachée, comptée et signalée ; l'administrateur dit ce qu'elle est | Une donatrice prise pour une autrice serait publiée ; un silence priverait de tout auteur |
 | 2026-12-22 | Les licences des bibliothèques sont dans le programme ; leur liste, leurs failles connues et leur origine sont contrôlées à chaque changement, et chaque nuit une fois le travail dans `main` (GitHub ne lance les tâches planifiées que de là) | Elles doivent accompagner chaque copie distribuée |
 | 2026-12-22 | Un acheteur qui n'est pas l'établissement compte comme ancien propriétaire, même dans une acquisition | C'est souvent une personne privée : « mode d'acquisition » ne doit pas suffire à le nommer |
+| 2026-12-22 | Silene ne propose pas de liens vers les autorités de la BnF elles-mêmes ; il garde les numéros BnF qu'une source donne | IdRef et VIAF couvrent les mêmes personnes, et VIAF mène à la BnF. Une huitième source demanderait sa propre mesure |
+| 2026-12-22 | Les images ne sont cochées d'avance dans aucun métier | Les montrer est une question de droits, que seul l'établissement peut trancher ; le guide le promettait déjà |
 
 ## Ce qui dépend d'une personne
 

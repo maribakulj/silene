@@ -4,7 +4,7 @@
 
 **N'ouvrez pas de ticket public pour une faille.** Sur la page du dépôt, onglet *Security*, choisissez *Report a vulnerability* : seuls les mainteneurs vous lisent.
 
-Dites la version (menu de Silene, ou `silene --version`), le système, ce qu'il faut faire pour voir le défaut, et ce qu'une personne pourrait en tirer. N'envoyez aucune notice réservée ni aucun mot de passe : un exemple inventé suffit. Laissez-nous le temps de corriger avant d'en parler.
+Dites la version (**Entretien**, *Mises à jour*, ou `silene --version`), le système, ce qu'il faut faire pour voir le défaut, et ce qu'une personne pourrait en tirer. N'envoyez aucune notice réservée ni aucun mot de passe : un exemple inventé suffit. Laissez-nous le temps de corriger avant d'en parler.
 
 Est une faille, en particulier, **tout moyen de lire une information que l'institution n'a pas approuvée** : par la page publique, l'API, un export, OAI-PMH, une sauvegarde sans l'accord de la personne, un journal ou un message d'erreur, et même un simple décompte.
 
@@ -17,7 +17,7 @@ Aucune version n'est encore publiée : les corrections vont dans la branche en c
 - Il n'écrit jamais dans le logiciel qu'il lit.
 - Il n'interroge que les adresses choisies par la personne qui l'administre, les référentiels qu'elle a autorisés, le service de certificats si elle met le catalogue en ligne, et l'adresse des mises à jour.
 - Rien n'est public sans approbation. Des mots témoins sont cachés dans les données d'essai, puis cherchés dans toutes les réponses et tous les fichiers.
-- Les dépendances sont verrouillées dans `Cargo.lock` et comparées chaque nuit aux failles connues. Une exception est écrite dans [`deny.toml`](deny.toml), avec sa raison.
+- Les dépendances sont verrouillées dans `Cargo.lock` et comparées aux failles connues à chaque changement. Une exception est écrite dans [`deny.toml`](deny.toml), avec sa raison.
 
 Une [relecture de sécurité](docs/essais/r13-securite-2026-12-22.md) a été faite pendant le développement. **Aucun audit indépendant n'a eu lieu.**
 
@@ -25,7 +25,7 @@ Une [relecture de sécurité](docs/essais/r13-securite-2026-12-22.md) a été fa
 
 **Do not open a public issue for a vulnerability.** On the page of the repository, *Security* tab, choose *Report a vulnerability*: only the maintainers can read you.
 
-Give the version (menu of Silene, or `silene --version`), the system, the steps that show the defect, and what somebody could get from it. Send no withheld record and no password: an invented example is enough. Leave us time to correct it before you speak of it.
+Give the version (**Maintenance**, *Updates*, or `silene --version`), the system, the steps that show the defect, and what somebody could get from it. Send no withheld record and no password: an invented example is enough. Leave us time to correct it before you speak of it.
 
 **Any way to read something the institution has not approved is a vulnerability**: through the public page, the API, an export, OAI-PMH, a backup made without the person's agreement, a log, an error message, or a mere count.
 

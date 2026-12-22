@@ -5,8 +5,8 @@
 **You need**: an export of your inventory. An Excel or CSV sheet will do, and so will a LIDO file. For CollectionSpace, CollectiveAccess or museum-digital, the address of the site is sometimes enough.
 
 1. Give the file in **A file**: choose it, or drop it on the page.
-2. **What do these columns hold?** Silene proposes a meaning for each, with two or three of your values. A glance is enough. If a column is misunderstood, open it and correct it. Those it does not understand stay with you.
-3. Tick the information to publish.
+2. **What do these columns hold?** Silene proposes a meaning for each, with two or three of your values. A glance is enough. If a column is misunderstood, open it and correct it. Those it does not understand stay with you. One column must give each line a number of its own, the inventory number for instance.
+3. **What does this catalogue describe?** Answer, then look at the information to publish. The most usual is already ticked; pictures are not, because rights are at stake.
 4. Confirm that everything may be seen, give the name of your institution, look at the preview.
 5. **Publish**.
 

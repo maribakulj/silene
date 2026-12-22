@@ -14,13 +14,14 @@ Une seule page pour ce qu'il faut savoir avant de s'y fier. Les mesures sont dan
 ## Ce qui prend du temps
 
 - Une notice supprimée ou masquée disparaît à la lecture suivante, six heures par défaut, quand le logiciel l'annonce. **Certains ne l'annoncent pas** : c'est alors dans la journée. La [liste](certification.md) le dit pour chacun. Pour la retirer tout de suite, cachez-la dans Silene ([Cacher une notice](guide/apres.md)) : elle quitte aussitôt tout ce qui est public et n'y revient que si vous le demandez. Elle reste dans votre logiciel, et mille notices au plus par catalogue se cachent ainsi une à une.
+- Une image dont l'autorisation de publication prend fin, quand la source le dit, est retirée à la lecture complète suivante : dans la journée. Si la source ne répond plus, elle reste jusqu'à ce que le catalogue se ferme.
 - Un moissonneur qui a déjà pris une notice en garde une copie. Silene lui annonce la suppression ; il ne peut pas l'imposer.
 
 ## Ce qui se trompe parfois
 
 - **Les colonnes d'un tableau** sont bien proposées huit fois sur dix. Chacune est montrée avec ses valeurs : c'est à vous de regarder avant de publier.
 - **Les dates écrites en toutes lettres** : une fausse sur 156 lues, et une sur huit laissée sans interprétation. Le texte d'origine est toujours montré.
-- **Les liens proposés vers les référentiels** sont bons au premier rang neuf fois sur dix pour les personnes, moins souvent pour les lieux et les sujets. Aucun n'est posé sans votre accord. Les mesures portent surtout sur des notices allemandes et américaines.
+- **Les liens proposés vers les référentiels** sont bons au premier rang neuf fois sur dix pour les personnes, moins souvent pour les lieux et les sujets. Aucun n'est posé sans votre accord. Les mesures portent sur des notices allemandes, américaines et françaises ; les noms propres à un petit établissement donneront moins bien.
 
 ## Ce qui n'a pas été vérifié
 

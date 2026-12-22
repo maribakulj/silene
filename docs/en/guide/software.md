@@ -4,6 +4,8 @@
 
 What Silene's assistant will tell you to do, software by software. The steps use the words of its own screens, checked in its documentation; an updated software may have changed them. Yours is not here? An export as an Excel or CSV sheet nearly always works.
 
+**"The folder Silene watches"**: when asked where your catalogue is, choose **A folder on this computer** rather than **A file**. Silene then takes by itself whatever you drop there.
+
 ## Libraries
 
 ### Koha

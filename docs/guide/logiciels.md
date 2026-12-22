@@ -4,6 +4,8 @@
 
 Ce que l'assistant de Silene vous dira de faire, logiciel par logiciel. Les étapes reprennent les mots de ses propres écrans, vérifiés dans sa documentation ; un logiciel mis à jour peut les avoir changés. Votre logiciel n'est pas là ? Un export en tableau Excel ou CSV convient presque toujours.
 
+**« Le dossier que Silene surveille »** : à la question « Où est votre catalogue ? », choisissez **Un dossier de cet ordinateur** au lieu d'**Un fichier**. Silene reprend alors tout seul ce que vous y déposez.
+
 ## Bibliothèques
 
 ### Koha

@@ -270,8 +270,15 @@ fn a_closed_source_shows_nothing_and_tells_no_deletion() {
     assert_eq!(state.last_success, Some(rfc3339(NOON)));
     assert_eq!(state.cursor, None);
     let traces = |b: &Bench| {
-        let files = std::fs::read_dir(b.folder.path()).unwrap();
-        let bytes = files.flat_map(|f| std::fs::read(f.unwrap().path()).unwrap());
+        // Windows lets nobody read the locks, which hold no text.
+        let bytes = std::fs::read_dir(b.folder.path())
+            .unwrap()
+            .map(|f| f.unwrap().path())
+            .filter(|p| {
+                let name = p.to_string_lossy();
+                !name.ends_with("-shm") && !name.ends_with(".lock")
+            })
+            .flat_map(|p| std::fs::read(p).unwrap());
         let text = String::from_utf8_lossy(&bytes.collect::<Vec<_>>()).to_lowercase();
         text.contains("zqphare")
     };

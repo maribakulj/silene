@@ -58,6 +58,10 @@ fn policy() -> Policy {
 }
 
 fn fill(bench: &Bench, records: &[serde_json::Value]) {
+    fill_under(&policy(), bench, records);
+}
+
+fn fill_under(policy: &Policy, bench: &Bench, records: &[serde_json::Value]) {
     let context = Context {
         today: Point::parse_iso("2026-12-22").unwrap(),
     };
@@ -65,7 +69,7 @@ fn fill(bench: &Bench, records: &[serde_json::Value]) {
     for r in records {
         let record: Record = serde_json::from_value(r.clone()).unwrap();
         let given = SourceRecord::new(record, Visibility::Public);
-        match policy().apply(given, &context) {
+        match policy.apply(given, &context) {
             Decision::Publish { record, .. } => reading.put(&record).unwrap(),
             Decision::Refuse(why) => panic!("{why:?}"),
         }
@@ -182,6 +186,36 @@ fn every_authority_finds_the_painter_and_says_why() {
         });
         assert_eq!(exact.count(), 2, "{best:?}");
     }
+}
+
+/// "Épopées" is in one index of IdRef only. The shape of the answer is that of
+/// the service, asked on 2026-12-22.
+#[test]
+fn a_kind_of_work_is_sought_among_the_subjects_of_idref() {
+    let server = Server::start(|r| {
+        let asked = r.param("q").unwrap();
+        let docs = match asked.contains("formgenreheading_t:(epopees)") {
+            true => serde_json::json!([{"ppn_z": "027247538", "recordtype_z": "v",
+                "affcourt_z": "Épopées"}]),
+            false => serde_json::json!([]),
+        };
+        json(serde_json::json!({"response": {"numFound": 1, "docs": docs}}).to_string())
+    });
+    let bench = empty();
+    let mut record = work("1", person("X", None, None));
+    record["subjects"] = serde_json::json!([
+        {"type": "concept", "concept": {"labels": [{"value": "Épopées"}]}}
+    ]);
+    let mut open = policy();
+    open.fields.insert(Field::Subjects);
+    fill_under(&open, &bench, &[record]);
+    let topic = first(&bench, Slot::Subject, Authority::Idref);
+    let found = ask(&bench, &server.url("/"), &topic, Authority::Idref).unwrap();
+    assert_eq!(found.standing, Standing::Possible, "{found:?}");
+    assert_eq!(
+        found.candidates[0].entry.iri,
+        "http://www.idref.fr/027247538/id"
+    );
 }
 
 #[test]
