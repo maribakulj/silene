@@ -9,23 +9,28 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use axum::Router;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use axum::{Json, Router};
 use semver::Version;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
 
 use crate::access::{Access, same_secret, secret};
+use crate::backup::{self, Bring};
 use crate::config::{PREFERRED_PORT, Settings};
 use crate::install::Install;
 use crate::instance::Running;
 use crate::login::AtLogin;
+use crate::online::{Ask, Front};
 use crate::update::{self, Ready, Release};
-use crate::{page, say};
+use crate::{notice, page, say};
+
+/// Longer, and the person wonders whether anything happened.
+const BROWSER_OPENS_IN: Duration = Duration::from_secs(30);
 
 pub struct App {
     pub settings: Settings,
@@ -34,6 +39,7 @@ pub struct App {
     /// `None` for a server.
     pub at_login: Option<AtLogin>,
     pub update_daily: AtomicBool,
+    pub front: Arc<Front>,
     running: Running,
     status: watch::Sender<Status>,
 }
@@ -65,7 +71,7 @@ pub enum Exit {
     Update(Ready),
     RollBack,
     /// The backup to put in place.
-    Restore(PathBuf),
+    Restore(PathBuf, Bring),
 }
 
 impl App {
@@ -75,18 +81,15 @@ impl App {
         at_login: Option<AtLogin>,
         address: SocketAddr,
     ) -> Result<Arc<Self>> {
-        let secure = settings
-            .public_url
-            .as_ref()
-            .is_some_and(|url| url.starts_with("https:"));
         let running = Running {
             address,
             secret: secret()?,
         };
         running.write(&settings.data)?;
         Ok(Arc::new(Self {
-            access: Access::new(address.port(), secure),
+            access: Access::new(address.port()),
             update_daily: settings.update_daily.into(),
+            front: Front::new(&settings.data, &settings.online),
             settings,
             install,
             at_login,
@@ -97,10 +100,25 @@ impl App {
 
     /// The address people use, without a final slash.
     pub fn url(&self) -> String {
+        if let Some(url) = self.front.url() {
+            return url;
+        }
         match &self.settings.public_url {
             Some(url) => url.trim_end_matches('/').to_owned(),
             None => format!("http://{}", self.running.local()),
         }
+    }
+
+    /// Browsers must come by HTTPS, but for an administrator who comes from
+    /// this computer, or through an SSH tunnel to it.
+    pub fn wants_encryption(&self, headers: &HeaderMap) -> bool {
+        let host = headers
+            .get(header::HOST)
+            .and_then(|host| host.to_str().ok());
+        let name = host.map_or("", |host| {
+            host.rsplit_once(':').map_or(host, |parts| parts.0)
+        });
+        self.url().starts_with("https://") && !["localhost", "127.0.0.1", "[::1]"].contains(&name)
     }
 
     pub fn port(&self) -> u16 {
@@ -116,18 +134,28 @@ impl App {
         ))
     }
 
-    pub fn open_browser(&self) {
-        let opened = self.link().and_then(|link| {
-            match &self.settings.browser {
-                Some(browser) => drop(Command::new(browser).arg(link).spawn()?),
-                None => open::that_detached(link)?,
+    /// Opens the page, and says how to reach it by hand if nothing came: no
+    /// browser, or one that stops at a question of its own.
+    pub fn open_browser(self: &Arc<Self>) {
+        let app = self.clone();
+        std::thread::spawn(move || {
+            let code = match app.access.new_code() {
+                Ok(code) => code,
+                Err(error) => return tracing::error!(%error, "no code"),
+            };
+            let link = format!("{}/enter?code={code}", app.url());
+            let opened = match &app.settings.browser {
+                Some(browser) => Command::new(browser).arg(link).spawn().map(drop),
+                None => open::that_detached(link),
+            };
+            if opened.is_ok() {
+                std::thread::sleep(BROWSER_OPENS_IN);
             }
-            Ok(())
+            if app.access.is_unspent(&code) && app.status().exit.is_none() {
+                tracing::warn!("the browser did not open the page");
+                notice::no_browser(&app.url(), &code);
+            }
         });
-        if let Err(error) = opened {
-            tracing::warn!("the browser did not open");
-            eprintln!("Silene: {error:#}");
-        }
     }
 
     pub fn status(&self) -> Status {
@@ -206,30 +234,60 @@ impl App {
         }
     }
 
-    /// Serves until `stop`, then lets the requests under way finish.
+    pub async fn back_up_daily(self: Arc<Self>) {
+        // A personal computer has no one to thin them out, nor always room.
+        if !self
+            .settings
+            .backup_daily
+            .unwrap_or(self.at_login.is_none())
+        {
+            return;
+        }
+        loop {
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            let app = self.clone();
+            let made = tokio::task::spawn_blocking(move || backup::make_daily(&app.settings)).await;
+            if let Ok(Err(error)) = made {
+                tracing::error!("no backup today: {error:#}");
+            }
+            tokio::time::sleep(Duration::from_secs(60 * 60)).await;
+        }
+    }
+
+    /// Serves until Silene must stop, then lets the requests under way finish.
     ///
-    /// `private` is for who runs Silene, `public` for everyone.
+    /// `private` is for who runs Silene, `public` for everyone. The public
+    /// address of a personal computer only shows the latter.
     pub async fn serve(
         self: Arc<Self>,
         listener: TcpListener,
         private: Router,
         public: Router,
     ) -> Result<()> {
-        let router = self.clone().router(private, public);
-        let stop = async move { drop(self.stopped().await) };
-        Ok(silene_server::serve(listener, router, stop).await?)
+        let pages = self.clone().pages(private, public.clone());
+        let shown = match self.at_login {
+            Some(_) => public,
+            None => pages.clone(),
+        };
+        let local = Router::new()
+            .route("/local/online", post(online))
+            .route("/local/{what}", post(local))
+            .route_layer(middleware::from_fn_with_state(self.clone(), same_user_only))
+            .with_state(self.clone());
+        let stop = async { drop(self.stopped().await) };
+        let (served, ()) = tokio::join!(
+            silene_server::serve(listener, pages.merge(local), stop),
+            self.front.run(shown, self.stopped()),
+        );
+        Ok(served?)
     }
 
-    fn router(self: Arc<Self>, private: Router, public: Router) -> Router {
+    fn pages(self: Arc<Self>, private: Router, public: Router) -> Router {
         let private =
             private.route_layer(middleware::from_fn_with_state(self.clone(), private_only));
-        let local = Router::new()
-            .route("/local/{what}", post(local))
-            .with_state(self.clone());
         Router::new()
             .route("/health", get(|| async { "Silene\n" }))
             .merge(page::doorstep(self.clone()))
-            .merge(local)
             .merge(private)
             .merge(public)
             .layer(middleware::from_fn_with_state(self, protect))
@@ -244,19 +302,28 @@ async fn private_only(State(app): State<Arc<App>>, request: Request, next: Next)
     }
 }
 
-/// Requests of the second launch and of the command line.
-async fn local(
-    State(app): State<Arc<App>>,
-    axum::extract::Path(what): axum::extract::Path<String>,
-    headers: HeaderMap,
-) -> Result<String, StatusCode> {
-    let given = headers
+/// The second launch and the command line read the secret in the data folder.
+async fn same_user_only(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
+    let given = request
+        .headers()
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "));
-    if !given.is_some_and(|given| same_secret(given, &app.running.secret)) {
-        return Err(StatusCode::UNAUTHORIZED);
+    if given.is_some_and(|given| same_secret(given, &app.running.secret)) {
+        next.run(request).await
+    } else {
+        StatusCode::UNAUTHORIZED.into_response()
     }
+}
+
+async fn online(State(app): State<Arc<App>>, Json(ask): Json<Ask>) -> Response {
+    Json(app.front.clone().answer(ask).await).into_response()
+}
+
+async fn local(
+    State(app): State<Arc<App>>,
+    axum::extract::Path(what): axum::extract::Path<String>,
+) -> Result<String, StatusCode> {
     match what.as_str() {
         "open" => app.open_browser(),
         "link" => return app.link().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR),

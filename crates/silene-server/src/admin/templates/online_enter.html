@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ t("online.enter") }}{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="1;url={{ address }}">{% endblock %}
+{% block content %}
+<h1>{{ t("online.enter") }}</h1>
+<p class="lead">{{ t("online.entering") }}</p>
+<p><a class="button" href="{{ address }}">{{ t("continue") }}</a></p>
+{% endblock %}

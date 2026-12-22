@@ -11,6 +11,7 @@ mod expert;
 mod finder;
 mod links;
 mod looks;
+mod online;
 mod preview;
 mod program;
 mod readings;
@@ -22,7 +23,10 @@ mod values;
 mod view;
 mod words;
 
-pub use program::{About, News, NewsState, Program, Reach, Said};
+pub use program::{
+    About, Authority, DomainReport, Finding, News, NewsState, Online, OnlineState, Program, Reach,
+    Said,
+};
 pub use secrets::FILE as SECRETS;
 pub use state::AdminState;
 
@@ -58,6 +62,7 @@ pub fn router(admin: AdminState) -> Router {
         .merge(upkeep::router())
         .merge(expert::router())
         .merge(links::router())
+        .merge(online::router())
         .route(
             "/admin/assets/admin.css",
             get(|| asset("text/css; charset=utf-8", STYLE)),

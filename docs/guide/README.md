@@ -13,6 +13,8 @@ Silene lit votre catalogue, vous montre ce que le public verrait, puis le publie
 
 - [Votre logiciel, pas à pas](logiciels.md) : où cliquer pour qu'il se laisse lire, ou pour en sortir un fichier.
 - [Après la publication](apres.md) : remplacer un fichier, retirer une information, fermer le catalogue, sauvegarder.
+- [Mettre en ligne sur Internet](en-ligne.md) : ce qu'il faut demander, et le transfert vers un serveur.
+- [Relier les noms et les termes à des référentiels](referentiels.md)
 - [Quand quelque chose coince](probleme.md)
 - [Installer Silene](../installer.md)
 
@@ -32,6 +34,6 @@ Silene pose une question par écran. Vos réponses sont gardées : vous pouvez f
 
 ## Ce qui ne sort jamais
 
-Les valeurs d'assurance, les prix, les emplacements en réserve, les conditions de prêt, les coordonnées de personnes et les informations sur les lecteurs ne sont ni publiés, ni même gardés par Silene, quoi que l'on coche.
+Les valeurs d'assurance, les prix, les emplacements en réserve, les conditions de prêt, les coordonnées de personnes et les informations sur les lecteurs ne sont ni publiés, ni recopiés dans le catalogue de Silene, quoi que l'on coche. Le fichier que vous avez envoyé reste entier, lui, dans le dossier privé de Silene sur votre ordinateur, et dans ses sauvegardes.
 
 Les photographies, les lieux exacts, les noms des anciens propriétaires et les notes internes ne sont publiés que si vous le demandez, information par information.

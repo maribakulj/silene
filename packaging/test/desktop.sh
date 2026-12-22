@@ -5,7 +5,7 @@ set -euo pipefail
 if [ -z "${SILENE_TEST_DESKTOP:-}" ]; then
     sudo apt-get update -qq
     sudo apt-get install -y --no-install-recommends \
-        dbus-x11 imagemagick fuse3 libglib2.0-bin libgtk-3-bin xdg-utils xfce4-panel xvfb >/dev/null
+        dbus-x11 imagemagick fuse3 libglib2.0-bin libgtk-3-bin xdg-utils xfce4-notifyd xfce4-panel xvfb >/dev/null
     export SILENE_TEST_DESKTOP=1 XDG_CURRENT_DESKTOP=X-Generic
     # Chrome first shows its terms, which a test cannot accept for anyone.
     if [ -z "${BROWSER:-}" ]; then
@@ -21,7 +21,9 @@ xfconf-query --channel xfce4-panel --create --property /panels/panel-1/position 
 xfconf-query --channel xfce4-panel --create --property /panels/panel-1/length --type int --set 100
 xfconf-query --channel xfce4-panel --create --property /plugins/plugin-1 --type string --set systray
 xfce4-panel --disable-wm-check &
-panel=$!
-trap 'kill "$panel"' EXIT
+SILENE_TEST_NOTICES=$(mktemp)
+export SILENE_TEST_NOTICES
+dbus-monitor "interface='org.freedesktop.Notifications',member='Notify'" >"$SILENE_TEST_NOTICES" &
+trap 'kill $(jobs -p)' EXIT
 gdbus wait --session --timeout 60 org.kde.StatusNotifierWatcher
 "$@"
