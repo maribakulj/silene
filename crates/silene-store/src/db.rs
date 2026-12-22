@@ -125,6 +125,12 @@ impl Store {
         Ok(out)
     }
 
+    /// Empties the journal, which still holds what was replaced. A reader in
+    /// the way only delays it to the next time.
+    pub(crate) fn settle(db: &Connection) {
+        let _ = db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+    }
+
     /// Runs `work` on one state of the store: what is committed meanwhile is
     /// not seen, so a page, its total and its facets always agree.
     pub(crate) fn read<T>(&self, work: impl FnOnce(&Transaction) -> Result<T>) -> Result<T> {

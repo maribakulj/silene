@@ -118,6 +118,11 @@ async fn unseen(app: &App, withheld: &BTreeSet<String>) {
 /// Not in an answer, a search or a file.
 async fn nowhere(app: &App, withheld: &BTreeSet<String>) {
     unseen(app, withheld).await;
+    in_no_file(app, withheld);
+}
+
+/// Those of the store, and a backup made now.
+fn in_no_file(app: &App, withheld: &BTreeSet<String>) {
     app.store
         .backup_to(app.folder.path().join("copy.db"))
         .unwrap();
@@ -235,6 +240,12 @@ async fn a_link_shows_and_hides_with_what_it_names() {
         "fonds", "series", "other",
     ];
     let words: BTreeSet<String> = words.iter().map(|w| format!("zq{w}qz")).collect();
+    // The store keeps what the links are, never what the source calls the
+    // others, nor their own titles once they are hidden.
+    let mut unkept = words.clone();
+    unkept.remove("zqsideqz");
+    let mut names = unkept.clone();
+    names.retain(|w| !hidden_title(w));
     let hidden = [
         ("fonds", "zqfondsqz"),
         ("series", "zqseriesqz"),
@@ -259,10 +270,11 @@ async fn a_link_shows_and_hides_with_what_it_names() {
         assert!(changed().await, "round {round}");
         let told = app.get(&format!("/v1/records/{id}")).await;
         for word in &words {
-            assert!(hidden_title(word) || told.text().contains(word), "{word}");
+            assert_ne!(names.contains(word), told.text().contains(word), "{word}");
         }
-        let found = app.get("/v1/search?q=zqnearqz").await.json();
-        assert_eq!(found["total"], 1);
+        in_no_file(&app, &names);
+        let found = app.get("/v1/search?q=zqotherqz").await.json();
+        assert_eq!(found["total"], 2);
         let page = app.get(&format!("/records/{id}")).await;
         assert!(page.text().contains("zqfondsqz") && page.text().contains("zqseriesqz"));
         app.wait(60);
@@ -270,6 +282,7 @@ async fn a_link_shows_and_hides_with_what_it_names() {
         assert!(changed().await, "round {round}");
         app.wait(60);
         unseen(&app, &words).await;
+        in_no_file(&app, &unkept);
     }
     // A name the source gives without saying whose stays.
     one.relations = vec![Relation::Related {

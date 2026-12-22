@@ -95,6 +95,17 @@ impl Relation {
             | Self::Related { link, .. } => link,
         }
     }
+
+    pub fn link_mut(&mut self) -> &mut Link {
+        match self {
+            Self::PartOf { link }
+            | Self::HasPart { link }
+            | Self::Reproduces { link }
+            | Self::ShownIn { link }
+            | Self::Shows { link }
+            | Self::Related { link, .. } => link,
+        }
+    }
 }
 
 /// What only a publication has.

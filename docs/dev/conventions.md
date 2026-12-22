@@ -6,7 +6,7 @@
 - **`unsafe` interdit**, `unwrap` interdit hors des tests. Rien d'une entrée étrangère ne peut faire paniquer le programme.
 - **Toute entrée est bornée** : taille, profondeur, durée, nombre de requêtes.
 - **La politique est la seule porte.** `PublicRecord` ne se construit que par `Policy::apply`. `PublicRecord::from_store` n'est appelé que par `silene-store`.
-- **Un lien suit la fiche qu'il désigne.** Tant qu'elle n'est pas publiée, ni son adresse ni son nom ne sortent, car ce nom est souvent son titre. Le magasin garde ces liens à part (table `held`), et la fiche qui les porte change dès que l'autre paraît ou disparaît. Un nom donné sans identifiant est un simple texte, et reste.
+- **Un lien suit la fiche qu'il désigne.** Son nom est toujours le titre publié de cette fiche, jamais celui que la source lui donne, qui est souvent le titre d'une fiche cachée. Tant qu'elle n'est pas publiée, rien du lien ne sort : le magasin garde seulement son genre et l'identifiant visé (table `held`). La fiche qui le porte change dès que l'autre paraît, disparaît ou change de titre. Un nom donné sans identifiant est un simple texte, et reste.
 - **Jamais un silence** : ce qu'un lecteur ne reprend pas va dans `SourceRecord::unread`, ce qu'il juge sensible dans `withhold`, sans la valeur.
 - **Une valeur ne dit jamais plus que sa source** : pas d'auteur tiré d'une attribution qualifiée, pas de date devinée, pas d'identifiant inventé.
 - **Données d'essai** : vraies, de source et de licence nommées dans un `README` à côté d'elles et dans `NOTICE`. Sinon construites, et dites comme telles.

@@ -605,7 +605,7 @@ impl Direct {
             let id = direct_id(&self.source.key, &found.record.id)?;
             let record = self.source.policy.apply(found, &context).published()?;
             // Nothing tells whether what it cites is public.
-            let record = record.linked(|_| false, &mut Withheld::new());
+            let record = record.linked(|_| None, &mut Withheld::new());
             let item = Published {
                 id,
                 source: self.source.key.clone(),

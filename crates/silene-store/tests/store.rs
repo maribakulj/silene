@@ -1272,6 +1272,27 @@ fn linking(to: &[(&str, &str)]) -> Record {
     r
 }
 
+/// The files that hold the word: the store, its journal, what a reading
+/// prepares, and a backup made now.
+fn telling(b: &Bench, word: &str) -> Vec<String> {
+    let copy = b.folder.path().join("copy.db");
+    b.store.backup_to(&copy).unwrap();
+    let files = std::fs::read_dir(b.folder.path()).unwrap();
+    let mut out = Vec::new();
+    for file in files.map(|f| f.unwrap().path()) {
+        let name = file.file_name().unwrap().to_string_lossy().into_owned();
+        // Windows lets nobody read these; they hold no text.
+        if name.ends_with(".lock") || name.ends_with("-shm") {
+            continue;
+        }
+        let bytes = std::fs::read(&file).unwrap().to_ascii_lowercase();
+        if bytes.windows(word.len()).any(|w| w == word.as_bytes()) {
+            out.push(name);
+        }
+    }
+    out
+}
+
 #[test]
 fn a_link_is_public_as_long_as_what_it_names_is() {
     let b = Bench::new();
@@ -1290,17 +1311,19 @@ fn a_link_is_public_as_long_as_what_it_names_is() {
         }
         out
     };
+    // What the source calls the other is in no file, whatever happens.
     let shown = || {
+        assert_eq!(telling(&b, "zanzibarite"), [""; 0]);
         let item = b.store.get("a_1").unwrap().unwrap();
-        (
-            item.record.relations.len(),
-            b.found("zanzibarite").len(),
-            item.updated,
-        )
+        let named = item.record.relations.iter().map(|r| {
+            assert_eq!(r.link().uri, None);
+            r.link().label.as_ref().unwrap().value.clone()
+        });
+        (named.collect::<Vec<_>>().join(", "), item.updated)
     };
     let since = |time| listed(&b, Some(&rfc3339(time)), None, &Among::default());
     b.full("a", &all(true));
-    assert_eq!(shown(), (1, 0, rfc3339(NOON + 1)));
+    assert_eq!(shown(), ("Quokka".to_owned(), rfc3339(NOON + 1)));
     assert_eq!(b.found("quokka").len(), 1, "said in words, it stays");
     assert_eq!(b.store.with_held_links("a").unwrap(), 1);
     // The same again changes nothing.
@@ -1309,35 +1332,64 @@ fn a_link_is_public_as_long_as_what_it_names_is() {
     assert_eq!(since(NOON + 100), [""; 0]);
     // It appears alone, in a reading that does not give the first again.
     let mut r = b.store.begin("a", Mode::Incremental, 1).unwrap();
+    r.put(&public(titled("2", "Tungsténoïde"))).unwrap();
+    r.commit(None, false).unwrap();
+    drop(r);
+    assert_eq!(shown().0, "Tungsténoïde, Quokka");
+    assert_eq!(shown().1, rfc3339(NOON + 101));
+    assert_eq!(b.store.with_held_links("a").unwrap(), 0);
+    assert_eq!(since(NOON + 100), ["a_1", "a_2"]);
+    assert_eq!(b.found("tungstenoide"), ["2", "1"]);
+    // The link follows its title, and lets the old one go.
+    b.wait(100);
+    let mut r = b.store.begin("a", Mode::Incremental, 1).unwrap();
     r.put(&public(titled("2", "Le secret"))).unwrap();
     r.commit(None, false).unwrap();
     drop(r);
-    assert_eq!(shown(), (2, 1, rfc3339(NOON + 101)));
-    assert_eq!(b.store.with_held_links("a").unwrap(), 0);
-    assert_eq!(since(NOON + 100), ["a_1", "a_2"]);
+    assert_eq!(
+        shown(),
+        ("Le secret, Quokka".to_owned(), rfc3339(NOON + 201))
+    );
+    assert_eq!(b.found("tungstenoide"), [""; 0]);
+    assert_eq!(telling(&b, "tungst"), [""; 0]);
+    assert_eq!(b.found("secret").len(), 2);
+    // Read again in the same words, nothing changes.
+    b.wait(1);
+    b.full("a", &all(false));
+    assert_eq!(since(NOON + 202), [""; 0]);
     // Taken out, then back, then out by a whole reading.
     b.wait(100);
     let mut r = b.store.begin("a", Mode::Incremental, 1).unwrap();
     r.delete("2").unwrap();
     r.commit(None, false).unwrap();
     drop(r);
-    assert_eq!(shown(), (1, 0, rfc3339(NOON + 201)));
-    assert_eq!(since(NOON + 200), ["a_1", "-a_2"]);
+    assert_eq!(shown(), ("Quokka".to_owned(), rfc3339(NOON + 302)));
+    assert_eq!(since(NOON + 301), ["a_1", "-a_2"]);
+    assert_eq!(telling(&b, "le secret"), [""; 0]);
     b.full("a", &all(false));
-    assert_eq!(shown().0, 2);
+    assert_eq!(shown().0, "Le secret, Quokka");
     b.full("a", &all(true));
-    assert_eq!(shown().0, 1);
+    assert_eq!(shown().0, "Quokka");
     assert_eq!(b.store.integrity_check().unwrap(), [""; 0]);
     // A revision does not lose what is held.
     let same = |r: PublicRecord| r.matched(&|_| Vec::new());
     assert_eq!(b.store.revise(Scope::Source("a"), &same).unwrap(), 0);
+    // Nor what a stopped reading leaves for later.
+    let mut r = b.store.begin("a", Mode::Full, 1).unwrap();
+    for record in all(false) {
+        r.put(&public(record)).unwrap();
+    }
+    r.checkpoint("page 2").unwrap();
+    r.keep();
+    assert_eq!(shown().0, "Quokka");
     b.full("a", &all(false));
-    assert_eq!(shown().0, 2);
+    assert_eq!(shown().0, "Le secret, Quokka");
     // The other source has a "2" too: it is not the one named.
     b.full("b", &[linking(&[("3", "Autre")]), titled("2", "Le leur")]);
     assert_eq!(b.store.get("b_1").unwrap().unwrap().record.relations, []);
     b.store.forget_source("a").unwrap();
     b.store.forget_source("b").unwrap();
+    assert_eq!(telling(&b, "secret"), [""; 0]);
     assert_eq!(b.store.integrity_check().unwrap(), [""; 0]);
 }
 
@@ -1373,14 +1425,14 @@ fn links_follow_whatever_the_order_and_the_number() {
     b.full("a", &all);
     assert_eq!((links("a_0"), links("a_2099")), (3, 2));
     let found = b.store.search(&Query {
-        text: Some("zanzibarite".to_owned()),
+        text: Some("sommet".to_owned()),
         ..Query::default()
     });
-    assert_eq!(found.unwrap().total, 2_100);
+    assert_eq!(found.unwrap().total, 2_101);
     all.pop();
     b.full("a", &all);
     assert_eq!((links("a_0"), links("a_2099")), (2, 1));
-    assert_eq!(b.found("zanzibarite").len(), 0);
+    assert_eq!(b.found("sommet").len(), 0);
     assert_eq!(b.store.integrity_check().unwrap(), [""; 0]);
 }
 

@@ -10,9 +10,15 @@ fn titles(body: &Value) -> Vec<&str> {
 async fn searches() {
     let app = App::full();
     let body = app.get("/v1/search?q=PORT+kervenec").await.json();
-    assert_eq!(body["total"], 4, "{body:#}");
-    // Words in the title come before words somewhere.
-    assert_eq!(titles(&body)[3], "Les Ports de la côte nord");
+    assert_eq!(body["total"], 6, "{body:#}");
+    // Words in the title come before words somewhere: the two series answer
+    // by the title of their fonds.
+    let found = titles(&body);
+    assert!(found[0].contains("ort de Kervenec"), "{found:?}");
+    assert!(
+        found[2..].contains(&"Les Ports de la côte nord"),
+        "{found:?}"
+    );
     let painting = app.get("/v1/search?maker=morel,+adrienne").await.json();
     assert_eq!(titles(&painting), ["Le Port de Kervenec au matin"]);
     let item = &painting["items"][0];
@@ -172,8 +178,8 @@ async fn counts_and_suggests() {
         .await
         .json();
     assert_eq!(body["facets"].as_object().unwrap().len(), 2);
-    let source = &body["facets"]["source"][0];
-    assert_eq!(source["value"], "musee");
+    let mut sources = body["facets"]["source"].as_array().unwrap().iter();
+    let source = sources.find(|s| s["value"] == "musee").unwrap();
     assert_eq!(source["label"], "Musée de Kervenec");
     // Who is only a possible maker is not counted as one.
     let all = app.get("/v1/facets?facets=maker").await.json();

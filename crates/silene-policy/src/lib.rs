@@ -17,7 +17,7 @@ pub use apply::{Decision, Refusal, Withheld};
 pub use field::{Field, Risk};
 
 use serde::{Deserialize, Serialize};
-use silene_model::{Archival, Cited, Domain, Link, Match, Point, Record, SubjectKind};
+use silene_model::{Archival, Cited, Domain, Link, Match, Point, Record, SubjectKind, Text};
 use std::collections::BTreeSet;
 
 /// How [`Withheld`] names the links to records that are not published.
@@ -36,25 +36,35 @@ impl PublicRecord {
         serde_json::from_str(json).map(Self)
     }
 
-    /// The same without the links to records the public cannot `open`, asked by
-    /// the source's own identifier: neither their address nor their name is
-    /// left, for the name of a link is often the title of what is hidden.
-    pub fn linked(mut self, open: impl Fn(&str) -> bool, withheld: &mut Withheld) -> Self {
-        let mut keep = |link: &Link| {
-            let shown = link.record_id.as_deref().is_none_or(&open);
-            if !shown {
+    /// Names the records it links to by the source's own identifier: `named`
+    /// gives the title each has in public, if it has one, or nothing for a
+    /// record that is not published, and the link goes. What the source calls them is
+    /// never kept: it is often the title of what is hidden.
+    pub fn linked(
+        mut self,
+        named: impl Fn(&str) -> Option<Option<Text>>,
+        withheld: &mut Withheld,
+    ) -> Self {
+        let mut keep = |link: &mut Link| {
+            let Some(id) = &link.record_id else {
+                return true;
+            };
+            let Some(label) = named(id) else {
                 withheld.insert(UNPUBLISHED_LINKS.to_owned());
-            }
-            shown
+                return false;
+            };
+            link.label = label;
+            link.uri = None;
+            true
         };
         let record = &mut self.0;
-        record.relations.retain(|r| keep(r.link()));
-        record.subjects.retain(|s| match &s.kind {
+        record.relations.retain_mut(|r| keep(r.link_mut()));
+        record.subjects.retain_mut(|s| match &mut s.kind {
             SubjectKind::Work { link } => keep(link),
             _ => true,
         });
         if let Some(archival) = &mut record.archival {
-            archival.ancestors.retain(&mut keep);
+            archival.ancestors.retain_mut(&mut keep);
         }
         record.archival.take_if(|a| *a == Archival::default());
         self
