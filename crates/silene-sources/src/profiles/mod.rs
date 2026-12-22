@@ -93,6 +93,24 @@ impl Connector for Several {
     }
 }
 
+/// The server to harvest. For a software with its own interface, naming a
+/// format means OAI-PMH.
+fn harvested(connection: &Connection) -> Option<harvested::Server> {
+    let own = matches!(connection.kind, Kind::Dspace | Kind::OmekaClassic);
+    harvested::server(connection.kind).filter(|_| !own || connection.options.format.is_some())
+}
+
+/// What else an OAI-PMH server offers, the richest first, when nobody named
+/// a format: one of each vocabulary, without the one Silene would choose.
+pub fn other_formats(connection: &Connection, access: &Access<'_>) -> Result<Vec<String>, Failure> {
+    match harvested(connection) {
+        Some(server) if connection.options.format.is_none() => {
+            harvested::Harvest::new(connection, server, access)?.other_formats()
+        }
+        _ => Ok(Vec::new()),
+    }
+}
+
 /// The reader of a connection. Nothing is asked of the source yet.
 pub fn open(
     connection: &Connection,
@@ -109,11 +127,7 @@ pub fn open(
         let all: Result<_, _> = options.sets.iter().map(one).collect();
         return Ok(Box::new(Several(all?)));
     }
-    // For a software with its own interface, naming a format means OAI-PMH.
-    let harvested = harvested::server(connection.kind).filter(|_| {
-        !matches!(connection.kind, Kind::Dspace | Kind::OmekaClassic) || options.format.is_some()
-    });
-    if let Some(server) = harvested {
+    if let Some(server) = harvested(connection) {
         return Ok(Box::new(harvested::Harvest::new(
             connection, server, access,
         )?));
