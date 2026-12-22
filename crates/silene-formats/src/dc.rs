@@ -157,6 +157,7 @@ pub fn add(out: &mut SourceRecord, term: &str, value: Text, uri: Option<&str>) -
     let concept = || Concept {
         labels: labels.clone(),
         ids: uri.iter().cloned().collect(),
+        ..Concept::default()
     };
     let link = || Link {
         label: labels.first().filter(|t| !ids::is_web(&t.value)).cloned(),
@@ -328,6 +329,7 @@ pub(crate) fn place(text: Text) -> Place {
             names: part("name").map(Text::new).into_iter().collect(),
             ids: Vec::new(),
             coordinates: Some((lat, lon)),
+            ..Place::default()
         },
         _ => Place {
             names: vec![text],

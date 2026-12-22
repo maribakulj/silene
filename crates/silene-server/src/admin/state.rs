@@ -2,7 +2,9 @@
 //! prepared, and what the last readings gave. No value of a record is here.
 
 use super::{
+    links::Linking,
     looks::Looks,
+    online::Checked,
     program::Program,
     readings::{Hold, Readings},
     secrets::{self, SecretFile},
@@ -45,6 +47,8 @@ pub struct Prefs {
     pub reach_chosen: bool,
     pub site: SiteInfo,
     pub network: Network,
+    /// The name of their free account at GeoNames.
+    pub geonames: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -119,6 +123,8 @@ pub(super) struct Inner {
     prefs: Mutex<Prefs>,
     pub looks: Looks,
     pub readings: Readings,
+    pub linking: Linking,
+    pub checked: Checked,
 }
 
 impl AdminState {
@@ -141,10 +147,28 @@ impl AdminState {
             prefs: Mutex::new(prefs),
             looks: Looks::default(),
             readings: Readings::default(),
+            linking: Linking::default(),
+            checked: Checked::default(),
             public,
         }));
+        admin.settle_files()?;
         admin.refresh()?;
         Ok(admin)
+    }
+
+    /// The files people sent are in this folder, even when what is here was
+    /// prepared on another computer, where it had another name.
+    fn settle_files(&self) -> silene_store::Result<()> {
+        for (key, mut kept) in self.sources()? {
+            let Some(name) = &kept.file else { continue };
+            let place = self.uploads(&key).join(name);
+            let place = place.to_string_lossy();
+            if kept.source.connection.address != place {
+                kept.source.connection.address = place.into_owned();
+                self.set_source(&kept)?;
+            }
+        }
+        Ok(())
     }
 
     pub fn store(&self) -> &Store {
@@ -186,15 +210,17 @@ impl AdminState {
         Ok(self.change(|p| p.network = network)?)
     }
 
-    /// Puts what was chosen in force on the public side.
-    pub(super) fn refresh(&self) -> silene_store::Result<()> {
+    /// Puts what was chosen in force on the public side. To be called again when
+    /// the public address changes.
+    pub fn refresh(&self) -> silene_store::Result<()> {
         let prefs = self.prefs();
         let site = &prefs.site;
         let about = self.0.program.about();
         let mut formats = default_formats();
         formats.retain(|f| !site.without.contains(f.name));
         let sources = self.sources()?;
-        let hosts = self.0.public.settings().hosts.clone();
+        let direct = self.direct(&sources);
+        let kept = self.0.public.settings();
         self.0.public.set_settings(Settings {
             site: Site {
                 base_url: about.public_url,
@@ -216,7 +242,8 @@ impl AdminState {
                 // Nobody was asked to name the only one.
                 .filter(|(_, name)| !name.is_empty())
                 .collect(),
-            hosts,
+            hosts: kept.hosts.clone(),
+            trusted_proxies: kept.trusted_proxies.clone(),
             access: if site.keys_only {
                 Access::KeysOnly
             } else {
@@ -233,6 +260,7 @@ impl AdminState {
                 .collect(),
             per_minute: site.per_minute,
             formats,
+            direct,
             ..Settings::default()
         });
         self.settle()

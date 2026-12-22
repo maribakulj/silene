@@ -1,4 +1,4 @@
-// Starts Silene the way a person does, on a folder of its own.
+// Starts Silene the way a person does, or as a server does, on a folder of its own.
 "use strict";
 const { execFileSync, spawn } = require("node:child_process");
 const fs = require("node:fs");
@@ -8,7 +8,7 @@ const path = require("node:path");
 const ROOT = path.join(__dirname, "../..");
 const PROGRAM = process.env.SILENE_PROGRAM || path.join(ROOT, "target/debug/silene");
 
-exports.start = async () => {
+exports.start = async ({ server = false, settings = {} } = {}) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "silene-e2e-"));
   const data = path.join(home, ".silene");
   fs.cpSync(path.join(__dirname, "fixtures/photographies"), path.join(home, "Photographies"), { recursive: true });
@@ -18,11 +18,12 @@ exports.start = async () => {
     XDG_CONFIG_HOME: home,
     XDG_DATA_HOME: home,
     SILENE_DATA: data,
+    ...settings,
     // Not the real browser of whoever runs this.
     SILENE_BROWSER: process.platform === "win32" ? PROGRAM : "/bin/true",
   };
   const run = (...words) => execFileSync(PROGRAM, words, { env, encoding: "utf8" }).trim();
-  const child = spawn(PROGRAM, ["--background", "--port", "0"], { env, stdio: "ignore" });
+  const child = spawn(PROGRAM, [server ? "serve" : "--background", "--port", "0"], { env, stdio: "ignore" });
   for (let i = 0; ; i++) {
     try {
       run("status");
@@ -53,7 +54,8 @@ exports.start = async () => {
     },
     stop: async () => {
       const ended = new Promise((done) => child.once("exit", done));
-      run("quit");
+      if (server) child.kill();
+      else run("quit");
       await ended;
       fs.rmSync(home, { recursive: true, force: true });
     },

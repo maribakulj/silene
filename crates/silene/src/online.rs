@@ -1,0 +1,578 @@
+//! The public address: Silene listens on ports 80 and 443 for a name the
+//! institution gave it, with a certificate it asked for or was handed.
+//!
+//! Port 80 only answers the authority and sends visitors to port 443.
+
+mod certificate;
+mod domain;
+mod order;
+pub mod terminal;
+
+use std::collections::HashMap;
+use std::fs;
+use std::io::ErrorKind;
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use anyhow::{Context, Result};
+use axum::Router;
+use axum::extract::{Path as Segment, State};
+use axum::http::{HeaderValue, StatusCode, Uri, header};
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::get;
+use serde::{Deserialize, Serialize};
+use silene_server::admin::{Authority, DomainReport, Finding, Online, OnlineState};
+use socket2::{Domain, Socket, Type};
+use tokio::net::TcpListener;
+use tokio::sync::{Notify, watch};
+use tokio::task::JoinHandle;
+use tokio_rustls::TlsAcceptor;
+use tokio_util::sync::CancellationToken;
+
+use crate::backup::create_private_file;
+use crate::config::OnlineSettings;
+use crate::instance::create_private_dir;
+use crate::say;
+use certificate::{Certificate, Shown};
+use domain::cannot_listen;
+
+/// In the data folder, and in no backup: it belongs to this computer.
+pub const FOLDER: &str = "tls";
+const ABOUT: &str = "about.json";
+const CHAIN: &str = "certificate.pem";
+const KEY: &str = "key.pem";
+const ACCOUNT: &str = "account.json";
+/// Browsers then refuse to come back without encryption, for a month.
+const ONLY_ENCRYPTED: &str = "max-age=2592000";
+const LOOK_AGAIN: Duration = Duration::from_secs(12 * 60 * 60);
+/// Another program may leave the port free, or the network come late.
+const TRY_AGAIN: Duration = Duration::from_secs(60);
+
+/// What is asked for again at each renewal.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct About {
+    domain: String,
+    contact: Option<String>,
+    /// Given by the institution, which renews it.
+    own: bool,
+}
+
+/// What the command line asks of the Silene that runs.
+#[derive(Debug, Serialize, Deserialize)]
+pub enum Ask {
+    State,
+    Check(String),
+    Authority,
+    Letter(String),
+    Obtain {
+        domain: String,
+        contact: Option<String>,
+        agreed: bool,
+    },
+    Use {
+        domain: String,
+        chain: String,
+        key: String,
+    },
+    Leave,
+}
+
+pub struct Front {
+    /// In the data folder.
+    folder: PathBuf,
+    settings: OnlineSettings,
+    state: watch::Sender<Online>,
+    doors: Mutex<Doors>,
+    shown: Arc<Shown>,
+    /// What Silene must answer on port 80, by the end of the address.
+    answers: Answers,
+    /// What the public address shows, once it is known.
+    router: Mutex<Option<Router>>,
+    /// The certificate changed: the next renewal is another one.
+    changed: Notify,
+}
+
+type Answers = Arc<Mutex<HashMap<String, String>>>;
+
+#[derive(Default)]
+struct Doors {
+    plain: Option<Door>,
+    secure: Option<Door>,
+}
+
+/// A port on which Silene listens. Dropping it closes it, and lets the answers
+/// under way end.
+struct Door {
+    close: CancellationToken,
+    ended: JoinHandle<std::io::Result<()>>,
+}
+
+impl Drop for Door {
+    fn drop(&mut self) {
+        self.close.cancel();
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn address(state: &Online, port: u16) -> Option<String> {
+    // Also while another name is asked for.
+    let name = state.domain.as_ref().filter(|_| state.ends.is_some())?;
+    Some(match port {
+        443 => format!("https://{name}"),
+        port => format!("https://{name}:{port}"),
+    })
+}
+
+fn now() -> i64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    since.map_or(0, |since| since.as_secs().cast_signed())
+}
+
+fn finding(code: &str, blocks: bool, text: String, remedy: String) -> Finding {
+    Finding {
+        code: code.to_owned(),
+        blocks,
+        text,
+        remedy,
+    }
+}
+
+impl Front {
+    pub fn new(data: &Path, settings: &OnlineSettings) -> Arc<Self> {
+        Arc::new(Self {
+            folder: data.join(FOLDER),
+            settings: settings.clone(),
+            state: watch::Sender::new(Online::default()),
+            doors: Mutex::default(),
+            shown: Arc::default(),
+            answers: Answers::default(),
+            router: Mutex::default(),
+            changed: Notify::new(),
+        })
+    }
+
+    pub fn state(&self) -> Online {
+        self.state.borrow().clone()
+    }
+
+    pub fn watch(&self) -> watch::Receiver<Online> {
+        self.state.subscribe()
+    }
+
+    /// `https://catalogue.example.org`, once it answers.
+    pub fn url(&self) -> Option<String> {
+        address(&self.state.borrow(), self.settings.https_port)
+    }
+
+    fn trouble(&self, trouble: Option<Finding>) {
+        self.state.send_modify(|state| state.trouble = trouble);
+    }
+
+    /// Shows `router` at the public address when there is one, and keeps its
+    /// certificate valid, until `stop`.
+    pub async fn run(&self, router: Router, stop: impl Future) {
+        *lock(&self.router) = Some(router);
+        let mut stop = std::pin::pin!(stop);
+        loop {
+            if self.state().state == OnlineState::Off
+                && let Err(trouble) = self.resume()
+            {
+                tracing::error!(code = trouble.code, "the public address does not answer");
+                self.trouble(Some(trouble));
+            }
+            tokio::select! {
+                _ = &mut stop => break,
+                () = self.changed.notified() => {}
+                () = tokio::time::sleep(self.until_next_look()) => self.keep_valid().await,
+            }
+        }
+        let doors = std::mem::take(&mut *lock(&self.doors));
+        for mut door in [doors.plain, doors.secure].into_iter().flatten() {
+            door.close.cancel();
+            (&mut door.ended).await.ok();
+        }
+    }
+
+    fn about(&self) -> Option<About> {
+        let about = fs::read(self.folder.join(ABOUT)).ok()?;
+        serde_json::from_slice(&about).ok()
+    }
+
+    /// The address of the last time, if any. Its certificate may have ended
+    /// since: it is then renewed at once.
+    fn resume(&self) -> Result<(), Finding> {
+        let Some(about) = self.about() else {
+            return Ok(());
+        };
+        let read = || {
+            let chain = fs::read(self.folder.join(CHAIN))?;
+            Certificate::read(&about.domain, &chain, &fs::read(self.folder.join(KEY))?)
+        };
+        self.show(&about, read().map_err(|error| not_usable(&error))?)
+    }
+
+    /// Opens the doors and puts a certificate in force.
+    fn show(&self, about: &About, certificate: Certificate) -> Result<(), Finding> {
+        self.open_plain()
+            .map_err(|error| cannot_listen(self.settings.http_port, &error))?;
+        self.open_secure()
+            .map_err(|error| cannot_listen(self.settings.https_port, &error))?;
+        let ends = certificate.ends;
+        self.shown.set(certificate);
+        self.state.send_replace(Online {
+            state: OnlineState::On,
+            domain: Some(about.domain.clone()),
+            ends: Some(ends),
+            own_certificate: about.own,
+            trouble: None,
+        });
+        Ok(())
+    }
+
+    /// Port 80, for the authority and for those who type no `https://`.
+    fn open_plain(&self) -> Result<()> {
+        let mut doors = lock(&self.doors);
+        if doors.plain.is_some() {
+            return Ok(());
+        }
+        let listener = listen(self.settings.http_port)?;
+        let plain = Plain {
+            answers: self.answers.clone(),
+            state: self.watch(),
+            https_port: self.settings.https_port,
+        };
+        let router = Router::new()
+            .route("/.well-known/acme-challenge/{token}", get(answer))
+            .route("/.well-known/silene/{token}", get(answer))
+            .fallback(to_https)
+            .with_state(plain);
+        let close = CancellationToken::new();
+        let closed = close.clone().cancelled_owned();
+        doors.plain = Some(Door {
+            close,
+            ended: tokio::spawn(silene_server::serve(listener, router, closed)),
+        });
+        Ok(())
+    }
+
+    fn open_secure(&self) -> Result<()> {
+        let mut doors = lock(&self.doors);
+        if doors.secure.is_some() {
+            return Ok(());
+        }
+        let router = lock(&self.router).clone().context("not ready")?;
+        let router = router.layer(axum::middleware::map_response(
+            |mut response: Response| async {
+                response.headers_mut().insert(
+                    header::STRICT_TRANSPORT_SECURITY,
+                    HeaderValue::from_static(ONLY_ENCRYPTED),
+                );
+                response
+            },
+        ));
+        let listener = listen(self.settings.https_port)?;
+        let tls = TlsAcceptor::from(self.shown.config()?);
+        let close = CancellationToken::new();
+        let closed = close.clone().cancelled_owned();
+        doors.secure = Some(Door {
+            close,
+            ended: tokio::spawn(async move {
+                silene_server::serve_over(listener, router, closed, |stream| tls.accept(stream))
+                    .await
+            }),
+        });
+        Ok(())
+    }
+
+    /// Where a name leads. Port 80 is open while it looks.
+    pub async fn check(&self, name: &str) -> DomainReport {
+        let report = domain::check(self, name).await;
+        self.close_if_off();
+        report
+    }
+
+    fn close_if_off(&self) {
+        if self.state().state == OnlineState::Off {
+            *lock(&self.doors) = Doors::default();
+        }
+    }
+
+    pub async fn authority(&self) -> Result<Authority, Finding> {
+        order::authority(&self.settings)
+            .await
+            .map_err(order::unreachable)
+    }
+
+    /// Asks for a certificate. What is returned ends once the address answers,
+    /// or with the reason why it does not; `state` says the same.
+    pub fn obtain(
+        self: Arc<Self>,
+        name: &str,
+        contact: Option<String>,
+        agreed: bool,
+    ) -> Result<impl Future<Output = Result<(), Finding>> + use<>, Finding> {
+        let domain = domain::normal(name)?;
+        if !agreed {
+            return Err(finding(
+                "terms_not_agreed",
+                true,
+                say!(
+                    "Le certificat demande d'accepter les conditions de l'autorité.",
+                    "The certificate requires agreeing to the terms of the authority."
+                ),
+                say!(
+                    "Lisez-les, puis acceptez-les ou renoncez.",
+                    "Read them, then agree or give up."
+                ),
+            ));
+        }
+        let before = self.state();
+        if before.state == OnlineState::Asking {
+            return Err(finding(
+                "already_asking",
+                true,
+                say!("Une demande est en cours.", "A request is under way."),
+                say!("Attendez sa réponse.", "Wait for its answer."),
+            ));
+        }
+        self.state.send_modify(|state| {
+            state.state = OnlineState::Asking;
+            state.trouble = None;
+        });
+        Ok(async move {
+            let about = About {
+                domain,
+                contact,
+                own: false,
+            };
+            let asked = self.check_then_ask(&about).await;
+            if let Err(trouble) = &asked {
+                tracing::warn!(code = trouble.code, "no certificate");
+                self.state.send_replace(Online {
+                    trouble: Some(trouble.clone()),
+                    ..before
+                });
+                self.close_if_off();
+            }
+            asked
+        })
+    }
+
+    async fn check_then_ask(&self, about: &About) -> Result<(), Finding> {
+        let report = domain::check(self, &about.domain).await;
+        match report.findings.into_iter().find(|finding| finding.blocks) {
+            Some(blocking) => Err(blocking),
+            None => self.ask(about).await,
+        }
+    }
+
+    async fn ask(&self, about: &About) -> Result<(), Finding> {
+        let (chain, key) =
+            order::certificate(&self.settings, &self.folder, about, &self.answers).await?;
+        self.take(about, chain.as_bytes(), key.as_bytes())
+    }
+
+    /// Shown first: what cannot be shown is not kept.
+    fn take(&self, about: &About, chain: &[u8], key: &[u8]) -> Result<(), Finding> {
+        let certificate = Certificate::read(&about.domain, chain, key)
+            .and_then(Certificate::still_valid)
+            .map_err(|error| not_usable(&error))?;
+        self.show(about, certificate)?;
+        let keep = || {
+            create_private_dir(&self.folder)?;
+            write_private(&self.folder.join(CHAIN), chain)?;
+            write_private(&self.folder.join(KEY), key)?;
+            write_private(&self.folder.join(ABOUT), &serde_json::to_vec(about)?)
+        };
+        self.changed.notify_one();
+        keep().map_err(|error| {
+            finding(
+                "not_kept",
+                true,
+                say!(
+                    "Le certificat n'a pas pu être gardé : {error:#}.",
+                    "The certificate could not be kept: {error:#}."
+                ),
+                say!(
+                    "Faites de la place sur le disque, puis recommencez.",
+                    "Make room on the disk, then try again."
+                ),
+            )
+        })
+    }
+
+    pub fn use_certificate(&self, name: &str, chain: &[u8], key: &[u8]) -> Result<(), Finding> {
+        let about = About {
+            domain: domain::normal(name)?,
+            contact: None,
+            own: true,
+        };
+        self.take(&about, chain, key)
+            .inspect_err(|_| self.close_if_off())
+    }
+
+    pub fn leave(&self) -> Result<()> {
+        match fs::remove_dir_all(&self.folder) {
+            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
+            _ => {}
+        }
+        self.state.send_replace(Online::default());
+        self.close_if_off();
+        self.changed.notify_one();
+        Ok(())
+    }
+
+    pub fn letter(&self, name: &str) -> String {
+        domain::letter(name, &self.settings.authority)
+    }
+
+    /// At two thirds of the life of the certificate, whatever that life is. A
+    /// failure is tried again while there is time.
+    fn until_next_look(&self) -> Duration {
+        let state = self.state();
+        let Some(ends) = state.ends else {
+            let waits = self.folder.join(ABOUT).exists();
+            return if waits { TRY_AGAIN } else { LOOK_AGAIN };
+        };
+        let seconds = if state.trouble.is_some() {
+            (ends - now()) / 10
+        } else {
+            self.shown.renewal() - now()
+        };
+        let least = Duration::from_secs(5);
+        Duration::from_secs(u64::try_from(seconds).unwrap_or(0)).clamp(least, LOOK_AGAIN)
+    }
+
+    async fn keep_valid(&self) {
+        let Some(about) = self.about() else {
+            return;
+        };
+        if self.state().state != OnlineState::On || now() < self.shown.renewal() {
+            return;
+        }
+        if about.own {
+            self.trouble(Some(finding(
+                "certificate_ends",
+                false,
+                say!(
+                    "Le certificat de votre établissement se termine bientôt.",
+                    "The certificate of your institution ends soon."
+                ),
+                say!(
+                    "Demandez le suivant à votre service informatique, puis donnez-le à Silene.",
+                    "Ask your IT department for the next one, then give it to Silene."
+                ),
+            )));
+            return;
+        }
+        match self.ask(&about).await {
+            Ok(()) => tracing::info!("certificate renewed"),
+            Err(trouble) => {
+                tracing::error!(code = trouble.code, "the certificate was not renewed");
+                self.trouble(Some(trouble));
+            }
+        }
+    }
+
+    /// Answers the command line, in JSON.
+    pub async fn answer(self: Arc<Self>, ask: Ask) -> Result<serde_json::Value, Finding> {
+        let as_finding =
+            |error: anyhow::Error| finding("failed", true, format!("{error:#}"), String::new());
+        let value = match ask {
+            Ask::State => serde_json::to_value(self.state()),
+            Ask::Check(name) => serde_json::to_value(self.check(&name).await),
+            Ask::Authority => serde_json::to_value(self.authority().await?),
+            Ask::Letter(name) => Ok(self.letter(&name).into()),
+            Ask::Obtain {
+                domain,
+                contact,
+                agreed,
+            } => {
+                self.clone().obtain(&domain, contact, agreed)?.await?;
+                serde_json::to_value(self.state())
+            }
+            Ask::Use { domain, chain, key } => {
+                self.use_certificate(&domain, chain.as_bytes(), key.as_bytes())?;
+                serde_json::to_value(self.state())
+            }
+            Ask::Leave => {
+                self.leave().map_err(as_finding)?;
+                serde_json::to_value(self.state())
+            }
+        };
+        value.map_err(|error| as_finding(error.into()))
+    }
+}
+
+fn not_usable(error: &anyhow::Error) -> Finding {
+    finding(
+        "certificate_not_usable",
+        true,
+        say!(
+            "Ce certificat ne peut pas servir : {error:#}.",
+            "This certificate cannot be used: {error:#}."
+        ),
+        say!(
+            "Il faut, au format PEM, le certificat suivi de ceux de son autorité, et la clé sans mot de passe.",
+            "Give, in PEM, the certificate followed by those of its authority, and the key without a password."
+        ),
+    )
+}
+
+fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
+    let beside = path.with_extension("new");
+    fs::remove_file(&beside).ok();
+    let mut file = create_private_file(&beside)?;
+    std::io::Write::write_all(&mut file, bytes)?;
+    file.sync_all()?;
+    fs::rename(&beside, path)?;
+    Ok(())
+}
+
+/// IPv6 and IPv4 together, or IPv4 alone where there is nothing else.
+fn listen(port: u16) -> Result<TcpListener> {
+    let both = || {
+        let socket = Socket::new(Domain::IPV6, Type::STREAM, None)?;
+        socket.set_only_v6(false)?;
+        #[cfg(unix)]
+        socket.set_reuse_address(true)?;
+        socket.bind(&SocketAddr::from((Ipv6Addr::UNSPECIFIED, port)).into())?;
+        socket.listen(1024)?;
+        Ok(std::net::TcpListener::from(socket))
+    };
+    let listener = both().or_else(|error: std::io::Error| match error.kind() {
+        ErrorKind::AddrInUse | ErrorKind::PermissionDenied => Err(error),
+        _ => std::net::TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)),
+    });
+    let listener = listener.with_context(|| say!("port {port}", "port {port}"))?;
+    listener.set_nonblocking(true)?;
+    Ok(TcpListener::from_std(listener)?)
+}
+
+#[derive(Clone)]
+struct Plain {
+    answers: Answers,
+    state: watch::Receiver<Online>,
+    https_port: u16,
+}
+
+async fn answer(State(plain): State<Plain>, Segment(token): Segment<String>) -> Response {
+    match lock(&plain.answers).get(&token) {
+        Some(answer) => answer.clone().into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+/// To the name of the certificate, never to one the visitor gives.
+async fn to_https(State(plain): State<Plain>, wanted: Uri) -> Response {
+    let Some(base) = address(&plain.state.borrow(), plain.https_port) else {
+        return (StatusCode::NOT_FOUND, "Silene\n").into_response();
+    };
+    let rest = wanted.path_and_query().map_or("/", |rest| rest.as_str());
+    Redirect::permanent(&format!("{base}{rest}")).into_response()
+}

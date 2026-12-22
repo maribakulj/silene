@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ label }}{% endblock %}
+{% block content %}
+{% set here = ("/admin/links/" ~ slot)|safe %}
+<p class="where"><a href="{{ here }}?with={{ with }}">{{ t("back") }}</a></p>
+<h1>{{ label }}</h1>
+<p class="lead">{{ t("things.general", n=records) }}{% if life %} · {{ life }}{% endif %}{% if active %} · {{ t("links.active", years=active) }}{% endif %}{% if within %} · {{ within|join(", ") }}{% endif %}</p>
+{% if several %}<p class="notice bad">{{ t("links.several") }}</p>{% endif %}
+<details><summary>{{ t("links.examples") }}</summary><ul class="lines">{% for id, name in examples %}<li><a href="/records/{{ id }}">{{ name or id }}</a></li>{% endfor %}</ul>{% if names %}<p>{{ t("links.names", names=names|join(" ; ")) }}</p>{% endif %}</details>
+<h2>{{ title }}</h2>
+{% if candidates is none or candidates is undefined %}
+{% if question %}<form class="way" method="post" action="{{ here }}/{{ term }}/ask">{% include "proof.html" %}<input type="hidden" name="with" value="{{ with }}">{% if not allowed %}<input type="hidden" name="allow" value="1">{% endif %}
+<p>{{ t("links.sends", host=host) }}</p><p class="big">{{ question }}</p>
+<div class="actions"><button data-busy="{{ t('links.busy') }}">{{ t("links.ask") }}</button></div></form>
+{% else %}<p>{{ t("links.no_question") }}</p>{% endif %}
+{% else %}
+<p>{{ t("links.verdict." ~ standing) }}</p>
+<form method="post" action="{{ here }}/{{ term }}/decide">{% include "proof.html" %}<input type="hidden" name="with" value="{{ with }}">
+{% for c in candidates %}<section class="card" aria-labelledby="c-{{ c.n }}">
+<h3 id="c-{{ c.n }}">{{ c.label }}</h3>
+<p class="kind">{% if c.life %}{{ c.life }}{% endif %}{% if c.trades %}{% if c.life %} · {% endif %}{{ c.trades|join(", ") }}{% endif %}{% if c.within %}{% if c.life or c.trades %} · {% endif %}{{ c.within|join(", ") }}{% endif %}</p>
+{% if c.note %}<p>{{ c.note }}</p>{% endif %}
+<ul class="reasons">{% for r in c.reasons %}<li class="{{ 'for' if r.good else 'against' }}">{{ r.text }}</li>{% endfor %}</ul>
+<div class="actions"><button name="say" value="{{ c.address }}"{% if not loop.first or standing != "strong" %} class="second"{% endif %} aria-describedby="c-{{ c.n }}">{{ t("links.this_one") }}</button><a href="{{ c.address }}" rel="noreferrer">{{ t("links.see") }}</a></div>
+</section>{% endfor %}
+{% if more %}<p>{{ t("links.has_more") }}</p>{% endif %}
+<div class="actions"><button class="second" name="say" value="no">{{ t("links.no") }}</button><button class="plain" name="say" value="later">{{ t("links.later") }}</button></div>
+</form>
+{% if excluded %}<details><summary>{{ t("links.excluded") }}</summary>{% for c in excluded %}<section class="card"><h3>{{ c.label }}</h3>{% if c.life %}<p class="kind">{{ c.life }}</p>{% endif %}<ul class="reasons">{% for r in c.reasons if not r.good %}<li class="against">{{ r.text }}</li>{% endfor %}</ul></section>{% endfor %}</details>{% endif %}
+{% endif %}
+{% if decided %}<form method="post" action="{{ here }}/{{ term }}/decide">{% include "proof.html" %}<input type="hidden" name="with" value="{{ with }}"><button class="plain" name="say" value="undo">{{ t("links.undo") }}</button></form>{% endif %}
+{% endblock %}

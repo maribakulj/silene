@@ -134,6 +134,9 @@ impl Writer<'_> {
                 }
             } else if let Some(t) = self.entities.concept(Facet::Technique, technique) {
                 push(&mut out, "technique", t);
+                for part in super::entity::parts(Facet::Technique, technique) {
+                    push(&mut out, "technique", part);
+                }
             }
         }
         for label in e.materials.iter().flat_map(|m| &m.labels) {

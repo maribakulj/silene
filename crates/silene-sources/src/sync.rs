@@ -11,11 +11,12 @@ use crate::connector::{Connector, Item, Plan, Start};
 use crate::failure::{Code, Failure};
 use crate::pictures;
 use crate::profiles::{Access, open};
+use crate::reconcile::Links;
 use serde::{Deserialize, Serialize};
 use silene_formats::mapping::suggest;
 use silene_model::{Domain, Media, MediaKind, Point, SourceRecord};
 use silene_policy::{Context, Decision, Refusal};
-use silene_store::{Error, Mode, Reading, Store, rfc3339};
+use silene_store::{Error, Mode, Reading, Scope, Store, rfc3339};
 use std::collections::{BTreeMap, HashSet};
 use std::time::{Duration, Instant};
 
@@ -96,6 +97,9 @@ struct Progress {
     report: Report,
     /// The end was reached, and this was the cursor.
     done: Option<Option<String>>,
+    /// The revision of the links its first records were staged with.
+    #[serde(default)]
+    links: u64,
 }
 
 impl From<Error> for Failure {
@@ -189,11 +193,13 @@ pub fn sync(
             at = Progress::default();
         }
     }
+    let links = Links::load(store)?;
     let mut reading = match left {
         Some((reading, _)) => reading,
         None => {
             at.source.clone_from(&itself);
             at.report.started = now;
+            at.links = links.revision;
             at.report.full = mode == Mode::Full;
             store.begin(key, mode, revision)?
         }
@@ -213,6 +219,7 @@ pub fn sync(
             store,
             connector: connector.as_ref(),
             context,
+            links,
             reading: &mut reading,
             at: &mut at,
             seen: HashSet::new(),
@@ -263,8 +270,14 @@ pub fn sync(
     // To publish it later, if it shrinks too much and the operator agrees.
     let token = serde_json::to_string(&at).unwrap_or_default();
     reading.checkpoint(&token)?;
+    let staged_with = at.links;
     match reading.commit(Some(cursor), request.allow_shrink) {
         Ok(state) => {
+            // Someone decided while this was read.
+            let links = Links::load(store)?;
+            if links.revision != staged_with {
+                store.revise(Scope::Source(key), &|record| links.apply(record))?;
+            }
             let mut report = at.report;
             report.records = state.records;
             Ok(report)
@@ -291,6 +304,7 @@ struct Ear<'a> {
     store: &'a Store,
     connector: &'a dyn Connector,
     context: Context,
+    links: Links,
     reading: &'a mut Reading,
     at: &'a mut Progress,
     /// The records of this run, by hash: a list may give one twice.
@@ -380,7 +394,7 @@ impl Ear<'_> {
                 for name in withheld {
                     *report.withheld.entry(name).or_default() += 1;
                 }
-                self.reading.put(&record)?;
+                self.reading.put(&self.links.apply(*record))?;
             }
             Decision::Refuse(why) => {
                 let name = refusal_name(&why).to_owned();

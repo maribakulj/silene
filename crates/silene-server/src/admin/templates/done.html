@@ -2,7 +2,7 @@
 {% block title %}{{ t("done.title") }}{% endblock %}
 {% block content %}
 <h1>{% if open %}{{ t("open." ~ reach) }}{% else %}{{ t("done.closed") }}{% endif %}</h1>
-<p class="lead">{{ t("things." ~ trade, n=records) }}{{ t("done.count") }}</p>
+<p class="lead">{% if direct %}{{ t("dashboard.direct") }}{% else %}{{ t("things." ~ trade, n=records) }}{{ t("done.count") }}{% endif %}</p>
 {% if failed %}<p class="notice">{{ t("dashboard.failed", n=failed) }}</p>{% endif %}
 <p class="address" data-copy="{{ t('copy') }}" data-copied="{{ t('copied') }}"><a href="{{ url }}/">{{ url }}/</a></p>
 <div class="actions"><a class="button large" href="{{ url }}/">{{ t("done.see") }}</a><a class="button second" href="/admin">{{ t("done.home") }}</a></div>

@@ -10,7 +10,7 @@ use crate::files::Files;
 use crate::guard::parse_address;
 use crate::http::{Answer, Client, Network, place, same_site};
 use crate::json::{propose_api, text_at};
-use crate::profiles::{Access, harvested, open, root};
+use crate::profiles::{Access, harvested, open, other_formats, root};
 use crate::rows::SAMPLE;
 use crate::software::{Account, Software, Way, of_kind, recognise};
 use crate::{oai, sru};
@@ -28,6 +28,8 @@ const MAX_TIME: Duration = Duration::from_secs(20);
 /// After so many pages asking for a person, the site has made itself clear.
 const MAX_WALLS: usize = 3;
 const AT_ONCE: usize = 3;
+/// After so many pages without a record that reads, the others will not.
+const MAX_BAD_PAGES: usize = 3;
 
 /// What stands between the person and their catalogue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,6 +73,9 @@ pub struct Findings {
     pub mapping: Option<Proposal>,
     /// The rows it was proposed from.
     pub rows: Vec<Row>,
+    /// The format to name in the connection, when the one Silene would choose
+    /// does not read.
+    pub format: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -111,8 +116,39 @@ impl Detection {
 }
 
 /// Opens a connection and looks at its first records. With an account, this
-/// is where it is tried.
+/// is where it is tried. The richest format a server announces is not always
+/// one Silene can read: the others are tried, and the one that reads is in
+/// [`Findings::format`], for [`crate::config::Options::format`].
 pub fn examine(
+    connection: &Connection,
+    mapping: Option<&Mapping>,
+    access: &Access<'_>,
+) -> Result<Findings, Failure> {
+    let failure = match look(connection, mapping, access) {
+        Err(f)
+            if matches!(
+                f.code,
+                Code::NothingFound | Code::NotUnderstood | Code::ProtocolError
+            ) =>
+        {
+            f
+        }
+        done => return done,
+    };
+    for format in other_formats(connection, access).unwrap_or_default() {
+        let mut other = connection.clone();
+        other.options.format = Some(format.clone());
+        if let Ok(findings) = look(&other, mapping, access) {
+            return Ok(Findings {
+                format: Some(format),
+                ..findings
+            });
+        }
+    }
+    Err(failure)
+}
+
+fn look(
     connection: &Connection,
     mapping: Option<&Mapping>,
     access: &Access<'_>,
@@ -121,6 +157,7 @@ pub fn examine(
     let mut findings = Findings::default();
     let mut found = false;
     let mut failed = None;
+    let mut bad_pages = 0;
     let result = source.read(&Start::default(), &mut |item| {
         match item {
             Item::Announced(n) => findings.records = findings.records.or(Some(n)),
@@ -136,14 +173,20 @@ pub fn examine(
             }
             Item::Failed { reason, .. } => failed = failed.take().or(Some(reason)),
             Item::Checkpoint(_) if found => return Err(Code::Cancelled.into()),
+            Item::Checkpoint(_) if failed.is_some() => {
+                bad_pages += 1;
+                if bad_pages == MAX_BAD_PAGES {
+                    return Err(Code::NothingFound.into());
+                }
+            }
             // One page of deletions says nothing: the next one is asked for.
             Item::Gone(_) | Item::Checkpoint(_) => {}
         }
         Ok(())
     });
     match result {
-        Err(f) if !found => return Err(f),
-        Ok(_) if !found => {
+        Err(f) if !found && bad_pages < MAX_BAD_PAGES => return Err(f),
+        _ if !found => {
             let reason = failed.unwrap_or_else(|| "no record".to_owned());
             return Err(Failure::new(Code::NothingFound, reason));
         }
@@ -222,7 +265,10 @@ fn local(path: &Path, access: &Access<'_>, found: &mut Detection) -> Result<(), 
 }
 
 impl Detection {
-    fn ready(&mut self, findings: Findings, connection: Connection) {
+    fn ready(&mut self, findings: Findings, mut connection: Connection) {
+        if findings.format.is_some() {
+            connection.options.format.clone_from(&findings.format);
+        }
         self.state = State::Ready;
         self.software = self.software.or(of_kind(connection.kind));
         self.public = if findings.says_public {
@@ -258,6 +304,7 @@ impl Detection {
                     careful.options.check_pages = true;
                     match examine(&careful, None, access) {
                         Ok(findings) => {
+                            careful.options.format.clone_from(&findings.format);
                             self.findings = findings;
                             self.connection = Some(careful);
                         }
@@ -338,7 +385,9 @@ fn remote(
     }
 
     // The address may be the interface's own.
+    let mut tried = String::new();
     if let Some(connection) = interface(&page, &address, make) {
+        tried.clone_from(&connection.address);
         found.evidence.push("the address itself".to_owned());
         found.version = told_version(&page);
         if found.try_one(connection, access) {
@@ -428,12 +477,17 @@ fn remote(
                     continue;
                 }
             };
-            let Some(connection) = hit(&answer, &url, protocol, found.software, make) else {
+            let connection = hit(&answer, &url, protocol, found.software, make);
+            let Some(connection) = connection.filter(|c| c.address != tried) else {
                 continue;
             };
             found.evidence.push(place(&url));
             found.version = found.version.take().or_else(|| told_version(&answer));
             if found.try_one(connection, access) {
+                // Its own path, even when it is read as any other server.
+                if let Protocol::Oai(kind) = protocol {
+                    found.software = found.software.or(of_kind(kind));
+                }
                 return Ok(());
             }
         }

@@ -3,7 +3,7 @@ use crate::{
     Site,
     crm::terms::*,
     names::{self, EntityKind},
-    vocab::{Facet, align},
+    vocab::{Facet, align, stated},
 };
 use serde_json::{Map, Value, json};
 use silene_model::*;
@@ -129,16 +129,15 @@ impl<'a> Entities<'a> {
 
     /// The concept of the AAT if it has it, ours being its equal.
     pub fn concept(&mut self, facet: Facet, concept: &Concept) -> Option<Value> {
-        let class = match facet {
-            Facet::Material => "Material",
-            Facet::Unit => "MeasurementUnit",
-            Facet::Language => "Language",
-            _ => "Type",
-        };
+        let class = class_of(facet);
         let id = names::concept_id(concept)?;
-        let mut iris = concept.ids.clone();
-        let aligned = align(facet, concept).and_then(|a| address(&a.iri));
-        iris.extend(aligned.clone().filter(|a| !concept.ids.contains(a)));
+        let mut iris: Vec<String> = concept.known_as().map(str::to_owned).collect();
+        let aligned = match facet {
+            Facet::Type | Facet::Material | Facet::Technique => stated(concept),
+            _ => align(facet, concept),
+        };
+        let aligned = aligned.and_then(|a| address(&a.iri));
+        iris.extend(aligned.clone().filter(|a| !iris.contains(a)));
         let own = (id, EntityKind::Concept, class);
         let reference = self.named(own, &concept.labels, &iris, Map::new());
         let Some(aligned) = aligned else {
@@ -189,14 +188,15 @@ impl<'a> Entities<'a> {
             }
         }
         let own = (id, EntityKind::Agent, class);
-        Some(self.named(own, &agent.names, &agent.ids, properties))
+        let iris: Vec<_> = agent.known_as().map(str::to_owned).collect();
+        Some(self.named(own, &agent.names, &iris, properties))
     }
 
     /// A sentence that names an agent, with all that is known of who it is.
     pub fn agent_text(&mut self, term: Term, sentence: &Text, agent: &Agent) -> Value {
         let mut out = self.statement(term, sentence);
         let mut known: Vec<_> = agent.names.iter().map(|n| self.name(n, None)).collect();
-        known.extend(agent.ids.iter().map(|iri| {
+        known.extend(agent.known_as().map(|iri| {
             json!({
                 "type": "Identifier",
                 "content": iri,
@@ -214,7 +214,8 @@ impl<'a> Entities<'a> {
             properties.insert("defined_by".into(), json!(format!("POINT({lon} {lat})")));
         }
         let own = (id, EntityKind::Place, "Place");
-        Some(self.named(own, &place.names, &place.ids, properties))
+        let iris: Vec<_> = place.known_as().map(str::to_owned).collect();
+        Some(self.named(own, &place.names, &iris, properties))
     }
 
     pub fn set(&mut self, set: &Concept) -> Option<Value> {
@@ -344,6 +345,25 @@ impl<'a> Entities<'a> {
         out.insert("_label".into(), json!(label));
         Some(out)
     }
+}
+
+pub(super) fn class_of(facet: Facet) -> &'static str {
+    match facet {
+        Facet::Material => "Material",
+        Facet::Unit => "MeasurementUnit",
+        Facet::Language => "Language",
+        _ => "Type",
+    }
+}
+
+/// What a term that says several things is made of, as the institution told
+/// them apart: each has its place beside the term.
+pub(super) fn parts(facet: Facet, concept: &Concept) -> impl Iterator<Item = Value> {
+    concept.parts().filter_map(move |m| {
+        let id = address(&m.iri)?;
+        let label = m.label.as_deref().unwrap_or(&id);
+        Some(json!({"id": id, "type": class_of(facet), "_label": label}))
+    })
 }
 
 fn equivalent(iris: &[String], class: &str) -> Vec<Value> {

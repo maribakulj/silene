@@ -10,11 +10,14 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use anyhow::{Context, Result};
 use axum::Router;
 use silene_server::Language;
-use silene_server::admin::{About, News, NewsState, Program, Reach, Said};
+use silene_server::admin::{
+    About, Authority, DomainReport, Finding, News, NewsState, Online, Program, Reach, Said,
+};
 use tokio::runtime::Handle;
 use tokio_util::sync::CancellationToken;
 
 use crate::app::{App, Exit, Update};
+use crate::backup::Bring;
 use crate::config::save_preference;
 use crate::install::Install;
 use crate::lang::Lang;
@@ -25,7 +28,8 @@ const LOG_SHOWN: u64 = 200 * 1024;
 
 pub struct Host {
     app: Arc<App>,
-    public: OnceLock<(Handle, Router)>,
+    runtime: Handle,
+    public: OnceLock<Router>,
     door: Mutex<Option<Door>>,
 }
 
@@ -39,10 +43,15 @@ fn said<T>(result: Result<T>) -> Said<T> {
     result.map_err(|error| format!("{error:#}"))
 }
 
+fn in_words(finding: Finding) -> String {
+    format!("{} {}", finding.text, finding.remedy)
+}
+
 impl Host {
-    pub fn new(app: Arc<App>) -> Arc<Self> {
+    pub fn new(app: Arc<App>, runtime: Handle) -> Arc<Self> {
         Arc::new(Self {
             app,
+            runtime,
             public: OnceLock::new(),
             door: Mutex::default(),
         })
@@ -50,8 +59,8 @@ impl Host {
 
     /// Gives the public pages, once they exist, and opens them to the network
     /// if that was chosen.
-    pub fn plug(&self, runtime: Handle, public: Router) {
-        self.public.set((runtime, public)).ok();
+    pub fn plug(&self, public: Router) {
+        self.public.set(public).ok();
         if self.is_desktop() && self.app.settings.network {
             // Still visible from this computer.
             if self.open().is_err() {
@@ -73,7 +82,7 @@ impl Host {
         if door.is_some() {
             return Ok(());
         }
-        let (runtime, public) = self.public.get().context("not ready")?;
+        let public = self.public.get().context("not ready")?;
         let any = Ipv4Addr::UNSPECIFIED;
         // The same every day when it can: people write it down.
         let wanted = self.app.port().saturating_add(1);
@@ -82,13 +91,13 @@ impl Host {
         listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
         let listener = {
-            let _inside = runtime.enter();
+            let _inside = self.runtime.enter();
             tokio::net::TcpListener::from_std(listener)?
         };
         let close = CancellationToken::new();
         let (app, closed) = (self.app.clone(), close.clone());
         let public = public.clone();
-        runtime.spawn(async move {
+        self.runtime.spawn(async move {
             let end = async move {
                 tokio::select! {
                     () = closed.cancelled() => {}
@@ -106,7 +115,7 @@ impl Host {
 
 /// The address of this computer on its network. Nothing is sent: the system
 /// only says which way it would go.
-fn address_on_network() -> Option<IpAddr> {
+pub fn address_on_network() -> Option<IpAddr> {
     let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
     socket.connect((Ipv4Addr::new(192, 0, 2, 1), 9)).ok()?;
     let ip = socket.local_addr().ok()?.ip();
@@ -116,7 +125,17 @@ fn address_on_network() -> Option<IpAddr> {
 impl Program for Host {
     fn about(&self) -> About {
         let open = self.door().as_ref().map(|door| door.port);
-        let public_url = match (&self.app.settings.public_url, open) {
+        let known = self
+            .app
+            .front
+            .url()
+            .or(self.app.settings.public_url.clone());
+        let reach = match &known {
+            Some(url) if url.starts_with("https://") => Reach::Internet,
+            None if open.is_none() && self.is_desktop() => Reach::Computer,
+            _ => Reach::Network,
+        };
+        let public_url = match (known, open) {
             (None, Some(port)) => {
                 let ip = address_on_network().unwrap_or(Ipv4Addr::LOCALHOST.into());
                 format!("http://{}", SocketAddr::new(ip, port))
@@ -129,11 +148,7 @@ impl Program for Host {
             desktop: self.is_desktop(),
             icon: self.app.status().icon,
             at_login: self.app.starts_at_login(),
-            reach: match &self.app.settings.public_url {
-                Some(url) if url.starts_with("https://") => Reach::Internet,
-                None if open.is_none() && self.is_desktop() => Reach::Computer,
-                _ => Reach::Network,
-            },
+            reach,
             public_url,
         }
     }
@@ -252,8 +267,58 @@ impl Program for Host {
 
     fn restore(&self, from: &Path) -> Said<()> {
         said(backup::check(from))?;
-        self.app.stop(Exit::Restore(from.to_owned()));
+        self.app
+            .stop(Exit::Restore(from.to_owned(), Bring::Everything));
         Ok(())
+    }
+
+    fn import(&self, from: &Path) -> Said<()> {
+        said(backup::check(from))?;
+        self.app
+            .stop(Exit::Restore(from.to_owned(), Bring::Catalogue));
+        Ok(())
+    }
+
+    fn online(&self) -> Online {
+        self.app.front.state()
+    }
+
+    fn check_domain(&self, domain: &str) -> Said<DomainReport> {
+        Ok(self.runtime.block_on(self.app.front.check(domain)))
+    }
+
+    fn authority(&self) -> Said<Authority> {
+        self.runtime
+            .block_on(self.app.front.authority())
+            .map_err(in_words)
+    }
+
+    fn obtain(&self, domain: &str, contact: Option<&str>, agreed: bool) -> Said<()> {
+        let contact = contact.map(ToOwned::to_owned);
+        let front = self.app.front.clone();
+        self.runtime
+            .spawn(front.obtain(domain, contact, agreed).map_err(in_words)?);
+        Ok(())
+    }
+
+    fn use_certificate(&self, domain: &str, chain: &[u8], key: &[u8]) -> Said<()> {
+        let _inside = self.runtime.enter();
+        self.app
+            .front
+            .use_certificate(domain, chain, key)
+            .map_err(in_words)
+    }
+
+    fn go_offline(&self) -> Said<()> {
+        said(self.app.front.leave())
+    }
+
+    fn way_in(&self) -> Said<String> {
+        said(self.app.link())
+    }
+
+    fn access_request(&self, domain: &str) -> String {
+        self.app.front.letter(domain)
     }
 
     fn quit(&self) {

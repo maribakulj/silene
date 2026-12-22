@@ -151,6 +151,27 @@ class Windows(System):
         self.why_no_icon = said or "no window"
         return None
 
+    def notice(self):
+        """The words of the message box on the screen."""
+        import ctypes
+        from ctypes import wintypes
+
+        user = ctypes.windll.user32
+        find = user.FindWindowExW
+        find.argtypes = [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
+        find.restype = wintypes.HWND
+        user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        box, words = find(None, None, "#32770", "Silene"), None
+        while box and (words := find(box, words, "Static", None)):
+            text = ctypes.create_unicode_buffer(2000)
+            user.GetWindowTextW(words, text, 2000)
+            if text.value:
+                self.shot("notice")
+                user.PostMessageW(box, 0x10, 0, 0)  # WM_CLOSE
+                return text.value
+        return None
+
     def login_command(self):
         import winreg
 
@@ -241,6 +262,14 @@ class Mac(System):
         script = Path(__file__).with_name("menubar.swift")
         return run("swift", script).strip()
 
+    def notice(self):
+        """Its words belong to the system: only the picture shows them."""
+        script = Path(__file__).with_name("menubar.swift")
+        if not run("swift", script, "notice").strip():
+            return None
+        self.shot("notice")
+        return "a window"
+
     def login_command(self):
         return self.agent.read_text() if self.agent.exists() else None
 
@@ -272,6 +301,15 @@ class Linux(System):
             ok=False,
         )
         return items.strip() if "StatusNotifierItem" in items else None
+
+    def notice(self):
+        """What went to the desktop to be shown; the picture has the rest."""
+        said = Path(os.environ["SILENE_TEST_NOTICES"]).read_text(errors="replace")
+        if "http://" not in said:
+            return None
+        time.sleep(3)  # to be drawn
+        self.shot("notice")
+        return said
 
     def login_command(self):
         if not self.autostart.exists():
@@ -352,7 +390,7 @@ class Page:
         status, headers, _ = self.request(self.link)
         check(status == 303 and headers["Location"] == "/admin", "the one-time link opens the page")
         cookie = headers["Set-Cookie"]
-        check("HttpOnly" in cookie and "SameSite=Strict" in cookie, "with a protected cookie")
+        check("HttpOnly" in cookie and "SameSite=Lax" in cookie, "with a protected cookie")
         self.cookie = cookie.split(";")[0]
         return self
 
@@ -420,6 +458,30 @@ class Person:
         page.post("/admin/erase", word=erase_word(page))
         wait("the program has ended", lambda: self.system.processes() == 0)
         wait("the data are gone", lambda: not self.system.data.exists(), 10)
+
+
+def no_browser(person):
+    """A computer whose browser does not open: Silene says where to go."""
+    say("The browser does not open")
+    system = person.system
+    system.shot = person.shot
+    nothing = "where.exe" if os.name == "nt" else shutil.which("true")
+    program = subprocess.Popen(
+        [system.program],
+        env=os.environ | {"SILENE_BROWSER": nothing},
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    words = wait("Silene shows how to open its page", system.notice, 120)
+    print(f"   {words}")
+    if words != "a window":
+        address = re.search(r"http://127\.0\.0\.1:\d+/admin", words)[0]
+        code = re.search(r"\b[0-9A-Z]{5}(-[0-9A-Z]{5}){3}\b", words)[0]
+        page = Page(address.removesuffix("admin") + f"enter?code={code}")
+        check(page.request(address)[0] == 401, "the address asks for the code")
+        page.enter()
+    person.quit()
+    program.wait(30)
 
 
 def erase_word(page):
@@ -619,6 +681,7 @@ def main():
     person = Person(SYSTEMS[options.kind](), options.shots.resolve())
     try:
         first_day(person, package)
+        no_browser(person)
         upgrade(person, following)
         if person.system.package_updates_itself:
             update_from_page(person, package, following, options.update.resolve())

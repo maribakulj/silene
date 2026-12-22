@@ -115,14 +115,20 @@ async fn nowhere(app: &App, withheld: &BTreeSet<String>) {
         .unwrap();
     for file in std::fs::read_dir(app.folder.path()).unwrap() {
         let file = file.unwrap();
-        // Windows keeps others from reading the lock.
-        let Ok(bytes) = std::fs::read(file.path()) else {
+        let name = file.file_name().to_string_lossy().into_owned();
+        // Windows lets nobody read what is locked: the lock file, which is
+        // empty, and SQLite's "-shm", which holds page numbers and no text.
+        if name.ends_with(".lock") {
+            assert_eq!(file.metadata().unwrap().len(), 0);
             continue;
-        };
-        let bytes = folded(&bytes);
+        }
+        if name.ends_with("-shm") {
+            continue;
+        }
+        let bytes = folded(&std::fs::read(file.path()).unwrap());
         let mut told = told(&bytes);
         told.retain(|w| withheld.contains(w));
-        assert!(told.is_empty(), "{told:?} in {:?}", file.file_name());
+        assert!(told.is_empty(), "{told:?} in {name}");
     }
 }
 

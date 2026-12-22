@@ -78,6 +78,7 @@ fn concept(text: Text) -> Concept {
     Concept {
         labels: vec![text],
         ids: Vec::new(),
+        ..Concept::default()
     }
 }
 
@@ -559,6 +560,7 @@ fn dimension(column: &Column, value: &str) -> Dimension {
         kind: Concept {
             labels: vec![Text::with_lang(label, Some("en"))],
             ids: vec![format!("http://vocab.getty.edu/aat/{aat}")],
+            ..Concept::default()
         },
         unit: unit.filter(|_| figure.is_some()),
         value: figure,

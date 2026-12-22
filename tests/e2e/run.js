@@ -7,6 +7,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 const { corners } = require("./corners.js");
 const koha = require("./koha.js");
+const { NAME, online } = require("./online.js");
 const silene = require("./silene.js");
 const { Person } = require("./person.js");
 
@@ -16,7 +17,7 @@ const WAIT = 60_000;
 
 /** What each person has in hand, and what they expect to find online. */
 const SCENARIOS = {
-  csv: { file: "objets du musée.csv", trade: "museum", records: 24, search: "Vase", institution: "Musée de Saint-Aubert" },
+  csv: { file: "objets du musée.csv", trade: "museum", records: 24, search: "Vase", institution: "Musée de Saint-Aubert", link: "material" },
   xlsx: { file: "museum objects.xlsx", trade: "museum", records: 27, search: "Teapot", institution: "Fairlie Museum" },
   ead: { file: "fonds-12Fi.xml", trade: "archive", records: 16, search: "Écoles", institution: "Archives de Saint-Aubert" },
   photos: { folder: "Photographies", trade: "photo", records: 6, search: "phare", institution: "Agence Tanguy", tick: [/^(Photographies|Photographs)/], withdraw: /^(Photographies|Photographs)/ },
@@ -123,7 +124,7 @@ async function publish(browser, name, { lang, js, phone, guide }) {
   });
   try {
     const page = await context.newPage();
-    const person = new Person(page, { folder, js, guide: guide && guideFor(name, lang) });
+    const person = new Person(page, { folder, js, guide: guide ? guideFor(name, lang) : null });
     await page.goto(server.link());
     const started = Date.now();
     let looking = 0;
@@ -143,6 +144,7 @@ async function publish(browser, name, { lang, js, phone, guide }) {
     await checkNothingLeaks(server, new URL(page.url()).origin, context.request);
     await dailyPage(person, new URL(page.url()).origin);
     if (scenario.file) await sendAgain(person, new URL(page.url()).origin, scenario);
+    if (scenario.link) await linkTerms(person, new URL(page.url()).origin, scenario);
     if (scenario.withdraw) await withdraw(person, new URL(page.url()).origin, scenario, T[lang]);
     assert.deepEqual(person.errors, []);
     return figures;
@@ -234,6 +236,29 @@ async function sendAgain(person, origin, scenario) {
   assert.equal((await answer.json()).total, scenario.records);
 }
 
+/** Links one material to the thesaurus Silene carries: no one is asked. */
+async function linkTerms(person, origin, scenario) {
+  const { page } = person;
+  await page.goto(`${origin}/admin`);
+  await person.click(page.locator("a[href='/admin/links']"));
+  await person.look("links");
+  await person.click(page.locator(`a[href$='/links/${scenario.link}']`));
+  await person.look("links-list");
+  await person.click(page.locator(".terms li:has(form) a").first());
+  await person.look("links-term");
+  const yes = page.locator("main button[name=say]").first();
+  const iri = await yes.getAttribute("value");
+  await person.click(yes);
+  // The next one to decide, or the list when it was the last.
+  if (await page.locator("form[action$='/decide'] button[value=later]").count()) await person.click(page.locator(".where a"));
+  await person.click(page.locator("form[action$='/links/publish'] button"));
+  const end = Date.now() + WAIT;
+  while (!(await (await page.request.get(`${origin}/v1/search?include=record&page_size=100`)).text()).includes(iri)) {
+    assert(Date.now() < end, "the link never shows");
+    await page.waitForTimeout(200);
+  }
+}
+
 /** Withdraws a field: what it held must be gone at the first click, before the
  * catalogue has been made again. */
 async function withdraw(person, origin, scenario, t) {
@@ -278,26 +303,27 @@ async function withdraw(person, origin, scenario, t) {
 }
 
 /** The other screens, once on a small dark telephone, once on a desktop. */
-async function lookInCorners(browser, lang, small, guide) {
-  const label = `corners-${lang}`;
+async function visit(browser, what, play, lang, small, guide) {
+  const label = `${what}-${lang}`;
   const folder = path.join(OUT, label);
   fs.rmSync(folder, { recursive: true, force: true });
-  const server = await silene.start();
+  const context = () =>
+    browser.newContext({
+      locale: lang === "fr" ? "fr-FR" : "en-GB",
+      viewport: small ? { width: 320, height: 640 } : guide ? GUIDE_SIZE : { width: 1280, height: 800 },
+      colorScheme: small ? "dark" : "light",
+      // The certificate of the tests is signed by nobody.
+      ignoreHTTPSErrors: true,
+      acceptDownloads: true,
+    });
+  const screens = [];
+  const person = (page) => Object.assign(new Person(page, { folder, guide: guide ? guideFor(what, lang) : null }), { screens });
   try {
-    const context = () =>
-      browser.newContext({
-        locale: lang === "fr" ? "fr-FR" : "en-GB",
-        viewport: small ? { width: 320, height: 640 } : guide ? GUIDE_SIZE : { width: 1280, height: 800 },
-        colorScheme: small ? "dark" : "light",
-      });
-    const screens = [];
-    await corners({ server, context, language: lang, person: (page) => Object.assign(new Person(page, { folder, guide: guide && guideFor("corners", lang) }), { screens }) });
+    await play({ context, language: lang, person });
     console.log(`ok ${label}: ${screens.length} screens`);
   } catch (error) {
     error.message = `${label}: ${error.message}`;
     throw error;
-  } finally {
-    await server.stop();
   }
 }
 
@@ -307,7 +333,9 @@ async function main() {
   const all = words.includes("--all");
   const guide = words.includes("--guide");
   // Without a UTF-8 locale, Chromium cannot open a file whose name has accents.
-  const browser = await chromium.launch({ env: { ...process.env, LC_ALL: "C.UTF-8" } });
+  // The name of the tests is this computer: a proxy could not find it.
+  const direct = [process.env.no_proxy, "127.0.0.1", NAME].filter(Boolean).join(",");
+  const browser = await chromium.launch({ env: { ...process.env, LC_ALL: "C.UTF-8", no_proxy: direct, NO_PROXY: direct } });
   const figures = [];
   const failures = [];
   for (const [turn, name] of Object.keys(SCENARIOS).entries()) {
@@ -332,10 +360,11 @@ async function main() {
       }
     }
   }
-  if (!names.length || names.includes("corners")) {
+  for (const [what, play] of Object.entries({ corners, online })) {
+    if ((names.length && !names.includes(what)) || (guide && !GUIDE[what])) continue;
     for (const lang of ["fr", "en"]) {
       try {
-        await lookInCorners(browser, lang, lang === "fr" && !guide, guide);
+        await visit(browser, what, play, lang, lang === "fr" && !guide, guide);
       } catch (error) {
         failures.push(error);
         console.error(`FAILED ${error.stack}`);

@@ -14,9 +14,11 @@ Open Silene: its home page says whether the catalogue can be seen, by whom, how 
 | close the catalogue for a while | **Close to the public**. Nothing is lost, **Reopen to the public** brings it back |
 | withdraw it for good | **Remove**. Your own catalogue is not touched |
 | add a second one | **Add another catalogue** |
+| show the catalogue beyond this computer | **Change who can see it**; for the Internet, [Putting it online](online.md) |
+| link your makers and your terms to VIAF, ULAN or the AAT | [Linking names and terms](links.md) |
 | keep a safety copy | **Maintenance**, **Make a backup** |
 
-**The public sees no change until you click Apply.** When you withdraw some information, the catalogue closes for a moment, until it is gone from every record: that way nobody can read it from the moment you click.
+**The public sees no change until you click Apply.** Information you withdraw is gone from every record the moment you click.
 
 **"This reading would remove much of what is published"**: Silene found far fewer records than before. It then keeps the former catalogue and asks you, in case the export was incomplete.
 

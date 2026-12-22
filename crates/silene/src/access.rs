@@ -23,7 +23,6 @@ type Fingerprint = [u8; 32];
 
 pub struct Access {
     cookie: String,
-    secure: bool,
     codes: Mutex<Vec<(Fingerprint, Instant)>>,
     sessions: Mutex<Vec<(Fingerprint, Instant)>>,
 }
@@ -31,10 +30,9 @@ pub struct Access {
 impl Access {
     /// `port` names the cookie, because a browser shares cookies between all
     /// the ports of an address.
-    pub fn new(port: u16, secure: bool) -> Self {
+    pub fn new(port: u16) -> Self {
         Self {
             cookie: format!("silene_{port}"),
-            secure,
             codes: Mutex::default(),
             sessions: Mutex::default(),
         }
@@ -55,8 +53,13 @@ impl Access {
         Ok(code)
     }
 
-    /// Spends a code and returns the cookie that opens the private pages.
-    pub fn exchange(&self, code: &str) -> Option<String> {
+    /// Spends a code and returns the cookie that opens the private pages. With
+    /// `secure`, the browser never sends it without encryption.
+    ///
+    /// `Lax` and not `Strict`: the way in at the public address starts from a
+    /// page at another one, and the browser would hold the cookie back on the
+    /// redirect. No GET changes anything, and no other site can send a POST.
+    pub fn exchange(&self, code: &str, secure: bool) -> Option<String> {
         let wanted = fingerprint(&normalise(code));
         let now = Instant::now();
         let mut codes = lock(&self.codes);
@@ -67,11 +70,17 @@ impl Access {
         drop(codes);
         let session = secret().ok()?;
         remember(&self.sessions, &session, SESSION_LIFE);
-        let secure = if self.secure { "; Secure" } else { "" };
+        let secure = if secure { "; Secure" } else { "" };
         Some(format!(
-            "{}={session}; Path=/; HttpOnly; SameSite=Strict{secure}",
+            "{}={session}; Path=/; HttpOnly; SameSite=Lax{secure}",
             self.cookie
         ))
+    }
+
+    /// The code still waits for whoever it was given to.
+    pub fn is_unspent(&self, code: &str) -> bool {
+        let wanted = fingerprint(&normalise(code));
+        lock(&self.codes).iter().any(|(known, _)| *known == wanted)
     }
 
     pub fn is_open(&self, headers: &HeaderMap) -> bool {
@@ -156,42 +165,44 @@ mod tests {
 
     #[test]
     fn a_code_opens_once() {
-        let access = Access::new(80, false);
+        let access = Access::new(80);
         let code = access.new_code().unwrap();
-        let cookie = access.exchange(&code).unwrap();
+        assert!(access.is_unspent(&code));
+        let cookie = access.exchange(&code, false).unwrap();
+        assert!(!access.is_unspent(&code));
         assert!(access.is_open(&with_cookie(&cookie)));
-        assert!(access.exchange(&code).is_none());
-        assert!(cookie.contains("HttpOnly; SameSite=Strict"));
+        assert!(access.exchange(&code, false).is_none());
+        assert!(cookie.contains("HttpOnly; SameSite=Lax"));
         assert!(!cookie.contains("Secure"));
     }
 
     #[test]
     fn a_code_can_be_typed_by_hand() {
-        let access = Access::new(80, true);
+        let access = Access::new(80);
         let code = access.new_code().unwrap();
         let typed = code.to_lowercase().replace('-', " ").replace('0', "o");
-        assert!(access.exchange(&typed).unwrap().ends_with("; Secure"));
+        assert!(access.exchange(&typed, true).unwrap().ends_with("; Secure"));
     }
 
     #[test]
     fn anything_else_stays_closed() {
-        let access = Access::new(80, false);
+        let access = Access::new(80);
         access.new_code().unwrap();
-        assert!(access.exchange("").is_none());
-        assert!(access.exchange(&"0".repeat(20)).is_none());
+        assert!(access.exchange("", false).is_none());
+        assert!(access.exchange(&"0".repeat(20), false).is_none());
         assert!(!access.is_open(&HeaderMap::new()));
         assert!(!access.is_open(&with_cookie("silene_80=")));
         // The cookie of another port is not ours.
-        let other = Access::new(81, false);
-        let cookie = other.exchange(&other.new_code().unwrap()).unwrap();
+        let other = Access::new(81);
+        let cookie = other.exchange(&other.new_code().unwrap(), false).unwrap();
         assert!(!access.is_open(&with_cookie(&cookie)));
     }
 
     #[test]
     fn an_expired_code_is_refused_and_the_list_is_bounded() {
-        let access = Access::new(80, false);
+        let access = Access::new(80);
         remember(&access.codes, "OLD", Duration::ZERO);
-        assert!(access.exchange("OLD").is_none());
+        assert!(access.exchange("OLD", false).is_none());
         for _ in 0..100 {
             access.new_code().unwrap();
         }

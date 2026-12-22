@@ -158,6 +158,7 @@ fn labels(r: &Relator) -> Concept {
             Text::with_lang(r.fr, Some("fr")),
         ],
         ids: Vec::new(),
+        ..Concept::default()
     }
 }
 

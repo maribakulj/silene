@@ -89,6 +89,13 @@ pub fn server(kind: Kind) -> Option<Server> {
     })
 }
 
+fn known_formats(oai: &Oai<'_>) -> Result<Vec<(String, Vocabulary)>, Failure> {
+    let all = oai.formats()?.into_iter();
+    Ok(all
+        .filter_map(|f| Vocabulary::of(&f.namespace, &f.prefix).map(|v| (f.prefix, v)))
+        .collect())
+}
+
 pub struct Harvest {
     client: Client,
     /// The installation, for the pages of its records.
@@ -141,13 +148,19 @@ impl Harvest {
         }
     }
 
+    pub fn other_formats(&self) -> Result<Vec<String>, Failure> {
+        let oai = self.oai();
+        let (_, chosen) = self.prefix(&oai)?;
+        let mut known = known_formats(&oai)?;
+        known.retain(|(_, v)| *v != chosen);
+        known.sort_by_key(|(_, v)| *v);
+        known.dedup_by_key(|(_, v)| *v);
+        Ok(known.into_iter().map(|(prefix, _)| prefix).collect())
+    }
+
     /// The format to ask for.
     fn prefix(&self, oai: &Oai<'_>) -> Result<(String, Vocabulary), Failure> {
-        let known: Vec<(String, Vocabulary)> = oai
-            .formats()?
-            .into_iter()
-            .filter_map(|f| Vocabulary::of(&f.namespace, &f.prefix).map(|v| (f.prefix, v)))
-            .collect();
+        let known = known_formats(oai)?;
         let named = |name: &str| known.iter().find(|(p, _)| p == name).cloned();
         let chosen = match &self.format {
             Some(name) => named(name),
@@ -283,6 +296,7 @@ impl Harvest {
                 record.collections.push(Concept {
                     labels: vec![Text::new(name)],
                     ids: Vec::new(),
+                    ..Concept::default()
                 });
             }
         }

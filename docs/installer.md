@@ -48,7 +48,7 @@ Prenez le fichier qui correspond à votre système, puis ouvrez-le : la logithè
 
 L'AppImage ne s'installe pas. Rangez-le où vous voulez, faites un clic droit, **Propriétés**, autorisez l'exécution, puis ouvrez-le.
 
-Certains bureaux, dont GNOME, n'affichent pas d'icône près de l'horloge. Ce n'est pas gênant : pour revenir à Silene, ouvrez-le à nouveau. Le bouton **Quitter** est dans la page.
+Certains bureaux, dont GNOME, n'affichent pas d'icône près de l'horloge. Ce n'est pas gênant : pour revenir à Silene, ouvrez-le à nouveau. Le bouton **Arrêter Silene** est dans **Entretien**.
 
 ## Au quotidien
 
@@ -56,11 +56,11 @@ Certains bureaux, dont GNOME, n'affichent pas d'icône près de l'horloge. Ce n'
 
 **Fermer la page n'arrête pas Silene.** Pour l'arrêter, choisissez **Quitter Silene** dans le menu de l'icône ou dans la page.
 
-**Démarrer avec l'ordinateur.** Cochez la case dans la page ou dans le menu de l'icône. Silene démarre alors sans ouvrir le navigateur.
+**Démarrer avec l'ordinateur.** Cliquez sur **Démarrer tout seul** dans la page, ou cochez la case dans le menu de l'icône. Silene démarre alors sans ouvrir le navigateur.
 
 ## Mettre à jour
 
-Silene ne contacte personne sans votre accord. Dans la page, **Chercher une nouvelle version** pose la question une fois. La case **Chercher une fois par jour** la pose à votre place. Rien ne s'installe tant que vous ne cliquez pas sur **Installer cette version**.
+Silene ne contacte personne sans votre accord. Dans **Entretien**, **Chercher une nouvelle version** pose la question une fois. **Regarder chaque jour** la pose à votre place. Rien ne s'installe tant que vous ne cliquez pas sur **Installer**.
 
 Silene vérifie alors que le fichier vient bien du projet, sauvegarde vos données, se ferme, se remplace et se rouvre.
 
@@ -79,8 +79,8 @@ Le bouton **Faire une sauvegarde** donne un seul fichier `.zip`, avec vos régla
 | | Le programme | Les données |
 |---|---|---|
 | Windows | Paramètres, Applications, Silene, **Désinstaller** | la question est posée pendant la désinstallation |
-| Mac | mettez Silene à la corbeille | avant cela, dans la page : **Effacer toutes les données de Silene** |
-| Linux | la logithèque, ou la suppression du fichier AppImage | avant cela, dans la page : **Effacer toutes les données de Silene** |
+| Mac | mettez Silene à la corbeille | avant cela, dans la page : **Entretien**, **Tout effacer** |
+| Linux | la logithèque, ou la suppression du fichier AppImage | avant cela, dans la page : **Entretien**, **Tout effacer** |
 
 Si vous gardez les données, Silene les retrouve le jour où vous le réinstallez. Le logiciel de votre collection n'est jamais touché.
 

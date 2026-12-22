@@ -218,6 +218,9 @@ pub struct Entity {
     pub labels: Vec<String>,
     /// The authority addresses the records give, the most frequent first.
     pub iris: Vec<String>,
+    /// Those the institution validated, which its sources do not give; one
+    /// for each thing a term says.
+    pub validated: Vec<String>,
     /// How many published records cite it.
     pub count: u64,
 }

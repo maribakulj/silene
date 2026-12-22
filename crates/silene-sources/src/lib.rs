@@ -15,6 +15,7 @@ pub mod json;
 pub mod oai;
 mod pictures;
 pub mod profiles;
+pub mod reconcile;
 pub mod rows;
 pub mod schedule;
 pub mod search;
