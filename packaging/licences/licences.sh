@@ -9,6 +9,8 @@ new=$(mktemp)
 trap 'rm -f "$new"' EXIT
 cargo about generate --locked --offline --fail -c packaging/licences/about.toml \
   -m crates/silene/Cargo.toml packaging/licences/licences.hbs -o "$new"
+tr -d "\r" <"$new" >"$new.lf"
+mv "$new.lf" "$new"
 if [ "${1:-}" = --check ]; then
   cmp "$new" "$file" || {
     echo "$file is not up to date: run packaging/licences/licences.sh" >&2
