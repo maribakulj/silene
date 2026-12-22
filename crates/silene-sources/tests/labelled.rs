@@ -292,6 +292,11 @@ fn measure() {
                 items.len()
             );
             let count = |name| counts.get(name).copied().unwrap_or(0);
+            // The client has already tried again after a wait.
+            let asked: u32 = counts.values().sum();
+            if silent < 3 && count("failed") > asked.div_ceil(100) {
+                faults.push(format!("{} of {asked} without an answer", count("failed")));
+            }
             let wrong = count("strong, WRONG");
             if slot == Slot::Agent && wrong > 1 + count("strong, right") / 50 {
                 faults.push(format!("{wrong} people of {} wrong", authority.name()));

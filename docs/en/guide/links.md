@@ -11,6 +11,8 @@ Saying that your "Hugo, Victor" is the one in VIAF or ULAN lets other catalogues
 
 **Nothing leaves without your agreement.** For materials, techniques and types of object, Silene first looks in a table of its own. To look elsewhere, it shows the site and the words it would send there, and waits for your click. These words are already in your public catalogue.
 
+**What to expect.** We hid the identifiers of French records and let Silene find them again in IdRef. None of its 141 sure proposals was wrong, and the first proposal was the right one for 147 people out of 148 in the Sudoc, the French university catalogue, and 102 out of 109 at the Bibliothèque nationale de France. Expect less from your own catalogue: the Sudoc and IdRef write names the same way. With museum records and other lists, it was about nine times in ten, and 3 sure proposals out of 921 did not lead to the right entry. If your records do not give dates of life, no name will be proposed as sure.
+
 **Nothing is final.** The **Linked** tab shows your decisions, each with **Undo this decision**. Your software is never changed.
 
 | Silene says | It means |
