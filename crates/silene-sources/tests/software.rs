@@ -105,6 +105,13 @@ fn collectiveaccess_reads_the_access_codes_again() {
             b("ca_objects.related.object_id", "8|9"),
             b("ca_objects.related.preferred_labels.name", &format!("Shown|{CANARY}")),
             b("ca_objects.related.access", "1|0"),
+            b("ca_objects.credit_line", "Don de la ville"),
+            // An author who gave it too, a private person, a donor.
+            b("ca_entities.entity_id", "5|6|7"),
+            b("ca_entities.preferred_labels.displayname", &format!("Martin, Anne|{CANARY}|{CANARY} donor")),
+            b("ca_entities.access", "1|0|1"),
+            b("ca_objects_x_entities.entity_id", "5|5|6|7"),
+            b("ca_objects_x_entities.type_id", "author|donor|author|donor"),
         ]})
     };
     let serve = move |rows: Vec<Value>| {
@@ -138,8 +145,12 @@ fn collectiveaccess_reads_the_access_codes_again() {
     let connection = connect(Kind::Collectiveaccess, server.address.clone());
     let (records, _) = read(&connection, None, &account).unwrap();
     assert_eq!(titles(&records), ["Vase"]);
+    let makers: Vec<_> = records[0].record.makers().collect();
+    assert_eq!(makers.len(), 1);
+    assert_eq!(makers[0].agent.names[0].value, "Martin, Anne");
     let public = published(records, Domain::Museum).join("");
-    assert!(public.contains("INV-1") && !public.contains(CANARY));
+    assert!(public.contains("INV-1") && public.contains("Don de la ville"));
+    assert!(!public.contains(CANARY));
 
     let server = serve(vec![object(2, "0", CANARY)]);
     let connection = connect(Kind::Collectiveaccess, server.address.clone());

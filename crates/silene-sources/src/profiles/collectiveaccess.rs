@@ -15,8 +15,8 @@ use crate::json::{at, scalar, text_at};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use silene_model::{
-    Concept, DateSpan, EventKind, IdentifierKind, Link, NoteKind, Record, Relation, SourceRecord,
-    Text, Title, Visibility,
+    Agent, Concept, DateSpan, EventKind, IdentifierKind, Link, NoteKind, Participation, Record,
+    Relation, Right, RightScope, Role, SensitiveKind, SourceRecord, Text, Title, Visibility,
 };
 use std::collections::{BTreeSet, HashMap};
 use url::Url;
@@ -31,20 +31,32 @@ const OBJECTS: &str = "query Objects($access: [Int], $bundles: [String], $start:
 /// Codes, not their names; and a separator that no code holds, since the codes
 /// of related rows come joined.
 const ACCESS: &str = "access%convertCodesToIdno=0&delimiter=|";
-const BUNDLES: [&str; 11] = [
+const BUNDLES: [&str; 16] = [
     "ca_objects.object_id",
     "ca_objects.idno",
     "ca_objects.type_id%convertCodesToDisplayText=1",
     "ca_objects.preferred_labels.name",
     "ca_objects.description",
     "ca_objects.date.dates_value",
+    "ca_objects.credit_line",
     "ca_objects.lastModified%dateFormat=iso8601",
     "ca_objects.related.object_id",
     "ca_objects.related.preferred_labels.name",
+    "ca_entities.entity_id",
+    "ca_entities.preferred_labels.displayname",
+    "ca_objects_x_entities.entity_id",
+    "ca_objects_x_entities.type_id%convertCodesToIdno=1&delimiter=|",
     "ca_collections.collection_id",
     "ca_collections.preferred_labels.name",
 ];
-const ACCESSES: [&str; 3] = ["ca_objects", "ca_objects.related", "ca_collections"];
+const ACCESSES: [&str; 4] = [
+    "ca_objects",
+    "ca_objects.related",
+    "ca_entities",
+    "ca_collections",
+];
+
+const LABEL: &str = "preferred_labels.name";
 
 pub struct CollectiveAccess {
     client: Client,
@@ -153,7 +165,15 @@ impl CollectiveAccess {
         if let Some(day) = one("ca_objects.date.dates_value") {
             record.event_mut(EventKind::Production).date = Some(DateSpan::parse(day.as_str()));
         }
-        for (other, name) in self.related(&found, "ca_objects.related", "object_id")? {
+        if let Some(credit) = one("ca_objects.credit_line") {
+            record.rights.push(Right {
+                scope: RightScope::Work,
+                credit: Some(Text::new(plain(&credit))),
+                ..Right::default()
+            });
+        }
+        let people = self.people(&found, &mut record);
+        for (other, name) in self.related(&found, "ca_objects.related", "object_id", LABEL)? {
             record.relations.push(Relation::Related {
                 link: Link {
                     label: Some(Text::new(name)),
@@ -163,7 +183,7 @@ impl CollectiveAccess {
                 label: None,
             });
         }
-        for (_, name) in self.related(&found, "ca_collections", "collection_id")? {
+        for (_, name) in self.related(&found, "ca_collections", "collection_id", LABEL)? {
             record.collections.push(Concept::label(name));
         }
         for field in &self.own {
@@ -173,7 +193,58 @@ impl CollectiveAccess {
                 record.extra.insert(field.clone(), values);
             }
         }
-        Ok(SourceRecord::new(record, Visibility::Public))
+        let mut out = SourceRecord::new(record, Visibility::Public);
+        match people {
+            Ok(others) => {
+                for code in others {
+                    out.withhold(SensitiveKind::Other, format!("ca_entities.{code}"));
+                }
+            }
+            // Better no author than another's.
+            Err(why) => out.not_read("ca_entities", why.to_string()),
+        }
+        Ok(out)
+    }
+
+    /// Adds the public people who made the thing or published it. Gives the
+    /// other ties, by their code: a donor is not for the public.
+    fn people(&self, found: &Bundles, record: &mut Record) -> Result<Vec<String>, Failure> {
+        let names = self.related(
+            found,
+            "ca_entities",
+            "entity_id",
+            "preferred_labels.displayname",
+        )?;
+        let list = |name: &str| {
+            found
+                .get(name)
+                .into_iter()
+                .flatten()
+                .flat_map(|v| v.split('|'))
+        };
+        let ties: Vec<&str> = list("ca_objects_x_entities.entity_id").collect();
+        let codes: Vec<&str> = list("ca_objects_x_entities.type_id").collect();
+        if ties.len() != codes.len() {
+            let detail = "the ties of ca_entities do not line up";
+            return Err(Failure::new(Code::NotUnderstood, detail));
+        }
+        let mut others = Vec::new();
+        for (id, code) in ties.into_iter().zip(codes) {
+            let Some((_, name)) = names.iter().find(|(other, _)| other == id) else {
+                continue;
+            };
+            let Some((kind, role)) = part(code) else {
+                others.push(code.to_owned());
+                continue;
+            };
+            let event = record.event_mut(kind);
+            event.participations.push(Participation {
+                agent: Agent::named(name.as_str()),
+                role,
+                ..Participation::default()
+            });
+        }
+        Ok(others)
     }
 
     fn is_public(&self, code: Option<u32>) -> bool {
@@ -187,6 +258,7 @@ impl CollectiveAccess {
         found: &Bundles,
         table: &str,
         key: &str,
+        label: &str,
     ) -> Result<Vec<(String, String)>, Failure> {
         let list = |name: &str| {
             found
@@ -194,7 +266,7 @@ impl CollectiveAccess {
                 .cloned()
                 .unwrap_or_default()
         };
-        let (ids, names) = (list(key), list("preferred_labels.name"));
+        let (ids, names) = (list(key), list(label));
         let codes = access_codes(found, table);
         if codes.is_empty() {
             return Ok(Vec::new());
@@ -209,6 +281,22 @@ impl CollectiveAccess {
             .map(|(row, _)| row)
             .collect())
     }
+}
+
+/// The part of a person in a thing, by the codes of its usual profiles.
+fn part(code: &str) -> Option<(EventKind, Role)> {
+    Some(match code {
+        "creator" | "author" | "artist" | "maker" | "architect" | "designer" | "documentarian" => {
+            (EventKind::Production, Role::Creator)
+        }
+        "photographer" => (EventKind::Production, Role::Photographer),
+        "contributor" | "performer" | "editor" | "illustrator" | "engraver" | "translator" => {
+            (EventKind::Production, Role::Contributor)
+        }
+        "publisher" => (EventKind::Publication, Role::Publisher),
+        "printer" => (EventKind::Publication, Role::Printer),
+        _ => return None,
+    })
 }
 
 /// The access codes of a table, `None` for what is not one.

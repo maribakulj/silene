@@ -6,7 +6,7 @@ $suppress_headers = true;
 include_once getenv('SITE') . '/include/boot.php';
 include_once getenv('SITE') . '/include/api_functions.php';
 include_once getenv('SITE') . '/include/image_processing.php';
-const ADMINISTRATORS = 3, PHOTO = 1, TITLE = 8;
+const ADMINISTRATORS = 3, PHOTO = 1, TITLE = 8, CREDIT = 10, DATE = 12;
 function access(int $resource, int $access): void {
     ps_query('UPDATE resource SET access = ? WHERE ref = ?', ['i', $access, 'i', $resource]);
 }
@@ -27,10 +27,14 @@ $open = ['access' => 0, 'archive' => 0];
 $made = [getenv('ONE') => $open, getenv('TWO') => $open, getenv('THREE') => $open,
     "$canary confidential" => ['access' => 2, 'archive' => 0],
     "$canary pending" => ['access' => 0, 'archive' => -1]];
+$n = 0;
 foreach ($made as $title => $state) {
+    $n++;
     $resource = create_resource(PHOTO, $state['archive'], $admin);
     $errors = [];
     update_field($resource, TITLE, $title, $errors);
+    update_field($resource, CREDIT, "Martin$n, Anne", $errors);
+    update_field($resource, DATE, "190$n-05-01", $errors);
     access($resource, $state['access']);
     if ($errors) { fwrite(STDERR, join("\n", $errors)); exit(1); }
 }

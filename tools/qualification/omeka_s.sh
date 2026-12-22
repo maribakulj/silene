@@ -28,17 +28,24 @@ curl -fsS -o "$WORK/install.html" "$URL/install" \
 HASH="$(php -r 'echo password_hash("q", PASSWORD_BCRYPT);')"
 sql omeka_s -e "INSERT INTO api_key (id, owner_id, label, credential_hash, created) VALUES ('q', 1, 'q', '$HASH', NOW())"
 property() { sql omeka_s -N -e "SELECT p.id FROM property p JOIN vocabulary v ON v.id=p.vocabulary_id WHERE v.prefix='dcterms' AND p.local_name='$1'"; }
-TITLE="$(property title)" NOTE="$(property provenance)"
+TITLE="$(property title)" CREATOR="$(property creator)" DATE="$(property date)"
+IDENTIFIER="$(property identifier)" RIGHTS="$(property rights)" NOTE="$(property provenance)"
 number() { php -r 'echo json_decode(stream_get_contents(STDIN), true)["o:id"];'; }
 add() { curl -fsS -H "content-type: application/json" -d "$2" "$URL/api/$1?key_identity=q&key_credential=q"; }
 value() { echo "\"$1\":[{\"type\":\"literal\",\"property_id\":$2,\"@value\":\"$3\",\"is_public\":$4}]"; }
 SET="$(add item_sets "{\"o:is_public\":false,$(value dcterms:title "$TITLE" "$CANARY set" true)}" | number)"
-public() { echo "{\"o:is_public\":true,\"o:item_set\":[{\"o:id\":$SET}],$(value dcterms:title "$TITLE" "$1" true),$(value dcterms:provenance "$NOTE" "$CANARY note" false)}"; }
-A="$(add items "$(public "$ONE")" | number)" B="$(add items "$(public "$TWO")" | number)" C="$(add items "$(public "$THREE")" | number)"
-add items "{\"o:is_public\":false,$(value dcterms:title "$TITLE" "$CANARY" true)}" >/dev/null
-later URL SET TITLE NOTE CANARY CHANGED A B C value public <<'SH'
+item() { # NUMBER TITLE PUBLIC
+    echo "{\"o:is_public\":$3,\"o:item_set\":[{\"o:id\":$SET}],$(value dcterms:title "$TITLE" "$2" true)"
+    echo ",$(value dcterms:creator "$CREATOR" "Martin$1, Anne" true),$(value dcterms:date "$DATE" "190$1" true)"
+    echo ",$(value dcterms:identifier "$IDENTIFIER" "Q.$1" true),$(value dcterms:rights "$RIGHTS" "Droits Q.$1" true)"
+    echo ",$(value dcterms:provenance "$NOTE" "$CANARY note" false)}"
+}
+A="$(add items "$(item 1 "$ONE" true)" | number)" B="$(add items "$(item 2 "$TWO" true)" | number)"
+C="$(add items "$(item 3 "$THREE" true)" | number)"
+add items "$(item 4 "$CANARY" false)" >/dev/null
+later URL SET TITLE CREATOR DATE IDENTIFIER RIGHTS NOTE CANARY CHANGED A B C value item <<'SH'
 send() { curl -fsS -X "$1" -H "content-type: application/json" -d "$3" "$URL/api/items/$2?key_identity=q&key_credential=q"; }
-send PATCH "$A" "$(public "$CHANGED")"
+send PATCH "$A" "$(item 1 "$CHANGED" true)"
 send PATCH "$B" '{"o:is_public":false}'
 send DELETE "$C" ""
 SH

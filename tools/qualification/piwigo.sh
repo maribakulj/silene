@@ -22,7 +22,10 @@ album() { call -d method=pwg.categories.add --data-urlencode "name=$1" -d "statu
 OPEN="$(album "Open" public)" CLOSED="$(album "$CANARY album" private)"
 add() {
     php -r '$i=imagecreatetruecolor(300,200); imagefill($i,0,0,imagecolorallocate($i,rand(0,255),rand(0,255),$argv[2]*9)); imagejpeg($i,$argv[1]);' "$WORK/$3.jpg" "$3"
-    call -F method=pwg.images.addSimple -F "image=@$WORK/$3.jpg" -F "category=$2" -F "name=$1" -F "author=Studio Q" | number
+    local id
+    id="$(call -F method=pwg.images.addSimple -F "image=@$WORK/$3.jpg" -F "category=$2" -F "name=$1" -F "author=Martin$3, Anne" | number)"
+    call -d method=pwg.images.setInfo -d "image_id=$id" -d "date_creation=190$3-05-01" >/dev/null
+    echo "$id"
 }
 A="$(add "$ONE" "$OPEN" 1)" B="$(add "$TWO" "$OPEN" 2)" C="$(add "$THREE" "$OPEN" 3)"
 add "$CANARY" "$CLOSED" 4
