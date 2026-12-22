@@ -66,7 +66,7 @@ impl Phraseanet {
                 add(name, value);
             }
         }
-        let mut out = self.mapper.keyed(row, &id);
+        let mut out = self.mapper.numbered(row, &id);
         out.record.modified = out.record.modified.or(text_at(found, "updated_on"));
         // A link its own site gives to share the picture, while it is on.
         let active = at(found, "thumbnail.permalink.is_activated") == Some(&Value::Bool(true));
