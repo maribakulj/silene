@@ -19,7 +19,7 @@ Silene vous dit ce qui ne suivra pas : les mots de passe, à saisir à nouveau, 
 
 La personne qui installe Silene suit [Mettre un serveur en ligne](../mettre-en-ligne.md) et vous donne l'accès à ses pages.
 
-1. **Reprendre un catalogue préparé ailleurs** : donnez le fichier de transfert.
+1. **Reprendre un catalogue préparé ailleurs** : donnez le fichier de transfert. Silene montre ce qui deviendrait public, et n'ouvre rien avant votre accord.
 2. **Mettre en ligne sur Internet** : donnez l'adresse voulue. Silene vérifie qu'elle mène bien à ce serveur. Sinon, il dit quoi corriger et rédige la demande à envoyer.
 3. Lisez et acceptez les conditions de l'organisme qui délivre le certificat, la preuve que le site est bien le vôtre. Silene le demande, puis le renouvelle tout seul.
 4. Cliquez sur **Ouvrir ces pages à la nouvelle adresse**, et continuez de là.
