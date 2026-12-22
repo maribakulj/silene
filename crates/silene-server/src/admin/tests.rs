@@ -83,6 +83,7 @@ fn no_text_is_left_unused() {
         include_str!("dashboard.rs"),
         include_str!("expert.rs"),
         include_str!("links.rs"),
+        include_str!("online.rs"),
         include_str!("preview.rs"),
         include_str!("setup.rs"),
         include_str!("upkeep.rs"),

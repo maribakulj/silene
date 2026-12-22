@@ -9,7 +9,7 @@
 <label class="box"><input type="radio" name="reach" value="computer"{% if not network %} checked{% endif %}><span><strong>{{ t("reach.computer") }}</strong> <span class="why">{{ t("reach.computer_text") }}</span></span></label>
 <label class="box"><input type="radio" name="reach" value="network"{% if network %} checked{% endif %}><span><strong>{{ t("reach.network") }}</strong> <span class="why">{{ t("reach.network_text") }}</span></span></label>
 </fieldset>
-<p class="aside">{{ t("reach.internet") }}</p>
+<p class="aside">{{ t("reach.internet") }} <a href="/admin/online">{{ t("online.how") }}</a></p>
 <div class="actions"><button>{{ t("save") }}</button></div></form></section>
 <section><h2>{{ t("login.title") }}</h2>
 <p>{% if at_login %}{{ t("login.is_on") }}{% else %}{{ t("login.offer") }}{% endif %}</p>

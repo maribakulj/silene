@@ -100,7 +100,7 @@ impl Page {
 
 impl Page {
     /// Its own name, else that of its file, of its folder or of its site.
-    fn name_of_source(&self, key: &str, kept: &Kept) -> String {
+    pub(super) fn name_of_source(&self, key: &str, kept: &Kept) -> String {
         let source = &kept.source;
         if !source.name.is_empty() {
             return source.name.clone();

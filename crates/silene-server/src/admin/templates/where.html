@@ -31,5 +31,6 @@
 </div>
 <div class="actions"><button data-busy="{{ t('busy.look') }}">{{ t("continue") }}</button></div>
 </form>
+{% if first and not desktop %}<p><a href="/admin/online#take">{{ t("online.take") }}</a></p>{% endif %}
 <details><summary>{{ t("where.how") }}</summary><p>{{ t("where.how_text") }}</p></details>
 {% endblock %}

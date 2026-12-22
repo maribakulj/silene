@@ -16,7 +16,8 @@ use silene_policy::{Field, Policy};
 use silene_server::{
     AppState, Language, Settings,
     admin::{
-        self, About, AdminState, Authority, DomainReport, News, Online, Program, Reach, Said,
+        self, About, AdminState, Authority, DomainReport, Finding, News, Online, OnlineState,
+        Program, Reach, Said,
     },
     public_router,
 };
@@ -34,13 +35,17 @@ use std::{
 use tempfile::TempDir;
 use tower::ServiceExt;
 
-/// A desktop where nothing happens.
-struct Desk;
+/// A desktop, or a server, where nothing happens.
+#[derive(Default)]
+struct Desk {
+    server: bool,
+    online: Mutex<Online>,
+}
 
 impl Program for Desk {
     fn about(&self) -> About {
         About {
-            desktop: true,
+            desktop: !self.server,
             public_url: "http://127.0.0.1:7453".to_owned(),
             ..About::default()
         }
@@ -73,31 +78,54 @@ impl Program for Desk {
         Ok(())
     }
     fn online(&self) -> Online {
-        Online::default()
+        let mut online = self.online.lock().unwrap();
+        let now = online.clone();
+        if now.state == OnlineState::Asking {
+            online.state = OnlineState::On;
+        }
+        now
     }
     fn check_domain(&self, domain: &str) -> Said<DomainReport> {
+        let elsewhere = Finding {
+            code: "name_elsewhere".to_owned(),
+            blocks: true,
+            text: "It leads elsewhere.".to_owned(),
+            remedy: "Have it lead here.".to_owned(),
+        };
+        let findings = (domain != "catalogue.example.org").then_some(elsewhere);
         Ok(DomainReport {
             domain: domain.to_owned(),
+            findings: findings.into_iter().collect(),
             ..DomainReport::default()
         })
     }
     fn authority(&self) -> Said<Authority> {
-        Err("no authority here".to_owned())
+        Ok(Authority {
+            name: "Proof & Co".to_owned(),
+            terms: Some("https://proof.example/terms".to_owned()),
+        })
     }
-    fn obtain(&self, _: &str, _: Option<&str>, _: bool) -> Said<()> {
+    fn obtain(&self, domain: &str, _: Option<&str>, agreed: bool) -> Said<()> {
+        assert!(agreed);
+        *self.online.lock().unwrap() = Online {
+            state: OnlineState::Asking,
+            domain: Some(domain.to_owned()),
+            ..Online::default()
+        };
         Ok(())
     }
     fn use_certificate(&self, _: &str, _: &[u8], _: &[u8]) -> Said<()> {
         Ok(())
     }
     fn go_offline(&self) -> Said<()> {
+        *self.online.lock().unwrap() = Online::default();
         Ok(())
     }
     fn way_in(&self) -> Said<String> {
         Ok("http://127.0.0.1:7453/enter?code=1".to_owned())
     }
     fn access_request(&self, _: &str) -> String {
-        String::new()
+        "Dear colleagues".to_owned()
     }
     fn quit(&self) {}
     fn erase(&self) {}
@@ -146,9 +174,13 @@ fn sending(address: &str, body: &str) -> Request<Body> {
 
 impl Desktop {
     fn open(data: TempDir) -> Self {
+        Self::with(data, Desk::default())
+    }
+
+    fn with(data: TempDir, desk: Desk) -> Self {
         let store = Store::open(data.path().join("silene.sqlite")).unwrap();
         let state = AppState::new(store, Settings::default()).unwrap();
-        let admin = AdminState::new(state.clone(), Arc::new(Desk), data.path()).unwrap();
+        let admin = AdminState::new(state.clone(), Arc::new(desk), data.path()).unwrap();
         admin.start().unwrap();
         Self {
             data,
@@ -330,6 +362,75 @@ async fn a_draft_changes_nothing_and_what_it_withdraws_goes_at_once() {
     desk.page("/admin").await;
     let after = desk.public(records).await.text;
     assert!(!after.contains("Fairlie"), "{after}");
+    assert_eq!(desk.total().await, 18);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_goes_online_once_the_name_leads_there_and_the_terms_are_accepted() {
+    let desk = Desk {
+        server: true,
+        ..Desk::default()
+    };
+    let desk = Desktop::with(tempfile::tempdir().unwrap(), desk);
+    desk.send("/admin/language", "language=en").await;
+    let (here, ask_for) = ("/admin/online", "/admin/online/obtain");
+    let look = "/admin/online/check";
+    let (at, page) = desk.send(look, "domain=wrong.example.org").await;
+    assert_eq!(at, here);
+    for text in ["leads elsewhere", "Have it lead here", "Dear colleagues"] {
+        assert!(page.contains(text), "{text}: {page}");
+    }
+    let proof = desk.proof().await;
+    let refused = |body: &str| {
+        let request = sending(ask_for, &format!("proof={proof}&{body}"));
+        async { ask(&desk.private, request).await.status }
+    };
+    assert_eq!(refused("agreed=1").await, StatusCode::NOT_FOUND);
+
+    let (_, page) = desk.send(look, "domain=catalogue.example.org").await;
+    assert!(page.contains("proof.example"), "{page}");
+    assert_eq!(refused("").await, StatusCode::BAD_REQUEST);
+    let secret = "domain=x&chain=CHAIN&key=CANARY-KEY";
+    let (_, page) = desk.send("/admin/online/certificate", secret).await;
+    assert!(!page.contains("CANARY-KEY"));
+    let (at, page) = desk.send(ask_for, "agreed=1").await;
+    assert_eq!(at, here);
+    assert!(page.contains("Your address is online"), "{page}");
+    let (_, page) = desk.send("/admin/online/off", "").await;
+    assert!(page.contains("The address you want"), "{page}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_personal_computer_makes_the_file_that_moves_the_catalogue() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    let (_, page) = desk.page("/admin/online").await;
+    assert!(
+        page.contains("Museum would like to put its catalogue"),
+        "{page}"
+    );
+    let body = format!("proof={}&domain=catalogue.example.org", desk.proof().await);
+    let refused = ask(&desk.private, sending("/admin/online/check", &body)).await;
+    assert_eq!(refused.status, StatusCode::NOT_FOUND);
+
+    // Its folder has another name on the other computer.
+    let Desktop {
+        data,
+        admin,
+        public,
+        private,
+    } = desk;
+    drop((public, private));
+    admin.stop();
+    admin.close();
+    let other = tempfile::tempdir().unwrap();
+    for entry in std::fs::read_dir(data.path()).unwrap() {
+        let entry = entry.unwrap();
+        std::fs::rename(entry.path(), other.path().join(entry.file_name())).unwrap();
+    }
+    let desk = Desktop::open(other);
+    let (_, page) = desk.send("/admin/s/objects/read", "").await;
+    assert!(!page.contains("role=\"alert\""), "{page}");
     assert_eq!(desk.total().await, 18);
 }
 
@@ -626,6 +727,7 @@ fn posts() -> Vec<String> {
         include_str!("../src/admin/dashboard.rs"),
         include_str!("../src/admin/expert.rs"),
         include_str!("../src/admin/links.rs"),
+        include_str!("../src/admin/online.rs"),
         include_str!("../src/admin/preview.rs"),
         include_str!("../src/admin/setup.rs"),
         include_str!("../src/admin/upkeep.rs"),
