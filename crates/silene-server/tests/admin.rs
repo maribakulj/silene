@@ -2222,10 +2222,10 @@ async fn forgetful(uri: Uri, _: HeaderMap) -> Response {
     } else {
         3
     };
-    repository(&uri, 1..=left)
+    repository(&uri, 1..=left, "")
 }
 
-fn repository(uri: &Uri, held: std::ops::RangeInclusive<u8>) -> Response {
+fn repository(uri: &Uri, held: std::ops::RangeInclusive<u8>, more: &str) -> Response {
     let asked = uri.query().unwrap_or_default();
     let record = |n: u8| {
         format!(
@@ -2252,7 +2252,7 @@ fn repository(uri: &Uri, held: std::ops::RangeInclusive<u8>) -> Response {
         "<error code=\"noRecordsMatch\">none</error>".to_owned()
     } else {
         let records: String = held.map(record).collect();
-        format!("<ListRecords>{records}</ListRecords>")
+        format!("<ListRecords>{records}{more}</ListRecords>")
     };
     let page = format!(
         "<?xml version=\"1.0\"?><OAI-PMH xmlns=\"http://www.openarchives.org/OAI/2.0/\">\
@@ -2292,12 +2292,46 @@ async fn a_record_deleted_without_a_word_goes_when_everything_is_read() {
     assert_eq!(desk.total().await, 2);
 }
 
+async fn thousands(uri: Uri, _: HeaderMap) -> Response {
+    let more = "<resumptionToken completeListSize=\"12000\">next</resumptionToken>";
+    repository(&uri, 1..=60, more)
+}
+
+async fn nobody_counted(uri: Uri, _: HeaderMap) -> Response {
+    repository(&uri, 1..=60, "<resumptionToken>next</resumptionToken>")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_preview_says_what_reading_everything_will_take() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    let preview = async |address: String| {
+        let source = Source {
+            key: "objects".to_owned(),
+            name: "Letters".to_owned(),
+            domain: Domain::Library,
+            connection: Connection::new(Kind::OaiPmh, address),
+            mapping: None,
+            policy: Policy::proposed(Domain::Library),
+            schedule: Schedule::default(),
+        };
+        desk.import(&configuration(&source)).await;
+        desk.page("/admin/s/objects/preview").await.1
+    };
+    let page = preview(format!("{}oai", serve(thousands).await)).await;
+    assert!(page.contains("Silene will read 12,000 records. Reading them will take"));
+    assert!(page.contains("It will need at most"), "{page}");
+    let page = preview(format!("{}oai", serve(nobody_counted).await)).await;
+    assert!(page.contains("cannot tell beforehand"), "{page}");
+    assert!(!page.contains("will need at most"), "{page}");
+}
+
 async fn letters(uri: Uri, _: HeaderMap) -> Response {
-    repository(&uri, 1..=3)
+    repository(&uri, 1..=3, "")
 }
 
 async fn postcards(uri: Uri, _: HeaderMap) -> Response {
-    repository(&uri, 4..=6)
+    repository(&uri, 4..=6, "")
 }
 
 #[tokio::test(flavor = "multi_thread")]

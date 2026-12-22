@@ -41,8 +41,8 @@ const guideFor = (name, lang) => ({
 });
 
 const T = {
-  fr: { go: "Continuer", right: "C’est juste, continuer", publish: "Publier", language: "Français", see: "Voir le catalogue", find: "Chercher cette notice", hide: "Cacher maintenant", show: "Montrer cette notice" },
-  en: { go: "Continue", right: "That is right, continue", publish: "Publish", language: "English", see: "See the catalogue", find: "Find this record", hide: "Hide now", show: "Show this record" },
+  fr: { records: "notices. Les lire", go: "Continuer", right: "C’est juste, continuer", publish: "Publier", language: "Français", see: "Voir le catalogue", find: "Chercher cette notice", hide: "Cacher maintenant", show: "Montrer cette notice" },
+  en: { records: "records. Reading them", go: "Continue", right: "That is right, continue", publish: "Publish", language: "English", see: "See the catalogue", find: "Find this record", hide: "Hide now", show: "Show this record" },
 };
 
 /** Answers the question on the screen as this person would. */
@@ -93,6 +93,7 @@ async function answer(person, scenario, t) {
     case "preview": {
       const text = await page.locator("main").innerText();
       assert(!text.includes("CANARI"), "what is withheld shows in the preview");
+      if (scenario.address) assert(text.includes(`${scenario.records} ${t.records}`), "how much there is to read");
       return person.click(page.getByRole("button", { name: t.publish, exact: true }));
     }
     default: {

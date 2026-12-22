@@ -16,7 +16,7 @@ use silene_sources::{
     failure::{Code, Failure},
     http::{Cancel, Network},
     profiles::Access,
-    sync,
+    sync::{self, Estimate},
 };
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -47,6 +47,8 @@ pub struct Sample {
     pub records: Vec<SourceRecord>,
     /// These are all the records of the source.
     pub whole: bool,
+    /// What reading them all will take.
+    pub estimate: Estimate,
     pub fields: Vec<Present>,
     /// The collections the records name.
     pub shelves: Vec<Shelf>,
@@ -138,6 +140,7 @@ impl Sample {
             shelves: shelves.collect(),
             ties: ties(&records),
             whole,
+            estimate: Estimate::default(),
             fields,
             rows,
             records,
@@ -325,10 +328,14 @@ impl AdminState {
             Kind::File | Kind::Folder => FROM_FILE,
             _ => FROM_WEB,
         };
-        let mut records =
-            silene_sources::profiles::open(&source.connection, source.mapping.as_ref(), &access)?
-                .look(wanted)?
-                .records;
+        let connector =
+            silene_sources::profiles::open(&source.connection, source.mapping.as_ref(), &access)?;
+        let looked = connector.look(wanted)?;
+        // At the most: what is public is still being chosen.
+        let mut widest = source.clone();
+        widest.policy.unknown_visibility_is_public = true;
+        let estimate = Estimate::of(&looked, &widest, self.store().now());
+        let mut records = looked.records;
         for record in &mut records {
             placed(record, source);
         }
@@ -337,6 +344,7 @@ impl AdminState {
         }
         let whole = records.len() < wanted;
         let mut sample = Sample::new(records, whole, rows, self.today());
+        sample.estimate = estimate;
         sample.pictures = self.pictures(source, &sample.records, &access)?;
         Ok(Some(sample))
     }

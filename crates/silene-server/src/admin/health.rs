@@ -43,7 +43,7 @@ fn size(folder: &Path) -> u64 {
 
 impl Page {
     /// "340 MB", "1.2 GB".
-    fn weight(&self, bytes: u64) -> String {
+    pub(super) fn weight(&self, bytes: u64) -> String {
         let tenths = (bytes + 50 * MB) / (100 * MB);
         let (unit, n) = match tenths {
             0..10 => ("mb", bytes.div_ceil(MB).to_string()),
