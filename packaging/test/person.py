@@ -465,7 +465,7 @@ def first_day(person, package):
     say("Open it a second time")
     person.open()
     check(person.silene("open", "--print").split("enter?")[0] == page.base, "the same Silene answers")
-    check(system.processes() == 1, "one program only")
+    wait("one program only", lambda: system.processes() == 1)
 
     say("Choose French, then start at login")
     page.post("/language", language="fr")
@@ -476,7 +476,7 @@ def first_day(person, package):
     if system.log_in:
         system.log_in()
         wait("Silene starts with the session", person.answers)
-        check(system.processes() == 1, "one program only")
+        wait("one program only", lambda: system.processes() == 1)
         person.quit()
         getattr(system, "after_login", lambda: None)()
     person.open()
