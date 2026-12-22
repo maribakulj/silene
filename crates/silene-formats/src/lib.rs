@@ -8,11 +8,13 @@ pub mod dc;
 pub mod detect;
 pub mod ead;
 pub mod ids;
+pub mod iiif;
 pub mod lang;
 pub mod lido;
 pub mod mapping;
 pub mod marc;
 mod mods;
+pub mod photo;
 pub mod table;
 mod text;
 pub mod names;
@@ -63,5 +65,10 @@ impl Site {
     /// The public address of a record.
     pub fn record_url(&self, id: &str) -> String {
         format!("{}/records/{id}", self.base_url)
+    }
+
+    /// The public address of the IIIF manifest of its pictures.
+    pub fn manifest_url(&self, id: &str) -> String {
+        format!("{}/manifest", self.record_url(id))
     }
 }
