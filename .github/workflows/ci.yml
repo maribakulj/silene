@@ -87,6 +87,20 @@ jobs:
         working-directory: tests/e2e/public
       - run: node run.js
         working-directory: tests/e2e/public
+  # Steady visits, a crowd, a stop and a crash, in short. The figures that
+  # count are those of a real corpus: docs/essais/r4-2026-12-22.md.
+  load:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - run: cargo build -p silene-server --example load --locked
+      - run: |
+          mkdir "$RUNNER_TEMP/load"
+          target/debug/examples/load trial "$RUNNER_TEMP/load" 5000 60
   # Harvesters, a IIIF reader and an OpenAPI validator, written by others.
   interop:
     runs-on: ubuntu-24.04

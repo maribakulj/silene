@@ -38,7 +38,9 @@ fn main() {
         cancel: &Cancel::default(),
         today: None,
     };
-    let found = open(&connection, None, &access).and_then(|c| c.sample(n.parse().unwrap_or(3)));
+    let found = open(&connection, None, &access)
+        .and_then(|c| c.look(n.parse().unwrap_or(3)))
+        .map(|l| l.records);
     match found {
         Ok(records) => {
             for record in records {

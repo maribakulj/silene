@@ -164,6 +164,11 @@ where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     F: Future<Output = io::Result<S>> + Send + 'static,
 {
+    // A socket opened by the standard library lets 128 visitors wait to be
+    // accepted; the system cuts the others off. Windows keeps what it has.
+    if let Err(error) = socket2::SockRef::from(&listener).listen(CONNECTIONS as i32) {
+        tracing::warn!(%error, "few visitors can arrive at once");
+    }
     let places = Arc::new(Semaphore::new(CONNECTIONS));
     let crowd = Crowd::default();
     let running = GracefulShutdown::new();

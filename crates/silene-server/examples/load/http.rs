@@ -2,8 +2,9 @@
 //! answered, as visitors do.
 
 use crate::{
+    Outcome,
     corpus::{Random, word},
-    report,
+    percentiles,
 };
 use silene_server::{AppState, Settings, public_router, serve};
 use silene_store::{Among, Store};
@@ -15,8 +16,6 @@ use std::{
 
 const PER_SECOND: u32 = 5;
 const REQUESTS: u32 = 300;
-
-type Outcome<T> = Result<T, Box<dyn std::error::Error>>;
 
 fn get(address: SocketAddr, path: &str) -> std::io::Result<Vec<u8>> {
     let mut stream = TcpStream::connect(address)?;
@@ -50,7 +49,7 @@ fn arrive(address: SocketAddr, name: &str, paths: &[String]) -> Outcome<()> {
         times.push(time);
         failed += u32::from(!good);
     }
-    report(name, times);
+    percentiles(name, times);
     if failed > 0 {
         println!("  {failed} failed");
     }
