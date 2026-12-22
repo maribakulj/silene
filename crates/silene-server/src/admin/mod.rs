@@ -4,6 +4,7 @@
 //! It opens no door itself: whoever serves this router has checked that the
 //! request comes from the person who runs Silene, under the right host name.
 
+mod columns;
 mod dashboard;
 mod draft;
 mod expert;

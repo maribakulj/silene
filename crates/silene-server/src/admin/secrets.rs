@@ -55,10 +55,6 @@ impl SecretFile {
         })
     }
 
-    pub fn has(&self, name: &str) -> bool {
-        self.lock().contains_key(name)
-    }
-
     fn lock(&self) -> MutexGuard<'_, BTreeMap<String, Entry>> {
         self.entries.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -109,7 +105,7 @@ mod tests {
         secrets.set("b", key.clone()).expect("written");
         secrets.forget("b").expect("written");
         let again = SecretFile::open(path.clone()).expect("read back");
-        assert!(again.get("a") == Some(key) && !again.has("b"));
+        assert!(again.get("a") == Some(key) && again.get("b").is_none());
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

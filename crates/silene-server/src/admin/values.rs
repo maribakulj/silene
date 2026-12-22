@@ -6,13 +6,6 @@ use silene_model::*;
 use silene_policy::{Context, Field, Policy, PublicRecord};
 use std::collections::{BTreeSet, HashSet};
 
-/// Everything the operator could let out of a record, whatever they chose.
-pub fn everything(record: &Record, context: &Context) -> Option<PublicRecord> {
-    let mut fields: BTreeSet<Field> = Field::all().into_iter().collect();
-    fields.extend(record.extra.keys().cloned().map(Field::Extra));
-    only(record, fields, context)
-}
-
 fn only(record: &Record, fields: BTreeSet<Field>, context: &Context) -> Option<PublicRecord> {
     let policy = Policy {
         fields,

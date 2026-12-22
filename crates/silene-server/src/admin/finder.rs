@@ -1,30 +1,20 @@
 //! From what `silene-sources` found to what the assistant keeps and asks.
 
-use super::{
-    draft::{self, Draft, Found, Openness, Shelf},
-    looks::Sample,
-    view::{Fields, Page},
-};
+use super::draft::{self, Draft, Found, Openness, Shelf};
 use crate::Language;
-use minijinja::{Value, context};
+use silene_formats::{
+    mapping::{Confidence, Proposal, suggest},
+    table::Row,
+};
 use silene_model::Domain;
 use silene_policy::Policy;
 use silene_sources::{
-    config::Source,
+    connector::Collection,
     detect::{Findings, Public, State, detect, examine as look_inside},
     failure::{Failure, Lang},
     profiles::Access,
     software::{self, Account},
 };
-
-/// A column of a table, as Silene proposes to read it.
-#[derive(Debug, Clone, Default)]
-pub struct Guess {
-    pub column: String,
-    pub target: String,
-    pub doubtful: bool,
-    pub examples: Vec<String>,
-}
 
 fn lang(language: Language) -> Lang {
     match language {
@@ -51,12 +41,14 @@ fn account(account: Account) -> draft::Account {
     }
 }
 
-/// Finds what the person gave, and writes it in the draft.
-pub fn find(key: &str, draft: &mut Draft, access: &Access<'_>) {
+/// Finds what the person gave, writes it in the draft, and returns the first
+/// rows when it is a table.
+pub fn find(key: &str, draft: &mut Draft, access: &Access<'_>) -> Vec<Row> {
     let found = detect(&draft.typed, draft.internal, access);
     draft.found = Some(match found.state {
         State::Ready => Found::Ready,
         State::NeedsAccount(kind) => Found::NeedsAccount(account(kind)),
+        State::Choose => Found::Choose,
         State::ConfirmInternal => Found::ConfirmInternal,
         State::Closed => Found::Closed,
         State::Nothing(code) => Found::Nothing(code.name().to_owned()),
@@ -80,68 +72,95 @@ pub fn find(key: &str, draft: &mut Draft, access: &Access<'_>) {
         let domain = found.software.and_then(|s| s.domain);
         draft.connect(key, String::new(), domain.unwrap_or_default(), connection);
     }
-    if found.state == State::Ready {
-        Examined(found.findings).fill(draft);
+    match found.state {
+        State::Ready => return fill(draft, found.findings),
+        State::Choose => draft.shelves = shelves(found.findings.collections),
+        _ => {}
     }
+    Vec::new()
 }
 
-/// What a source says of itself, with its columns when it is a table.
-pub struct Examined(Findings);
-
-/// Opens the source, with its account if it has one.
-pub fn examine(source: &Source, access: &Access<'_>) -> Result<Examined, Failure> {
-    look_inside(&source.connection, source.mapping.as_ref(), access).map(Examined)
+/// Opens the source, with its account if it has one, and does the same.
+pub fn examine(draft: &mut Draft, access: &Access<'_>) -> Result<Vec<Row>, Failure> {
+    let Some(source) = &draft.source else {
+        return Ok(Vec::new());
+    };
+    let found = look_inside(&source.connection, None, access)?;
+    Ok(if draft.examined {
+        found.rows
+    } else {
+        fill(draft, found)
+    })
 }
 
-impl Examined {
-    pub fn columns(&self) -> Vec<Guess> {
-        Vec::new()
-    }
-
-    pub fn fill(self, draft: &mut Draft) {
-        let found = self.0;
-        draft.examined = true;
-        draft.records = found.records;
-        draft.shelves = found
-            .collections
-            .into_iter()
-            .map(|c| Shelf {
-                key: Some(c.key),
-                label: c.label,
-                count: c.count,
-            })
-            .collect();
-        if let Some(source) = &mut draft.source {
-            if let Some(name) = found.institution {
-                source.name = name;
-            }
-            if let Some(domain) = found.domain {
-                set_trade(source, domain);
-            }
-            draft.trade_known = source.domain != Domain::General;
-        }
-    }
+fn shelves(found: Vec<Collection>) -> Vec<Shelf> {
+    let shelf = |c: Collection| Shelf {
+        key: Some(c.key),
+        label: c.label,
+        count: c.count,
+    };
+    found.into_iter().map(shelf).collect()
 }
 
-/// The trade decides what is risky: the proposal starts again from it.
-pub fn set_trade(source: &mut Source, domain: Domain) {
-    if source.domain != domain {
+fn fill(draft: &mut Draft, found: Findings) -> Vec<Row> {
+    draft.examined = true;
+    draft.records = found.records;
+    draft.shelves = shelves(found.collections);
+    let Some(source) = &mut draft.source else {
+        return Vec::new();
+    };
+    if let Some(name) = found.institution {
+        source.name = name;
+    }
+    if let Some(domain) = found.domain {
         source.domain = domain;
         source.policy = Policy::proposed(domain);
     }
+    draft.trade_known = source.domain != Domain::General;
+    if let Some(proposal) = found.mapping {
+        // Which lines are public is a guess on a column: a person confirms it.
+        draft.open = Openness::Ask;
+        draft.propose(proposal);
+    }
+    found.rows
 }
 
-pub fn columns_page(_: &Page, _: &Source, sample: &Sample) -> Value {
-    let guesses: Vec<Value> = sample
-        .doubts()
-        .map(|g| context!(column => &g.column, target => &g.target, examples => &g.examples))
-        .collect();
-    context!(guesses)
-}
+impl Draft {
+    fn propose(&mut self, mut proposal: Proposal) {
+        // The draft is written on the disk: no value of the catalogue in it.
+        for column in &mut proposal.columns {
+            column.examples.clear();
+        }
+        if let Some(source) = &mut self.source {
+            let mut mapping = proposal.mapping();
+            mapping.domain = source.domain;
+            // Left out of the mapping, they are told of in the preview.
+            for column in &proposal.columns {
+                if column.confidence == Confidence::None {
+                    mapping.columns.remove(&column.path);
+                }
+            }
+            source.mapping = Some(mapping);
+        }
+        self.proposal = Some(proposal);
+    }
 
-pub fn take_columns(_: &mut Source, _: &Fields) {}
-
-/// Every column with its reading, for the expert mode.
-pub fn all_columns(_: &Page, _: &Source) -> Value {
-    Value::from(Vec::<Value>::new())
+    /// The trade decides what is risky, and how columns are understood: the
+    /// proposal starts again from it.
+    pub fn set_trade(&mut self, domain: Domain, rows: &[Row]) {
+        let Some(source) = &mut self.source else {
+            return;
+        };
+        if source.domain == domain {
+            return;
+        }
+        source.domain = domain;
+        source.policy = Policy::proposed(domain);
+        if let Some(mapping) = &mut source.mapping {
+            mapping.domain = domain;
+        }
+        if self.proposal.is_some() {
+            self.propose(suggest(rows, Some(domain)));
+        }
+    }
 }

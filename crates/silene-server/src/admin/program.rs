@@ -64,8 +64,8 @@ pub enum NewsState {
 pub trait Program: Send + Sync + 'static {
     fn about(&self) -> About;
     fn set_language(&self, language: Language) -> Said<()>;
-    /// Opens or closes the public pages to the network, and says their address.
-    fn set_reach(&self, reach: Reach) -> Said<String>;
+    /// Opens the public pages to the network, or closes them to it.
+    fn set_reach(&self, reach: Reach) -> Said<()>;
     fn set_at_login(&self, wanted: bool) -> Said<()>;
 
     fn news(&self) -> News;

@@ -28,13 +28,19 @@ const FORMAT: u32 = 1;
 const LARGEST_SETTINGS: u64 = 1024 * 1024;
 /// With the store and what goes with it, everything Silene may write in its
 /// folder. Erasing touches nothing else.
-const OWN_FILES: [&str; 4] = [
+const OWN_FILES: [&str; 5] = [
     "config.toml",
     "preferences.toml",
     "instance.json",
     "silene.lock",
+    silene_server::admin::SECRETS,
 ];
-const OWN_FOLDERS: [&str; 3] = ["backups", "logs", "updates"];
+const OWN_FOLDERS: [&str; 4] = [
+    "backups",
+    "logs",
+    "updates",
+    silene_server::admin::UPLOADS,
+];
 
 #[derive(Debug, Serialize, Deserialize)]
 struct Manifest {
@@ -242,14 +248,19 @@ pub fn restore(data: &Path, from: &Path) -> Result<PathBuf> {
     result
 }
 
-/// Nothing is replaced until the whole archive has been read and checked.
-fn unpack(from: &Path, to: &Path) -> Result<()> {
-    let not_ours = || {
-        say!(
-            "Ce fichier n'est pas une sauvegarde de Silene.",
-            "This file is not a Silene backup."
-        )
-    };
+fn not_ours() -> String {
+    say!(
+        "Ce fichier n'est pas une sauvegarde de Silene.",
+        "This file is not a Silene backup."
+    )
+}
+
+/// Whether this Silene can restore a file, from what it says of itself.
+pub fn check(from: &Path) -> Result<()> {
+    open_archive(from).map(drop)
+}
+
+fn open_archive(from: &Path) -> Result<ZipArchive<File>> {
     let file = File::open(from).with_context(|| from.display().to_string())?;
     let mut archive = ZipArchive::new(file).with_context(not_ours)?;
     let manifest: Manifest = {
@@ -263,6 +274,12 @@ fn unpack(from: &Path, to: &Path) -> Result<()> {
             "This backup comes from Silene {theirs}, newer than this one ({ours}): update Silene first."
         ));
     }
+    Ok(archive)
+}
+
+/// Nothing is replaced until the whole archive has been read and checked.
+fn unpack(from: &Path, to: &Path) -> Result<()> {
+    let mut archive = open_archive(from)?;
     let mut free = fs4::available_space(to)?;
     for index in 0..archive.len() {
         let entry = archive.by_index(index)?;

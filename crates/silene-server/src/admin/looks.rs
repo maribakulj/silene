@@ -8,6 +8,7 @@ use super::{
     state::AdminState,
     values,
 };
+use silene_formats::table::Row;
 use silene_model::{Domain, Point, SourceRecord, Visibility};
 use silene_policy::{Context, Field};
 use silene_sources::{
@@ -48,12 +49,12 @@ pub struct Sample {
     pub shelves: Vec<Shelf>,
     /// How many records do not say whether the public may see them.
     pub unknown: usize,
-    /// For a table: its columns as Silene proposes to read them.
-    pub columns: Vec<finder::Guess>,
+    /// For a table: its first rows.
+    pub rows: Vec<Row>,
 }
 
 impl Sample {
-    fn new(records: Vec<SourceRecord>, whole: bool, columns: Vec<finder::Guess>, today: Point) -> Self {
+    fn new(records: Vec<SourceRecord>, whole: bool, rows: Vec<Row>, today: Point) -> Self {
         let context = Context { today };
         let mut names = Field::all();
         let own: std::collections::BTreeSet<&String> =
@@ -98,13 +99,9 @@ impl Sample {
             shelves: shelves.collect(),
             whole,
             fields,
-            columns,
+            rows,
             records,
         }
-    }
-
-    pub fn doubts(&self) -> impl Iterator<Item = &finder::Guess> {
-        self.columns.iter().filter(|c| c.doubtful)
     }
 }
 
@@ -248,22 +245,21 @@ impl AdminState {
         };
         let network = self.prefs().network;
         let access = self.access(&network, cancel);
-        let mut columns = Vec::new();
-        if draft.found.is_none() {
-            finder::find(key, &mut draft, &access);
+        let mut rows = Vec::new();
+        let new = draft.found.is_none();
+        if new {
+            rows = finder::find(key, &mut draft, &access);
             cancel.check()?;
             self.set_draft(key, &draft)?;
         }
         if !draft.is_ready() {
             return Ok(None);
         }
-        if let Some(source) = &draft.source
-            && (!draft.examined || source.mapping.is_some())
-        {
-            let findings = finder::examine(source, &access)?;
-            columns = findings.columns();
-            if !draft.examined {
-                findings.fill(&mut draft);
+        let mapped = draft.source.as_ref().is_some_and(|s| s.mapping.is_some());
+        if !new && (mapped || !draft.examined) {
+            let examined = draft.examined;
+            rows = finder::examine(&mut draft, &access)?;
+            if !examined {
                 cancel.check()?;
                 self.set_draft(key, &draft)?;
             }
@@ -288,7 +284,7 @@ impl AdminState {
             return Err(Code::NothingFound.into());
         }
         let whole = records.len() < wanted;
-        Ok(Some(Sample::new(records, whole, columns, self.today())))
+        Ok(Some(Sample::new(records, whole, rows, self.today())))
     }
 
     pub(super) fn access<'a>(&'a self, network: &'a Network, cancel: &'a Cancel) -> Access<'a> {

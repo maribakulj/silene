@@ -16,7 +16,7 @@ use axum::{
 };
 use minijinja::{Value, context};
 use silene_sources::{failure::Code, sync::Request};
-use std::{collections::BTreeSet, path::PathBuf, time::Duration};
+use std::{collections::BTreeSet, time::Duration};
 
 const PATIENCE: Duration = Duration::from_secs(5);
 
@@ -256,16 +256,20 @@ async fn send_again(page: Page, Path(key): Path<String>, form: Multipart) -> Res
         Err(response) => return response,
     };
     page.run(move |page| {
-        let kept = page.admin.source(&key)?.ok_or_else(Trouble::missing)?;
+        let mut kept = page.admin.source(&key)?.ok_or_else(Trouble::missing)?;
         // Only a file Silene keeps is replaced: never one of the person's own.
-        let path = PathBuf::from(&kept.source.connection.address);
-        if kept.file.is_none() || !path.starts_with(page.admin.uploads(&key)) {
-            return Err(Trouble::missing());
-        }
+        let name = kept.file.clone().ok_or_else(Trouble::missing)?;
         let Some(file) = file else {
             return page.show("replace.html", context!(key, file => kept.file, missing => true));
         };
+        let path = page.admin.uploads(&key).join(name);
         file.replace(&path)?;
+        let path = path.to_string_lossy();
+        if kept.source.connection.address != path {
+            // Restored from another computer's backup.
+            kept.source.connection.address = path.into_owned();
+            page.admin.set_source(&kept)?;
+        }
         page.read_now(&key, Request::default())
     })
     .await

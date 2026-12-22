@@ -49,14 +49,12 @@ pub struct Readings {
 struct Live {
     cancel: Cancel,
     report: Report,
-    since: Instant,
 }
 
 /// A reading under way, for a page.
 #[derive(Debug, Clone)]
 pub struct Progress {
     pub report: Report,
-    pub elapsed: Duration,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -136,6 +134,7 @@ impl AdminState {
     pub fn stop(&self) {
         self.0.readings.stopping.store(true, Ordering::Relaxed);
         self.0.looks.stop();
+        self.0.readings.changed.notify_all();
         let end = Instant::now() + Duration::from_secs(5);
         let mut live = lock(&self.0.readings.live);
         live.values().for_each(|l| l.cancel.cancel());
@@ -145,6 +144,15 @@ impl AdminState {
                 Ok((live, _)) => live,
                 Err(poisoned) => poisoned.into_inner().0,
             };
+        }
+    }
+
+    /// Lets go of the store. The threads just stopped may hold it a moment
+    /// longer: this waits for them.
+    pub fn close(self) {
+        let end = Instant::now() + Duration::from_secs(5);
+        while std::sync::Arc::strong_count(&self.0) > 1 && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(20));
         }
     }
 
@@ -174,7 +182,6 @@ impl AdminState {
     pub(super) fn progress(&self, key: &str) -> Option<Progress> {
         lock(&self.0.readings.live).get(key).map(|live| Progress {
             report: live.report.clone(),
-            elapsed: live.since.elapsed(),
         })
     }
 
@@ -213,7 +220,6 @@ impl AdminState {
             let now = Live {
                 cancel: cancel.clone(),
                 report: Report::default(),
-                since: Instant::now(),
             };
             live.insert(key.to_owned(), now);
         }

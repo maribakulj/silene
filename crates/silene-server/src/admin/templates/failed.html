@@ -9,6 +9,8 @@
 <textarea class="letter" readonly rows="12" aria-labelledby="letter">{{ letter }}</textarea>
 <p><a class="button second" href="/admin/s/{{ key }}/letter">{{ t("letter.save") }}</a></p>
 {% endif %}
+{% if checked %}<h2>{{ t("checked.title") }}</h2><p>{{ t("checked.text") }}</p>
+<form class="actions" method="post" action="/admin/s/{{ key }}/choose">{% include "proof.html" %}<button data-busy="{{ t('busy.look') }}">{{ t("checked.yes") }}</button></form>{% endif %}
 <h2>{{ t("failed.next") }}</h2>
 {% if not letter %}<p>{% if is_file %}{{ t("failed.file_next") }}{% else %}{{ t("failed.address_next") }}{% endif %}</p>{% else %}<p>{{ t("failed.export_next") }}</p>{% endif %}
 <div class="actions">

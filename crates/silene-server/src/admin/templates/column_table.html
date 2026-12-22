@@ -1,8 +1,4 @@
-<div class="columns-list">
-{% for c in columns %}<div class="column-row"><p class="field"><label for="c{{ loop.index }}">{{ c.column }}</label>
-<select id="c{{ loop.index }}" name="column:{{ c.column }}">
-{% for g in targets %}<optgroup label="{{ g.label }}">{% for o in g.options %}<option value="{{ o.name }}"{% if o.name == c.target %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</optgroup>{% endfor %}
-</select></p>
-<div class="seen">{% if c.sensitive %}<p class="why">{{ t("columns.sensitive") }}</p>{% endif %}{% for e in c.examples %}<span class="example">{{ e }}</span>{% endfor %}</div></div>
+{% for c in columns %}<div class="column-row"><p class="field"><label for="{{ at }}{{ loop.index }}">{{ c.column }}</label>
+<select id="{{ at }}{{ loop.index }}" name="column:{{ c.column }}">{% include "targets.html" %}</select></p>
+<div>{% if c.sensitive %}<p class="why">{{ t("columns.sensitive") }}</p>{% endif %}{% for e in c.examples %}<span class="example">{{ e }}</span>{% endfor %}</div></div>
 {% endfor %}
-</div>

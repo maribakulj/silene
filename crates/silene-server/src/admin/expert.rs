@@ -2,8 +2,8 @@
 //! records goes through a draft like the rest; turning it on changes nothing.
 
 use super::{
+    columns,
     draft::{Draft, Found, Step},
-    finder,
     preview::code_named,
     state::{AdminState, Kept, Key, SiteInfo},
     view::{Fields, Page, Posted, Trouble, go, name_of},
@@ -18,9 +18,10 @@ use axum::{
 };
 use minijinja::{Value, context};
 use serde::{Deserialize, Serialize};
+use silene_formats::table;
 use silene_policy::{Exclusion, Selector};
 use silene_sources::{
-    config::{PublicWhen, Source},
+    config::{PublicWhen, Source, Split},
     guard::parse_address,
     http::Network,
 };
@@ -92,6 +93,7 @@ async fn source(page: Page, Path(key): Path<String>) -> Response {
         let draft = page.admin.drafted(&key)?;
         let source = draft.source.as_ref().ok_or_else(Trouble::missing)?;
         let options = &source.connection.options;
+        let table = options.table.clone().unwrap_or_default();
         let mut exclusions: Vec<Value> = source
             .policy
             .exclusions
@@ -117,7 +119,14 @@ async fn source(page: Page, Path(key): Path<String>) -> Response {
                 trade => name_of(source.domain),
                 format => &options.format,
                 sets => options.sets.join("\n"),
-                index => &options.index,
+                split => options.split.as_ref().map(|s| format!("{} {} {}", s.index, s.from, s.to)),
+                table => context! {
+                    sheet => &table.sheet,
+                    header_row => table.header_row.map(|n| n + 1),
+                    delimiter => table.delimiter.map(String::from),
+                    encoding => &table.encoding,
+                    path => &table.path,
+                },
                 query => &options.query,
                 fields => options.fields.join("\n"),
                 public_field => options.public_when.as_ref().map(|p| &p.field),
@@ -127,7 +136,10 @@ async fn source(page: Page, Path(key): Path<String>) -> Response {
                 every => source.schedule.every_minutes,
                 full => source.schedule.full_every_hours,
                 exclusions,
-                columns => finder::all_columns(page, source),
+                columns => columns::with_options(&draft),
+                targets => page.targets(),
+                public_column => columns::says_public(source),
+                mapped_public => source.mapping.as_ref().map(|m| &m.public_values),
                 in_force => page.admin.source(&key)?.is_some(),
             },
         )
@@ -140,6 +152,9 @@ async fn change_source(Path(key): Path<String>, Posted { page, fields }: Posted)
         let mut draft = page.admin.drafted(&key)?;
         let source = draft.source.as_mut().ok_or_else(Trouble::missing)?;
         set_source(source, &fields)?;
+        if let Some(missing) = columns::take(&mut draft, &fields).filter(|_| draft.proposal.is_some()) {
+            return Err(invalid(missing));
+        }
         draft.done = Step::ALL.into_iter().collect();
         draft.done.remove(&Step::Preview);
         page.admin.set_draft(&key, &draft)?;
@@ -158,7 +173,8 @@ fn set_source(source: &mut Source, fields: &Fields) -> Result<(), Trouble> {
     let options = &mut source.connection.options;
     options.format = fields.some("format");
     options.sets = lines(fields.get("sets"));
-    options.index = fields.some("index");
+    options.split = fields.some("split").map(|t| split(&t)).transpose()?;
+    options.table = table(fields)?;
     options.query = fields.some("query");
     options.fields = lines(fields.get("fields"));
     options.public_when = fields.some("public_field").map(|field| PublicWhen {
@@ -185,8 +201,38 @@ fn set_source(source: &mut Source, fields: &Fields) -> Result<(), Trouble> {
             (!values.is_empty()).then_some(Exclusion { selector, values })
         })
         .collect();
-    finder::take_columns(source, fields);
     Ok(())
+}
+
+/// "year 1500 2030": an index, and the numbers to cut it along.
+fn split(text: &str) -> Result<Split, Trouble> {
+    let parts: Vec<&str> = text.split_whitespace().collect();
+    let [index, from, to] = parts[..] else {
+        return Err(invalid("failed.number"));
+    };
+    let number = |t: &str| t.parse().map_err(|_| invalid("failed.number"));
+    Ok(Split {
+        index: index.to_owned(),
+        from: number(from)?,
+        to: number(to)?,
+    })
+}
+
+fn table(fields: &Fields) -> Result<Option<table::Options>, Trouble> {
+    let header_row = match fields.some("header_row") {
+        Some(_) => Some(whole::<usize>(fields, "header_row")?.saturating_sub(1)),
+        None => None,
+    };
+    let delimiter = fields.0.iter().find(|f| f.0 == "delimiter");
+    let options = table::Options {
+        sheet: fields.some("sheet"),
+        header_row,
+        // A tab is typed as \\t: the key goes to the next field.
+        delimiter: delimiter.and_then(|f| f.1.replace("\\t", "\t").chars().next()),
+        encoding: fields.some("encoding"),
+        path: fields.some("path"),
+    };
+    Ok(Some(options).filter(|o| *o != table::Options::default()))
 }
 
 /// The account of a source goes to its own site only: elsewhere, it is asked

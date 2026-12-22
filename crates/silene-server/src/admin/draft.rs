@@ -3,6 +3,7 @@
 
 use super::{looks::Sample, state::Kept};
 use serde::{Deserialize, Serialize};
+use silene_formats::mapping::Proposal;
 use silene_policy::Policy;
 use silene_sources::{
     config::{Connection, Source},
@@ -67,6 +68,8 @@ impl Step {
 pub enum Found {
     Ready,
     NeedsAccount(Account),
+    /// Its collections can only be read one at a time: which?
+    Choose,
     /// The address is one of the internal network: is it theirs?
     ConfirmInternal,
     /// Recognised, but it has no open door.
@@ -130,6 +133,8 @@ pub struct Draft {
     pub examined: bool,
     /// The account the software asks for, once it was given.
     pub account: Option<Account>,
+    /// How Silene understands the columns, without any value of theirs.
+    pub proposal: Option<Proposal>,
     pub done: BTreeSet<Step>,
 }
 
@@ -153,6 +158,10 @@ impl Draft {
             done: Step::ALL.into_iter().filter(|s| *s != Step::Preview).collect(),
             ..Self::default()
         }
+    }
+
+    pub fn has_answered_columns(&self) -> bool {
+        self.done.contains(&Step::Columns)
     }
 
     pub fn is_ready(&self) -> bool {
@@ -183,7 +192,7 @@ impl Draft {
             .filter(|step| match step {
                 Step::Trade => !self.trade_known,
                 Step::Collections => self.shelves(sample).len() > 1,
-                Step::Columns => sample.doubts().next().is_some(),
+                Step::Columns => self.doubts_columns(),
                 Step::Sensitive => sample.fields.iter().any(|f| {
                     source.policy.allows(&f.field)
                         && f.field.risk(source.domain) == silene_policy::Risk::Sensitive

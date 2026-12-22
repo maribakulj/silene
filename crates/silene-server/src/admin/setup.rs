@@ -3,6 +3,7 @@
 //! close the page, or go back, and lose nothing.
 
 use super::{
+    columns,
     UPLOADS,
     draft::{Account, Draft, Found, Openness, Step},
     finder,
@@ -56,6 +57,7 @@ pub fn router() -> Router<AdminState> {
         .route("/admin/s/{key}/drop", post(give_up))
         .route("/admin/s/{key}/account", post(account))
         .route("/admin/s/{key}/internal", post(confirm_internal))
+        .route("/admin/s/{key}/choose", post(choose))
         .route("/admin/s/{key}/letter", get(letter))
         .route("/admin/s/{key}/{step}", get(ask).post(answer))
 }
@@ -385,6 +387,14 @@ impl Page {
     fn not_found(&self, key: &str, draft: &Draft) -> Result<Response, Trouble> {
         match &draft.found {
             Some(Found::NeedsAccount(_)) => self.ask_account(key, draft, None),
+            Some(Found::Choose) => {
+                let shelves: Vec<Value> = draft
+                    .shelves
+                    .iter()
+                    .map(|s| context!(key => &s.key, label => &s.label, count => s.count))
+                    .collect();
+                self.show("choose.html", context!(key, software => &draft.software, shelves))
+            }
             Some(Found::ConfirmInternal) => {
                 self.show("internal.html", context!(key, typed => &draft.typed))
             }
@@ -408,6 +418,8 @@ impl Page {
                         letter => id.and_then(|id| finder::letter(id, self.language)),
                         evidence => &draft.evidence,
                         is_file => draft.file.is_some(),
+                        // Slower, but safe: each record's public page is looked at.
+                        checked => code == Code::UnsafeVersion && draft.source.is_some(),
                     },
                 )
             }
@@ -523,6 +535,23 @@ async fn confirm_internal(Path(key): Path<String>, Posted { page, .. }: Posted) 
     .await
 }
 
+/// The one collection to read; or, without any, the slower and safer way.
+async fn choose(Path(key): Path<String>, Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let mut draft = page.admin.draft(&key)?.ok_or_else(Trouble::missing)?;
+        let source = draft.source.as_mut().ok_or_else(Trouble::missing)?;
+        source.connection.options.sets = fields.some("shelf").into_iter().collect();
+        draft.found = Some(Found::Ready);
+        draft.open = Openness::Ask;
+        draft.examined = false;
+        draft.done.insert(Step::Collections);
+        page.admin.set_draft(&key, &draft)?;
+        page.admin.look_a_while(&key, PATIENCE)?;
+        go(format!("/admin/s/{key}"))
+    })
+    .await
+}
+
 /// The request to send to the vendor or the IT service, as a file.
 async fn letter(page: Page, Path(key): Path<String>) -> Response {
     page.run(move |page| {
@@ -631,7 +660,7 @@ impl Page {
                     .collect();
                 context!(shelves => list)
             }
-            Step::Columns => finder::columns_page(self, source, sample),
+            Step::Columns => self.columns_page(draft, &sample.rows),
             Step::Fields => self.fields_page(policy, domain, sample),
             Step::Sensitive => {
                 let list: Vec<Value> = sample
@@ -767,7 +796,7 @@ impl Page {
                 let Some(domain) = trade_of(fields.get("trade")) else {
                     return Ok(Some("trade.missing"));
                 };
-                finder::set_trade(source, domain);
+                draft.set_trade(domain, &sample.rows);
             }
             Step::Collections => {
                 let chosen: BTreeSet<&str> = fields.all("shelf").collect();
@@ -790,7 +819,7 @@ impl Page {
                 policy.collections = (by_label && !all)
                     .then(|| picked.iter().map(|s| s.label.clone()).collect());
             }
-            Step::Columns => finder::take_columns(source, fields),
+            Step::Columns => return Ok(columns::take(draft, fields)),
             Step::Fields => {
                 let mut chosen: BTreeSet<Field> =
                     fields.all("field").filter_map(Field::from_name).collect();

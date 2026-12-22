@@ -9,6 +9,7 @@
 {% if changes.removed %}<p>{{ t("preview.removed") }} <strong>{{ changes.removed|join(", ") }}</strong></p>{% endif %}
 {% if changes.added %}<p>{{ t("preview.added") }} <strong>{{ changes.added|join(", ") }}</strong></p>{% endif %}
 {% if changes.closes %}<p>{{ t("preview.closes") }}</p>{% endif %}</div>{% endif %}
+{% if patrons %}<p class="notice bad">{{ t("columns.patron") }}</p>{% endif %}
 {% set publish_label = "preview.apply" if changing else "preview.publish" %}
 {% if published %}<form class="actions" method="post" action="/admin/s/{{ key }}/publish">{% include "proof.html" %}<button class="large" data-busy="{{ t('busy.publish') }}">{{ t(publish_label) }}</button><a class="button second" href="/admin/s/{{ key }}/{{ 'review' if changing else 'fields' }}">{{ t("preview.change") }}</a></form>
 {% else %}<div class="actions"><a class="button" href="/admin/s/{{ key }}/{{ 'review' if changing else 'fields' }}">{{ t("preview.change") }}</a></div>{% endif %}
@@ -40,6 +41,6 @@
 {% for r in refused %}<li>{{ t("refused." ~ r.why, n=r.count) }}</li>{% endfor %}
 {% if withheld %}<li>{{ t("preview.withheld", n=withheld|length) }} <details><summary>{{ t("details") }}</summary><ul>{% for w in withheld %}<li>{{ w.label }} <span class="count">{{ t("things." ~ trade, n=w.count) }}</span></li>{% endfor %}</ul></details></li>{% endif %}
 {% for v in never %}<li>{{ v.label }} <span class="count">{{ t("things." ~ trade, n=v.count) }}</span> {{ t("preview.never_text") }}</li>{% endfor %}
-{% if unread %}<li>{{ t("preview.unread", n=unread|length) }} <details><summary>{{ t("details") }}</summary><p>{{ t("preview.unread_text") }}</p><ul>{% for u in unread %}<li>{{ u.path }} <span class="count">{{ number(u.count) }}</span>{% if expert %} {{ u.reason }}{% endif %}</li>{% endfor %}</ul></details></li>{% endif %}
+{% if unread %}<li>{{ t("preview.unread", n=unread|length) }} <details><summary>{{ t("details") }}</summary><p>{{ t("preview.unread_text") }}{% if mapped %} <a href="/admin/s/{{ key }}/columns">{{ t("preview.columns") }}</a>{% endif %}</p><ul>{% for u in unread %}<li>{{ u.path }} <span class="count">{{ number(u.count) }}</span>{% if expert %} {{ u.reason }}{% endif %}</li>{% endfor %}</ul></details></li>{% endif %}
 </ul>{% endif %}
 {% endblock %}

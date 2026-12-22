@@ -20,6 +20,7 @@
 {% if update.store %}<p>{{ t("update.store") }}</p>
 {% else %}
 <p role="status">{% if update.state == "available" or update.state == "elsewhere" %}{{ t("update." ~ update.state, version=update.version) }}{% else %}{{ t("update." ~ update.state) }}{% endif %}</p>
+{% if expert and update.state == "failed" and update.notes %}<p><code>{{ update.notes }}</code></p>{% endif %}
 {% if update.notes and update.state in ["available", "elsewhere"] %}<details><summary>{{ t("update.notes") }}</summary><p class="prose">{{ update.notes }}</p></details>{% endif %}
 <div class="actions">
 {% if update.state == "available" %}<form method="post" action="/admin/update/install">{% include "proof.html" %}<button>{{ t("update.install") }}</button></form>

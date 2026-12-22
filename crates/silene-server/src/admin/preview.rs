@@ -127,6 +127,9 @@ impl Page {
                 Some((self.field_label(&field, source.domain), count))
             })
             .collect();
+        let patrons = figures
+            .never
+            .contains_key(&sensitive_name(SensitiveKind::Patron));
         let never = figures
             .never
             .into_iter()
@@ -146,6 +149,8 @@ impl Page {
                 .collect::<Vec<_>>(),
             withheld => counted(withheld),
             never => counted(never),
+            patrons,
+            mapped => source.mapping.is_some(),
             unread => figures
                 .unread
                 .into_iter()
