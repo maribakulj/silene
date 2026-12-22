@@ -158,6 +158,10 @@ impl AdminState {
                     tracing::error!(%error, "schedule");
                 }
                 let live = lock(&admin.0.readings.live);
+                if admin.0.readings.stopping.load(Ordering::Relaxed) {
+                    // Told while it was at work: nobody would wake it.
+                    break;
+                }
                 drop(admin.0.readings.changed.wait_timeout(live, TICK));
             }
         });
@@ -169,9 +173,9 @@ impl AdminState {
         self.0.readings.stopping.store(true, Ordering::Relaxed);
         self.0.looks.stop();
         self.0.linking.stop();
-        self.0.readings.changed.notify_all();
         let end = Instant::now() + Duration::from_secs(5);
         let mut live = lock(&self.0.readings.live);
+        self.0.readings.changed.notify_all();
         live.values().for_each(|l| l.cancel.cancel());
         while !live.is_empty() && Instant::now() < end {
             let left = Duration::from_millis(200);
