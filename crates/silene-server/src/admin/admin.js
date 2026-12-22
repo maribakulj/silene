@@ -36,7 +36,8 @@ function send(form, button) {
     else bar.removeAttribute("value");
   };
   request.onload = () => {
-    if (request.status < 400 && request.responseURL !== location.href) location.assign(request.responseURL);
+    // Sent on to another page, or answered in place.
+    if (request.status < 400 && request.responseURL !== form.action) location.assign(request.responseURL);
     else show(request.responseText);
   };
   // The page of the server says why, or the browser does.

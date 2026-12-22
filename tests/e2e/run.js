@@ -7,6 +7,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 const { corners } = require("./corners.js");
 const koha = require("./koha.js");
+const { online } = require("./online.js");
 const silene = require("./silene.js");
 const { Person } = require("./person.js");
 
@@ -302,26 +303,27 @@ async function withdraw(person, origin, scenario, t) {
 }
 
 /** The other screens, once on a small dark telephone, once on a desktop. */
-async function lookInCorners(browser, lang, small, guide) {
-  const label = `corners-${lang}`;
+async function visit(browser, what, play, lang, small, guide) {
+  const label = `${what}-${lang}`;
   const folder = path.join(OUT, label);
   fs.rmSync(folder, { recursive: true, force: true });
-  const server = await silene.start();
+  const context = () =>
+    browser.newContext({
+      locale: lang === "fr" ? "fr-FR" : "en-GB",
+      viewport: small ? { width: 320, height: 640 } : guide ? GUIDE_SIZE : { width: 1280, height: 800 },
+      colorScheme: small ? "dark" : "light",
+      // The certificate of the tests is signed by nobody.
+      ignoreHTTPSErrors: true,
+      acceptDownloads: true,
+    });
+  const screens = [];
+  const person = (page) => Object.assign(new Person(page, { folder, guide: guide ? guideFor(what, lang) : null }), { screens });
   try {
-    const context = () =>
-      browser.newContext({
-        locale: lang === "fr" ? "fr-FR" : "en-GB",
-        viewport: small ? { width: 320, height: 640 } : guide ? GUIDE_SIZE : { width: 1280, height: 800 },
-        colorScheme: small ? "dark" : "light",
-      });
-    const screens = [];
-    await corners({ server, context, language: lang, person: (page) => Object.assign(new Person(page, { folder, guide: guide ? guideFor("corners", lang) : null }), { screens }) });
+    await play({ context, language: lang, person });
     console.log(`ok ${label}: ${screens.length} screens`);
   } catch (error) {
     error.message = `${label}: ${error.message}`;
     throw error;
-  } finally {
-    await server.stop();
   }
 }
 
@@ -356,10 +358,11 @@ async function main() {
       }
     }
   }
-  if (!names.length || names.includes("corners")) {
+  for (const [what, play] of Object.entries({ corners, online })) {
+    if ((names.length && !names.includes(what)) || (guide && !GUIDE[what])) continue;
     for (const lang of ["fr", "en"]) {
       try {
-        await lookInCorners(browser, lang, lang === "fr" && !guide, guide);
+        await visit(browser, what, play, lang, lang === "fr" && !guide, guide);
       } catch (error) {
         failures.push(error);
         console.error(`FAILED ${error.stack}`);
