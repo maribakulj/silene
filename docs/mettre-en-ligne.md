@@ -55,8 +55,9 @@ La lettre dit quoi ouvrir, vers quelle machine et pourquoi.
 | Un autre programme utilise le port 80 ou 443 | un serveur web est déjà là : voir plus bas |
 | Le port est fermé, vu de l'extérieur | ouvrir le port dans le pare-feu, ou le rediriger vers cette machine |
 | La machine n'a pas pu se joindre elle-même | ce n'est qu'un doute : certains réseaux l'interdisent. Vous pouvez continuer |
-| L'autorité ne donne pas de certificat pour ce nom | voir l'enregistrement CAA du domaine, ou prendre le certificat de l'établissement |
-| Trop de demandes | attendre le délai indiqué ; rien d'autre ne sert |
+| Le propriétaire de ce nom n'autorise pas cette autorité | ajouter l'autorité à l'enregistrement CAA du domaine, ou prendre le certificat de l'établissement |
+| L'autorité ne donne pas de certificat pour ce nom | vérifier le nom ; s'il est juste, prendre le certificat de l'établissement |
+| Trop de certificats demandés pour ce nom | attendre quelques heures ; rien d'autre ne sert |
 
 Silene demande le certificat directement. Une machine qui ne sort sur Internet que par un serveur mandataire obligatoire ne peut pas l'obtenir ainsi : utilisez un certificat de l'établissement.
 

@@ -56,9 +56,9 @@ Some desktops, GNOME among them, show no icon near the clock. This does no harm:
 
 **The page did not open?** Silene then shows a message with the address and a code. Copy the address into your browser, then give the code.
 
-**Closing the page does not stop Silene.** To stop it, choose **Quit Silene** in the icon's menu or on the page.
+**Closing the page does not stop Silene.** To stop it, choose **Quit Silene** in the icon's menu, or **Stop Silene** in **Maintenance**.
 
-**Starting with the computer.** Click **Start by itself** on the page, or tick the box in the icon's menu. Silene then starts without opening the browser.
+**Starting by itself.** Click **Start by itself** on the page, or tick the box in the icon's menu. Silene then starts when your session opens, without opening the browser.
 
 ## Updating
 
@@ -70,7 +70,7 @@ Silene then checks that the file really comes from the project, backs up your da
 
 With a `.deb`, an `.rpm` or the Microsoft Store, Silene does not replace itself. The first two are updated by installing the new file over the old one; the Store does it alone.
 
-**If the new version does not open at all**: install the old one again from its file, then ask your IT department to put the last backup back (`silene restore`).
+**If the new version does not open at all**: install the old one again from its file, then ask your IT department to put the last backup back (`silene restore`). Silene makes one before each update.
 
 ## Backing up
 

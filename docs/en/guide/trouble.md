@@ -14,6 +14,6 @@
 
 **"This page is protected"**: the settings page only opens from Silene. Open it like a program, not from a bookmark.
 
-**Colleagues cannot see the catalogue**: in **Maintenance**, choose **The institution's network**. Windows may ask for a permission that only an administrator can give.
+**Colleagues cannot see the catalogue**: in **Maintenance**, choose **The institution's network**, then **Save**. Windows may ask for a permission that only an administrator can give.
 
 **To ask for help**: show the advanced settings at the bottom of the home page, then **Log**. It holds no password and no record content: you can send it as it is.

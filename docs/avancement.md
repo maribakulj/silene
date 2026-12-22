@@ -58,6 +58,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Les licences des bibliothèques sont dans le programme ; leur liste, leurs failles connues et leur origine sont contrôlées à chaque changement, et chaque nuit une fois le travail dans `main` (GitHub ne lance les tâches planifiées que de là) | Elles doivent accompagner chaque copie distribuée |
 | 2026-12-22 | Un acheteur qui n'est pas l'établissement compte comme ancien propriétaire, même dans une acquisition | C'est souvent une personne privée : « mode d'acquisition » ne doit pas suffire à le nommer |
 | 2026-12-22 | Silene ne propose pas de liens vers les autorités de la BnF elles-mêmes ; il garde les numéros BnF qu'une source donne | IdRef et VIAF couvrent les mêmes personnes, et VIAF mène à la BnF. Une huitième source demanderait sa propre mesure |
+| 2026-12-22 | Les images ne sont cochées d'avance dans aucun métier | Les montrer est une question de droits, que seul l'établissement peut trancher ; le guide le promettait déjà |
 
 ## Ce qui dépend d'une personne
 
