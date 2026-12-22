@@ -68,6 +68,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Sans clé de signature dans le programme, Silene ne propose pas de chercher les nouvelles versions et donne la page où les prendre | Il ne pourrait croire aucune d'elles, et n'a donc aucune raison de contacter qui que ce soit |
 | 2026-12-22 | Une sauvegarde ne remplace jamais une base que Silene tient encore ouverte | Il en tire la liste des notices cachées une à une ; la croire vide les rendrait publiques |
 | 2026-12-22 | Une lecture s'arrête avant de publier quand une colonne nouvelle, disparue ou une notice cachée qui a changé de numéro peut rendre public ce qui ne l'était pas | Le public garde l'ancienne version, et une personne répond. Une réponse inconnue dans une colonne connue n'arrête rien : elle cache |
+| 2026-12-22 | Le CSV de l'ancien Silene revient, pour toute recherche jusqu'à 10 000 notices et pour le catalogue entier | Un tableau est la forme que tout le monde ouvre. Il en dit moins que les autres : JSON, LIDO et CIDOC CRM restent les formes complètes. Les tableurs français attendent des points-virgules, la page les demande pour eux |
 
 ## Ce qui dépend d'une personne
 

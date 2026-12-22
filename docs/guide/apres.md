@@ -17,6 +17,7 @@ Ouvrez Silene : sa page d'accueil dit si le catalogue est visible, de qui, combi
 | corriger une fiche | corrigez-la dans votre logiciel, puis faites relire le catalogue, ou remplacez le fichier. Silene ne modifie pas les fiches |
 | cacher une notice tout de suite | **Cacher une notice**, collez son adresse, vérifiez son titre, **Cacher maintenant** |
 | en ajouter un second | **Ajouter un autre catalogue** |
+| obtenir une liste de notices dans Excel ou LibreOffice | cherchez-les sur la page publique, puis **Télécharger ces résultats en tableau (CSV)**, sous la liste : 10 000 notices au plus. Le tableau ne contient que ce qui est public |
 | montrer le catalogue hors de cet ordinateur | **Changer qui peut le voir** ; pour Internet, [Mettre en ligne](en-ligne.md) |
 | relier vos auteurs et vos termes à IdRef, VIAF ou l'AAT | [Relier les noms et les termes](referentiels.md) |
 | garder une copie de sûreté | **Entretien**, **Faire une sauvegarde**. Sur votre ordinateur, Silene n'en fait pas de lui-même, sauf avant une mise à jour : faites-en une de temps en temps |

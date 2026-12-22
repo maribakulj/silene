@@ -3580,6 +3580,7 @@ name = "silene-server"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "csv",
  "form_urlencoded",
  "getrandom 0.4.4",
  "httpdate",

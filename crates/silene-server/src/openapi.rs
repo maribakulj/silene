@@ -216,7 +216,7 @@ impl Describe {
     fn all(&self, settings: &Settings) -> Value {
         let of = &settings.formats;
         let forms: Vec<&str> = of.iter().map(|f| f.name).collect();
-        let exports: Vec<&str> = of.iter().filter_map(|f| f.export.map(|e| e.name)).collect();
+        let exports: Vec<&str> = of.iter().flat_map(|f| f.exports).map(|e| e.name).collect();
         let missing = (
             "404",
             self.say(
@@ -314,13 +314,13 @@ impl Describe {
             ),
             "/v1/export/{format}": self.document(
                 (
-                    "Every published record in one file, two downloads at most at once. A file cut short is not whole: ask again",
-                    "Toutes les notices publiées en un fichier, deux téléchargements au plus à la fois. Un fichier coupé n’est pas entier : redemandez-le",
+                    "Every published record in one file, or the results of a search when one is asked, up to 10,000. Two downloads at most at once. A file cut short is not whole: ask again",
+                    "Toutes les notices publiées en un fichier, ou les résultats d’une recherche si elle est donnée, 10 000 au plus. Deux téléchargements au plus à la fois. Un fichier coupé n’est pas entier : redemandez-le",
                 ),
                 vec![self.in_path(
                     "format",
-                    "`jsonl` holds one JSON record a line, `nt` CIDOC CRM in N-Triples, `lido.xml` the objects and pictures. EAD is given fonds by fonds, with the records.",
-                    "`jsonl` contient une notice JSON par ligne, `nt` le CIDOC CRM en N-Triples, `lido.xml` les objets et les images. EAD se donne fonds par fonds, avec les notices.",
+                    "`jsonl` holds one JSON record a line, `nt` CIDOC CRM in N-Triples, `lido.xml` the objects and pictures, `csv` a table for a spreadsheet, which says less. EAD is given fonds by fonds, with the records.",
+                    "`jsonl` contient une notice JSON par ligne, `nt` le CIDOC CRM en N-Triples, `lido.xml` les objets et les images, `csv` un tableau pour un tableur, qui en dit moins. EAD se donne fonds par fonds, avec les notices.",
                     &exports,
                 )],
                 "*/*",
