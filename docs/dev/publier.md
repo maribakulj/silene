@@ -49,11 +49,15 @@ Il n'est pas signé. Le service de signature de Microsoft est ouvert aux organis
 
 Dans GitHub, *Settings, Security*, activez **Private vulnerability reporting** : [`SECURITY.md`](../../SECURITY.md) y renvoie.
 
+### Preuve d'origine
+
+Dans GitHub, *Settings*, section *Releases*, activez **Enable release immutability**. GitHub fige alors chaque version publiée et atteste, dans un registre public, de quel commit elle vient et quels fichiers elle contient. Chacun peut le vérifier avec `gh release verify v1.2.3` et `gh release verify-asset v1.2.3 fichier`. Sans ce réglage, rien ne prouve l'origine des paquets, hors la signature des mises à jour. **Pas essayé** : il faut une version publiée.
+
 ## Faire une version
 
 1. Changez `version` dans `Cargo.toml`, et `VERSION` et `NEXT` dans `package.yml` : le workflow vérifie que les deux premiers concordent. `NEXT` ne sert qu'à essayer une mise à jour, ses paquets ne se publient pas.
 2. Attendez que *CI* et *Packages* soient verts sur ce commit.
-3. Lancez *Packages* à la main sur ce commit, avec **sign** si le compte Apple existe. Téléchargez les paquets `linux`, `windows` et `macos`, et gardez dans un dossier ceux de la version.
+3. Lancez *Packages* à la main sur ce commit, avec **sign** si le compte Apple existe. Téléchargez les paquets `linux`, `windows` et `macos`, gardez dans un dossier ceux de la version, et ajoutez-y `SHA256SUMS`, du paquet `sums`. Dans ce dossier, `sha256sum -c SHA256SUMS` doit dire *OK* (ou *Réussi*) pour chacun : ce sont bien les fichiers que GitHub a faits et essayés.
 4. Installez vous-même au moins celui de votre système.
 5. Ajoutez au dossier la liste des bibliothèques (`sbom`, du workflow *Dependencies*, qui doit être vert lui aussi) et complétez [`CHANGELOG.md`](../../CHANGELOG.md). Décrivez la version, puis signez cette description sur votre ordinateur :
 
@@ -63,13 +67,12 @@ Dans GitHub, *Settings, Security*, activez **Private vulnerability reporting** :
      --page https://github.com/maribakulj/silene-r/releases/tag/v1.2.3 \
      --notes-fr "…" --notes-en "…"
    minisign -S -s silene-update.key -m dossier/silene-update.json
-   cd dossier && sha256sum silene-1.2.3-* > SHA256SUMS
    ```
 
-6. Créez la version `v1.2.3` sur GitHub et joignez-y tout le dossier, `silene-update.json` et `silene-update.json.minisig` compris. Les copies installées lisent `releases/latest/download/silene-update.json` : elles voient la version dès qu'elle devient la dernière, et pas tant qu'elle est en brouillon ou en préversion.
+6. Créez la version `v1.2.3` sur GitHub **en brouillon**, joignez-y tout le dossier, `silene-update.json` et `silene-update.json.minisig` compris, puis publiez-la : ensuite, ses fichiers ne changent plus. Les copies installées lisent `releases/latest/download/silene-update.json` : elles voient la version dès qu'elle devient la dernière, et pas tant qu'elle est en brouillon ou en préversion.
 7. Depuis une copie de la version précédente, faites la mise à jour, puis le retour en arrière.
 
-**Retirer une version ratée** : supprimez-la sur GitHub, la précédente redevient la dernière. Ceux qui l'ont installée reviennent en arrière depuis la page, ou attendent la correction. Silene n'installe jamais une version plus ancienne que la sienne : la correction porte donc un numéro plus grand.
+**Retirer une version ratée** : supprimez-la sur GitHub, la précédente redevient la dernière. Son numéro ne peut plus servir. Ceux qui l'ont installée reviennent en arrière depuis la page, ou attendent la correction. Silene n'installe jamais une version plus ancienne que la sienne : la correction porte donc un numéro plus grand.
 
 ## Changer de port, d'identifiant, de dossier
 

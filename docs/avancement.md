@@ -72,6 +72,10 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Quand la liste des notices cachées une à une est perdue avec une base abîmée, le catalogue reste fermé tant qu'une personne n'a pas dit les avoir cachées de nouveau, même si elle avait accepté d'avance | On ne consent pas à ce que personne ne sait |
 | 2026-12-22 | Un catalogue qui change de logiciel ou d'adresse garde ses choix et sa clé ; l'aperçu dit si les adresses publiques des notices suivent. Un nouveau mot de passe est essayé à côté de celui qui sert | Retirer puis remettre un catalogue perdait ses choix et les liens déjà donnés |
 | 2026-12-22 | Sur un serveur, Silene ne lit que les fichiers envoyés et les dossiers nommés dans `config.toml`, quoi qu'on tape dans la page | Celui qui tient l'administration du catalogue n'a pas à lire la machine. Avant, taper un chemin suffisait |
+| 2026-12-22 | Le bouton **Publier** porte ce que sa page montrait. Si les réponses ont changé entre-temps, l'aperçu est refait et rien n'est publié | Deux onglets, ou deux personnes, pouvaient publier ce que personne n'avait vu |
+| 2026-12-22 | Accepter qu'une notice cachée ne soit plus retrouvée ne vaut que pour celles que la page nommait | Le même oui couvrait des notices disparues plus tard |
+| 2026-12-22 | Une session ordinaire n'est pas listée : elle dure douze heures au plus et se ferme avec toutes les autres | Elle n'a pas de nom qu'une personne reconnaîtrait |
+| 2026-12-22 | La preuve d'origine des paquets est celle que GitHub fait en publiant une version figée, pas une étape à nous | Elle couvre les fichiers mêmes que l'on télécharge, et n'écrit rien dans un registre public avant qu'une personne publie |
 
 ## Ce qui dépend d'une personne
 
@@ -81,5 +85,5 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 - Un panel d'au moins dix personnes non informaticiennes.
 - Un audit de sécurité indépendant.
 - La fusion vers `main` (les contrôles planifiés ne partent que de là), les publications de versions et le changement de nom des dépôts.
-- Le signalement privé des failles, à activer dans les réglages du dépôt.
+- Le signalement privé des failles et les versions figées, à activer dans les réglages du dépôt.
 - La relecture des correspondances et des libellés par un documentaliste, et l'essai avec un lecteur d'écran.

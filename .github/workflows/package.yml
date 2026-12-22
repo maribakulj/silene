@@ -272,6 +272,31 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # What each file must be, written by the machine that received it from those
+  # that made it: whoever publishes compares before and after.
+  sums:
+    name: Write the checksums
+    needs: [linux, windows, macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "@(linux|windows|macos)"
+          path: all
+          merge-multiple: true
+      - run: |
+          mkdir sums
+          (cd all && sha256sum silene-"$VERSION"-*) | tee sums/SHA256SUMS
+          [ "$(wc -l < sums/SHA256SUMS)" -ge 6 ]
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sums
+          path: sums
+          if-no-files-found: error
+          retention-days: 14
+
   person:
     name: ${{ matrix.kind }} on ${{ matrix.os }}
     needs: update
