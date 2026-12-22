@@ -75,7 +75,8 @@ fn summary(settings: &Settings, item: &Published, whole: bool) -> Value {
 }
 
 fn hit_value(settings: &Settings, hit: &Hit, whole: bool) -> Value {
-    let mut out = summary(settings, &hit.item, whole);
+    let item = hit.item.absolute(&settings.site.base_url);
+    let mut out = summary(settings, &item, whole);
     if let Some((text, marks)) = &hit.snippet {
         // Offsets in characters, which every language can count.
         let chars = |byte: usize| text.get(..byte).map_or(0, |t| t.chars().count());
@@ -313,10 +314,10 @@ async fn record(
         ));
     }
     if name.contains('.') {
-        let text = (format.write)(&item, &settings.site);
+        let text = format.give(&item, &settings.site);
         return Ok(answer::body(&asked, format.mime, text, Some(&item.updated)));
     }
-    let mut body = record_value(&item);
+    let mut body = record_value(&item.absolute(&settings.site.base_url));
     let mut formats = Map::new();
     for f in settings.formats.iter().filter(|f| (f.applies)(&item)) {
         let url = settings.url(&format!("/v1/records/{}.{}", item.id, f.name));

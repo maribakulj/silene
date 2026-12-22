@@ -3,7 +3,7 @@
 
 use super::{Access, media, root};
 use crate::config::{Connection, under, with_query};
-use crate::connector::{Connector, Cursor, Sink, Start};
+use crate::connector::{Collection, Connector, Cursor, Sink, Start};
 use crate::failure::Failure;
 use crate::fields::Fields;
 use crate::http::Client;
@@ -30,7 +30,7 @@ impl Dspace {
         Ok(Self {
             client: access.client(connection)?,
             server,
-            scope: connection.options.set.clone(),
+            scope: connection.options.sets.first().cloned(),
         })
     }
 
@@ -110,6 +110,26 @@ fn statement(out: &mut SourceRecord, term: &str, value: &Value) {
 }
 
 impl Connector for Dspace {
+    fn collections(&self) -> Result<Vec<Collection>, Failure> {
+        let url = under(&self.server, "api/core/communities/search/top?size=100");
+        let page = self.client.get(&url)?.json()?;
+        let one = |community: &Value| {
+            Some(Collection {
+                key: text_at(community, "uuid")?,
+                label: text_at(community, "name")?,
+                // -1 when the repository does not count them.
+                count: text_at(community, "archivedItemsCount").and_then(|n| n.parse().ok()),
+            })
+        };
+        let list = crate::json::at(&page, "_embedded.communities").and_then(Value::as_array);
+        Ok(list.into_iter().flatten().filter_map(one).collect())
+    }
+
+    fn institution(&self) -> Result<Option<String>, Failure> {
+        let about = self.client.get(&under(&self.server, "api"))?.json()?;
+        Ok(text_at(&about, "dspaceName"))
+    }
+
     fn read(&self, start: &Start, sink: Sink<'_>) -> Result<Cursor, Failure> {
         let about = self.client.get(&under(&self.server, "api"))?.json()?;
         let site = text_at(&about, "dspaceUI").unwrap_or_default();

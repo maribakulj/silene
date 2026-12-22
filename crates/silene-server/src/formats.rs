@@ -24,9 +24,17 @@ pub struct Format {
     pub mime: &'static str,
     /// Which records have this form: LIDO is for objects, EAD for archives.
     pub applies: fn(&Published) -> bool,
+    /// Called through [`Format::give`].
     pub write: fn(&Published, &Site) -> String,
     /// Only for a format written in XML.
     pub oai: Option<OaiFormat>,
+}
+
+impl Format {
+    /// The record as others receive it.
+    pub(crate) fn give(&self, item: &Published, site: &Site) -> String {
+        (self.write)(&item.absolute(&site.base_url), site)
+    }
 }
 
 pub fn default_formats() -> Vec<Format> {

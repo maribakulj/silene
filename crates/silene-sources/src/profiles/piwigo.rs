@@ -3,7 +3,7 @@
 
 use super::{Access, media, root};
 use crate::config::{Connection, under, with_query};
-use crate::connector::{Connector, Cursor, Item, Plan, Sink, Start};
+use crate::connector::{Collection, Connector, Cursor, Item, Plan, Sink, Start};
 use crate::failure::{Code, Failure};
 use crate::fields::{Fields, plain};
 use crate::http::{Answer, Client};
@@ -47,7 +47,7 @@ impl Piwigo {
                 &connection.url()?,
                 &["/ws.php", "/index", "/picture", "/admin.php"],
             ),
-            album: connection.options.set.clone(),
+            album: connection.options.sets.first().cloned(),
         })
     }
 
@@ -185,6 +185,20 @@ fn convert(photo: &Value) -> SourceRecord {
 }
 
 impl Connector for Piwigo {
+    fn collections(&self) -> Result<Vec<Collection>, Failure> {
+        let url = self.method("pwg.categories.getList", &[("recursive", "true")]);
+        let albums = result(&self.client.ask(&url)?)?;
+        let one = |album: &Value| {
+            Some(Collection {
+                key: text_at(album, "id")?,
+                label: text_at(album, "name")?,
+                count: text_at(album, "total_nb_images").and_then(|n| n.parse().ok()),
+            })
+        };
+        let albums = albums.get("categories").and_then(Value::as_array);
+        Ok(albums.into_iter().flatten().filter_map(one).collect())
+    }
+
     fn plan(&self, _: Option<&str>) -> Result<Plan, Failure> {
         Ok(Plan::Full)
     }

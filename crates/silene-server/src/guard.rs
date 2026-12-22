@@ -19,6 +19,8 @@ use std::{
 };
 
 const MAX_ADDRESS: usize = 8 * 1024;
+/// Pictures allowed for one request of another kind.
+const PICTURES: u32 = 20;
 const MAX_TIME: Duration = Duration::from_secs(30);
 
 /// Scripts are never needed; pictures are where the institution keeps them.
@@ -38,7 +40,7 @@ const HEADERS: [(header::HeaderName, &str); 5] = [
 
 /// A closed list: figures and logs never hold what a visitor looked for.
 fn route_name(path: &str) -> &'static str {
-    const NAMES: [&str; 14] = [
+    const NAMES: [&str; 15] = [
         "/v1/records",
         "/v1/search",
         "/v1/facets",
@@ -51,6 +53,7 @@ fn route_name(path: &str) -> &'static str {
         "/records",
         "/entities",
         "/assets",
+        "/media",
         "/healthz",
         "/metrics",
     ];
@@ -155,11 +158,16 @@ impl Head {
 
     /// An error in the form the route speaks: JSON for programs, a page for people.
     pub fn refuse(&self, state: &AppState, problem: Problem) -> Response {
-        if self.path.starts_with("/v1/") || self.path == "/v1" || self.path == "/oai" {
+        if is_api(&self.path) || self.path == "/v1" {
             return problem.into_response();
         }
         page::error(state, self, problem)
     }
+}
+
+/// What programs read, from any site.
+fn is_api(path: &str) -> bool {
+    path.starts_with("/v1/") || path == "/oai" || path.starts_with("/media/")
 }
 
 pub(crate) async fn not_found(State(state): State<AppState>, request: Request) -> Response {
@@ -177,7 +185,7 @@ pub(crate) async fn wrong_method() -> Problem {
 pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: Next) -> Response {
     let settings = state.settings();
     let head = Head::of(&request);
-    let api = head.path.starts_with("/v1/") || head.path == "/oai";
+    let api = is_api(&head.path);
     let mut response = if api && request.method() == Method::OPTIONS {
         preflight()
     } else {
@@ -240,19 +248,26 @@ fn admit(state: &AppState, settings: &Settings, request: &Request) -> Result<(),
         Some((number, key)) => (Who::Key(number), key.per_minute),
         None => (Who::of(client(settings, request)), settings.per_minute),
     };
+    // A page of results shows twenty pictures, cheap to give: they count apart.
+    let pictures = path.starts_with("/media/");
+    let allowed = if pictures {
+        per_minute.saturating_mul(PICTURES)
+    } else {
+        per_minute
+    };
     let wait = state
         .0
         .buckets
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .take(who, per_minute, Instant::now());
+        .take((who, pictures), allowed, Instant::now());
     if let Some(seconds) = wait {
         return Err(Problem {
             retry_after: Some(seconds),
             ..Problem::new(
                 StatusCode::TOO_MANY_REQUESTS,
                 "Too many requests",
-                format!("At most {per_minute} requests a minute."),
+                format!("At most {allowed} requests a minute."),
             )
         });
     }
@@ -381,13 +396,13 @@ impl Who {
 /// What each client may still ask: refilled with time, half a minute's worth
 /// at most.
 #[derive(Default)]
-pub(crate) struct Buckets(HashMap<Who, (f64, Instant)>);
+pub(crate) struct Buckets(HashMap<(Who, bool), (f64, Instant)>);
 
 impl Buckets {
     const MOST: usize = 50_000;
 
     /// `None` when the request is allowed, else how many seconds to wait.
-    fn take(&mut self, who: Who, per_minute: u32, now: Instant) -> Option<u64> {
+    fn take(&mut self, who: (Who, bool), per_minute: u32, now: Instant) -> Option<u64> {
         if per_minute == 0 {
             return None;
         }
@@ -477,13 +492,13 @@ mod tests {
     #[test]
     fn buckets_refill() {
         let mut b = Buckets::default();
-        let who = Who::Key(1);
+        let who = (Who::Key(1), false);
         let start = Instant::now();
         for _ in 0..30 {
             assert_eq!(b.take(who, 60, start), None);
         }
         assert_eq!(b.take(who, 60, start), Some(1));
-        assert_eq!(b.take(Who::Key(2), 60, start), None);
+        assert_eq!(b.take((Who::Key(2), false), 60, start), None);
         assert_eq!(b.take(who, 60, start + Duration::from_secs(2)), None);
         assert_eq!(b.take(who, 0, start), None);
     }

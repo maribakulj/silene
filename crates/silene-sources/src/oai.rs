@@ -229,6 +229,13 @@ impl Oai<'_> {
             let Some(list) = page.root.first("ListRecords") else {
                 return Err(Failure::new(Code::NotUnderstood, "no ListRecords"));
             };
+            let token = list.first("resumptionToken");
+            let total = token
+                .and_then(|t| t.attr("completeListSize"))
+                .and_then(|n| n.trim().parse().ok());
+            if let Some(total) = total {
+                sink(Item::Announced(total))?;
+            }
             let errors = list.all("error").map(Element::text);
             paging.got(list.all("record").filter_map(header_id).chain(errors))?;
             for record in list.all("record") {
@@ -245,13 +252,6 @@ impl Oai<'_> {
             }
             for (id, reason) in page.unreadable {
                 sink(Item::Failed { id, reason })?;
-            }
-            let token = list.first("resumptionToken");
-            let total = token
-                .and_then(|t| t.attr("completeListSize"))
-                .and_then(|n| n.trim().parse().ok());
-            if let Some(total) = total {
-                sink(Item::Announced(total))?;
             }
             match token.and_then(Element::value) {
                 Some(next) => at.token = next,

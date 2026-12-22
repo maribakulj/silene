@@ -4,14 +4,14 @@
 //! of any size is read in bounded memory. A writer takes `Published` records
 //! and nothing else: what the policy withheld cannot reach it.
 
-mod mods;
-mod text;
 pub mod dc;
 pub mod ead;
 pub mod ids;
 pub mod lang;
 pub mod lido;
 pub mod marc;
+mod mods;
+mod text;
 pub mod vocab;
 pub mod xml;
 

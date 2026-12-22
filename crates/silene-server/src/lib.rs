@@ -14,6 +14,7 @@ mod answer;
 mod api;
 mod formats;
 mod guard;
+mod media;
 mod oai;
 mod openapi;
 mod page;
@@ -35,6 +36,7 @@ pub fn public_router(state: AppState) -> Router {
     let open = Router::new()
         .merge(page::router())
         .merge(api::router())
+        .route("/media/{id}/{file}", get(media::picture))
         .route("/oai", get(oai::get).post(oai::post))
         .fallback(guard::not_found)
         .method_not_allowed_fallback(guard::wrong_method)

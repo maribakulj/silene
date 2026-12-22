@@ -2,7 +2,7 @@
 
 use super::{Access, koha};
 use crate::config::{Connection, Kind, under, with_query};
-use crate::connector::{Connector, Cursor, Item, Plan, Sink, Start};
+use crate::connector::{Collection, Connector, Cursor, Item, Plan, Sink, Start};
 use crate::failure::{Code, Failure};
 use crate::formats::{Vocabulary, records};
 use crate::http::Client;
@@ -128,7 +128,7 @@ impl Harvest {
             server,
             kind: connection.kind,
             format: connection.options.format.clone(),
-            set: connection.options.set.clone(),
+            set: connection.options.sets.first().cloned(),
             check_pages: connection.options.check_pages,
             today: access.today,
         })
@@ -291,8 +291,34 @@ impl Harvest {
 
 /// Past this many, sets are subjects or journals, not collections.
 const MAX_SETS: usize = 5000;
+/// What a person can choose from.
+const MAX_CHOICES: usize = 500;
 
 impl Connector for Harvest {
+    fn collections(&self) -> Result<Vec<Collection>, Failure> {
+        if self.kind == Kind::MuseumDigital {
+            return Ok(Vec::new());
+        }
+        match self.oai().sets(MAX_CHOICES) {
+            Ok(sets) => Ok(sets
+                .into_iter()
+                .map(|Set { spec, name }| Collection {
+                    label: if name.is_empty() { spec.clone() } else { name },
+                    key: spec,
+                    count: None,
+                })
+                .collect()),
+            // "This repository has no sets."
+            Err(f) if f.code == Code::ProtocolError => Ok(Vec::new()),
+            Err(f) => Err(f),
+        }
+    }
+
+    fn institution(&self) -> Result<Option<String>, Failure> {
+        let name = self.oai().identify()?.name;
+        Ok(Some(name).filter(|n| !n.is_empty()))
+    }
+
     fn plan(&self, since: Option<&str>) -> Result<Plan, Failure> {
         if since.is_none() {
             return Ok(Plan::Full);

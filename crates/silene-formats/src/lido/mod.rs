@@ -12,9 +12,11 @@ mod actor;
 mod event;
 mod read;
 mod sensitive;
+mod validate;
 mod values;
 mod walk;
 mod write;
 
 pub use read::{from_xml, read};
+pub use validate::validate;
 pub use write::{wrap, write};

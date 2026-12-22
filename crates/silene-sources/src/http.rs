@@ -130,15 +130,22 @@ impl Answer {
     }
 
     pub fn json(&self) -> Result<serde_json::Value, Failure> {
-        serde_json::from_slice(&self.body).map_err(|_| self.not("JSON"))
+        serde_json::from_slice(self.bare_body()).map_err(|_| self.not("JSON"))
     }
 
     pub fn xml(&self) -> Result<silene_formats::xml::Element, Failure> {
-        // Some servers put blank lines before the XML declaration.
-        silene_formats::xml::parse(self.body.trim_ascii_start()).map_err(|e| {
-            let looks = self.body.trim_ascii_start().starts_with(b"<") && !self.is_html();
+        silene_formats::xml::parse(self.bare_body()).map_err(|e| {
+            let looks = self.bare_body().starts_with(b"<") && !self.is_html();
             if looks { e.into() } else { self.not("XML") }
         })
+    }
+
+    /// Without the byte order mark or the blank lines some servers put first.
+    fn bare_body(&self) -> &[u8] {
+        let body = self.body.trim_ascii_start();
+        body.strip_prefix(b"\xEF\xBB\xBF")
+            .unwrap_or(body)
+            .trim_ascii_start()
     }
 
     pub fn is_html(&self) -> bool {
@@ -167,12 +174,19 @@ impl Answer {
         }
         let page = self.text();
         [
-            "/cdn-cgi/challenge-platform",
+            "/orchestrate/chl_page",
+            "<title>Bot Detection</title>",
+            "<title>Verifying your browser",
+            "rification de votre navigateur",
+            "This website requires JS enabled and cookies",
             "Making sure you&#39;re not a bot",
             "within.website/x/cmd/anubis",
             "_Incapsula_Resource",
             "awsWafCookieDomainList",
             "go-away challenge",
+            "<title>Just a moment...</title>",
+            "atom_challenge",
+            "/bot-challenge",
         ]
         .iter()
         .any(|mark| page.contains(mark))

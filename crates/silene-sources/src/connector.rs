@@ -1,6 +1,7 @@
 //! What every way of reading a source has in common.
 
 use crate::failure::{Code, Failure};
+use serde::Serialize;
 use silene_model::SourceRecord;
 
 /// What a reading hands out, in order.
@@ -54,7 +55,26 @@ pub enum Plan {
     Nothing,
 }
 
+/// A set, album or collection a person can choose to read alone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Collection {
+    /// For [`crate::config::Options::sets`].
+    pub key: String,
+    pub label: String,
+    pub count: Option<u64>,
+}
+
 pub trait Connector {
+    /// What can be read alone, when the source divides itself.
+    fn collections(&self) -> Result<Vec<Collection>, Failure> {
+        Ok(Vec::new())
+    }
+
+    /// The name the source gives itself.
+    fn institution(&self) -> Result<Option<String>, Failure> {
+        Ok(None)
+    }
+
     /// What a reading can be, given the cursor of the last one. Most sources
     /// can tell what changed.
     fn plan(&self, since: Option<&str>) -> Result<Plan, Failure> {

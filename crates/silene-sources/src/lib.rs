@@ -2,6 +2,7 @@
 
 pub mod config;
 pub mod connector;
+pub mod detect;
 pub mod failure;
 mod fields;
 pub mod files;
@@ -12,5 +13,6 @@ pub mod json;
 pub mod oai;
 pub mod profiles;
 pub mod schedule;
+pub mod software;
 pub mod sru;
 pub mod sync;

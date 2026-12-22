@@ -1,0 +1,190 @@
+address	trade	country	found_in	software_said
+http://biblioteca.ifpb.edu.br/	library		hea.koha-community.org	koha
+https://library.iitj.ac.in	library		hea.koha-community.org	koha
+http://catalogo.uninavarra.edu.co/	library		hea.koha-community.org	koha
+http://koha.aur.edu	library		hea.koha-community.org	koha
+https://www.sreeayyappacollege.ac.in/facility/central-library	library		hea.koha-community.org	koha
+http://www.lewistonlibrary.org	library		hea.koha-community.org	koha
+https://niepmd.tn.nic.in/library.php	library		hea.koha-community.org	koha
+http://opac.pkru.ac.th	library		hea.koha-community.org	koha
+http://rochestervtpubliclibrary.com/	library		hea.koha-community.org	koha
+https://alcantara.ifma.edu.br/biblioteca/	library		hea.koha-community.org	koha
+https://library.graa.com/	library		hea.koha-community.org	koha
+https://worthen.kohavt.org	library		hea.koha-community.org	koha
+https://bu.univ-amu.fr/fr/bibliotheques-universitaires/bu-inspe-aix	library		hea.koha-community.org	koha
+https://warren.kohavt.org/	library		hea.koha-community.org	koha
+https://catalogue-delavouet.pikoloco.com/cgi-bin/koha/opac-main.pl	library		wikidata P8768	koha
+https://cat-bib.nimes.fr/cgi-bin/koha/opac-search.pl?idx=&q=&branch_group_limit=branch%3ASC	library	FR	wikidata P8768	koha
+https://sb-fuerstenwalde.lmscloud.net/cgi-bin/koha/opac-main.pl	library	DE	wikidata P8768	koha
+https://library.palestine-studies.org/cgi-bin/koha/opac-detail.pl?biblionumber=65432	library		wikidata P8768	koha
+https://catalog.oc-cultura.eu/cgi-bin/koha/opac-library.pl?branchcode=CRCOPP	library	FR	wikidata P8768	koha
+https://www.introcedo.com/bibli.RC/opac_css/?database=pmbdb	library	FR	wikidata P8768	pmb
+http://lasource.diocese85.org/pmb/opac_css/	library		wikidata P8768	pmb
+https://moulins.bibliossimo.net/pmb/opac_css/	library		wikidata P8768	pmb
+https://biblidio72.bibliossimo.net/pmb/opac_css/	library	FR	wikidata P8768	pmb
+http://cdaslivres.free.fr/pmb/opac_css/	library		wikidata P8768	pmb
+http://www.bibliotheque-diocesaine-reims.fr/opac/opac_css/index.php?lvl=author_see&id=4202	library		wikidata P8768	pmb
+http://bibliotheque.catholique78.org/pmb/opac_css/index.php	library	FR	wikidata P8768	pmb
+https://katalog.mikanda.info/pmb/opac_css/	library	CD	wikidata P8768	pmb
+http://bibliodioctours.catholique.fr/pmb/opac_css/	library		wikidata P8768	pmb
+https://intradoc-cd30.syracuse.cloud/accueil-archives.aspx	library	FR	wikidata P8768	
+https://www.kocaeliansiklopedisi.com/Default/Az	library		wikidata P8768	
+https://slsp-rzs.primo.exlibrisgroup.com/discovery/search?vid=41SLSP_RZS:VU06&lang=de	library	CH	wikidata P8768	primo
+https://primo.bib.htw-dresden.de/discovery/search?vid=49HTW_INST:49HTW_VU1	library	DE	wikidata P8768	primo
+https://unopertutto.unige.net/primo-explore/search?vid=39GEN_VU1&sortby=rank&lang=it_IT	library	IT	wikidata P8768	primo
+https://search-jmw.obvsg.at/primo-explore/search?vid=JMW&lang=de_DE	library	AT	wikidata P8768	primo
+https://ntu.primo.exlibrisgroup.com/	library	TW	wikidata P8768	primo
+https://primo.fu-berlin.de	library	DE	wikidata P8768	primo
+https://julac-network.primo.exlibrisgroup.com/discovery/search?vid=852JULAC_LUN:LINGNAN&lang=en	library	CN	wikidata P8768	primo
+http://www.agencederrieux.fr/liste_artistes.cfm/liste_integrale.html	library	FR	wikidata P8768	
+https://www.parismuseescollections.paris.fr/fr/recherche/type/oeuvre/musee/12	library	FR	wikidata P8768	
+https://univem-paris.com/showcase/	library	FR	wikidata P8768	
+https://bibliotheque.nantes.cef.fr/	library	FR	wikidata P8768	
+https://catalogue.bnf.fr	library	FR	wikidata P8768	
+https://collections.louvre.fr/en/	library	FR	wikidata P8768	
+https://musba-bordeaux.opacweb.fr/	library	FR	wikidata P8768	
+https://collections.mbaq.fr/	library	FR	wikidata P8768	
+https://arquivohistorico.camara.leg.br/index.php/	archive		wiki.accesstomemory.org	atom
+http://www.albertaonrecord.ca/	archive		wiki.accesstomemory.org	atom
+http://atom.moa.ubc.ca/	archive		wiki.accesstomemory.org	atom
+http://nspantelakis.gr/family-archives/	archive		wiki.accesstomemory.org	atom
+http://arquivomunicipal.caxias.rs.gov.br/index.php/	archive		wiki.accesstomemory.org	atom
+http://archivos.cedinci.org/	archive		wiki.accesstomemory.org	atom
+http://portal.cehr.ft.lisboa.ucp.pt/arquivos/	archive		wiki.accesstomemory.org	atom
+http://archivessearch.twu.ca/	archive		wiki.accesstomemory.org	atom
+http://www.memorybc.ca/	archive		wiki.accesstomemory.org	atom
+https://www.archivohistoricovenado.com.ar/	archive		wiki.accesstomemory.org	atom
+http://archivospresidenciales.archivonacional.cl/	archive		wiki.accesstomemory.org	atom
+http://atom.archives.sfu.ca/	archive		wiki.accesstomemory.org	atom
+http://fonte.ufsm.br/	archive		wiki.accesstomemory.org	atom
+https://sparc.utas.edu.au/	archive		wiki.accesstomemory.org	atom
+http://archives.graduateinstitute.ch/	archive		wiki.accesstomemory.org	atom
+https://atom.unb.br/	archive		wiki.accesstomemory.org	atom
+https://archives.ofpra.gouv.fr/	archive	FR	ligeo.fr/references	ligeo
+https://archives.ardeche.fr	archive	FR	ligeo.fr/references	ligeo
+https://archives.aveyron.fr/	archive	FR	ligeo.fr/references	ligeo
+https://archives.valdoise.fr/	archive	FR	ligeo.fr/references	ligeo
+https://lasource.archives.lacharente.fr/	archive	FR	ligeo.fr/references	ligeo
+https://archives.lessablesdolonne.fr	archive	FR	ligeo.fr/references	ligeo
+https://www.departement06.fr/archives-departementales	archive	FR	ligeo.fr/references	ligeo
+https://www.archives.rennes.fr	archive	FR	ligeo.fr/references	ligeo
+https://archives.geneve.ch/	archive	FR	ligeo.fr/references	ligeo
+https://archives-historiques.banque-france.fr	archive	FR	ligeo.fr/references	ligeo
+https://www.archives57.com/	archive	FR	ligeo.fr/references	ligeo
+https://archives.lozere.fr	archive	FR	ligeo.fr/references	ligeo
+https://archives.haute-garonne.fr/	archive	FR	ligeo.fr/references	ligeo
+https://archives.auxerre.fr	archive	FR	ligeo.fr/references	ligeo
+https://archives.touraine.fr	archive	FR	wikidata Q2860456	
+https://archives.var.fr	archive	FR	wikidata Q2860456	
+http://archives-num.dordogne.fr	archive	FR	wikidata Q2860456	
+http://archives.cg08.fr	archive	FR	wikidata Q2860456	
+https://archives.charente-maritime.fr	archive	FR	wikidata Q2860456	
+https://archives.territoiredebelfort.fr/	archive	FR	wikidata Q2860456	
+http://www.archives71.fr	archive	FR	wikidata Q2860456	
+https://archives.hautes-alpes.fr/	archive	FR	wikidata Q2860456	
+http://archives.creuse.fr	archive	FR	wikidata Q2860456	
+http://www.archives04.fr/	archive	FR	wikidata Q2860456	
+https://www.archives06.fr	archive	FR	wikidata Q2860456	
+https://archives.yonne.fr	archive	FR	wikidata Q2860456	
+http://www.archives.sarthe.com/	archive	FR	wikidata Q2860456	
+http://archives.rhone.fr	archive	FR	wikidata Q2860456	
+https://aspace.library.jhu.edu	archive	US	known users	archivesspace
+https://sandbox.archivesspace.org	archive	US	known users	archivesspace
+https://archives.yale.edu	archive	US	known users	archivesspace
+https://findingaids.library.georgetown.edu	archive	US	known users	archivesspace
+https://hollisarchives.lib.harvard.edu	archive	US	known users	archivesspace
+https://archives.lib.duke.edu	archive	US	known users	archivesspace
+https://archives.nypl.org	archive	US	known users	archivesspace
+https://archivesspace.library.northeastern.edu	archive	US	known users	archivesspace
+https://emuseum.nasher.duke.edu/	museum	US	wikidata P8768	emuseum
+http://emp-web-84.zetcom.ch/eMP/eMuseumPlus	museum	SE	wikidata P8768	museumplus
+https://collection.sciencemuseumgroup.org.uk/	museum	GB	wikidata P8768	emuseum
+https://sammlung-online.berlinischegalerie.de/eMP/eMuseumPlus?service=StartPage&lang=en	museum	DE	wikidata P8768	museumplus
+https://emp-web-95.zetcom.ch/eMP/eMuseumPlus	museum	US	wikidata P8768	museumplus
+https://wallacelive.wallacecollection.org/eMP/eMuseumPlus	museum	GB	wikidata P8768	museumplus
+https://emuseum.nyhistory.org/	museum	US	wikidata P8768	emuseum
+https://blockmuseum.emuseum.com/collections	museum	US	wikidata P8768	emuseum
+https://mmb-apw.adlibhosting.com/search/simple	museum		wikidata P8768	axiell
+https://ais.axiellcollections.cloud/FLEHITE/	museum		wikidata P8768	axiell
+https://collectie.rembrandthuis.nl/ais/search/	museum		wikidata P8768	axiell
+http://datenbanksammlungen.mfk.ch	museum	CH	wikidata P8768	museumplus
+http://www.smb-digital.de/eMuseumPlus	museum	DE	wikidata P8768	museumplus
+https://emp-web-94.zetcom.ch/eMP/eMuseumPlus	museum	SE	wikidata P8768	museumplus
+https://berlin.museum-digital.de/objects?instnr=29	museum	DE	wikidata P8768	museum_digital
+https://bawue.museum-digital.de/institution/138	museum	DE	wikidata P8768	museum_digital
+https://rheinland.museum-digital.de/institution/43	museum	DE	wikidata P8768	museum_digital
+https://cep.museepicassoparis.fr/	museum	FR	wikidata P8768	
+https://ow-mba.angers.fr/fr/	museum	FR	wikidata P8768	
+https://lugdunum.grandlyon.com/fr/Decouvrir/Les-collections/Catalogue-des-aeuvres	museum	FR	wikidata P8768	
+https://mhc-opacweb.lille.fr/fr/search?onlyHasImage=true&p=1	museum	FR	wikidata P8768	
+https://collection.centrepompidou.fr/artworks	museum	FR	wikidata P8768	
+https://webmuseo.com/ws/musee-courbet/app/collection/all	museum	FR	wikidata P8768	
+http://collections-mba.nancy.fr/	museum	FR	wikidata P8768	
+https://collections.mba.rennes.fr/	museum	FR	wikidata P8768	
+http://www.ncam.jp/collection/	museum	JP	wikidata P8768	
+http://jmapps.ne.jp/utsubo/	museum	JP	wikidata P8768	
+https://grm-collections.adlibhosting.com/ais6/	museum		wikidata P8768	
+https://altperu.museum-kassel.de/	museum	DE	wikidata P8768	
+https://historymuseum.am/en/archaeological-collection/	museum	AM	wikidata P8768	
+https://opac.lagallerianazionale.com/	museum	IT	wikidata P8768	
+https://collections.lacma.org/	museum	US	wikidata P8768	
+https://www.themorgan.org/collection	museum	US	wikidata P8768	
+https://digital.deutsches-museum.de/	museum	DE	wikidata P8768	
+https://www.uffizi.it/opere/cerca	museum	IT	wikidata P8768	
+https://museuartecontemporanea.gov.pt/pt/colecao	museum	PT	wikidata P8768	
+https://itteki.jp/librarysearch	museum	JP	wikidata P8768	
+https://www.mori.art.museum/jp/collection/	museum	JP	wikidata P8768	
+https://www.ohara.or.jp/collection/	museum	JP	wikidata P8768	
+https://www.lenbachhaus.de/digital/sammlung-online	museum	DE	wikidata P8768	
+https://collections.mba-lyon.fr/	museum	FR	wikidata P8768	
+https://bellasartes.gob.ar/coleccion/	museum	AR	wikidata P8768	
+https://www.teien-art-museum.ne.jp/collection/	museum	JP	wikidata P8768	
+https://emuseum.museoarteponce.org	museum	PR	wikidata P8768	
+https://www.rekihaku.otsu.shiga.jp/db/shuzo/	museum	JP	wikidata P8768	
+https://kmska.be/fr/overzicht/de-collectie	museum	BE	wikidata P8768	
+https://db.itami-im.jp/museweb/	museum	JP	wikidata P8768	
+https://collection.museum.bucknell.edu	museum		collectiveaccess.org	collectiveaccess
+https://www.chicagofilmarchives.org/collections/	museum		collectiveaccess.org	collectiveaccess
+https://kress.nga.gov	museum		collectiveaccess.org	collectiveaccess
+https://fcart.collectionspace.org/cspace/fcart/	museum		collectionspace.org demos	collectionspace
+https://core.collectionspace.org/cspace/core/	museum		collectionspace.org demos	collectionspace
+https://hearingtheamericas.org/s/the-americas/page/welcome	repository		omeka.org/s/directory	omeka_s
+https://reve.warwick.ac.uk/ns/reve?format=html	repository		omeka.org/s/directory	omeka_s
+https://www.goudatijdmachine.nl/data/	repository		omeka.org/s/directory	omeka_s
+https://exhibits.lib.utah.edu/s/this-abominable-slavery/page/welcome	repository		omeka.org/s/directory	omeka_s
+https://expo.oscapps.jyu.fi/s/vanhakartta/page/sanson-family-as-cartographers-of-finland	repository		omeka.org/s/directory	omeka_s
+https://patrimoniocultural.ujaen.es/	repository		omeka.org/s/directory	omeka_s
+https://exhibits.bentley.umich.edu/s/constructing_gender	repository		omeka.org/s/directory	omeka_s
+https://digital.domains.uflib.ufl.edu/omeka/s/nehoralhistory/page/home	repository		omeka.org/s/directory	omeka_s
+https://glam.uoregon.edu/yokaisenjafuda	repository		omeka.org/s/directory	omeka_s
+http://braddockheritage.org	repository		omeka.org/classic/directory	omeka_classic
+https://exhibits.earlham.edu/	repository		omeka.org/classic/directory	omeka_classic
+https://redhookwaterstories.org/	repository		omeka.org/classic/directory	omeka_classic
+http://cds.library.brown.edu/NBHouse/	repository		omeka.org/classic/directory	omeka_classic
+https://exhibits.lib.ku.edu/exhibits/show/naismith150	repository		omeka.org/classic/directory	omeka_classic
+https://exhibitions.abdn.ac.uk/university-collections/browse	repository		omeka.org/classic/directory	omeka_classic
+http://omeka.brunnsmuseet.se	repository		omeka.org/classic/directory	omeka_classic
+https://www.codicesfennici.fi/	repository		omeka.org/classic/directory	omeka_classic
+http://seagerlanternslides.nz	repository		omeka.org/classic/directory	omeka_classic
+http://omeka.philaathenaeum.org/ColorInACan/	repository		omeka.org/classic/directory	omeka_classic
+https://www.weizenbaum-library.de/	repository		wikidata Q595786	dspace
+https://ir.canterbury.ac.nz/collections/d063d30f-559e-41db-b274-48a376023a3c	repository		wikidata Q595786	dspace
+https://digital.csic.es/	repository		wikidata Q595786	dspace
+https://tubdok.tub.tuhh.de/	repository		wikidata Q595786	dspace
+http://dspace.epoka.edu.al/	repository		wikidata Q595786	dspace
+https://repository.kulib.kyoto-u.ac.jp/	repository		wikidata Q595786	dspace
+https://repositorio.usp.br/	repository		wikidata Q595786	dspace
+https://open.icm.edu.pl/home	repository		wikidata Q595786	dspace
+https://shodhganga.inflibnet.ac.in/	repository		wikidata Q595786	dspace
+https://dbc.rug.nl/digital/collection/DNPPaffiches	repository		wikidata P8768	
+https://ressources.piwigo.com	photo		vendor demos	
+https://oceanopolis.piwigo.com	photo	FR	vendor demos	
+https://demo.phraseanet.com	photo		vendor demos	
+https://stadt.vetschau.de/bildung-soziales-freizeit/bibliothek-luebbenau-vetschau/online-katalog/vetschau.html	photo	DE	wikidata P8768	
+https://mediathek.hgk.fhnw.ch/amp/Search	photo	CH	wikidata P8768	
+http://www.bayreuth.de/rathaus_buerger_service/bildung_wissenschaft/stadtbibliothek/katalog__konto__onleihe_2433.html	photo	DE	wikidata P8768	
+http://www.mediathek.raunheim.de	photo	DE	wikidata P8768	
+https://www.righini-fries.ch/die-sammlung/bildsammlung/	photo	CH	wikidata P8768	
+http://www.sigmaringen.de/k4cms/de/buerger/schule-und-bildung/stadtbibliothek.html	photo	DE	wikidata P8768	
+https://www.kintetsu-g-hd.co.jp/culture/yamato/common/images/product_list.pdf	photo	JP	wikidata P8768	
+http://webopac.mediathek-wehr.de/webopac/index.asp?DB=w_biblio	photo	DE	wikidata P8768	

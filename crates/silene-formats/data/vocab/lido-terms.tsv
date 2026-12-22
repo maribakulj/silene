@@ -5,6 +5,7 @@
 # any letters; = in front of a phrase asks for the whole value. In a table the first
 # line that matches wins.
 event	loan_sheet	lido00792 lido00793 lido00794 lido00795	object loan assessment|object move assessment|object display assessment|object requirement assessment
+event	entry	aat:300111999	published catalog entry|catalogue entry|catalog entry
 event	unspecified	lido00003	event non specified|unknown event|unspecified event|unbekanntes ereignis|evenement indetermine
 event	exhibition	lido00225 aat:300054766	exhibition*|exhibited|ausstellung*|ausgestellt|exposition*|expose
 event	model		vorlagenerstellung|template creation
@@ -48,7 +49,7 @@ actor	person	lido00163 lido00266	person|personne|individual|individu
 material	watermark	lido00427	watermark|wasserzeichen|filigrane
 material	technique	lido00131 lido00248	technique|technik|implement|werkzeug|outil|process
 material	material	lido00132 lido00513 lido00514	material|materiau|matiere|medium|support|trager*|farbmittel
-workid	inventory	lido00113 lido00189	inventory*|inventar*|inventaire|accession*|zugangsnummer
+workid	inventory	lido00113 lido00189	inventory*|inventar*|inventaire|accession*|zugangsnummer|object number|objektnummer|numero d objet
 workid	isbn		isbn
 workid	issn		issn
 workid	call_number	lido00190	call number|cote|signatur

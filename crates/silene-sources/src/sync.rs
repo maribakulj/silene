@@ -138,7 +138,7 @@ pub fn sync(
     };
     let revision = source.policy.revision;
     let key = source.key.as_str();
-    let connector = open(&source.connection, access)?;
+    let connector = open(&source.connection, source.mapping.as_ref(), access)?;
 
     let itself = identity(source);
     let state = store.source_state(key)?;
@@ -363,7 +363,7 @@ pub fn preview(
             .today
             .ok_or_else(|| Failure::new(Code::BadConfiguration, "clock"))?,
     };
-    let records = open(&source.connection, access)?.sample(n)?;
+    let records = open(&source.connection, source.mapping.as_ref(), access)?.sample(n)?;
     Ok(records
         .into_iter()
         .map(|record| {

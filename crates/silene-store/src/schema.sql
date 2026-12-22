@@ -1,6 +1,7 @@
 -- Everything here is public, except `state`, which other modules own.
 
-CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE meta (key TEXT PRIMARY KEY, value ANY NOT NULL) WITHOUT ROWID;
+INSERT INTO meta (key, value) VALUES ('media_key', randomblob(32));
 
 CREATE TABLE state (
     space TEXT NOT NULL,
@@ -39,6 +40,9 @@ CREATE INDEX docs_first ON docs (first_year, last_year);
 CREATE INDEX docs_last ON docs (last_year);
 CREATE INDEX docs_parent ON docs (parent) WHERE parent IS NOT NULL;
 CREATE INDEX docs_source ON docs (source);
+
+-- The derived pictures each record cites (media.rs).
+CREATE TABLE media (id TEXT NOT NULL, doc INTEGER NOT NULL, PRIMARY KEY (id, doc)) WITHOUT ROWID;
 
 CREATE TABLE bodies (doc INTEGER PRIMARY KEY, json TEXT NOT NULL);
 

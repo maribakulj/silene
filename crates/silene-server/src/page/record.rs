@@ -807,7 +807,9 @@ pub(super) async fn show(
         let settings = &visit.settings;
         let address = settings.url(&format!("/records/{}", item.id));
         // `<` would close the script element; JSON has another way to write it.
-        let json_ld = json_ld(item, &address).to_string().replace('<', "\\u003c");
+        let json_ld = json_ld(&item.absolute(&settings.site.base_url), &address)
+            .to_string()
+            .replace('<', "\\u003c");
         let formats: Vec<Value> = settings
             .formats
             .iter()

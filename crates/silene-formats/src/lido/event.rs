@@ -10,6 +10,7 @@ use crate::{
 };
 use silene_model::*;
 
+const CITED_ROLE: &str = "the part someone had in a text about the object";
 const AUTOMATIC_NAME: &str = "a name the exporter made up from the event's type";
 
 /// The materials and techniques an element states.
@@ -42,7 +43,7 @@ impl Matter {
 }
 
 /// What a table says of an event's type, by its codes then its words.
-pub(super) fn event_word(kind: &Concept) -> Option<&'static str> {
+fn event_word(kind: &Concept) -> Option<&'static str> {
     let labels = kind.labels.iter().map(|l| l.value.as_str());
     kind.ids
         .iter()
@@ -51,7 +52,12 @@ pub(super) fn event_word(kind: &Concept) -> Option<&'static str> {
         .find_map(|v| vocab::meaning("event", v))
 }
 
-pub(super) fn kind_of_word(word: &str) -> EventKind {
+/// Whether a label alone is enough to know the kind.
+pub(super) fn says_kind(label: &Concept, kind: EventKind) -> bool {
+    event_word(label).map_or(EventKind::Other, kind_of_word) == kind
+}
+
+fn kind_of_word(word: &str) -> EventKind {
     match word {
         "production" => EventKind::Production,
         "conception" | "model" => EventKind::Conception,
@@ -200,10 +206,19 @@ impl Reader<'_> {
         let word = kind.as_ref().and_then(event_word);
         let mut event = Event::new(word.map_or(EventKind::Other, kind_of_word));
         // "Production" alone says nothing more than the kind itself.
-        let kind = kind.filter(|k| {
-            let (uri, term) = canonical_event(event.kind);
-            k.ids != [uri] || k.labels != [Text::with_lang(term, Some("en"))]
-        });
+        let (uri, term) = canonical_event(event.kind);
+        let mut kind =
+            kind.filter(|k| k.ids != [uri] || k.labels != [Text::with_lang(term, Some("en"))]);
+        // Nor does the code that places a word unknown to us.
+        if let Some(k) = &mut kind
+            && !k.labels.is_empty()
+        {
+            let mut own = k.clone();
+            own.ids.retain(|id| id != uri);
+            if !says_kind(&own, event.kind) {
+                *k = own;
+            }
+        }
         let named: Vec<_> = e
             .all("eventName")
             .flat_map(|n| n.all("appellationValue"))
@@ -229,9 +244,16 @@ impl Reader<'_> {
                 event.participations.push(p);
             }
         }
-        // A publication with a name is a book about the object, not one of it.
-        if event.kind == EventKind::Publication && !named.is_empty() {
-            self.citation(e, &event.participations);
+        // A publication with a name is a book about the object, not one of it;
+        // so is an entry in a catalogue.
+        if word == Some("entry") || event.kind == EventKind::Publication && !named.is_empty() {
+            for actor in e.descendants("actorInRole") {
+                for part in actor.elements().filter(|c| c.name != "actor") {
+                    self.walk.refuse(part, CITED_ROLE);
+                }
+            }
+            let what = kind.filter(|_| word == Some("entry"));
+            self.citation(e, what.as_ref(), &event.participations);
             return;
         }
         for date in e.all("eventDate") {
@@ -324,10 +346,11 @@ impl Reader<'_> {
     }
 
     /// One line for a publication that speaks of the object.
-    fn citation(&mut self, e: &Element, authors: &[Participation]) {
+    fn citation(&mut self, e: &Element, what: Option<&Concept>, authors: &[Participation]) {
         let lang = self.lang.clone();
         let names = e.all("eventName").flat_map(|n| n.all("appellationValue"));
-        let mut parts: Vec<String> = Vec::new();
+        let what = what.and_then(Concept::first_label);
+        let mut parts: Vec<String> = what.map(str::to_owned).into_iter().collect();
         for p in authors {
             parts.extend(p.agent.first_name().map(str::to_owned));
         }

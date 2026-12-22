@@ -2,7 +2,7 @@
 
 use silene_model::{Certainty, DateSpan, EventKind, Kind, Media, MediaKind, Relation, SubjectKind};
 use silene_policy::Published;
-use silene_store::{EntityKind, entity_id};
+use silene_store::{EntityKind, Picture, entity_id};
 
 /// The record's title, or its shelf mark, or its identifier: never empty.
 pub(crate) fn title(item: &Published) -> String {
@@ -46,8 +46,8 @@ pub(crate) fn first_date(item: &Published) -> Option<&DateSpan> {
     })
 }
 
-fn is_web(url: &str) -> bool {
-    url.starts_with("https://") || url.starts_with("http://")
+fn is_shown(url: &str) -> bool {
+    url.starts_with("https://") || url.starts_with("http://") || Picture::parse(url).is_some()
 }
 
 /// The address of a picture `side` pixels wide or high at most, when the
@@ -55,7 +55,7 @@ fn is_web(url: &str) -> bool {
 fn picture(media: &Media, side: u32) -> Option<String> {
     let url = media.url.trim();
     match media.kind {
-        _ if !is_web(url) => None,
+        _ if !is_shown(url) => None,
         MediaKind::IiifImage => Some(format!(
             "{}/full/!{side},{side}/0/default.jpg",
             url.trim_end_matches('/')
