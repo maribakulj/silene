@@ -481,6 +481,8 @@ fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()
         return Ok(());
     };
     logs::start(&settings.data, settings.log)?;
+    #[cfg(unix)]
+    open_many_files();
     let install = Install::detect()?;
     update::tidy(&settings.data, &install);
     let listener = app::listen(&settings, true)?;
@@ -540,9 +542,41 @@ fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()
     }
 }
 
+/// Each visitor is an open file. A program opened from the Finder may have 256
+/// of them, and the store needs some too.
+#[cfg(unix)]
+fn open_many_files() {
+    use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
+    const WANTED: u64 = 4096;
+    /// As many visitors as the server takes, and what Silene opens for itself.
+    const ENOUGH: u64 = 1300;
+    let limit = getrlimit(Resource::Nofile);
+    let now = limit.current.unwrap_or(u64::MAX);
+    let mut obtained = now;
+    if now < WANTED {
+        let wanted = limit.maximum.map_or(WANTED, |most| most.min(WANTED));
+        let raised = Rlimit {
+            current: Some(wanted),
+            maximum: limit.maximum,
+        };
+        match setrlimit(Resource::Nofile, raised) {
+            Ok(()) => obtained = wanted,
+            Err(error) => tracing::warn!(%error, "the limit of open files stays"),
+        }
+    }
+    if obtained < ENOUGH {
+        tracing::warn!(
+            obtained,
+            "few files may be open: many visitors at once would be refused"
+        );
+    }
+}
+
 fn serve(options: &Options) -> Result<()> {
     let settings = Settings::load(options)?;
     logs::start(&settings.data, settings.log)?;
+    #[cfg(unix)]
+    open_many_files();
     // The same process goes on: a container ends with it.
     while let Exit::Restore(from, origin) = serve_once(Settings::load(options)?)? {
         let lock = instance::lock_alone(&settings.data)?;

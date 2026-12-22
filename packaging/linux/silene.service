@@ -32,6 +32,8 @@ ProtectKernelTunables=yes
 # Ports 80 and 443, and nothing else of what root can do.
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 AmbientCapabilities=CAP_NET_BIND_SERVICE
+# A visitor is an open file; Silene has no right to ask for more by itself.
+LimitNOFILE=4096
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
