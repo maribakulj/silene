@@ -71,6 +71,7 @@ async fn unseen(app: &App, withheld: &BTreeSet<String>) {
         "/oai?verb=ListRecords&metadataPrefix=ead",
         "/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
         "/v1/export/jsonl",
+        "/v1/export/csv",
         "/v1/export/nt",
         "/v1/export/lido.xml",
         "/oai?verb=ListSets",
@@ -437,6 +438,7 @@ async fn a_closed_source_is_nowhere_and_says_so() {
         "/v1/facets",
         "/v1/collections",
         "/v1/export/jsonl",
+        "/v1/export/csv",
         "/oai?verb=ListRecords&metadataPrefix=oai_dc",
         "/oai?verb=ListSets",
     ] {

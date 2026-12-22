@@ -148,6 +148,7 @@ async fn a_source_asked_directly() {
         "/oai?verb=ListRecords&metadataPrefix=oai_dc",
         "/oai?verb=ListSets",
         "/v1/export/jsonl",
+        "/v1/export/csv",
     ] {
         let whole = app.get(path).await;
         let whole = whole.text();

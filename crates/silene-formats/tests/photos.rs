@@ -7,8 +7,8 @@ mod shared;
 
 use exif::{Field, In, Rational, Tag, Value, experimental::Writer};
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
-use shared::mutate;
-use silene_formats::{ReadError, detect, photo};
+use shared::{mutate, through};
+use silene_formats::{ReadError, ReadSummary, detect, photo};
 use silene_model::*;
 use std::io::Cursor;
 
@@ -440,6 +440,13 @@ fn huge_images_are_refused_before_their_points() {
     assert!(photo::read(b"GIF89a", None, "a.gif").is_err());
 }
 
+fn damaged_photograph(bytes: &[u8], sidecar: Option<&[u8]>, name: &str) {
+    through(|sink| {
+        let _ = sink(photo::read(bytes, sidecar, name)?);
+        Ok(ReadSummary::default())
+    });
+}
+
 #[test]
 fn damaged_photographs_never_panic() {
     let block = iim(&[(1, 90, b"\x1b%G"), (2, 55, b"19870500"), (2, 120, b"x")]);
@@ -448,21 +455,23 @@ fn damaged_photographs_never_panic() {
     all.extend(others());
     for (name, bytes) in all {
         mutate(&bytes, 1500, |damaged| {
-            let _ = photo::read(damaged, None, name);
+            damaged_photograph(damaged, None, name);
         });
         mutate(&bytes, 150, |damaged| {
             let _ = photo::derive(damaged, 16);
         });
     }
+    // What the length of a segment can say.
+    let some = |bytes: &[u8]| bytes[..bytes.len().min(60_000)].to_vec();
     let plain = jpeg(&[]);
     mutate(XMP.as_bytes(), 1500, |damaged| {
-        let _ = photo::read(&plain, Some(damaged), "a.jpg");
+        damaged_photograph(&plain, Some(damaged), "a.jpg");
     });
     mutate(&block, 1500, |damaged| {
-        let _ = photo::read(&jpeg(&[app13(damaged)]), None, "a.jpg");
+        damaged_photograph(&jpeg(&[app13(&some(damaged))]), None, "a.jpg");
     });
     mutate(&exif_block(6), 1500, |damaged| {
-        let content = [b"Exif\0\0".as_slice(), damaged].concat();
-        let _ = photo::read(&jpeg(&[(0xE1, content)]), None, "a.jpg");
+        let content = [b"Exif\0\0".as_slice(), &some(damaged)].concat();
+        damaged_photograph(&jpeg(&[(0xE1, content)]), None, "a.jpg");
     });
 }

@@ -1,7 +1,7 @@
 //! Stands between Silene and a real software, and keeps every request.
 #![allow(clippy::unwrap_used)]
 
-use crate::common::Request;
+use crate::common::{Request, only_reads};
 use silene_sources::config::Kind;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -54,7 +54,7 @@ impl Tap {
         let seen = self.seen.lock().unwrap();
         assert!(!seen.is_empty());
         for request in seen.iter() {
-            assert!(only_reads(kind, request), "{request:?}");
+            assert!(only_reads(Some(kind), request), "{request:?}");
         }
         println!("{} requests, none writes", seen.len());
     }
@@ -133,35 +133,5 @@ fn replace(bytes: &mut [u8], from: &str, to: &str) {
         if bytes[at..].starts_with(from.as_bytes()) {
             bytes[at..at + to.len()].copy_from_slice(to.as_bytes());
         }
-    }
-}
-
-/// What the software's own documentation says only reads.
-fn only_reads(kind: Kind, r: &Request) -> bool {
-    let path = r.path();
-    let last = path.rsplit('/').next().unwrap_or_default();
-    match r.method.as_str() {
-        // These two do everything by GET: what is done is in its name.
-        "GET" => match kind {
-            Kind::Piwigo => r.param("method").is_none_or(|m| m.contains(".get")),
-            Kind::Resourcespace => {
-                let called = r.param("function");
-                called.is_none_or(|f| f.starts_with("get_") || f == "search_get_previews")
-            }
-            _ => true,
-        },
-        "POST" => match kind {
-            Kind::Elasticsearch | Kind::Opensearch => {
-                path.ends_with("/_search") || path == "/_search/scroll"
-            }
-            Kind::Collectionspace => path.ends_with("/es/_search"),
-            Kind::Solr => path.ends_with("/select"),
-            // GraphQL: a query may not write, a mutation does.
-            Kind::Collectiveaccess => {
-                matches!(last, "Auth" | "Search") && r.body.contains("\"query\":\"query ")
-            }
-            _ => false,
-        },
-        _ => false,
     }
 }

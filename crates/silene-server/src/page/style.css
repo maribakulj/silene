@@ -108,6 +108,8 @@ mark { background: var(--mark); color: var(--ink); padding-inline: .1em; }
 .pager ul { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: 1.5rem; }
 .pager a, .pager li > span { display: inline-block; min-width: 2.5rem; padding: .4rem .7rem; text-align: center; border-radius: 4px; }
 .pager a[aria-current] { background: var(--accent); color: var(--on-accent); text-decoration: none; }
+.as-table { margin-top: 1.5rem; }
+.as-table a { display: inline-block; padding-block: .4rem; }
 
 .path { font-size: .925rem; margin-bottom: 1.25rem; }
 .path ol { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }
@@ -156,7 +158,7 @@ thead th { color: var(--quiet); font-size: .9rem; border-top: 0; }
   dd { grid-column: 1; }
 }
 @media print {
-  .search, .pager, .top nav, .bottom, aside, .jump, .skip { display: none; }
+  .search, .pager, .as-table, .top nav, .bottom, aside, .jump, .skip { display: none; }
   .with-side { display: block; }
 }
 @media (forced-colors: active) {

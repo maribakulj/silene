@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
+mod shared;
 
 use common::{Sample, everything, publish, samples, samples_of, site, split, words, yale};
 use silene_formats::{lido, vocab, xml::Element};
@@ -586,4 +587,17 @@ fn a_language_that_is_no_code_is_not_written() {
     let xml = lido::write(&publish(read), &site());
     assert!(xml.contains("Vue") && xml.contains("xml:lang=\"es-MX\""));
     assert!(!xml.contains("français") && !xml.contains("en_US"), "{xml}");
+}
+
+#[test]
+fn damaged_input_never_panics() {
+    for (name, xml) in common::LIDO {
+        // A record or two: most of the damage must not fall on the others.
+        let few = xml.match_indices("</lido:lido>").nth(1);
+        let few = few.map_or(xml.len(), |(at, end)| at + end.len());
+        assert!(few > 1000, "{name}");
+        shared::mutate(&xml.as_bytes()[..few], 100, |damaged| {
+            shared::through(|sink| lido::read(damaged, sink));
+        });
+    }
 }

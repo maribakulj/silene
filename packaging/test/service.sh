@@ -73,6 +73,41 @@ sudo systemctl daemon-reload
 sudo systemctl restart silene
 answers
 
+: "A folder where a software leaves its exports, read by its group alone"
+exports=/srv/silene-exports
+sudo groupadd silene-exports
+sudo install -d -m 750 -g silene-exports $exports $exports/objets
+printf 'Inventaire;Titre\n1;Le Port\n' |
+    sudo install -m 640 -g silene-exports /dev/stdin $exports/objets/notices.csv
+sudo cp $settings $settings.aside
+{ echo "folders = [\"$exports\"]"; sudo cat $settings.aside; } | sudo tee $settings
+# What the page says of a folder: "1" when it counts one file in it.
+offered() {
+    local jar
+    jar=$(mktemp)
+    curl -sS -o /dev/null -c "$jar" "$(silene open --print)"
+    curl -sS -b "$jar" -H 'Accept-Language: en' -G --data-urlencode "at=$1" \
+        http://127.0.0.1:7453/admin/folder | grep -c '1 file directly in this folder' || true
+    rm "$jar"
+}
+sudo systemctl reset-failed silene
+sudo systemctl restart silene
+answers
+[ "$(offered $exports/objets)" = 0 ]
+sudo mkdir $unit
+printf '[Service]\nSupplementaryGroups=silene-exports\n' | sudo tee $unit/exports.conf
+sudo systemctl daemon-reload
+sudo systemctl restart silene
+answers
+[ "$(offered $exports/objets)" = 1 ]
+[ "$(offered /etc/silene)" = 0 ]
+sudo mv $settings.aside $settings
+sudo rm -r $unit $exports
+sudo systemctl daemon-reload
+sudo systemctl reset-failed silene
+sudo systemctl restart silene
+answers
+
 : "Restore as root, serve as the service user"
 silene backup "$PWD/backup.zip"
 sudo systemctl stop silene

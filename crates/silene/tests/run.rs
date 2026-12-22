@@ -419,6 +419,20 @@ fn doctor_finds_what_is_wrong() {
     assert!(!ok && text.contains("unknown setting: prot"), "{text}");
 }
 
+/// Root runs it on a server, in a folder that the service writes in.
+#[cfg(unix)]
+#[test]
+fn doctor_writes_through_no_link() {
+    let data = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(elsewhere.path(), "kept").unwrap();
+    let trap = data.path().join(".silene-doctor");
+    std::os::unix::fs::symlink(elsewhere.path(), &trap).unwrap();
+    let (ok, text) = output(data.path(), &["doctor"]);
+    assert_eq!(std::fs::read(elsewhere.path()).unwrap(), b"kept");
+    assert!(ok && !trap.exists(), "{text}");
+}
+
 #[test]
 fn logs_hold_no_secret_and_no_path() {
     let data = tempfile::tempdir().unwrap();
