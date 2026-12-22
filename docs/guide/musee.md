@@ -14,7 +14,7 @@
 
 ## Toutes les fiches ne sont pas publiables ?
 
-Ajoutez à votre tableau une colonne « Public », avec oui ou non à chaque ligne. Silene ne publiera que les « oui ». Une ligne sans réponse n'est pas publiée. Si votre logiciel a déjà une telle colonne sous un autre nom (« Web », « Diffusion »), Silene vous demande laquelle de ses valeurs veut dire « visible de tous ».
+Ajoutez à votre tableau une colonne « Public », avec oui ou non à chaque ligne. Silene ne publiera que les « oui ». Une ligne sans réponse n'est pas publiée. Si votre logiciel a déjà une telle colonne sous un autre nom (« Web », « Diffusion »), Silene vous demande si elle dit qui peut voir la notice, et lesquelles de ses valeurs veulent dire « visible de tous ». Il n'avance pas sans votre réponse.
 
 ## Valeurs d'assurance, réserves, donateurs
 

@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% block menu %}{% endblock %}
 {% block content %}
 <p class="where">{% if position %}<a href="{{ position.back }}">{{ t("back") }}</a> <span>{{ t("step.position", at=position.at, of=position.of) }}</span>{% endif %}</p>
 {% if wrong %}<p class="notice bad" role="alert">{{ wrong }}</p>{% endif %}

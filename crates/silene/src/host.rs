@@ -158,9 +158,11 @@ impl Program for Host {
             .front
             .url()
             .or(self.app.settings.public_url.clone());
+        // A server may listen on this computer alone.
+        let itself = self.app.settings.address.is_loopback();
         let reach = match &known {
             Some(url) if url.starts_with("https://") => Reach::Internet,
-            None if open.is_none() && self.is_desktop() => Reach::Computer,
+            None if open.is_none() && (self.is_desktop() || itself) => Reach::Computer,
             _ => Reach::Network,
         };
         let public_url = match (known, open) {

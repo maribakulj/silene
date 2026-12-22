@@ -318,6 +318,132 @@ pub(super) fn licence(text: &str) -> Option<String> {
     })
 }
 
+/// What a value says of who may see its row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Answer {
+    Yes,
+    No,
+    /// "published", "online": it speaks of nothing else.
+    Shown,
+    Hidden,
+    /// "public", "private": it may be said of an owner, or of a place.
+    Open,
+    Closed,
+}
+
+const ANSWERS: &[(Answer, &[&str])] = &[
+    (
+        Answer::Yes,
+        &[
+            "1", "x", "y", "o", "j", "yes", "oui", "ja", "si", "sim", "true", "vrai", "wahr",
+        ],
+    ),
+    (
+        Answer::No,
+        &[
+            "0", "n", "no", "non", "nein", "nee", "nao", "false", "faux", "falsch", "falso",
+        ],
+    ),
+    (
+        Answer::Shown,
+        &[
+            "published",
+            "publish",
+            "publie",
+            "publiee",
+            "publiable",
+            "online",
+            "on line",
+            "en ligne",
+            "visible",
+            "diffusable",
+            "veroffentlicht",
+            "sichtbar",
+            "publicado",
+            "publicada",
+            "en linea",
+            "pubblicato",
+            "pubblicata",
+            "gepubliceerd",
+        ],
+    ),
+    (
+        Answer::Hidden,
+        &[
+            "unpublished",
+            "not published",
+            "draft",
+            "offline",
+            "off line",
+            "hidden",
+            "not visible",
+            "brouillon",
+            "non publie",
+            "non publiee",
+            "pas publie",
+            "a publier",
+            "ne pas publier",
+            "non publiable",
+            "hors ligne",
+            "masque",
+            "cache",
+            "non visible",
+            "non diffusable",
+            "entwurf",
+            "unveroffentlicht",
+            "nicht veroffentlicht",
+            "nicht sichtbar",
+            "borrador",
+            "no publicado",
+            "bozza",
+            "non pubblicato",
+            "niet gepubliceerd",
+        ],
+    ),
+    (
+        Answer::Open,
+        &[
+            "public",
+            "publique",
+            "offentlich",
+            "publico",
+            "publica",
+            "pubblico",
+            "openbaar",
+        ],
+    ),
+    (
+        Answer::Closed,
+        &[
+            "private",
+            "prive",
+            "privee",
+            "privat",
+            "privado",
+            "privato",
+            "interne",
+            "internal",
+            "intern",
+            "interno",
+            "non public",
+            "not public",
+            "nicht offentlich",
+            "no publico",
+            "restricted",
+            "restreint",
+            "confidentiel",
+            "confidential",
+        ],
+    ),
+];
+
+pub(super) fn answer(value: &str) -> Option<Answer> {
+    let folded = fold(value);
+    let mut kinds = ANSWERS.iter();
+    let found = kinds.find(|(_, words)| words.contains(&folded.as_str()));
+    found.map(|(answer, _)| *answer)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

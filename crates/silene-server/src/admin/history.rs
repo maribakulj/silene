@@ -1,6 +1,7 @@
 //! The settings as they were after each of the last changes: what each changed,
 //! in words, and going back to one. Neither the passwords, the keys given to
-//! programs nor the network are here: a key taken away does not come back.
+//! programs nor the network are here: a key taken away does not come back. Nor
+//! are the records hidden one by one: going back neither shows nor hides any.
 
 use super::{
     restored::Before,
@@ -167,9 +168,13 @@ impl AdminState {
     fn version_now(&self) -> silene_store::Result<Version> {
         let mut site = self.prefs().site;
         site.keys.clear();
+        let mut sources = self.sources()?;
+        for kept in sources.values_mut() {
+            kept.source.policy.hidden.clear();
+        }
         Ok(Version {
             at: self.store().now(),
-            sources: self.sources()?,
+            sources,
             site,
         })
     }

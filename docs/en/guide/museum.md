@@ -14,7 +14,7 @@
 
 ## Not every record may be published?
 
-Add a "Public" column to your sheet, with yes or no on each line. Silene will only publish the "yes" ones. A line without an answer is not published. If your software already has such a column under another name ("Web", "Status"), Silene asks you which of its values mean "anyone may see it".
+Add a "Public" column to your sheet, with yes or no on each line. Silene will only publish the "yes" ones. A line without an answer is not published. If your software already has such a column under another name ("Web", "Status"), Silene asks you whether it says who may see the record, and which of its values mean "anyone may see it". It does not go on without your answer.
 
 ## Insurance values, stores, donors
 

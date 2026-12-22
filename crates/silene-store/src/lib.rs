@@ -9,6 +9,7 @@
 mod changes;
 mod db;
 mod facets;
+mod hidden;
 mod index;
 mod linking;
 mod media;
@@ -23,6 +24,7 @@ mod types;
 mod walk;
 
 pub use db::Store;
+pub use hidden::{Hidden, MAX_HIDDEN};
 pub use linking::{Scope, Term, TermKind};
 pub use media::Picture;
 pub use names::{collection_slug, is_source_key};

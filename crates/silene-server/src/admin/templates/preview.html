@@ -8,6 +8,8 @@
 <p>{{ t("preview.changes") }}</p>
 {% if changes.removed %}<p>{{ t("preview.removed") }} <strong>{{ changes.removed|join(", ") }}</strong></p>{% endif %}
 {% if changes.added %}<p>{{ t("preview.added") }} <strong>{{ changes.added|join(", ") }}</strong></p>{% endif %}
+{% if changes.widened %}<p><strong>{{ t("preview.widened") }}</strong></p>{% endif %}
+{% if changes.moved %}<p>{{ t("preview.moved." ~ changes.moved.how, n=changes.moved.same, of=changes.moved.of) }}</p>{% endif %}
 {% if changes.closes %}<p>{{ t("preview.closes") }}</p>{% endif %}</div>{% endif %}
 {% if patrons %}<p class="notice bad">{{ t("columns.patron") }}</p>{% endif %}
 {% set publish_label = "preview.apply" if changing else "preview.publish" %}

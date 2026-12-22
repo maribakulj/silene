@@ -2,12 +2,12 @@
 //! proposes, and what the person says they hold.
 
 use super::{
-    draft::Draft,
+    draft::{Draft, Step},
     view::{Fields, Page},
 };
 use minijinja::{Value, context};
 use silene_formats::{
-    mapping::{Column, Confidence, Target},
+    mapping::{Column, Confidence, Mapping, Target, suggest},
     table::Row,
 };
 use silene_sources::config::{Kind, Source};
@@ -71,17 +71,6 @@ fn numbered(source: &Source) -> bool {
     !table || mapping.is_some_and(|m| m.columns.values().any(numbers))
 }
 
-/// Whether a column nobody recognised answers yes or no: it may be the one
-/// that says what the public may see.
-fn says_yes_or_no(values: &[String]) -> bool {
-    const ANSWERS: &[&str] = &[
-        "yes", "no", "y", "n", "oui", "non", "o", "x", "0", "1", "true", "false", "vrai", "faux",
-        "public", "private", "privé", "interne", "internal", "ja", "nein", "si", "sí",
-    ];
-    let known = |v: &String| ANSWERS.contains(&v.to_lowercase().as_str());
-    !values.is_empty() && values.iter().all(known)
-}
-
 /// The different values of a column, in the rows looked at.
 fn values(rows: &[Row], path: &str) -> Vec<String> {
     let mut seen = BTreeSet::new();
@@ -95,10 +84,27 @@ fn values(rows: &[Row], path: &str) -> Vec<String> {
         .collect()
 }
 
-fn read_as(source: &Source, target: Target) -> Option<&String> {
-    let columns = source.mapping.as_ref()?.columns.iter();
-    let mut found = columns.filter(|(_, c)| c.target == target);
-    found.next().map(|(path, _)| path)
+/// The columns that may say who sees each record: a person answers for each.
+fn asked(draft: &Draft, rows: &[Row]) -> BTreeSet<String> {
+    let guessed;
+    let proposal = match &draft.proposal {
+        Some(proposal) => proposal,
+        None => {
+            guessed = suggest(rows, draft.source.as_ref().map(|s| s.domain));
+            &guessed
+        }
+    };
+    let asked = proposal.columns.iter().filter(|c| c.asked);
+    asked.map(|c| c.path.clone()).collect()
+}
+
+/// The values of a visibility column that open a record.
+fn opening<'a>(mapping: &'a Mapping, column: &'a Column) -> &'a [String] {
+    // An older mapping has one list for the whole table.
+    match column.public_values.is_empty() {
+        true => &mapping.public_values,
+        false => &column.public_values,
+    }
 }
 
 impl Page {
@@ -134,17 +140,50 @@ impl Page {
             (None, Some(m)) => paths.extend(m.columns.keys().map(|p| (p, None, Confidence::Sure))),
             _ => {}
         }
+        let asked = asked(draft, rows);
+        let mut deciding = Vec::new();
         for (path, guessed, confidence) in paths {
             let held = values(rows, path);
-            let chosen = mapping.and_then(|m| m.columns.get(path)).map(|c| c.target);
+            let column = mapping.and_then(|m| m.columns.get(path));
+            let chosen = column.map(|c| c.target);
+            if asked.contains(path) || chosen == Some(Target::Visibility) {
+                let guess = draft.proposal.iter().flat_map(|p| &p.columns);
+                let guess = guess.filter(|_| !answered).find(|c| c.path == *path);
+                // Nothing is chosen for the person but what the name of the
+                // column says: a wrong guess would publish what their file
+                // holds back.
+                let (says, open) = match (guess, mapping.zip(column)) {
+                    (Some(guess), _) => (
+                        (guess.target == Target::Visibility).then_some(true),
+                        guess.public_values.as_slice(),
+                    ),
+                    (None, Some((m, c))) if c.target == Target::Visibility => {
+                        (Some(true), opening(m, c))
+                    }
+                    (None, found) => (found.map(|_| false), &[][..]),
+                };
+                let target = match (says, guess) {
+                    (Some(false), _) => chosen,
+                    (_, guess) => guess.map(|c| c.target).filter(|t| *t != Target::Visibility),
+                };
+                let all: Vec<Value> = held
+                    .iter()
+                    .take(MOST_VALUES)
+                    .map(|v| context!(value => v, on => open.contains(v)))
+                    .collect();
+                deciding.push(context! {
+                    column => path,
+                    decides => true,
+                    says,
+                    values => all,
+                    target => target.unwrap_or(Target::Ignore).name(),
+                });
+                continue;
+            }
             let target = match confidence {
                 Confidence::Doubtful if !answered => guessed,
                 _ => chosen,
             };
-            let yes_or_no = confidence == Confidence::None && says_yes_or_no(&held);
-            // Nothing is chosen for the person: a wrong guess would publish
-            // what their file holds back.
-            let open = yes_or_no && !answered && chosen.is_none();
             let target = target.unwrap_or(Target::Ignore);
             let hide = target.is_sensitive() || guessed.is_some_and(Target::is_sensitive);
             let examples: Vec<String> = held
@@ -154,7 +193,7 @@ impl Page {
                 .collect();
             let row = context! {
                 column => path,
-                target => if open { "" } else { target.name() },
+                target => target.name(),
                 reads => self.say(&format!("target.{}", target.name())),
                 sensitive => hide,
                 never => never_kept(target),
@@ -162,34 +201,12 @@ impl Page {
             };
             match confidence {
                 Confidence::Doubtful => doubtful.push(row),
-                Confidence::None if yes_or_no => doubtful.push(row),
                 Confidence::None => unknown.push(row),
                 Confidence::Sure => known.push(row),
             }
         }
-        let guess = || {
-            let columns = &draft.proposal.as_ref()?.columns;
-            let found = columns.iter().find(|c| c.target == Target::Visibility);
-            found.map(|c| &c.path).filter(|_| !answered)
-        };
-        let public = read_as(source, Target::Visibility).or_else(guess);
-        let public = public.map(|path| {
-            let proposal = draft.proposal.as_ref();
-            let chosen = match mapping.map(|m| &m.public_values).filter(|v| !v.is_empty()) {
-                Some(values) => values.clone(),
-                None => proposal
-                    .map(|p| p.public_values.clone())
-                    .unwrap_or_default(),
-            };
-            let all: Vec<Value> = values(rows, path)
-                .iter()
-                .take(MOST_VALUES)
-                .map(|v| context!(value => v, on => chosen.contains(v)))
-                .collect();
-            context!(column => path, all)
-        });
         context! {
-            doubtful, unknown, known, public,
+            doubtful, unknown, known, deciding,
             numbered => draft.source.as_ref().is_some_and(numbered),
             targets => self.targets(),
         }
@@ -197,24 +214,41 @@ impl Page {
 }
 
 /// Writes what the page says of the columns. `Some`: what is still missing.
-pub fn take(draft: &mut Draft, fields: &Fields) -> Option<&'static str> {
+pub fn take(draft: &mut Draft, fields: &Fields, rows: &[Row]) -> Option<&'static str> {
+    let unsaid = |path: &String| !matches!(fields.get(&format!("who:{path}")), "yes" | "no");
+    let unanswered: Vec<String> = asked(draft, rows).into_iter().filter(unsaid).collect();
+    let missing = write(draft, fields);
+    let mapping = draft.source.as_mut()?.mapping.as_mut()?;
+    for path in &unanswered {
+        mapping.columns.remove(path);
+    }
+    // The page shows what was answered so far.
+    draft.done.insert(Step::Columns);
+    match unanswered.is_empty() {
+        true => missing,
+        false => Some("columns.unanswered"),
+    }
+}
+
+/// The same, from the advanced settings: every column is there with what it
+/// is read as.
+pub fn write(draft: &mut Draft, fields: &Fields) -> Option<&'static str> {
     let source = draft.source.as_mut()?;
     let mapping = source.mapping.get_or_insert_default();
     let said = |prefix: &str, path: &str| fields.some(&format!("{prefix}{path}"));
-    if fields
-        .under("column:")
-        .iter()
-        .any(|(_, target)| target.is_empty())
-    {
-        return Some("columns.unanswered");
-    }
     for (path, target) in fields.under("column:") {
-        let Some(target) = Target::from_name(target) else {
+        let who = said("who:", path);
+        let target = match who.as_deref() {
+            Some("yes") => Some(Target::Visibility),
+            _ => Target::from_name(target),
+        };
+        let Some(target) = target else {
             continue;
         };
         let suggested = draft.proposal.as_ref();
         let suggested = suggested.and_then(|p| p.columns.iter().find(|c| c.path == path));
         if target == Target::Ignore
+            && who.is_none()
             && !mapping.columns.contains_key(path)
             && suggested.is_some_and(|s| s.confidence == Confidence::None)
         {
@@ -231,6 +265,11 @@ pub fn take(draft: &mut Draft, fields: &Fields) -> Option<&'static str> {
                 ..target.into()
             });
         column.target = target;
+        let open = format!("public_value:{path}");
+        column.public_values = match target {
+            Target::Visibility => fields.all(&open).map(str::to_owned).collect(),
+            _ => Vec::new(),
+        };
         // Only the advanced settings ask for the rest.
         if fields.has(&format!("separator:{path}")) {
             let raw = fields.0.iter().find(|f| f.0 == format!("separator:{path}"));
@@ -240,23 +279,14 @@ pub fn take(draft: &mut Draft, fields: &Fields) -> Option<&'static str> {
             column.label = said("label:", path);
         }
     }
-    let chosen: Vec<String> = fields.all("public_value").map(str::to_owned).collect();
-    let visibility = read_as(source, Target::Visibility).cloned();
-    let asked = fields.some("public_of");
-    let mapping = source.mapping.as_mut()?;
-    match visibility {
-        None => mapping.public_values.clear(),
-        Some(path) if asked.as_ref() == Some(&path) && !chosen.is_empty() => {
-            mapping.public_values = chosen;
-        }
-        Some(_) => return Some("columns.public_missing"),
+    // Each column has its own.
+    mapping.public_values.clear();
+    let says_who = |c: &&Column| c.target == Target::Visibility;
+    let mut deciding = mapping.columns.values().filter(says_who);
+    if deciding.any(|c| c.public_values.is_empty()) {
+        return Some("columns.public_missing");
     }
     (!numbered(source)).then_some("columns.number")
-}
-
-/// The column that says which rows are public.
-pub fn says_public(source: &Source) -> Option<&String> {
-    read_as(source, Target::Visibility)
 }
 
 /// Every column with all that is known of its reading, for the advanced
@@ -278,6 +308,7 @@ pub fn with_options(draft: &Draft) -> Vec<Value> {
                 language => column.and_then(|c| c.language.as_ref()),
                 unit => column.and_then(|c| c.unit.as_ref()),
                 label => column.and_then(|c| c.label.as_ref()),
+                public => mapping.zip(column).filter(|(_, c)| c.target == Target::Visibility).map(|(m, c)| opening(m, c).to_vec()),
             }
         })
         .collect()

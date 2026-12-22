@@ -103,7 +103,8 @@ impl Page {
             let action = match code {
                 Code::Shrunk => "shrunk",
                 Code::AccessDenied | Code::MissingSecret | Code::InsecureCredentials => "account",
-                Code::FileMissing if kept.file.is_some() => "replace",
+                Code::Busy | Code::NoSpace | Code::Store => "read",
+                _ if kept.file.is_some() => "replace",
                 _ => "read",
             };
             context!(text => self.code(code), code => name, detail, action)
@@ -265,7 +266,7 @@ async fn open(Posted { page, .. }: Posted) -> Response {
 }
 
 impl Page {
-    fn read_now(&self, key: &str, request: Request) -> Result<Response, Trouble> {
+    pub(super) fn read_now(&self, key: &str, request: Request) -> Result<Response, Trouble> {
         if self.admin.source(key)?.is_none() {
             return Err(Trouble::missing());
         }
@@ -295,6 +296,10 @@ async fn accept(Path(key): Path<String>, Posted { page, .. }: Posted) -> Respons
 /// It is not right: what is published stays, and the next reading will tell.
 async fn keep(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response {
     page.run(move |page| {
+        if page.admin.drop_newer_file(&key) {
+            // What is said of the catalogue is about the former file again.
+            return page.read_now(&key, Request::default());
+        }
         if let Some(mut outcome) = page.admin.outcome(&key)? {
             outcome.settled = true;
             page.admin.set_outcome(&key, &outcome)?;
@@ -319,7 +324,7 @@ async fn change(Path(key): Path<String>, Posted { page, fields }: Posted) -> Res
         draft.words = report.unwrap_or_default().unknown_parts;
         page.admin.set_draft(&key, &draft)?;
         go(match fields.get("to") {
-            "account" => format!("/admin/s/{key}"),
+            "account" => format!("/admin/s/{key}/account"),
             "people" => format!("/admin/s/{key}/people"),
             "expert" => format!("/admin/expert/s/{key}"),
             _ => format!("/admin/s/{key}/review"),
@@ -428,13 +433,15 @@ async fn send_again(page: Page, Path(key): Path<String>, form: Multipart) -> Res
             );
         };
         let path = page.admin.uploads(&key).join(name);
-        file.replace(&path)?;
-        let path = path.to_string_lossy();
-        if kept.source.connection.address != path {
+        let address = path.to_string_lossy();
+        if kept.source.connection.address != address {
             // Restored from another computer's backup.
-            kept.source.connection.address = path.into_owned();
+            kept.source.connection.address = address.into_owned();
             page.admin.set_source(&kept)?;
         }
+        // The former one stays until this one was read.
+        let newer = page.admin.newer_file(&kept).filter(|_| path.is_file());
+        file.replace(newer.as_ref().unwrap_or(&path))?;
         let read = page.read_now(&key, Request::default())?;
         if !change {
             return Ok(read);

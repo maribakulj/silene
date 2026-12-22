@@ -16,7 +16,7 @@ use silene_sources::{
 };
 use silene_store::{Among, Change, Error, Mode, Set};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{
         Arc, Condvar, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
@@ -69,7 +69,16 @@ fn is_same(a: &Source, b: &Source) -> bool {
     a.domain == b.domain
         && a.connection == b.connection
         && a.mapping == b.mapping
-        && a.policy == b.policy
+        && rules(&a.policy) == rules(&b.policy)
+}
+
+/// Without the records hidden one by one: the store keeps to those by itself,
+/// and hiding one more must not have everything read again.
+fn rules(policy: &Policy) -> Policy {
+    Policy {
+        hidden: BTreeSet::new(),
+        ..policy.clone()
+    }
 }
 
 /// Whether `new` may show what `old` withholds.
@@ -150,6 +159,13 @@ impl AdminState {
         for key in self.prefs().held.keys() {
             self.read(key, Request::default());
         }
+        for (key, kept) in &self.sources()? {
+            let newer = self.newer_file(kept).is_some_and(|file| file.is_file());
+            if newer && self.waits_for(key)?.is_none() {
+                // It was sent, and Silene stopped before the end.
+                self.read(key, Request::default());
+            }
+        }
         let admin = self.clone();
         std::thread::spawn(move || {
             while !admin.0.readings.stopping.load(Ordering::Relaxed) {
@@ -158,6 +174,10 @@ impl AdminState {
                     tracing::error!(%error, "schedule");
                 }
                 let live = lock(&admin.0.readings.live);
+                if admin.0.readings.stopping.load(Ordering::Relaxed) {
+                    // Told while it was at work: nobody would wake it.
+                    break;
+                }
                 drop(admin.0.readings.changed.wait_timeout(live, TICK));
             }
         });
@@ -169,9 +189,9 @@ impl AdminState {
         self.0.readings.stopping.store(true, Ordering::Relaxed);
         self.0.looks.stop();
         self.0.linking.stop();
-        self.0.readings.changed.notify_all();
         let end = Instant::now() + Duration::from_secs(5);
         let mut live = lock(&self.0.readings.live);
+        self.0.readings.changed.notify_all();
         live.values().for_each(|l| l.cancel.cancel());
         while !live.is_empty() && Instant::now() < end {
             let left = Duration::from_millis(200);
@@ -271,6 +291,17 @@ impl AdminState {
             let stopped = admin.0.readings.stopping.load(Ordering::Relaxed);
             let succeeded = outcome.is_ok();
             admin.0.public.reading_ended(&key, succeeded);
+            // Of these, the file itself is not the cause.
+            let waits = |f: &Failure| {
+                matches!(
+                    f.code,
+                    Code::Shrunk | Code::NoSpace | Code::Busy | Code::Store
+                )
+            };
+            if !stopped && outcome.as_ref().is_err_and(|f| !waits(f)) {
+                // The former file stays, and what comes next is about it.
+                admin.drop_newer_file(&key);
+            }
             // Silene closing is not a failure to tell anyone about.
             if succeeded || !stopped {
                 admin.conclude(&key, outcome);
@@ -292,17 +323,21 @@ impl AdminState {
         self.has_room()?;
         let prefs = self.prefs();
         let access = self.access(&prefs.network, cancel);
-        let report = sync(
-            self.store(),
-            &kept.source,
-            &access,
-            request,
-            &mut |report| {
-                if let Some(live) = lock(&self.0.readings.live).get_mut(key) {
-                    live.report = report.clone();
-                }
-            },
-        )?;
+        let newer = self.newer_file(&kept).filter(|file| file.is_file());
+        let mut source = kept.source.clone();
+        if let Some(file) = &newer {
+            source.connection.address = file.to_string_lossy().into_owned();
+        }
+        let report = sync(self.store(), &source, &access, request, &mut |report| {
+            if let Some(live) = lock(&self.0.readings.live).get_mut(key) {
+                live.report = report.clone();
+            }
+        })?;
+        if let Some(file) = newer {
+            std::fs::rename(&file, &kept.source.connection.address)
+                .map_err(|e| Failure::new(Code::Store, e.kind().to_string()))?;
+            self.drop_newer_file(key);
+        }
         self.release(&kept.source)?;
         // It may have been closed for want of a reading.
         self.settle()?;
@@ -341,6 +376,11 @@ impl AdminState {
             let kept = sources.get(key);
             kept.is_some_and(|kept| is_same(&kept.source, opened))
         });
+        for (key, (_, direct)) in direct.iter() {
+            if let Some(kept) = sources.get(key) {
+                direct.hide(kept.source.policy.hidden.clone());
+            }
+        }
         direct.values().map(|(_, direct)| direct.clone()).collect()
     }
 
@@ -433,6 +473,18 @@ impl AdminState {
         }
     }
 
+    /// Forgets the file sent to take the place of another. `false`: there was
+    /// none.
+    pub(super) fn drop_newer_file(&self, key: &str) -> bool {
+        let kept = self.source(key).ok().flatten();
+        let file = kept.and_then(|kept| self.newer_file(&kept));
+        let there = file.as_ref().is_some_and(|file| file.is_file());
+        if let Some(folder) = file.as_ref().and_then(|file| file.parent()) {
+            std::fs::remove_dir_all(folder).ok();
+        }
+        there
+    }
+
     fn hold(&self, key: &str, hold: Option<Hold>) -> silene_store::Result<()> {
         let Some(hold) = hold else { return Ok(()) };
         self.change(|p| {
@@ -456,6 +508,15 @@ impl AdminState {
     pub(super) fn replace_in_force(&self, mut kept: Kept) -> Result<(), Error> {
         let key = kept.source.key.clone();
         let old = self.source(&key)?;
+        // Those of a configuration from elsewhere.
+        for id in std::mem::take(&mut kept.source.policy.hidden) {
+            if !old
+                .as_ref()
+                .is_some_and(|o| o.source.policy.hidden.contains(&id))
+            {
+                self.store().hide(&key, &id, None)?;
+            }
+        }
         if let Some(old) = &old {
             kept.source.policy.revision = old.source.policy.revision;
             if is_same(&kept.source, &old.source) {
@@ -474,8 +535,13 @@ impl AdminState {
         // That reading may have ended well, and lifted what holds it.
         self.hold(&key, hold)?;
         // Due at once, should the reading asked for now find no room.
-        lock(&self.0.readings.scheduler).remember(&key, None);
+        self.read_soon(&key);
         self.refresh()
+    }
+
+    /// Due at once.
+    pub(super) fn read_soon(&self, key: &str) {
+        lock(&self.0.readings.scheduler).remember(key, None);
     }
 
     /// Takes a source away, and at once everything it published.
@@ -514,7 +580,7 @@ impl Drop for Ending<'_> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::program::{
         About, Authority, DomainReport, Extras, News, Online, Program, Reach, Said,
     };
@@ -619,12 +685,16 @@ mod tests {
         }
     }
 
+    pub fn admin(data: &std::path::Path) -> AdminState {
+        let store = silene_store::Store::open(data.join("s.db")).expect("store");
+        let public = AppState::new(store, Settings::default()).expect("state");
+        AdminState::new(public, Arc::new(Nothing), data).expect("admin")
+    }
+
     #[test]
     fn a_reading_under_the_old_rules_lifts_no_hold() {
         let data = tempfile::tempdir().expect("folder");
-        let store = silene_store::Store::open(data.path().join("s.db")).expect("store");
-        let public = AppState::new(store, Settings::default()).expect("state");
-        let admin = AdminState::new(public, Arc::new(Nothing), data.path()).expect("admin");
+        let admin = admin(data.path());
         let old = kept(&[Field::Titles, Field::Makers]);
         admin.put_in_force(old.clone()).expect("in force");
         assert!(admin.0.public.published());

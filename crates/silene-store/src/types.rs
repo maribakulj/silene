@@ -21,6 +21,9 @@ pub enum Error {
     /// See [`crate::Store::close_source`].
     #[error("this source is closed until it can be read again")]
     SourceClosed,
+    /// See [`crate::MAX_HIDDEN`].
+    #[error("too many records of this source are hidden one by one")]
+    TooManyHidden,
     /// What an older policy let through can only be corrected by reading
     /// everything again.
     #[error("the publication rules changed since the last reading: a full one is needed")]

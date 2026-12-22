@@ -351,6 +351,69 @@ async fn cut_by(change: impl Fn(&App, &dyn Fn(&str) -> Vec<Record>)) {
     assert!(!whole, "the client knows it does not have everything");
 }
 
+/// A family asks: everything of the record goes, also from those that cite it.
+#[tokio::test]
+async fn a_record_hidden_by_a_person_is_nowhere() {
+    let app = App::empty();
+    let text = serde_json::to_string(&canary::canary()).unwrap();
+    let (theirs, mut words) = with_words(&text.replace("CANARY-", "CANARY-hid"));
+    // Whoever harvests a collection has to learn what left it.
+    assert!(words.remove("zqhidcollectionqz"));
+    let mut theirs: SourceRecord = serde_json::from_str(&theirs).unwrap();
+    theirs.record.id = "theirs".to_owned();
+    let (ours, _) = with_words(&text);
+    let mut ours: SourceRecord = serde_json::from_str(&ours).unwrap();
+    ours.record.id = "ours".to_owned();
+    ours.record.relations = vec![Relation::Related {
+        link: Link {
+            record_id: Some("theirs".to_owned()),
+            ..Link::default()
+        },
+        label: None,
+    }];
+    let context = Context {
+        today: Point::year(2026),
+    };
+    let every = Policy {
+        fields: Field::all().into_iter().collect(),
+        ..Policy::default()
+    };
+    let mut some = Policy::proposed(Domain::Museum);
+    some.fields.insert(Field::Relations);
+    let publish = || {
+        let mut reading = app.store.begin("musee", Mode::Full, 1).unwrap();
+        for (policy, record) in [(&some, &ours), (&every, &theirs)] {
+            let record = policy.apply(record.clone(), &context).published();
+            reading.put(&record.unwrap()).unwrap();
+        }
+        reading
+    };
+    publish().commit(None, true).unwrap();
+    app.wait(60);
+    let address = "/v1/records/musee_theirs";
+    assert!(told(&folded(&app.get(address).await.body)).len() > 10);
+    let cited = app.get("/records/musee_ours").await;
+    assert!(cited.text().contains("zqhidtitleqz"));
+
+    // One is under way, and has it.
+    let mut under_way = publish();
+    app.store
+        .hide("musee", "theirs", Some("zqhidreasonqz"))
+        .unwrap();
+    unseen(&app, &words).await;
+    under_way.commit(None, false).unwrap();
+    drop(under_way);
+    app.wait(60);
+    nowhere(&app, &words).await;
+    assert_eq!(app.get(address).await.status, StatusCode::GONE);
+    let named = "oai:catalogue.example.org:musee_theirs";
+    let path = format!("/oai?verb=GetRecord&metadataPrefix=oai_dc&identifier={named}");
+    assert!(app.get(&path).await.text().contains("status=\"deleted\""));
+    // The reason is for the person alone.
+    let reason = BTreeSet::from(["zqhidreasonqz".to_owned()]);
+    unseen(&app, &reason).await;
+}
+
 /// Nobody could read the source for too long: nothing says what it hides now.
 #[tokio::test]
 async fn a_closed_source_is_nowhere_and_says_so() {

@@ -83,7 +83,9 @@ fn no_text_is_left_unused() {
         include_str!("dashboard.rs"),
         include_str!("expert.rs"),
         include_str!("health.rs"),
+        include_str!("hidden.rs"),
         include_str!("history.rs"),
+        include_str!("origin.rs"),
         include_str!("links.rs"),
         include_str!("online.rs"),
         include_str!("preview.rs"),
@@ -101,7 +103,9 @@ fn no_text_is_left_unused() {
     // Their end is a name.
     let families = [
         "field.",
+        "hidden.back.",
         "history.",
+        "preview.moved.",
         "why.",
         "target.",
         "trade.",

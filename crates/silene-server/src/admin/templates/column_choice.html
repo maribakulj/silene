@@ -1,1 +1,1 @@
-<select id="{{ at }}" name="column:{{ c.column }}"{% if not c.target %} required{% endif %}>{% if not c.target %}<option value="">{{ t("columns.choose") }}</option>{% endif %}{% include "targets.html" %}</select>
+<select id="{{ at }}" name="column:{{ c.column }}">{% include "targets.html" %}</select>

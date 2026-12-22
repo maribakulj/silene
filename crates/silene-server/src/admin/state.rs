@@ -329,15 +329,29 @@ impl AdminState {
 
     /// What is in force, by key.
     pub(super) fn sources(&self) -> silene_store::Result<BTreeMap<String, Kept>> {
-        Ok(self.store().state_list(SOURCES)?.into_iter().collect())
+        let mut sources: BTreeMap<String, Kept> =
+            self.store().state_list(SOURCES)?.into_iter().collect();
+        for hidden in self.store().hidden()? {
+            if let Some(kept) = sources.get_mut(&hidden.source) {
+                kept.source.policy.hidden.insert(hidden.record);
+            }
+        }
+        Ok(sources)
     }
 
     pub(super) fn source(&self, key: &str) -> silene_store::Result<Option<Kept>> {
-        self.store().state_get(SOURCES, key)
+        let mut found: Option<Kept> = self.store().state_get(SOURCES, key)?;
+        if let Some(kept) = &mut found {
+            kept.source.policy.hidden = self.store().hidden_of(key)?;
+        }
+        Ok(found)
     }
 
     pub(super) fn set_source(&self, kept: &Kept) -> silene_store::Result<()> {
-        self.store().state_set(SOURCES, &kept.source.key, kept)
+        let mut kept = kept.clone();
+        // The store has them, and nothing else shows one again.
+        kept.source.policy.hidden.clear();
+        self.store().state_set(SOURCES, &kept.source.key, &kept)
     }
 
     pub(super) fn forget_source(&self, key: &str) -> silene_store::Result<()> {
@@ -346,7 +360,11 @@ impl AdminState {
     }
 
     pub(super) fn draft(&self, key: &str) -> silene_store::Result<Option<super::draft::Draft>> {
-        self.store().state_get(DRAFTS, key)
+        let mut found: Option<super::draft::Draft> = self.store().state_get(DRAFTS, key)?;
+        if let Some(source) = found.as_mut().and_then(|d| d.source.as_mut()) {
+            source.policy.hidden.extend(self.store().hidden_of(key)?);
+        }
+        Ok(found)
     }
 
     pub(super) fn drafts(&self) -> silene_store::Result<Vec<(String, super::draft::Draft)>> {
@@ -358,7 +376,13 @@ impl AdminState {
         key: &str,
         draft: &super::draft::Draft,
     ) -> silene_store::Result<()> {
-        self.store().state_set(DRAFTS, key, draft)
+        let mut draft = draft.clone();
+        if let Some(source) = &mut draft.source {
+            // Only what a configuration brought is left to hide.
+            let known = self.store().hidden_of(key)?;
+            source.policy.hidden.retain(|id| !known.contains(id));
+        }
+        self.store().state_set(DRAFTS, key, &draft)
     }
 
     pub(super) fn drop_draft(&self, key: &str) -> silene_store::Result<()> {
@@ -379,6 +403,14 @@ impl AdminState {
         let folder = self.uploads(&kept.source.key);
         let here = |name: &str| folder.join(name).is_file();
         kept.file.is_some() && !kept.own_file().is_some_and(here)
+    }
+
+    /// Where the file sent to take the place of the one of `kept` waits until
+    /// it was read, and accepted.
+    pub(super) fn newer_file(&self, kept: &Kept) -> Option<PathBuf> {
+        // No file of theirs has such a name, and backups leave it out.
+        let folder = self.uploads(&kept.source.key).join(".newer.part");
+        Some(folder.join(kept.own_file()?))
     }
 
     /// Some of the files people sent are here.

@@ -154,6 +154,7 @@ fn only_reads(kind: Kind, r: &Request) -> bool {
             Kind::Elasticsearch | Kind::Opensearch => {
                 path.ends_with("/_search") || path == "/_search/scroll"
             }
+            Kind::Collectionspace => path.ends_with("/es/_search"),
             Kind::Solr => path.ends_with("/select"),
             // GraphQL: a query may not write, a mutation does.
             Kind::Collectiveaccess => {

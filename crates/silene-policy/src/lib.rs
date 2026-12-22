@@ -162,6 +162,9 @@ pub struct Policy {
     /// The operator answers that a source which says nothing of visibility
     /// (a file they chose) only holds records the public may see.
     pub unknown_visibility_is_public: bool,
+    /// The records a person hid one by one, by the source's own identifier.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub hidden: BTreeSet<String>,
 }
 
 impl Policy {

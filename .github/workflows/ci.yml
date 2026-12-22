@@ -26,7 +26,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
+        # GitHub often has no Apple silicon to lend: the packages are tried on it.
+        os: [ubuntu-24.04, windows-2025, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -101,7 +102,8 @@ jobs:
       - run: |
           mkdir "$RUNNER_TEMP/load"
           target/debug/examples/load trial "$RUNNER_TEMP/load" 5000 60
-  # Harvesters, a IIIF reader and an OpenAPI validator, written by others.
+  # Harvesters, readers of IIIF, Linked Art and RDF, and an OpenAPI validator,
+  # written by others.
   interop:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
