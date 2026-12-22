@@ -412,7 +412,7 @@ pub(crate) enum Who {
 
 impl Who {
     /// One subscriber holds a whole /64 in IPv6.
-    fn of(ip: IpAddr) -> Self {
+    pub(crate) fn of(ip: IpAddr) -> Self {
         Self::Address(match ip {
             IpAddr::V4(_) => ip,
             IpAddr::V6(v6) => IpAddr::V6(Ipv6Addr::from_bits(v6.to_bits() >> 64 << 64)),
