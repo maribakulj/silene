@@ -1,0 +1,147 @@
+//! Loads a made-up corpus and measures the store.
+//!
+//! `cargo run --release -p silene-server --example load -- <folder> [records]`
+
+mod corpus;
+
+use corpus::{Random, public, record, word};
+use silene_store::{Facet, Mode, Query, Sort, Store};
+use std::{path::PathBuf, time::Instant};
+
+fn fill(store: &Store, count: usize, seed: u64) -> Result<(), Box<dyn std::error::Error>> {
+    let mut random = Random(seed);
+    let mut spent = std::time::Duration::ZERO;
+    let mut reading = store.begin("essai", Mode::Full, 1)?;
+    for number in 0..count {
+        let item = public(record(number, &mut random));
+        let start = Instant::now();
+        reading.put(&item)?;
+        spent += start.elapsed();
+    }
+    let start = Instant::now();
+    let state = reading.commit(None, true)?;
+    println!(
+        "seed {seed}: {} records, prepared in {:.1} s, applied in {:.1} s",
+        state.records,
+        spent.as_secs_f64(),
+        start.elapsed().as_secs_f64()
+    );
+    Ok(())
+}
+
+pub fn report(name: &str, mut times: Vec<f64>) {
+    times.sort_by(f64::total_cmp);
+    let at = |q: f64| times[((times.len() - 1) as f64 * q).round() as usize];
+    println!(
+        "{name:<34} {:>5} p50 {:>7.1} p95 {:>7.1} max {:>7.1} ms",
+        times.len(),
+        at(0.5),
+        at(0.95),
+        at(1.0)
+    );
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut args = std::env::args().skip(1);
+    let folder = PathBuf::from(args.next().ok_or("a folder is needed")?);
+    let count = args.next().map_or(Ok(250_000), |n| n.parse())?;
+    let path = folder.join("silene.db");
+    let start = Instant::now();
+    let store = Store::open(&path)?;
+    println!("opened in {:.0} ms", start.elapsed().as_secs_f64() * 1e3);
+    if store.source_state("essai")?.is_none() {
+        store.set_serving(true)?;
+        fill(&store, count, 1)?;
+        fill(&store, count, 1)?;
+    }
+    println!("file: {} MB", std::fs::metadata(&path)?.len() / 1_000_000);
+
+    let every = Facet::ALL.to_vec();
+    let base = Query {
+        limit: 20,
+        facet_size: 20,
+        ..Query::default()
+    };
+    let text = |t: String| Query {
+        text: Some(t),
+        ..base.clone()
+    };
+    let mut random = Random(9);
+    let mut some_words = |n: usize, r: usize| -> String {
+        (0..n)
+            .map(|_| word(random.zipf(r)))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let mut cases: Vec<(String, Vec<Query>)> = vec![
+        (
+            "one word".into(),
+            (0..100).map(|_| text(some_words(1, 5000))).collect(),
+        ),
+        (
+            "two words".into(),
+            (0..100).map(|_| text(some_words(2, 2000))).collect(),
+        ),
+        ("most frequent word".into(), vec![text(word(0)); 10]),
+        ("no word".into(), vec![base.clone(); 10]),
+        (
+            "one word, by date".into(),
+            (0..50)
+                .map(|_| Query {
+                    sort: Sort::Newest,
+                    ..text(some_words(1, 5000))
+                })
+                .collect(),
+        ),
+        (
+            "museum, 1800-1900".into(),
+            vec![
+                Query {
+                    filters: vec![(Facet::Domain, vec!["museum".into()])],
+                    from_year: Some(1800),
+                    to_year: Some(1900),
+                    ..base.clone()
+                };
+                10
+            ],
+        ),
+    ];
+    let faceted: Vec<_> = cases
+        .iter()
+        .map(|(name, queries)| {
+            let with = |q: &Query| Query {
+                facets: every.clone(),
+                ..q.clone()
+            };
+            (
+                format!("{name}, 12 facets"),
+                queries.iter().map(with).collect(),
+            )
+        })
+        .collect();
+    cases.extend(faceted);
+    for (name, queries) in cases {
+        let mut times = Vec::new();
+        for q in &queries {
+            let start = Instant::now();
+            store.search(q)?;
+            times.push(start.elapsed().as_secs_f64() * 1e3);
+        }
+        report(&name, times);
+    }
+    let mut times = Vec::new();
+    for typed in ["b", "co", "cor", "di", "a", "livre", "m", "z"] {
+        let start = Instant::now();
+        store.suggest(typed, 10)?;
+        times.push(start.elapsed().as_secs_f64() * 1e3);
+    }
+    report("suggest", times);
+    let start = Instant::now();
+    let page = store.changes(None, None, None, None, 100)?;
+    store.changes(None, None, None, page.next.as_deref(), 100)?;
+    println!(
+        "two harvest pages: {:.1} ms",
+        start.elapsed().as_secs_f64() * 1e3
+    );
+    Ok(())
+}

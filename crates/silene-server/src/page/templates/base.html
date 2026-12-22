@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ site }}{% endblock %}</title>
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="/assets/style.css?v={{ version }}">
+<link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+{% block head %}{% endblock %}
+</head>
+<body>
+<a class="skip" href="#content">{{ t("skip") }}</a>
+<header class="top">
+<div class="wide">
+<a class="site" href="{{ home }}">{{ site }}</a>
+<nav aria-label="{{ t('nav.language') }}">
+{% for l in languages %}<a href="{{ l.href }}" lang="{{ l.code }}" hreflang="{{ l.code }}"{% if l.code == lang %} aria-current="true"{% endif %}>{{ l.name }}</a>{% endfor %}
+</nav>
+</div>
+</header>
+<main id="content" class="wide">
+{% block content %}{% endblock %}
+</main>
+<footer class="bottom">
+<div class="wide">
+<p>{{ t("footer.data") }}</p>
+<ul>
+<li><a href="{{ docs }}">{{ t("footer.api") }}</a></li>
+<li><a href="/oai?verb=Identify">OAI-PMH</a></li>
+</ul>
+</div>
+</footer>
+</body>
+</html>

@@ -3,18 +3,23 @@
 use crate::text::{fold, slug};
 use sha2::{Digest, Sha256};
 
-/// 80 bits of a SHA-256, in lower-case base 32.
-fn digest(text: &str) -> String {
+/// The first `length` characters of `bytes` in lower-case base 32.
+pub(crate) fn base32(bytes: &[u8], length: usize) -> String {
     const ALPHABET: &[u8; 32] = b"abcdefghijklmnopqrstuvwxyz234567";
-    let hash = Sha256::digest(text.as_bytes());
-    let bits = hash
-        .iter()
-        .take(10)
-        .fold(0u128, |acc, b| (acc << 8) | u128::from(*b));
-    (0..16)
-        .rev()
-        .map(|i| char::from(ALPHABET[(bits >> (i * 5)) as usize & 31]))
+    let bit = |i: usize| {
+        bytes
+            .get(i / 8)
+            .map_or(0, |b| usize::from(b >> (7 - i % 8) & 1))
+    };
+    (0..length)
+        .map(|c| (0..5).fold(0, |five, i| five << 1 | bit(c * 5 + i)))
+        .map(|five| char::from(ALPHABET[five]))
         .collect()
+}
+
+/// 80 bits of a SHA-256.
+fn digest(text: &str) -> String {
+    base32(&Sha256::digest(text.as_bytes()), 16)
 }
 
 /// A source key is written in public identifiers and set names: lower-case

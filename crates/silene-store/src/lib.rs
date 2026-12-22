@@ -9,6 +9,7 @@
 mod changes;
 mod db;
 mod index;
+mod media;
 mod names;
 mod reading;
 mod search;
@@ -18,6 +19,7 @@ mod time;
 mod types;
 
 pub use db::Store;
+pub use media::Picture;
 pub use names::{EntityKind, collection_slug, entity_id, is_source_key, public_id};
 pub use reading::Reading;
 pub use search::MAX_DEPTH;

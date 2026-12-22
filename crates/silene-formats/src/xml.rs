@@ -533,6 +533,14 @@ impl XmlWriter {
         std::mem::take(&mut self.out)
     }
 
+    /// Inserts an element already written by an exporter. The caller answers for
+    /// its being well formed, without a declaration.
+    pub fn raw(&mut self, xml: &str) -> &mut Self {
+        self.settle();
+        self.out.push_str(xml);
+        self
+    }
+
     /// Closes what is still open and returns the text.
     pub fn finish(mut self) -> String {
         while !self.open.is_empty() {

@@ -802,3 +802,180 @@ fn a_reading_is_kept_only_when_asked_and_while_it_makes_sense() {
     open(&folder.path().join("silene.db"), &time).unwrap();
     assert_eq!(staged_files(folder.path()), 0);
 }
+
+const JPEG: [u8; 6] = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2];
+
+/// A record that cites its two derived pictures.
+fn pictured(id: &str, picture: &str) -> Record {
+    let media = |kind, size: Picture| Media {
+        url: size.url(picture),
+        kind,
+        ..Media::default()
+    };
+    Record {
+        media: vec![
+            media(MediaKind::Image, Picture::Preview),
+            media(MediaKind::Thumbnail, Picture::Thumbnail),
+        ],
+        ..titled(id, "Vue")
+    }
+}
+
+fn pictures(store: &Store) -> usize {
+    let Ok(folders) = std::fs::read_dir(store.media_dir()) else {
+        return 0;
+    };
+    folders
+        .map(|f| std::fs::read_dir(f.unwrap().path()).unwrap().count())
+        .sum()
+}
+
+/// Reads a source of photographs as a connector does.
+fn photographs(r: &mut Reading, store: &Store, source: &str, ids: &[&str]) -> usize {
+    let mut made = 0;
+    for id in ids {
+        let picture = store.media_id(source, id, 0, id.as_bytes()).unwrap();
+        if !r.has_media(&picture).unwrap() {
+            r.put_media(&picture, &JPEG, &JPEG).unwrap();
+            made += 1;
+        }
+        r.put(&public(pictured(id, &picture))).unwrap();
+    }
+    made
+}
+
+#[test]
+fn a_picture_lives_as_long_as_a_record_cites_it() {
+    let b = Bench::new();
+    let name = |id: &str| b.store.media_id("p", id, 0, id.as_bytes()).unwrap();
+    let seen = |id: &str| {
+        let sizes = Picture::ALL.map(|p| b.store.media(&name(id), p).unwrap());
+        assert_eq!(sizes[0], sizes[1]);
+        sizes[0].is_some()
+    };
+    let mut r = b.store.begin("p", Mode::Full, 1).unwrap();
+    assert_eq!(photographs(&mut r, &b.store, "p", &["1", "2", "3"]), 3);
+    assert!(!seen("1"), "not before the commit");
+    r.commit(None, true).unwrap();
+    drop(r);
+    assert!(seen("1") && seen("2") && seen("3"));
+
+    // A second reading makes nothing again.
+    let mut r = b.store.begin("p", Mode::Full, 1).unwrap();
+    assert_eq!(photographs(&mut r, &b.store, "p", &["1", "2", "3"]), 0);
+    // One that is dropped leaves neither its new pictures nor a hole.
+    assert_eq!(photographs(&mut r, &b.store, "p", &["4"]), 1);
+    drop(r);
+    assert_eq!(pictures(&b.store), 6);
+    assert!(seen("1") && !seen("4"));
+
+    // A picture made for a record the policy then refused, or without its
+    // images, is not kept.
+    let mut r = b.store.begin("p", Mode::Full, 2).unwrap();
+    photographs(&mut r, &b.store, "p", &["1", "5"]);
+    r.put_media(&name("6"), &JPEG, &JPEG).unwrap();
+    r.put(&public(titled("5", "Sans image"))).unwrap();
+    r.commit(None, true).unwrap();
+    drop(r);
+    assert!(seen("1") && !seen("2") && !seen("5") && !seen("6"));
+    assert_eq!(pictures(&b.store), 2);
+
+    // Another source cannot keep it alive.
+    b.full("q", &[pictured("x", &name("1"))]);
+    assert!(seen("1"));
+    b.store.forget_source("p").unwrap();
+    assert!(!seen("1"));
+    assert_eq!(pictures(&b.store), 0);
+}
+
+#[test]
+fn picture_names_say_nothing_and_are_checked() {
+    let (a, b) = (Bench::new(), Bench::new());
+    let name = |s: &Bench, record: &str, position, content: &[u8]| {
+        s.store.media_id("p", record, position, content).unwrap()
+    };
+    let one = name(&a, "1", 0, b"content");
+    assert_eq!(one, name(&a, "1", 0, b"content"));
+    for other in [
+        name(&a, "1", 0, b"other"),
+        name(&a, "1", 1, b"content"),
+        name(&a, "2", 0, b"content"),
+        name(&b, "1", 0, b"content"),
+    ] {
+        assert_ne!(one, other);
+    }
+    // The key goes with the database: a catalogue that moves keeps its names.
+    let copy = b.folder.path().join("copy.db");
+    a.store.backup_to(&copy).unwrap();
+    let moved = open(&copy, &a.time).unwrap();
+    assert_eq!(moved.media_id("p", "1", 0, b"content").unwrap(), one);
+
+    let mut r = a.store.begin("p", Mode::Full, 1).unwrap();
+    let png = b"\x89PNG";
+    for (id, bytes) in [("../../x", &JPEG[..]), (&one, png), ("", &JPEG)] {
+        assert!(r.put_media(id, bytes, &JPEG).is_err(), "{id}");
+        assert!(!r.has_media(id).unwrap());
+        assert_eq!(a.store.media(id, Picture::Preview).unwrap(), None);
+    }
+}
+
+/// Run by the next test in a process of its own, which it kills.
+#[test]
+fn stopped_photographs() {
+    let Some(folder) = std::env::var_os("SILENE_STOP_PICTURES_IN") else {
+        return;
+    };
+    let time = Arc::new(AtomicI64::new(NOON));
+    let store = open(&Path::new(&folder).join("silene.db"), &time).unwrap();
+    let mut r = store.begin("p", Mode::Full, 1).unwrap();
+    photographs(&mut r, &store, "p", &["1", "2"]);
+    r.checkpoint("two").unwrap();
+    photographs(&mut r, &store, "p", &["3"]);
+    let mut other = store.begin("q", Mode::Full, 1).unwrap();
+    photographs(&mut other, &store, "q", &["1"]);
+    std::process::abort();
+}
+
+#[test]
+fn pictures_of_a_stopped_reading_wait_for_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("silene.db");
+    let time = Arc::new(AtomicI64::new(NOON));
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "stopped_photographs"])
+        .env("SILENE_STOP_PICTURES_IN", folder.path())
+        .stderr(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .status()
+        .unwrap();
+    assert!(!status.success());
+
+    let store = open(&path, &time).unwrap();
+    assert_eq!(pictures(&store), 4, "what no checkpoint covers is gone");
+    let (mut r, token) = store.resume("p", Mode::Full, 1).unwrap().unwrap();
+    assert_eq!(token, "two");
+    assert_eq!(photographs(&mut r, &store, "p", &["3"]), 1);
+    // Kept once more: only what follows the checkpoint goes.
+    r.keep();
+    assert_eq!(pictures(&store), 4);
+    let (mut r, _) = store.resume("p", Mode::Full, 1).unwrap().unwrap();
+    r.commit(None, true).unwrap();
+    drop(r);
+    for id in ["1", "2"] {
+        let name = store.media_id("p", id, 0, id.as_bytes()).unwrap();
+        assert!(store.media(&name, Picture::Preview).unwrap().is_some());
+    }
+
+    // Another reading instead of the kept one takes its pictures away.
+    let mut r = store.begin("p", Mode::Incremental, 1).unwrap();
+    photographs(&mut r, &store, "p", &["9"]);
+    r.checkpoint("nine").unwrap();
+    r.keep();
+    assert_eq!(pictures(&store), 6);
+    drop(store.begin("p", Mode::Full, 1).unwrap());
+    assert_eq!(pictures(&store), 4);
+    drop(store);
+    std::fs::remove_file(&path).unwrap();
+    let store = open(&path, &time).unwrap();
+    assert_eq!(pictures(&store), 0, "nothing cites them any more");
+}

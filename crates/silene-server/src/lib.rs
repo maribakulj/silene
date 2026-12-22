@@ -1,1 +1,56 @@
-//! The API, the harvesting outputs, the public page and the administration.
+//! What the public reaches: the API, OAI-PMH and the consultation page.
+//!
+//! ```no_run
+//! # async fn run() -> Result<(), Box<dyn std::error::Error>> {
+//! let store = silene_store::Store::open("silene.db")?;
+//! let state = silene_server::AppState::new(store, silene_server::Settings::default())?;
+//! let router = silene_server::public_router(state);
+//! let listener = tokio::net::TcpListener::bind("127.0.0.1:7453").await?;
+//! silene_server::serve(listener, router, std::future::pending()).await?;
+//! # Ok(()) }
+//! ```
+
+mod answer;
+mod api;
+mod formats;
+mod guard;
+mod media;
+mod oai;
+mod openapi;
+mod page;
+mod params;
+mod serve;
+mod state;
+mod summary;
+
+pub use formats::{Format, OaiFormat, default_formats};
+pub use serve::serve;
+pub use state::{Access, ApiKey, AppState, Language, Network, Settings, hash_key};
+
+use axum::{Router, http::Method, middleware, routing::get};
+use tower_http::compression::CompressionLayer;
+
+/// Every public route, with its protections. It holds no private one: the
+/// administration is another router, served beside it.
+pub fn public_router(state: AppState) -> Router {
+    let open = Router::new()
+        .merge(page::router())
+        .merge(api::router())
+        .route("/media/{id}/{file}", get(media::picture))
+        .route("/oai", get(oai::get).post(oai::post))
+        .fallback(guard::not_found)
+        .method_not_allowed_fallback(guard::wrong_method)
+        .layer(middleware::from_fn_with_state(state.clone(), guard::gate));
+    Router::new()
+        .route("/healthz", get(guard::healthz))
+        .route("/readyz", get(guard::readyz))
+        .route("/metrics", get(guard::metrics))
+        .fallback_service(open.with_state(state.clone()))
+        .layer(middleware::from_fn_with_state(state.clone(), guard::outer))
+        .layer(CompressionLayer::new())
+        .with_state(state)
+}
+
+pub(crate) fn is_read(method: &Method) -> bool {
+    matches!(*method, Method::GET | Method::HEAD)
+}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block content %}
+<div class="welcome">
+<h1>{{ site }}</h1>
+<p>{{ count_line }}</p>
+{{ m.search_form(form) }}
+</div>
+{% if types %}<section>
+<h2>{{ t("home.types") }}</h2>
+<ul class="chips">{% for v in types %}<li><a href="{{ v.href }}">{{ v.label }} <span class="count">{{ v.count }}</span></a></li>{% endfor %}</ul>
+</section>{% endif %}
+{% if collections %}<section>
+<h2>{{ t("home.collections") }}</h2>
+<ul class="columns">{% for v in collections %}<li><a href="{{ v.href }}">{{ v.label }}</a> <span class="count">{{ v.count }}</span></li>{% endfor %}</ul>
+</section>{% endif %}
+{% if items %}<section>
+<h2>{{ t("home.recent") }}</h2>
+<ul class="items">{% for i in items %}{{ m.item(i) }}{% endfor %}</ul>
+</section>{% endif %}
+{% endblock %}
