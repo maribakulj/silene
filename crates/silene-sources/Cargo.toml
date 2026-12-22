@@ -11,10 +11,15 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+httpdate = "1"
+reqwest.workspace = true
 serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
 silene-formats.workspace = true
 silene-model.workspace = true
 silene-policy.workspace = true
 silene-store.workspace = true
 thiserror.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+url.workspace = true
