@@ -391,7 +391,7 @@ fn write_into(w: &mut XmlWriter, item: &Published, site: &Site) {
     let mut put = |name: &'static str, text: &Text| {
         if !text.value.trim().is_empty() {
             w.open(name)
-                .attr_opt("xml:lang", text.lang.as_deref().filter(|l| is_tag(l)))
+                .attr_opt("xml:lang", lang::tag(text))
                 .text(&text.value)
                 .close();
         }
@@ -529,13 +529,6 @@ fn write_into(w: &mut XmlWriter, item: &Published, site: &Site) {
         }
     }
     w.close();
-}
-
-/// What `xml:lang` accepts.
-fn is_tag(lang: &str) -> bool {
-    lang.split('-')
-        .all(|s| (1..=8).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric()))
-        && lang.starts_with(|c: char| c.is_ascii_alphabetic())
 }
 
 pub(crate) fn attribution(p: &Participation) -> &'static str {

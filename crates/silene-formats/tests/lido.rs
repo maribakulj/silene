@@ -544,3 +544,18 @@ fn everything_the_model_holds_comes_back() {
 fn what_is_written_reads_back_the_same() {
     check_round_trip(samples().into_iter().map(|s| s.read));
 }
+
+#[test]
+fn a_language_that_is_no_code_is_not_written() {
+    let mut read = SourceRecord::default();
+    read.record.id = "1".to_owned();
+    for (words, lang) in [("Vue", "français"), ("View", "en_US"), ("Vista", "es-MX")] {
+        read.record.titles.push(Title {
+            text: Text::with_lang(words, Some(lang)),
+            kind: TitleKind::Alternative,
+        });
+    }
+    let xml = lido::write(&publish(read), &site());
+    assert!(xml.contains("Vue") && xml.contains("xml:lang=\"es-MX\""));
+    assert!(!xml.contains("français") && !xml.contains("en_US"), "{xml}");
+}
