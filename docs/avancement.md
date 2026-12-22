@@ -55,7 +55,8 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Un catalogue ainsi fermé n'annonce pas ses notices comme supprimées | OAI-PMH n'a qu'un mot, « supprimé », et les portails effaceraient leurs copies |
 | 2026-12-22 | Le code qui ouvre l'administration ne sert qu'au compte qui a lancé Silene | Un autre compte du même ordinateur peut le lire sur la ligne de commande du navigateur |
 | 2026-12-22 | Une personne dont le rôle est un mot propre à l'établissement est cachée, comptée et signalée ; l'administrateur dit ce qu'elle est | Une donatrice prise pour une autrice serait publiée ; un silence priverait de tout auteur |
-| 2026-12-22 | Les licences des bibliothèques sont dans le programme ; leur liste, leurs failles connues et leur origine sont contrôlées chaque nuit | Elles doivent accompagner chaque copie distribuée |
+| 2026-12-22 | Les licences des bibliothèques sont dans le programme ; leur liste, leurs failles connues et leur origine sont contrôlées à chaque changement, et chaque nuit une fois le travail dans `main` (GitHub ne lance les tâches planifiées que de là) | Elles doivent accompagner chaque copie distribuée |
+| 2026-12-22 | Un acheteur qui n'est pas l'établissement compte comme ancien propriétaire, même dans une acquisition | C'est souvent une personne privée : « mode d'acquisition » ne doit pas suffire à le nommer |
 
 ## Ce qui dépend d'une personne
 
@@ -63,5 +64,5 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 - Une institution pilote par métier.
 - Un panel d'au moins dix personnes non informaticiennes.
 - Un audit de sécurité indépendant.
-- La fusion vers `main`, les publications de versions et le changement de nom des dépôts.
+- La fusion vers `main` (les contrôles planifiés ne partent que de là), les publications de versions et le changement de nom des dépôts.
 - Le signalement privé des failles, à activer dans les réglages du dépôt.

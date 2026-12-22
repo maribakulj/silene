@@ -792,7 +792,6 @@ fn article(visit: &Visit, item: &Published, around: Option<&Around>) -> Value {
 
 /// The `<article>` of a record not published yet, for the operator who
 /// decides. It links to nothing in the catalogue.
-#[allow(dead_code)] // Called by the administration.
 pub(crate) fn fragment(
     item: &Published,
     settings: Arc<Settings>,
