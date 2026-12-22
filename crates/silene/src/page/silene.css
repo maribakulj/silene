@@ -1,0 +1,23 @@
+:root { color-scheme: light; --ink: #1d2b29; --green: #17453f; --line: #b9c6c3; --wash: #eef4f2; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: #fff; font: 1.0625rem/1.55 system-ui, sans-serif; }
+header { display: flex; align-items: center; gap: .75rem; padding: 1rem 1.5rem; background: var(--green); color: #fff; font-size: 1.25rem; font-weight: 600; }
+main { max-width: 42rem; margin: 0 auto; padding: 1.5rem; }
+h1 { font-size: 1.75rem; line-height: 1.2; }
+h2 { margin-top: 2.5rem; font-size: 1.25rem; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1.25rem; }
+dt { font-weight: 600; }
+dd { margin: 0; overflow-wrap: anywhere; }
+form { margin: 1rem 0; }
+fieldset { margin: 0; padding: 0; border: 0; }
+legend, label { display: block; margin-bottom: .35rem; font-weight: 600; }
+.tick { font-weight: 400; }
+input:not([type=checkbox]) { display: block; width: 100%; max-width: 26rem; margin-bottom: .75rem; padding: .55rem .7rem; border: 1px solid #5d706c; border-radius: 4px; font: inherit; }
+button { padding: .5rem 1rem; border: 1px solid var(--green); border-radius: 4px; background: #fff; color: var(--green); font: inherit; font-weight: 600; cursor: pointer; }
+button:hover, button[aria-pressed=true] { background: var(--green); color: #fff; }
+button.danger { border-color: #9b1c1c; color: #9b1c1c; }
+button.danger:hover { background: #9b1c1c; color: #fff; }
+:focus-visible { outline: 3px solid #c2447a; outline-offset: 2px; }
+.notice { padding: .75rem 1rem; border-left: 4px solid var(--green); background: var(--wash); overflow-wrap: anywhere; }
+summary { cursor: pointer; }
+@media (max-width: 30rem) { dl { grid-template-columns: 1fr; } dd { margin-bottom: .5rem; } }

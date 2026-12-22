@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+{% block title %}{{ say("Page protégée", "Protected page") }} - Silene{% endblock %}
+{% block main %}
+<h1>{{ say("Cette page est protégée", "This page is protected") }}</h1>
+{% if refused %}
+<p class="notice" role="alert">{{ say("Ce code est faux, déjà utilisé ou trop ancien.", "This code is wrong, already used or too old.") }}</p>
+{% endif %}
+<p>{{ say("Sur votre ordinateur, ouvrez Silene comme un programme : depuis le menu des applications, ou par son icône. Il ouvre lui-même la bonne page.", "On your computer, open Silene as a program: from the applications menu, or with its icon. It opens the right page by itself.") }}</p>
+<h2>{{ say("Vous avez un code ?", "Do you have a code?") }}</h2>
+<form method="post" action="/enter">
+<label for="code">{{ say("Code affiché au démarrage du serveur", "Code shown when the server started") }}</label>
+<input id="code" name="code" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+<button>{{ say("Entrer", "Enter") }}</button>
+</form>
+{% endblock %}

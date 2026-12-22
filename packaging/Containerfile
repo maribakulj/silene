@@ -1,0 +1,14 @@
+# The build context holds the `silene` binary the packages are made from, and
+# an empty folder `data`: see .github/workflows/package.yml.
+FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+LABEL org.opencontainers.image.title="Silene" \
+      org.opencontainers.image.source="https://github.com/maribakulj/silene-r" \
+      org.opencontainers.image.licenses="Apache-2.0"
+COPY silene /usr/bin/silene
+COPY --chown=nonroot:nonroot data /data
+ENV SILENE_DATA=/data SILENE_ADDRESS=0.0.0.0
+VOLUME /data
+EXPOSE 7453
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s CMD ["/usr/bin/silene", "status"]
+ENTRYPOINT ["/usr/bin/silene"]
+CMD ["serve"]

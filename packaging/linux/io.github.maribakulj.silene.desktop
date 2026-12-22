@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Silene
+GenericName=Catalogue publishing
+GenericName[fr]=Publication de catalogue
+Comment=Publish the catalogue of a library, an archive, a museum or a photo library
+Comment[fr]=Publier le catalogue d'une bibliothèque, d'archives, d'un musée ou d'une photothèque
+Exec=silene
+Icon=io.github.maribakulj.silene
+Terminal=false
+Categories=Office;Database;
+Keywords=library;archive;museum;catalogue;bibliothèque;archives;musée;photothèque;

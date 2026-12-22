@@ -1,0 +1,49 @@
+# Silene : réglages par fichier, pour un service informatique.
+# Silene: settings by file, for an IT department.
+#
+# Rien n'est obligatoire. Retirez « #: » devant une ligne pour l'activer, puis
+# redémarrez Silene. Chaque réglage existe aussi comme variable
+# d'environnement : port devient SILENE_PORT, update.url SILENE_UPDATE_URL.
+# Nothing is required. Remove "#: " before a line to enable it, then restart
+# Silene. Each setting is also an environment variable: port is SILENE_PORT,
+# update.url is SILENE_UPDATE_URL.
+#
+# Ce fichier l'emporte sur ce qui est choisi dans la page.
+# This file wins over what is chosen on the page.
+
+# Adresse d'écoute de « silene serve ». Par défaut, cet ordinateur seulement.
+# L'application de bureau n'écoute jamais ailleurs.
+# Address "silene serve" listens on. This computer only, by default. The
+# desktop application never listens anywhere else.
+#: address = "127.0.0.1"
+
+# Par défaut 7453 ; l'application de bureau prend un port libre s'il est pris.
+# 7453 by default; the desktop application takes a free port if it is in use.
+#: port = 7453
+
+# Adresse vue par le public, derrière un serveur mandataire HTTPS.
+# Address the public sees, behind an HTTPS reverse proxy.
+#: public_url = "https://catalogue.example.org"
+
+# "fr" ou/or "en". Par défaut, la langue du système. System language by default.
+#: language = "fr"
+
+# "error", "warn", "info" ou/or "debug".
+#: log = "info"
+
+# Programme qui ouvre la page, au lieu du navigateur par défaut.
+# Program that opens the page, instead of the default browser.
+#: browser = "/usr/bin/firefox"
+
+#: [update]
+
+# Chercher une nouvelle version chaque jour. Silene ne l'installe jamais seul.
+# Look for a new version every day. Silene never installs it by itself.
+#: daily = false
+
+# Où chercher, et la clé publique (minisign) qui doit avoir signé la réponse :
+# à changer ensemble, pour distribuer Silene depuis un serveur interne.
+# Where to look, and the (minisign) public key that must have signed the
+# answer: change both to distribute Silene from an internal server.
+#: url = "https://intranet.example.org/silene/silene-update.json"
+#: key = "RWQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"

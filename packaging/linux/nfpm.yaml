@@ -1,0 +1,55 @@
+# One package for a desktop and for a server: the same program, and a service
+# that stays off until the administrator starts it.
+name: silene
+arch: amd64
+platform: linux
+version: ${SILENE_BUILD_VERSION}
+section: misc
+priority: optional
+maintainer: Silene <maribakulj@users.noreply.github.com>
+homepage: https://github.com/maribakulj/silene-r
+license: Apache-2.0
+description: |
+  Publishes the catalogue of a library, an archive, a museum or a photo library.
+  Silene connects to a collection, shows what will be public, and publishes it
+  as a documented API.
+overrides:
+  deb:
+    depends: [libc6 (>= 2.28), libgcc-s1]
+    recommends: [xdg-utils]
+  rpm:
+    depends: [glibc >= 2.28, libgcc]
+    recommends: [xdg-utils]
+contents:
+  - src: ${SILENE_BINARIES}/silene
+    dst: /usr/bin/silene
+    file_info: {mode: 0755}
+  - src: packaging/linux/silene.service
+    dst: /usr/lib/systemd/system/silene.service
+    file_info: {mode: 0644}
+  - src: packaging/config.example.toml
+    dst: /etc/silene/config.toml
+    type: config|noreplace
+    file_info: {mode: 0644}
+  - src: packaging/linux/io.github.maribakulj.silene.desktop
+    dst: /usr/share/applications/io.github.maribakulj.silene.desktop
+    file_info: {mode: 0644}
+  - src: packaging/linux/io.github.maribakulj.silene.metainfo.xml
+    dst: /usr/share/metainfo/io.github.maribakulj.silene.metainfo.xml
+    file_info: {mode: 0644}
+  - src: packaging/icons/silene.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/io.github.maribakulj.silene.svg
+    file_info: {mode: 0644}
+  - src: packaging/icons/silene-256.png
+    dst: /usr/share/icons/hicolor/256x256/apps/io.github.maribakulj.silene.png
+    file_info: {mode: 0644}
+  - src: LICENSE
+    dst: /usr/share/doc/silene/copyright
+    file_info: {mode: 0644}
+  - src: NOTICE
+    dst: /usr/share/doc/silene/NOTICE
+    file_info: {mode: 0644}
+scripts:
+  postinstall: packaging/linux/after-install.sh
+  preremove: packaging/linux/before-remove.sh
+  postremove: packaging/linux/after-remove.sh

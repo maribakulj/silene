@@ -6,12 +6,61 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+default-run = "silene"
 
 [lints]
 workspace = true
 
+[[bin]]
+name = "silene"
+path = "src/main.rs"
+
+# Windows only: starts silene.exe without a console window.
+[[bin]]
+name = "silene-desktop"
+path = "src/desktop_launcher.rs"
+
 [dependencies]
 anyhow.workspace = true
+axum.workspace = true
+fs4 = "1"
+getrandom = "0.4"
+lexopt = "0.3"
+minijinja = "3.1"
+minisign-verify = "0.3"
+open = "5"
+reqwest.workspace = true
+rusqlite.workspace = true
+semver = { version = "1", features = ["serde"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
 silene-server.workspace = true
 silene-store.workspace = true
-tokio.workspace = true
+sys-locale = "0.3"
+time = "0.3"
+tokio = { workspace = true, features = ["fs"] }
+tokio-util = { version = "0.7", features = ["io"] }
+toml = "1"
+tracing = "0.1"
+tracing-appender = "0.2"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.3", default-features = false, features = ["tokio"] }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tao = "0.38"
+tray-icon = { version = "0.28", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = ["ApplicationModel"] }
+windows-registry = "0.101"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+minisign = "0.11"
+tempfile = "3"
