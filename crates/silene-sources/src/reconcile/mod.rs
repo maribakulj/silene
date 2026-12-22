@@ -438,11 +438,14 @@ impl Reconciler {
     /// records, and takes out those undone, without reading any source. Gives
     /// how many records changed. Stopped, it is done again next time.
     pub fn publish(&self) -> Result<u64> {
-        let pending = self.store.state_list::<u64>(PENDING)?;
+        let (pending, links) = {
+            let _one = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+            let pending = self.store.state_list::<u64>(PENDING)?;
+            (pending, Links::load(&self.store)?)
+        };
         if pending.is_empty() {
             return Ok(0);
         }
-        let links = Links::load(&self.store)?;
         let terms: Vec<(TermKind, String)> = pending
             .iter()
             .filter_map(|(topic, _)| topic.parse::<Topic>().ok())

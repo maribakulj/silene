@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><version>1.1</version><numberOfRecords>1</numberOfRecords><records><record><recordSchema>RDFxml</recordSchema><recordPacking>xml</recordPacking><recordData><rdf:RDF xmlns:schema="http://schema.org/" xmlns:gndo="https://d-nb.info/standards/elementset/gnd#" xmlns:lib="http://purl.org/library/" xmlns:owl="http://www.w3.org/2002/07/owl#" xmlns:xsd="http://www.w3.org/2001/XMLSchema#" xmlns:skos="http://www.w3.org/2004/02/skos/core#" xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#" xmlns:editeur="https://ns.editeur.org/thema/" xmlns:geo="http://www.opengis.net/ont/geosparql#" xmlns:umbel="http://umbel.org/umbel#" xmlns:naf="https://id.loc.gov/authorities/names/" xmlns:sf="http://www.opengis.net/ont/sf#" xmlns:rdau="http://rdaregistry.info/Elements/u/" xmlns:bflc="http://id.loc.gov/ontologies/bflc/" xmlns:thesoz="http://lod.gesis.org/thesoz/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:isbd="http://iflastandards.info/ns/isbd/elements/" xmlns:foaf="http://xmlns.com/foaf/0.1/" xmlns:mesh="http://id.nlm.nih.gov/mesh/vocab#" xmlns:ram="https://data.bnf.fr/ark:/12148/" xmlns:mo="http://purl.org/ontology/mo/" xmlns:marcRole="http://id.loc.gov/vocabulary/relators/" xmlns:agrelon="https://d-nb.info/standards/elementset/agrelon#" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:nsogg="https://purl.org/bncf/tid/" xmlns:dnbt="https://d-nb.info/standards/elementset/dnb#" xmlns:dbp="http://dbpedia.org/property/" xmlns:embne="https://datos.bne.es/resource/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dnb_intern="http://dnb.de/" xmlns:madsrdf="http://www.loc.gov/mads/rdf/v1#" xmlns:v="http://www.w3.org/2006/vcard/ns#" xmlns:cidoc="http://www.cidoc-crm.org/cidoc-crm/" xmlns:dcatde="http://dcat-ap.de/def/dcatde/" xmlns:ebu="http://www.ebu.ch/metadata/ontologies/ebucore/ebucore#" xmlns:wdrs="http://www.w3.org/2007/05/powder-s#" xmlns:bibo="http://purl.org/ontology/bibo/" xmlns:gbv="http://purl.org/ontology/gbv/" xmlns:agrovoc="https://aims.fao.org/aos/agrovoc/" xmlns:lcsh="https://id.loc.gov/authorities/subjects/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<rdf:Description rdf:about="https://d-nb.info/gnd/118535889">
+	<rdf:type rdf:resource="https://d-nb.info/standards/elementset/gnd#DifferentiatedPerson"/>
+	<wdrs:describedby>
+		<rdf:Description rdf:about="https://d-nb.info/gnd/118535889/about">
+			<dcterms:created rdf:datatype="http://www.w3.org/2001/XMLSchema#date">1988-07-01</dcterms:created>
+			<dcterms:license rdf:resource="http://creativecommons.org/publicdomain/zero/1.0/"/>
+			<dcterms:modified rdf:datatype="http://www.w3.org/2001/XMLSchema#dateTime">2026-03-09T13:52:07.000</dcterms:modified>
+			<gndo:descriptionLevel rdf:resource="https://d-nb.info/standards/vocab/gnd/description-level#1"/>
+		</rdf:Description>
+	</wdrs:describedby>
+	<gndo:gndIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#string">118535889</gndo:gndIdentifier>
+	<foaf:page rdf:resource="https://de.wikipedia.org/wiki/Caspar_David_Friedrich"/>
+	<owl:sameAs rdf:resource="https://dbpedia.org/resource/Caspar_David_Friedrich"/>
+	<owl:sameAs rdf:resource="http://viaf.org/viaf/12145857793223021180"/>
+	<owl:sameAs rdf:resource="https://isni.org/isni/0000000108551681"/>
+	<owl:sameAs rdf:resource="http://www.wikidata.org/entity/Q104884"/>
+	<owl:sameAs rdf:resource="http://id.loc.gov/rwo/agents/n79059754"/>
+	<gndo:oldAuthorityNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#string">(DE-588a)118535889</gndo:oldAuthorityNumber>
+	<gndo:oldAuthorityNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#string">(DE-588c)4018574-6</gndo:oldAuthorityNumber>
+	<gndo:variantNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Friedrich, Caspar D.</gndo:variantNameForThePerson>
+	<gndo:variantNameEntityForThePerson>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769844">
+			<gndo:forename rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Caspar D.</gndo:forename>
+			<gndo:surname rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Friedrich</gndo:surname>
+		</rdf:Description>
+	</gndo:variantNameEntityForThePerson>
+	<gndo:variantNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Friedrich, C. D.</gndo:variantNameForThePerson>
+	<gndo:variantNameEntityForThePerson>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769845">
+			<gndo:forename rdf:datatype="http://www.w3.org/2001/XMLSchema#string">C. D.</gndo:forename>
+			<gndo:surname rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Friedrich</gndo:surname>
+		</rdf:Description>
+	</gndo:variantNameEntityForThePerson>
+	<gndo:variantNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Friedrich, C.D.</gndo:variantNameForThePerson>
+	<gndo:variantNameEntityForThePerson>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769846">
+			<gndo:forename rdf:datatype="http://www.w3.org/2001/XMLSchema#string">C.D.</gndo:forename>
+			<gndo:surname rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Friedrich</gndo:surname>
+		</rdf:Description>
+	</gndo:variantNameEntityForThePerson>
+	<gndo:variantNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Friedrich, Kaspar David</gndo:variantNameForThePerson>
+	<gndo:variantNameEntityForThePerson>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769847">
+			<gndo:forename rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Kaspar David</gndo:forename>
+			<gndo:surname rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Friedrich</gndo:surname>
+		</rdf:Description>
+	</gndo:variantNameEntityForThePerson>
+	<gndo:variantNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Friedrich, Kasper David</gndo:variantNameForThePerson>
+	<gndo:variantNameEntityForThePerson>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769848">
+			<gndo:forename rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Kasper David</gndo:forename>
+			<gndo:surname rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Friedrich</gndo:surname>
+		</rdf:Description>
+	</gndo:variantNameEntityForThePerson>
+	<gndo:variantNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Fridrich, Kaspar David</gndo:variantNameForThePerson>
+	<gndo:variantNameEntityForThePerson>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769849">
+			<gndo:forename rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Kaspar David</gndo:forename>
+			<gndo:surname rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Fridrich</gndo:surname>
+		</rdf:Description>
+	</gndo:variantNameEntityForThePerson>
+	<gndo:variantNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Fridrich, Kasper David</gndo:variantNameForThePerson>
+	<gndo:variantNameEntityForThePerson>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769850">
+			<gndo:forename rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Kasper David</gndo:forename>
+			<gndo:surname rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Fridrich</gndo:surname>
+		</rdf:Description>
+	</gndo:variantNameEntityForThePerson>
+	<gndo:variantNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Fridrich, C. D.</gndo:variantNameForThePerson>
+	<gndo:variantNameEntityForThePerson>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769851">
+			<gndo:forename rdf:datatype="http://www.w3.org/2001/XMLSchema#string">C. D.</gndo:forename>
+			<gndo:surname rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Fridrich</gndo:surname>
+		</rdf:Description>
+	</gndo:variantNameEntityForThePerson>
+	<gndo:variantNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Friderich, C. D.</gndo:variantNameForThePerson>
+	<gndo:variantNameEntityForThePerson>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769852">
+			<gndo:forename rdf:datatype="http://www.w3.org/2001/XMLSchema#string">C. D.</gndo:forename>
+			<gndo:surname rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Friderich</gndo:surname>
+		</rdf:Description>
+	</gndo:variantNameEntityForThePerson>
+	<gndo:preferredNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Friedrich, Caspar David</gndo:preferredNameForThePerson>
+	<gndo:preferredNameEntityForThePerson>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769853">
+			<gndo:forename rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Caspar David</gndo:forename>
+			<gndo:surname rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Friedrich</gndo:surname>
+		</rdf:Description>
+	</gndo:preferredNameEntityForThePerson>
+	<gndo:familialRelationship rdf:resource="https://d-nb.info/gnd/1238701760"/>
+	<agrelon:hasGrandParent rdf:resource="https://d-nb.info/gnd/1238701760"/>
+	<gndo:hasRelation>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769854">
+			<agrelon:hasGrandParent rdf:resource="https://d-nb.info/gnd/1238701760"/>
+			<rdf:type rdf:resource="https://d-nb.info/standards/elementset/gnd#Relationship"/>
+		</rdf:Description>
+	</gndo:hasRelation>
+	<gndo:familialRelationship rdf:resource="https://d-nb.info/gnd/1014537460"/>
+	<agrelon:hasParent rdf:resource="https://d-nb.info/gnd/1014537460"/>
+	<gndo:hasRelation>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769855">
+			<agrelon:hasParent rdf:resource="https://d-nb.info/gnd/1014537460"/>
+			<rdf:type rdf:resource="https://d-nb.info/standards/elementset/gnd#Relationship"/>
+		</rdf:Description>
+	</gndo:hasRelation>
+	<gndo:familialRelationship rdf:resource="https://d-nb.info/gnd/1315051826"/>
+	<agrelon:hasSibling rdf:resource="https://d-nb.info/gnd/1315051826"/>
+	<gndo:hasRelation>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769856">
+			<agrelon:hasSibling rdf:resource="https://d-nb.info/gnd/1315051826"/>
+			<rdf:type rdf:resource="https://d-nb.info/standards/elementset/gnd#Relationship"/>
+		</rdf:Description>
+	</gndo:hasRelation>
+	<gndo:familialRelationship rdf:resource="https://d-nb.info/gnd/1276198248"/>
+	<agrelon:hasSibling rdf:resource="https://d-nb.info/gnd/1276198248"/>
+	<gndo:hasRelation>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769857">
+			<agrelon:hasSibling rdf:resource="https://d-nb.info/gnd/1276198248"/>
+			<rdf:type rdf:resource="https://d-nb.info/standards/elementset/gnd#Relationship"/>
+		</rdf:Description>
+	</gndo:hasRelation>
+	<gndo:familialRelationship rdf:resource="https://d-nb.info/gnd/130073547"/>
+	<agrelon:hasSibling rdf:resource="https://d-nb.info/gnd/130073547"/>
+	<gndo:hasRelation>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769858">
+			<agrelon:hasSibling rdf:resource="https://d-nb.info/gnd/130073547"/>
+			<rdf:type rdf:resource="https://d-nb.info/standards/elementset/gnd#Relationship"/>
+		</rdf:Description>
+	</gndo:hasRelation>
+	<gndo:familialRelationship rdf:resource="https://d-nb.info/gnd/1243199199"/>
+	<agrelon:hasSibling rdf:resource="https://d-nb.info/gnd/1243199199"/>
+	<gndo:hasRelation>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769859">
+			<agrelon:hasSibling rdf:resource="https://d-nb.info/gnd/1243199199"/>
+			<rdf:type rdf:resource="https://d-nb.info/standards/elementset/gnd#Relationship"/>
+		</rdf:Description>
+	</gndo:hasRelation>
+	<gndo:familialRelationship rdf:resource="https://d-nb.info/gnd/1323974628"/>
+	<agrelon:hasSpouse rdf:resource="https://d-nb.info/gnd/1323974628"/>
+	<gndo:hasRelation>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769860">
+			<agrelon:hasSpouse rdf:resource="https://d-nb.info/gnd/1323974628"/>
+			<rdf:type rdf:resource="https://d-nb.info/standards/elementset/gnd#Relationship"/>
+		</rdf:Description>
+	</gndo:hasRelation>
+	<gndo:familialRelationship rdf:resource="https://d-nb.info/gnd/136023053"/>
+	<agrelon:hasChild rdf:resource="https://d-nb.info/gnd/136023053"/>
+	<gndo:hasRelation>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769861">
+			<agrelon:hasChild rdf:resource="https://d-nb.info/gnd/136023053"/>
+			<rdf:type rdf:resource="https://d-nb.info/standards/elementset/gnd#Relationship"/>
+		</rdf:Description>
+	</gndo:hasRelation>
+	<gndo:familialRelationship rdf:resource="https://d-nb.info/gnd/136023150"/>
+	<agrelon:hasGrandChild rdf:resource="https://d-nb.info/gnd/136023150"/>
+	<gndo:hasRelation>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769862">
+			<agrelon:hasGrandChild rdf:resource="https://d-nb.info/gnd/136023150"/>
+			<rdf:type rdf:resource="https://d-nb.info/standards/elementset/gnd#Relationship"/>
+		</rdf:Description>
+	</gndo:hasRelation>
+	<gndo:familialRelationship rdf:resource="https://d-nb.info/gnd/1136874895"/>
+	<agrelon:hasNieceNephew rdf:resource="https://d-nb.info/gnd/1136874895"/>
+	<gndo:hasRelation>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769863">
+			<agrelon:hasNieceNephew rdf:resource="https://d-nb.info/gnd/1136874895"/>
+			<rdf:type rdf:resource="https://d-nb.info/standards/elementset/gnd#Relationship"/>
+		</rdf:Description>
+	</gndo:hasRelation>
+	<gndo:memberOfTheFamily rdf:resource="https://d-nb.info/gnd/106861434X"/>
+	<gndo:hasRelation>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769864">
+			<gndo:memberOfTheFamily rdf:resource="https://d-nb.info/gnd/106861434X"/>
+			<gndo:functionOrRoleAsLiteral rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Vorfahren</gndo:functionOrRoleAsLiteral>
+			<rdf:type rdf:resource="https://d-nb.info/standards/elementset/gnd#Relationship"/>
+		</rdf:Description>
+	</gndo:hasRelation>
+	<gndo:gender rdf:resource="https://d-nb.info/standards/vocab/gnd/gender#male"/>
+	<gndo:gndSubjectCategory rdf:resource="https://d-nb.info/standards/vocab/gnd/gnd-sc#13.4p"/>
+	<gndo:geographicAreaCode rdf:resource="https://d-nb.info/standards/vocab/gnd/geographic-area-code#XA-DE"/>
+	<gndo:publication rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Caspar David Friedrich</gndo:publication>
+	<gndo:publication rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Die Landschaft mit Gebirgssee am Morgen</gndo:publication>
+	<wdrs:describedby>
+		<rdf:Description rdf:about="https://d-nb.info/gnd/118535889/about">
+			<dcterms:creator rdf:resource="https://ld.zdb-services.de/resource/organisations/DE-101"/>
+			<dcatde:maintainer rdf:resource="https://ld.zdb-services.de/resource/organisations/DE-101"/>
+		</rdf:Description>
+	</wdrs:describedby>
+	<gndo:placeOfBirth rdf:resource="https://d-nb.info/gnd/4021965-3"/>
+	<gndo:relatedPlaceOrGeographicName rdf:resource="https://d-nb.info/gnd/4038197-3"/>
+	<gndo:relatedPlaceOrGeographicName rdf:resource="https://d-nb.info/gnd/4063997-6"/>
+	<gndo:placeOfActivity rdf:resource="https://d-nb.info/gnd/4012995-0"/>
+	<gndo:placeOfDeath rdf:resource="https://d-nb.info/gnd/4012995-0"/>
+	<owl:sameAs rdf:resource="https://www.filmportal.de/03041349EF7C47CAA970F579A09EF4D0"/>
+	<gndo:professionOrOccupation>
+		<rdf:Description rdf:nodeID="node1k904sdp7x79769865">
+			<rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#Seq"/>
+			<rdf:_1 rdf:resource="https://d-nb.info/gnd/4033423-5"/>
+			<rdf:_2 rdf:resource="https://d-nb.info/gnd/4037215-7"/>
+			<rdf:_3 rdf:resource="https://d-nb.info/gnd/4200345-3"/>
+		</rdf:Description>
+	</gndo:professionOrOccupation>
+	<gndo:dateOfBirth rdf:datatype="http://www.w3.org/2001/XMLSchema#date">1774-09-05</gndo:dateOfBirth>
+	<gndo:dateOfDeath rdf:datatype="http://www.w3.org/2001/XMLSchema#date">1840-05-07</gndo:dateOfDeath>
+</rdf:Description>
+
+</rdf:RDF></recordData><recordPosition>1</recordPosition></record></records><echoedSearchRetrieveRequest><version>1.1</version><query>(PER="Friedrich, Caspar David" and BBG=Tp*)</query><xQuery xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:nil="true"/><maximumRecords>50</maximumRecords><recordSchema>RDFxml</recordSchema></echoedSearchRetrieveRequest></searchRetrieveResponse>

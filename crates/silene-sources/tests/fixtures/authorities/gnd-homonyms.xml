@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><version>1.1</version><numberOfRecords>1046</numberOfRecords><records><record><recordSchema>RDFxml</recordSchema><recordPacking>xml</recordPacking><recordData><rdf:RDF xmlns:schema="http://schema.org/" xmlns:gndo="https://d-nb.info/standards/elementset/gnd#" xmlns:lib="http://purl.org/library/" xmlns:owl="http://www.w3.org/2002/07/owl#" xmlns:xsd="http://www.w3.org/2001/XMLSchema#" xmlns:skos="http://www.w3.org/2004/02/skos/core#" xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#" xmlns:editeur="https://ns.editeur.org/thema/" xmlns:geo="http://www.opengis.net/ont/geosparql#" xmlns:umbel="http://umbel.org/umbel#" xmlns:naf="https://id.loc.gov/authorities/names/" xmlns:sf="http://www.opengis.net/ont/sf#" xmlns:rdau="http://rdaregistry.info/Elements/u/" xmlns:bflc="http://id.loc.gov/ontologies/bflc/" xmlns:thesoz="http://lod.gesis.org/thesoz/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:isbd="http://iflastandards.info/ns/isbd/elements/" xmlns:foaf="http://xmlns.com/foaf/0.1/" xmlns:mesh="http://id.nlm.nih.gov/mesh/vocab#" xmlns:ram="https://data.bnf.fr/ark:/12148/" xmlns:mo="http://purl.org/ontology/mo/" xmlns:marcRole="http://id.loc.gov/vocabulary/relators/" xmlns:agrelon="https://d-nb.info/standards/elementset/agrelon#" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:nsogg="https://purl.org/bncf/tid/" xmlns:dnbt="https://d-nb.info/standards/elementset/dnb#" xmlns:dbp="http://dbpedia.org/property/" xmlns:embne="https://datos.bne.es/resource/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dnb_intern="http://dnb.de/" xmlns:madsrdf="http://www.loc.gov/mads/rdf/v1#" xmlns:v="http://www.w3.org/2006/vcard/ns#" xmlns:cidoc="http://www.cidoc-crm.org/cidoc-crm/" xmlns:dcatde="http://dcat-ap.de/def/dcatde/" xmlns:ebu="http://www.ebu.ch/metadata/ontologies/ebucore/ebucore#" xmlns:wdrs="http://www.w3.org/2007/05/powder-s#" xmlns:bibo="http://purl.org/ontology/bibo/" xmlns:gbv="http://purl.org/ontology/gbv/" xmlns:agrovoc="https://aims.fao.org/aos/agrovoc/" xmlns:lcsh="https://id.loc.gov/authorities/subjects/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<rdf:Description rdf:about="https://d-nb.info/gnd/123312051">
+	<rdf:type rdf:resource="https://d-nb.info/standards/elementset/gnd#DifferentiatedPerson"/>
+	<wdrs:describedby>
+		<rdf:Description rdf:about="https://d-nb.info/gnd/123312051/about">
+			<dcterms:created rdf:datatype="http://www.w3.org/2001/XMLSchema#date">2001-10-29</dcterms:created>
+			<dcterms:license rdf:resource="http://creativecommons.org/publicdomain/zero/1.0/"/>
+			<dcterms:modified rdf:datatype="http://www.w3.org/2001/XMLSchema#dateTime">2026-11-08T00:36:50.000</dcterms:modified>
+			<gndo:descriptionLevel rdf:resource="https://d-nb.info/standards/vocab/gnd/description-level#1"/>
+		</rdf:Description>
+	</wdrs:describedby>
+	<gndo:gndIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#string">123312051</gndo:gndIdentifier>
+	<foaf:page rdf:resource="https://de.wikipedia.org/wiki/Johann_Georg_M%C3%BCller_%28K%C3%BCnstler%29"/>
+	<owl:sameAs rdf:resource="http://viaf.org/viaf/25507320"/>
+	<owl:sameAs rdf:resource="https://isni.org/isni/0000000045914843"/>
+	<owl:sameAs rdf:resource="http://www.wikidata.org/entity/Q1360113"/>
+	<owl:sameAs rdf:resource="http://id.loc.gov/rwo/agents/no2006105387"/>
+	<gndo:oldAuthorityNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#string">(DE-588a)123312051</gndo:oldAuthorityNumber>
+	<gndo:oldAuthorityNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#string">(DE-588c)4658096-7</gndo:oldAuthorityNumber>
+	<gndo:preferredNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Müller, Johann Georg</gndo:preferredNameForThePerson>
+	<gndo:preferredNameEntityForThePerson>
+		<rdf:Description rdf:nodeID="node1k904jurjx80593788">
+			<gndo:forename rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Johann Georg</gndo:forename>
+			<gndo:surname rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Müller</gndo:surname>
+		</rdf:Description>
+	</gndo:preferredNameEntityForThePerson>
+	<gndo:gndSubjectCategory rdf:resource="https://d-nb.info/standards/vocab/gnd/gnd-sc#13.4p"/>
+	<gndo:gndSubjectCategory rdf:resource="https://d-nb.info/standards/vocab/gnd/gnd-sc#13.5p"/>
+	<gndo:geographicAreaCode rdf:resource="https://d-nb.info/standards/vocab/gnd/geographic-area-code#XA-DE"/>
+	<wdrs:describedby>
+		<rdf:Description rdf:about="https://d-nb.info/gnd/123312051/about">
+			<dcterms:creator rdf:resource="https://ld.zdb-services.de/resource/organisations/DE-255"/>
+			<dcatde:maintainer rdf:resource="https://ld.zdb-services.de/resource/organisations/DE-Y3"/>
+		</rdf:Description>
+	</wdrs:describedby>
+	<gndo:biographicalOrHistoricalInformation xml:lang="de">Deutscher Maler, Graphiker, Photograph</gndo:biographicalOrHistoricalInformation>
+	<gndo:gender rdf:resource="https://d-nb.info/standards/vocab/gnd/gender#notKnown"/>
+	<gndo:professionOrOccupation>
+		<rdf:Description rdf:nodeID="node1k904jurjx80593789">
+			<rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#Seq"/>
+			<rdf:_1 rdf:resource="https://d-nb.info/gnd/4033423-5"/>
+		</rdf:Description>
+	</gndo:professionOrOccupation>
+	<gndo:dateOfBirth rdf:datatype="http://www.w3.org/2001/XMLSchema#gYear">1913</gndo:dateOfBirth>
+	<gndo:dateOfDeath rdf:datatype="http://www.w3.org/2001/XMLSchema#gYear">1986</gndo:dateOfDeath>
+</rdf:Description>
+
+</rdf:RDF></recordData><recordPosition>31</recordPosition></record><record><recordSchema>RDFxml</recordSchema><recordPacking>xml</recordPacking><recordData><rdf:RDF xmlns:schema="http://schema.org/" xmlns:gndo="https://d-nb.info/standards/elementset/gnd#" xmlns:lib="http://purl.org/library/" xmlns:owl="http://www.w3.org/2002/07/owl#" xmlns:xsd="http://www.w3.org/2001/XMLSchema#" xmlns:skos="http://www.w3.org/2004/02/skos/core#" xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#" xmlns:editeur="https://ns.editeur.org/thema/" xmlns:geo="http://www.opengis.net/ont/geosparql#" xmlns:umbel="http://umbel.org/umbel#" xmlns:naf="https://id.loc.gov/authorities/names/" xmlns:sf="http://www.opengis.net/ont/sf#" xmlns:rdau="http://rdaregistry.info/Elements/u/" xmlns:bflc="http://id.loc.gov/ontologies/bflc/" xmlns:thesoz="http://lod.gesis.org/thesoz/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:isbd="http://iflastandards.info/ns/isbd/elements/" xmlns:foaf="http://xmlns.com/foaf/0.1/" xmlns:mesh="http://id.nlm.nih.gov/mesh/vocab#" xmlns:ram="https://data.bnf.fr/ark:/12148/" xmlns:mo="http://purl.org/ontology/mo/" xmlns:marcRole="http://id.loc.gov/vocabulary/relators/" xmlns:agrelon="https://d-nb.info/standards/elementset/agrelon#" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:nsogg="https://purl.org/bncf/tid/" xmlns:dnbt="https://d-nb.info/standards/elementset/dnb#" xmlns:dbp="http://dbpedia.org/property/" xmlns:embne="https://datos.bne.es/resource/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dnb_intern="http://dnb.de/" xmlns:madsrdf="http://www.loc.gov/mads/rdf/v1#" xmlns:v="http://www.w3.org/2006/vcard/ns#" xmlns:cidoc="http://www.cidoc-crm.org/cidoc-crm/" xmlns:dcatde="http://dcat-ap.de/def/dcatde/" xmlns:ebu="http://www.ebu.ch/metadata/ontologies/ebucore/ebucore#" xmlns:wdrs="http://www.w3.org/2007/05/powder-s#" xmlns:bibo="http://purl.org/ontology/bibo/" xmlns:gbv="http://purl.org/ontology/gbv/" xmlns:agrovoc="https://aims.fao.org/aos/agrovoc/" xmlns:lcsh="https://id.loc.gov/authorities/subjects/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<rdf:Description rdf:about="https://d-nb.info/gnd/1025840488">
+	<rdf:type rdf:resource="https://d-nb.info/standards/elementset/gnd#DifferentiatedPerson"/>
+	<wdrs:describedby>
+		<rdf:Description rdf:about="https://d-nb.info/gnd/1025840488/about">
+			<dcterms:created rdf:datatype="http://www.w3.org/2001/XMLSchema#date">2012-09-10</dcterms:created>
+			<dcterms:license rdf:resource="http://creativecommons.org/publicdomain/zero/1.0/"/>
+			<dcterms:modified rdf:datatype="http://www.w3.org/2001/XMLSchema#dateTime">2026-11-08T02:44:32.000</dcterms:modified>
+			<gndo:descriptionLevel rdf:resource="https://d-nb.info/standards/vocab/gnd/description-level#3"/>
+		</rdf:Description>
+	</wdrs:describedby>
+	<gndo:gndIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#string">1025840488</gndo:gndIdentifier>
+	<owl:sameAs rdf:resource="http://viaf.org/viaf/266690122"/>
+	<owl:sameAs rdf:resource="http://www.wikidata.org/entity/Q97298701"/>
+	<gndo:preferredNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Müller, Johann</gndo:preferredNameForThePerson>
+	<gndo:preferredNameEntityForThePerson>
+		<rdf:Description rdf:nodeID="node1k904jurjx80593800">
+			<gndo:forename rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Johann</gndo:forename>
+			<gndo:surname rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Müller</gndo:surname>
+		</rdf:Description>
+	</gndo:preferredNameEntityForThePerson>
+	<gndo:gender rdf:resource="https://d-nb.info/standards/vocab/gnd/gender#male"/>
+	<gndo:geographicAreaCode rdf:resource="https://d-nb.info/standards/vocab/gnd/geographic-area-code#XA-DE"/>
+	<wdrs:describedby>
+		<rdf:Description rdf:about="https://d-nb.info/gnd/1025840488/about">
+			<dcterms:creator rdf:resource="https://ld.zdb-services.de/resource/organisations/DE-929"/>
+			<dcatde:maintainer rdf:resource="https://ld.zdb-services.de/resource/organisations/DE-605"/>
+		</rdf:Description>
+	</wdrs:describedby>
+	<gndo:periodOfActivity rdf:datatype="http://www.w3.org/2001/XMLSchema#string">XX.XX.1902-17.04.1969</gndo:periodOfActivity>
+	<gndo:placeOfBirth rdf:resource="https://d-nb.info/gnd/4232752-0"/>
+	<gndo:placeOfDeath rdf:resource="https://d-nb.info/gnd/4232752-0"/>
+	<gndo:placeOfActivity rdf:resource="https://d-nb.info/gnd/4232752-0"/>
+	<gndo:professionOrOccupation>
+		<rdf:Description rdf:nodeID="node1k904jurjx80593801">
+			<rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#Seq"/>
+			<rdf:_1 rdf:resource="https://d-nb.info/gnd/4136676-1"/>
+			<rdf:_2 rdf:resource="https://d-nb.info/gnd/4005081-6"/>
+		</rdf:Description>
+	</gndo:professionOrOccupation>
+	<gndo:dateOfBirth rdf:datatype="http://www.w3.org/2001/XMLSchema#gYear">1902</gndo:dateOfBirth>
+	<gndo:dateOfDeath rdf:datatype="http://www.w3.org/2001/XMLSchema#gYear">1969</gndo:dateOfDeath>
+</rdf:Description>
+
+</rdf:RDF></recordData><recordPosition>37</recordPosition></record><record><recordSchema>RDFxml</recordSchema><recordPacking>xml</recordPacking><recordData><rdf:RDF xmlns:schema="http://schema.org/" xmlns:gndo="https://d-nb.info/standards/elementset/gnd#" xmlns:lib="http://purl.org/library/" xmlns:owl="http://www.w3.org/2002/07/owl#" xmlns:xsd="http://www.w3.org/2001/XMLSchema#" xmlns:skos="http://www.w3.org/2004/02/skos/core#" xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#" xmlns:editeur="https://ns.editeur.org/thema/" xmlns:geo="http://www.opengis.net/ont/geosparql#" xmlns:umbel="http://umbel.org/umbel#" xmlns:naf="https://id.loc.gov/authorities/names/" xmlns:sf="http://www.opengis.net/ont/sf#" xmlns:rdau="http://rdaregistry.info/Elements/u/" xmlns:bflc="http://id.loc.gov/ontologies/bflc/" xmlns:thesoz="http://lod.gesis.org/thesoz/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:isbd="http://iflastandards.info/ns/isbd/elements/" xmlns:foaf="http://xmlns.com/foaf/0.1/" xmlns:mesh="http://id.nlm.nih.gov/mesh/vocab#" xmlns:ram="https://data.bnf.fr/ark:/12148/" xmlns:mo="http://purl.org/ontology/mo/" xmlns:marcRole="http://id.loc.gov/vocabulary/relators/" xmlns:agrelon="https://d-nb.info/standards/elementset/agrelon#" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:nsogg="https://purl.org/bncf/tid/" xmlns:dnbt="https://d-nb.info/standards/elementset/dnb#" xmlns:dbp="http://dbpedia.org/property/" xmlns:embne="https://datos.bne.es/resource/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dnb_intern="http://dnb.de/" xmlns:madsrdf="http://www.loc.gov/mads/rdf/v1#" xmlns:v="http://www.w3.org/2006/vcard/ns#" xmlns:cidoc="http://www.cidoc-crm.org/cidoc-crm/" xmlns:dcatde="http://dcat-ap.de/def/dcatde/" xmlns:ebu="http://www.ebu.ch/metadata/ontologies/ebucore/ebucore#" xmlns:wdrs="http://www.w3.org/2007/05/powder-s#" xmlns:bibo="http://purl.org/ontology/bibo/" xmlns:gbv="http://purl.org/ontology/gbv/" xmlns:agrovoc="https://aims.fao.org/aos/agrovoc/" xmlns:lcsh="https://id.loc.gov/authorities/subjects/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<rdf:Description rdf:about="https://d-nb.info/gnd/1225849349">
+	<rdf:type rdf:resource="https://d-nb.info/standards/elementset/gnd#DifferentiatedPerson"/>
+	<wdrs:describedby>
+		<rdf:Description rdf:about="https://d-nb.info/gnd/1225849349/about">
+			<dcterms:created rdf:datatype="http://www.w3.org/2001/XMLSchema#date">2021-01-27</dcterms:created>
+			<dcterms:license rdf:resource="http://creativecommons.org/publicdomain/zero/1.0/"/>
+			<dcterms:modified rdf:datatype="http://www.w3.org/2001/XMLSchema#dateTime">2021-01-27T17:39:49.000</dcterms:modified>
+			<gndo:descriptionLevel rdf:resource="https://d-nb.info/standards/vocab/gnd/description-level#4"/>
+		</rdf:Description>
+	</wdrs:describedby>
+	<gndo:gndIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#string">1225849349</gndo:gndIdentifier>
+	<owl:sameAs rdf:resource="http://viaf.org/viaf/7280168453557166300003"/>
+	<owl:sameAs rdf:resource="http://www.wikidata.org/entity/Q1561559"/>
+	<gndo:preferredNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Müller, Johann</gndo:preferredNameForThePerson>
+	<gndo:preferredNameEntityForThePerson>
+		<rdf:Description rdf:nodeID="node1k904jurjx80593820">
+			<gndo:forename rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Johann</gndo:forename>
+			<gndo:surname rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Müller</gndo:surname>
+		</rdf:Description>
+	</gndo:preferredNameEntityForThePerson>
+	<gndo:gender rdf:resource="https://d-nb.info/standards/vocab/gnd/gender#male"/>
+	<gndo:geographicAreaCode rdf:resource="https://d-nb.info/standards/vocab/gnd/geographic-area-code#XA-AT"/>
+	<wdrs:describedby>
+		<rdf:Description rdf:about="https://d-nb.info/gnd/1225849349/about">
+			<dcterms:creator rdf:resource="https://ld.zdb-services.de/resource/organisations/DE-B1592"/>
+			<dcatde:maintainer rdf:resource="https://ld.zdb-services.de/resource/organisations/DE-101"/>
+		</rdf:Description>
+	</wdrs:describedby>
+	<gndo:biographicalOrHistoricalInformation xml:lang="de">Mitglied d. Ständischen Landtages - Vertreter für Industrie und Bergbau (1934-1938)</gndo:biographicalOrHistoricalInformation>
+	<gndo:placeOfBirth rdf:resource="https://d-nb.info/gnd/4066009-6"/>
+	<gndo:placeOfDeath rdf:resource="https://d-nb.info/gnd/4275833-6"/>
+	<gndo:professionOrOccupation>
+		<rdf:Description rdf:nodeID="node1k904jurjx80593821">
+			<rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#Seq"/>
+			<rdf:_1 rdf:resource="https://d-nb.info/gnd/4046517-2"/>
+			<rdf:_2 rdf:resource="https://d-nb.info/gnd/4184946-2"/>
+		</rdf:Description>
+	</gndo:professionOrOccupation>
+	<gndo:dateOfBirth rdf:datatype="http://www.w3.org/2001/XMLSchema#gYear">1888</gndo:dateOfBirth>
+	<gndo:dateOfDeath rdf:datatype="http://www.w3.org/2001/XMLSchema#gYear">1964</gndo:dateOfDeath>
+</rdf:Description>
+
+</rdf:RDF></recordData><recordPosition>47</recordPosition></record></records><nextRecordPosition>51</nextRecordPosition><echoedSearchRetrieveRequest><version>1.1</version><query>(PER="Müller, Johann" and BBG=Tp*)</query><xQuery xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:nil="true"/><maximumRecords>50</maximumRecords><recordSchema>RDFxml</recordSchema></echoedSearchRetrieveRequest></searchRetrieveResponse>
