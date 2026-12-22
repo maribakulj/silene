@@ -738,11 +738,15 @@ async fn a_catalogue_that_nearly_vanished_waits_for_a_yes() {
 
 /// Puts a copy of the store in its place, as a restored backup does.
 fn restore(desk: Desktop, copy: &Path) -> Desktop {
+    put_back(desk, copy, false)
+}
+
+fn put_back(desk: Desktop, copy: &Path, agreed: bool) -> Desktop {
     let (current, public) = (desk.data.path().join("silene.sqlite"), desk.public);
     drop((public, desk.private));
     desk.admin.stop();
     desk.admin.close();
-    admin::restored::compare(desk.data.path(), &current, copy).unwrap();
+    admin::restored::compare(desk.data.path(), &current, copy, agreed).unwrap();
     for beside in ["-wal", "-shm"] {
         std::fs::remove_file(current.with_extension(format!("sqlite{beside}"))).ok();
     }
@@ -800,6 +804,32 @@ async fn what_was_withdrawn_does_not_come_back_with_a_backup() {
     desk.admin.confirm_restored().unwrap();
     assert!(!desk.public(records).await.text.contains("Fairlie"));
     assert_eq!(desk.again().total().await, 18);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn agreed_beforehand_a_backup_is_public_but_the_network_stays_ours() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    let theirs = desk.data.path().join("theirs.pem");
+    std::fs::write(&theirs, "").unwrap();
+    let theirs = theirs.to_string_lossy().into_owned();
+    desk.send("/admin/expert", "on=1").await;
+    let network = "/admin/expert/network";
+    let form = format!("ca_file={theirs}&pace=0&timeout=30&retries=3");
+    desk.send(network, &form).await;
+    assert!(desk.page(network).await.1.contains("theirs.pem"));
+    let elsewhere = tempfile::tempdir().unwrap();
+    let copy = elsewhere.path().join("copy.sqlite");
+    desk.admin.store().backup_to(&copy).unwrap();
+    desk.send(network, "pace=0&timeout=30&retries=3").await;
+    desk.send("/admin/s/objects/remove", "").await;
+
+    let desk = put_back(desk, &copy, true);
+    assert_eq!(desk.admin.restored().unwrap(), None);
+    assert_eq!(desk.total().await, 18);
+    let desk = desk.again();
+    assert_eq!(desk.total().await, 18);
+    assert!(!desk.page(network).await.1.contains("theirs.pem"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

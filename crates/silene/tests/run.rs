@@ -170,8 +170,11 @@ fn a_backup_downloaded_from_the_page_can_be_restored() {
     let other = tempfile::tempdir().unwrap();
     let (ok, text) = output(other.path(), &restore);
     assert!(ok, "{text}");
-    let kept = std::fs::read_to_string(other.path().join("preferences.toml")).unwrap();
-    assert!(kept.contains("language = \"fr\""));
+    assert!(other.path().join("silene.sqlite").exists());
+    assert!(
+        !other.path().join("preferences.toml").exists(),
+        "a setting of the first computer"
+    );
 }
 
 #[test]

@@ -2,6 +2,7 @@
 //! program hands to the person who started it, and which a browser exchanges
 //! for a session cookie.
 
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -21,17 +22,25 @@ const CODE_LETTERS: usize = 20;
 /// comparison takes gives a secret away.
 type Fingerprint = [u8; 32];
 
+/// In the data folder once someone has come in.
+pub const MARK: &str = "entered";
+
 pub struct Access {
     cookie: String,
+    mark: PathBuf,
     codes: Mutex<Vec<(Fingerprint, Instant)>>,
+    /// The codes that only serve the account of Silene.
+    ours: Mutex<Vec<(Fingerprint, Instant)>>,
     sessions: Mutex<Vec<(Fingerprint, Instant)>>,
 }
 
 impl Access {
     /// `port` names the cookie, because a browser shares cookies between all
     /// the ports of an address.
-    pub fn new(port: u16) -> Self {
+    pub fn new(port: u16, data: &Path) -> Self {
         Self {
+            mark: data.join(MARK),
+            ours: Mutex::default(),
             cookie: format!("silene_{port}"),
             codes: Mutex::default(),
             sessions: Mutex::default(),
@@ -40,27 +49,42 @@ impl Access {
 
     /// A new one-time code, such as `7K2QX-9MZ4T-B0WHD-R6E1V`.
     pub fn new_code(&self) -> Result<String> {
-        let letters: Vec<char> = random::<CODE_LETTERS>()?
-            .iter()
-            .map(|byte| char::from(ALPHABET[usize::from(byte % 32)]))
-            .collect();
-        let code = letters
-            .chunks(5)
-            .map(|group| group.iter().collect::<String>())
-            .collect::<Vec<_>>()
-            .join("-");
+        let code = code()?;
         remember(&self.codes, &normalise(&code), CODE_LIFE);
         Ok(code)
     }
 
-    /// Spends a code and returns the cookie that opens the private pages. With
-    /// `secure`, the browser never sends it without encryption.
+    /// One for a browser of this account, given where others can read it.
+    pub fn new_code_for_us(&self) -> Result<String> {
+        let code = code()?;
+        remember(&self.ours, &normalise(&code), CODE_LIFE);
+        remember(&self.codes, &normalise(&code), CODE_LIFE);
+        Ok(code)
+    }
+
+    /// Someone has already come in: whoever needs a code can ask for it.
+    pub fn is_known(&self) -> bool {
+        self.mark.exists()
+    }
+
+    /// Spends a code and returns the cookie that opens the private pages.
+    /// `is_ours` says whether the account of Silene gives it. With `secure`, the browser never sends it without encryption.
     ///
     /// `Lax` and not `Strict`: the way in at the public address starts from a
     /// page at another one, and the browser would hold the cookie back on the
     /// redirect. No GET changes anything, and no other site can send a POST.
-    pub fn exchange(&self, code: &str, secure: bool) -> Option<String> {
+    pub fn exchange(
+        &self,
+        code: &str,
+        is_ours: impl FnOnce() -> bool,
+        secure: bool,
+    ) -> Option<String> {
         let wanted = fingerprint(&normalise(code));
+        let for_us = lock(&self.ours).iter().any(|(known, _)| *known == wanted);
+        // Refused, it is not spent: it still waits for its browser.
+        if for_us && !is_ours() {
+            return None;
+        }
         let now = Instant::now();
         let mut codes = lock(&self.codes);
         let position = codes
@@ -68,6 +92,9 @@ impl Access {
             .position(|(known, end)| *known == wanted && *end > now)?;
         codes.remove(position);
         drop(codes);
+        if !self.is_known() {
+            std::fs::write(&self.mark, "").ok();
+        }
         let session = secret().ok()?;
         remember(&self.sessions, &session, SESSION_LIFE);
         let secure = if secure { "; Secure" } else { "" };
@@ -100,6 +127,15 @@ impl Access {
                     .any(|(known, end)| *known == given && *end > now)
             })
     }
+}
+
+fn code() -> Result<String> {
+    let letters: Vec<char> = random::<CODE_LETTERS>()?
+        .iter()
+        .map(|byte| char::from(ALPHABET[usize::from(byte % 32)]))
+        .collect();
+    let groups = letters.chunks(5).map(|group| group.iter().collect());
+    Ok(groups.collect::<Vec<String>>().join("-"))
 }
 
 /// 256 random bits, in hexadecimal.
@@ -165,47 +201,67 @@ mod tests {
 
     #[test]
     fn a_code_opens_once() {
-        let access = Access::new(80);
+        let access = Access::new(80, tempfile::tempdir().unwrap().path());
         let code = access.new_code().unwrap();
         assert!(access.is_unspent(&code));
-        let cookie = access.exchange(&code, false).unwrap();
+        let cookie = access.exchange(&code, || true, false).unwrap();
         assert!(!access.is_unspent(&code));
         assert!(access.is_open(&with_cookie(&cookie)));
-        assert!(access.exchange(&code, false).is_none());
+        assert!(access.exchange(&code, || true, false).is_none());
         assert!(cookie.contains("HttpOnly; SameSite=Lax"));
         assert!(!cookie.contains("Secure"));
     }
 
     #[test]
     fn a_code_can_be_typed_by_hand() {
-        let access = Access::new(80);
+        let access = Access::new(80, tempfile::tempdir().unwrap().path());
         let code = access.new_code().unwrap();
         let typed = code.to_lowercase().replace('-', " ").replace('0', "o");
-        assert!(access.exchange(&typed, true).unwrap().ends_with("; Secure"));
+        assert!(
+            access
+                .exchange(&typed, || true, true)
+                .unwrap()
+                .ends_with("; Secure")
+        );
     }
 
     #[test]
     fn anything_else_stays_closed() {
-        let access = Access::new(80);
+        let access = Access::new(80, tempfile::tempdir().unwrap().path());
         access.new_code().unwrap();
-        assert!(access.exchange("", false).is_none());
-        assert!(access.exchange(&"0".repeat(20), false).is_none());
+        assert!(access.exchange("", || true, false).is_none());
+        assert!(access.exchange(&"0".repeat(20), || true, false).is_none());
         assert!(!access.is_open(&HeaderMap::new()));
         assert!(!access.is_open(&with_cookie("silene_80=")));
         // The cookie of another port is not ours.
-        let other = Access::new(81);
-        let cookie = other.exchange(&other.new_code().unwrap(), false).unwrap();
+        let other = Access::new(81, tempfile::tempdir().unwrap().path());
+        let cookie = other
+            .exchange(&other.new_code().unwrap(), || true, false)
+            .unwrap();
         assert!(!access.is_open(&with_cookie(&cookie)));
     }
 
     #[test]
     fn an_expired_code_is_refused_and_the_list_is_bounded() {
-        let access = Access::new(80);
+        let access = Access::new(80, tempfile::tempdir().unwrap().path());
         remember(&access.codes, "OLD", Duration::ZERO);
-        assert!(access.exchange("OLD", false).is_none());
+        assert!(access.exchange("OLD", || true, false).is_none());
         for _ in 0..100 {
             access.new_code().unwrap();
         }
         assert_eq!(lock(&access.codes).len(), MOST_KEPT);
+    }
+
+    #[test]
+    fn a_code_read_on_a_command_line_does_not_serve_another_account() {
+        let data = tempfile::tempdir().unwrap();
+        let access = Access::new(80, data.path());
+        let code = access.new_code_for_us().unwrap();
+        assert!(access.exchange(&code, || false, false).is_none());
+        assert!(!access.is_known() && access.is_unspent(&code));
+        assert!(access.exchange(&code, || true, false).is_some());
+        assert!(access.is_known());
+        let typed = access.new_code().unwrap();
+        assert!(access.exchange(&typed, || false, false).is_some());
     }
 }

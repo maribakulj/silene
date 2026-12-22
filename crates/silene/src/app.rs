@@ -20,7 +20,7 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 
 use crate::access::{Access, same_secret, secret};
-use crate::backup::{self, Bring};
+use crate::backup::{self, Origin};
 use crate::config::{PREFERRED_PORT, Settings};
 use crate::install::Install;
 use crate::instance::Running;
@@ -40,7 +40,7 @@ pub struct App {
     pub at_login: Option<AtLogin>,
     pub update_daily: AtomicBool,
     pub front: Arc<Front>,
-    running: Running,
+    pub running: Running,
     status: watch::Sender<Status>,
 }
 
@@ -71,7 +71,7 @@ pub enum Exit {
     Update(Ready),
     RollBack,
     /// The backup to put in place.
-    Restore(PathBuf, Bring),
+    Restore(PathBuf, Origin),
 }
 
 impl App {
@@ -87,7 +87,7 @@ impl App {
         };
         running.write(&settings.data)?;
         Ok(Arc::new(Self {
-            access: Access::new(address.port()),
+            access: Access::new(address.port(), &settings.data),
             update_daily: settings.update_daily.into(),
             front: Front::new(&settings.data, &settings.online),
             settings,
@@ -135,15 +135,17 @@ impl App {
     }
 
     /// Opens the page, and says how to reach it by hand if nothing came: no
-    /// browser, or one that stops at a question of its own.
+    /// browser, or one that stops at a question of its own. The other accounts
+    /// of this computer can read the address: its code is no use to them.
     pub fn open_browser(self: &Arc<Self>) {
         let app = self.clone();
         std::thread::spawn(move || {
-            let code = match app.access.new_code() {
+            let code = match app.access.new_code_for_us() {
                 Ok(code) => code,
                 Err(error) => return tracing::error!(%error, "no code"),
             };
-            let link = format!("{}/enter?code={code}", app.url());
+            let page = format!("http://{}", app.running.local());
+            let link = format!("{page}/enter?code={code}");
             let opened = match &app.settings.browser {
                 Some(browser) => Command::new(browser).arg(link).spawn().map(drop),
                 None => open::that_detached(link),
@@ -153,7 +155,10 @@ impl App {
             }
             if app.access.is_unspent(&code) && app.status().exit.is_none() {
                 tracing::warn!("the browser did not open the page");
-                notice::no_browser(&app.url(), &code);
+                // Only this screen shows this one.
+                if let Ok(code) = app.access.new_code() {
+                    notice::no_browser(&page, &code);
+                }
             }
         });
     }

@@ -18,12 +18,18 @@ sudo apt-get install -y "./all/silene-$VERSION-linux-x64.deb"
 if systemctl is-enabled silene || systemctl is-active silene; then exit 1; fi
 sudo systemctl enable --now silene
 answers
+codes() { sudo journalctl -u silene --no-pager | grep -cE ': [0-9A-Z]{5}(-[0-9A-Z]{5}){3}$' || true; }
+[ "$(codes)" = 1 ]
 link=$(silene open --print)
 [ "$(page http://127.0.0.1:7453/admin)" = 401 ]
 # Nothing is published yet.
 [ "$(page http://127.0.0.1:7453/)" = 503 ]
 [ "$(page "$link")" = 303 ]
 [ "$(page "$link")" = 403 ]
+# Someone has come in: the journal, which others read, gives no more codes.
+sudo systemctl restart silene
+answers
+[ "$(codes)" = 1 ]
 # Not root, and no way to read a home folder.
 [ "$(ps -o user= -p "$(systemctl show -p MainPID --value silene)")" != root ]
 systemd-analyze security silene --no-pager | tail -1
@@ -31,9 +37,42 @@ score=$(systemd-analyze security silene --no-pager --json=short 2>/dev/null | wc
 [ "$score" -gt 0 ]
 systemd-analyze security --threshold=30 silene --no-pager >/dev/null
 
+: "The ports of the web, without root"
+settings=/etc/silene/config.toml
+sudo mv $settings $settings.aside
+for port in 80 443; do
+    echo "port = $port" | sudo tee $settings
+    sudo systemctl restart silene
+    answers
+    [ "$(page "http://127.0.0.1:$port/healthz")" = 200 ]
+done
+sudo mv $settings.aside $settings
+sudo systemctl restart silene
+answers
+
 : "Restore as root, serve as the service user"
 silene backup "$PWD/backup.zip"
 sudo systemctl stop silene
+[ "$(sudo stat -c %u backup.zip)" = 0 ]
+
+: "Whoever holds the service leads root nowhere"
+secret=/root/silene-secret
+sudo mkdir $secret
+echo CANARY | sudo tee $secret/file
+sudo mkdir -p $data/uploads/objects
+sudo ln -s $secret/file $data/uploads/objects/notices.csv
+if silene backup --files "$PWD/stolen.zip"; then
+    if unzip -p stolen.zip | grep CANARY; then exit 1; fi
+fi
+sudo rm -r $data/uploads
+sudo mv $data/backups $data/backups-aside
+sudo ln -s $secret $data/backups
+if silene restore "$PWD/backup.zip"; then exit 1; fi
+[ "$(sudo ls -A $secret)" = file ]
+[ "$(sudo stat -c %u $secret $secret/file | sort -u)" = 0 ]
+sudo rm $data/backups
+sudo mv $data/backups-aside $data/backups
+
 silene restore "$PWD/backup.zip"
 sudo systemctl start silene
 answers
