@@ -488,23 +488,16 @@ impl Reconciler {
                 Verdict::Postponed => out.postponed += 1,
             }
         }
-        let mut at = 0;
-        loop {
-            let terms = self.store.terms(slot.list(), at, 1000)?;
-            at += terms.len() as u64;
-            for term in &terms {
-                out.terms += 1;
-                out.citations += term.count;
-                let given = given(term, authority);
-                out.given += u64::from(given);
-                if given || linked.contains(&term.key) {
-                    out.citations_linked += term.count;
-                }
-            }
-            if terms.len() < 1000 {
-                return Ok(out);
+        for term in self.store.terms(slot.list(), 0, i64::MAX as u64)? {
+            out.terms += 1;
+            out.citations += term.count;
+            let given = given(&term, authority);
+            out.given += u64::from(given);
+            if given || linked.contains(&term.key) {
+                out.citations_linked += term.count;
             }
         }
+        Ok(out)
     }
 
     pub fn export_json(&self) -> Result<String> {

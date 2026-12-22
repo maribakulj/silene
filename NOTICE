@@ -65,6 +65,17 @@ de la Sorbonne (both Licence Ouverte 2.0, Etalab)
   Source and changes: see crates/silene-sources/tests/fixtures/README.md
   Files: crates/silene-sources/tests/fixtures/recorded/*
 
+Recorded answers of the Getty vocabularies and of VIAF (ODC-By 1.0), of the
+Gemeinsame Normdatei and of Wikidata (CC0 1.0), and of IdRef, ABES (Licence
+Ouverte, Etalab)
+  "Contains information from the Union List of Artist Names (ULAN)(R) and the
+  Art & Architecture Thesaurus (AAT)(R), which is made available under the ODC
+  Attribution License"; "contains information from VIAF (Virtual International
+  Authority File), which is made available under the ODC Attribution License".
+  Source and changes: see
+  crates/silene-sources/tests/fixtures/authorities/README.md
+  Files: crates/silene-sources/tests/fixtures/authorities/*
+
 CIDOC CRM 7.1.3 in RDFS (February 2024)
   Source: https://cidoc-crm.org/rdfs/7.1.3/ (ICS-FORTH for the CIDOC CRM SIG)
   Licence: CC BY 4.0
