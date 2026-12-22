@@ -917,7 +917,7 @@ async fn what_was_withdrawn_does_not_come_back_with_a_backup() {
 
     let (at, page) = desk.page("/admin").await;
     assert_eq!(at, "/admin/restored");
-    for text in ["objects.csv", "18 objects, 18 of them new", "Makers"] {
+    for text in ["objects.csv", "18 objects, 18 of them absent", "Maker,"] {
         assert!(page.contains(text), "{text}: {page}");
     }
 
@@ -931,7 +931,7 @@ async fn what_was_withdrawn_does_not_come_back_with_a_backup() {
     let asked = desk.admin.restored().unwrap().unwrap().sources;
     assert!(asked.iter().all(|s| s.fields.is_empty()), "{asked:?}");
     let (_, page) = desk.page("/admin").await;
-    assert!(page.contains("nothing more than before"), "{page}");
+    assert!(!page.contains("Maker"), "{page}");
     let (at, page) = desk.send("/admin/restored", "").await;
     assert_eq!(at, "/admin", "{page}");
     assert!(!desk.public(records).await.text.contains("Fairlie"));
@@ -953,8 +953,13 @@ async fn a_removed_source_does_not_come_back_with_a_backup() {
     let asked = desk.admin.restored().unwrap().unwrap().sources;
     assert_eq!(asked.len(), 1);
     assert_eq!((asked[0].records, asked[0].fields.len()), (18, 5));
-    desk.admin.confirm_restored().unwrap();
-    assert_eq!(desk.total().await, 18);
+    // Removed again rather than opened: nothing is left to agree to, and the
+    // next catalogue opens by its own steps.
+    let (at, _) = desk.send("/admin/s/objects/remove", "").await;
+    assert_eq!(at, "/admin/new");
+    assert_eq!(desk.admin.restored().unwrap(), None);
+    desk.publish(10).await;
+    assert_eq!(desk.total().await, 9);
 }
 
 #[tokio::test(flavor = "multi_thread")]

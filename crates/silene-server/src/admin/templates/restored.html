@@ -6,7 +6,7 @@
 {% for s in sources %}
 <section class="card" aria-labelledby="s-{{ s.key }}">
 <h2 id="s-{{ s.key }}">{{ s.name }}</h2>
-<p class="kind">{{ s.address }}</p>
+{% if s.address != s.name %}<p class="kind">{{ s.address }}</p>{% endif %}
 <dl>
 <div><dt>{{ t("restored.records") }}</dt><dd>{{ t("things." ~ s.trade, n=s.records) }}{% if s.new_records %}{{ t("restored.new", n=s.new_records) }}{% endif %}</dd></div>
 {% if s.fields %}<div><dt>{{ t("restored.fields") }}</dt><dd>{{ s.fields | join(", ") }}</dd></div>{% endif %}
