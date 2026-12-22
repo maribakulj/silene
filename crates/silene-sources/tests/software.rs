@@ -130,10 +130,18 @@ fn collectiveaccess_reads_the_access_codes_again() {
     });
     let server = serve(vec![object(1, "1", "Vase")]);
     let connection = connect(Kind::Collectiveaccess, server.address.clone());
-    let split = read(&connection, None, &account);
     // Its lists of related objects do not come joined by our delimiter here:
-    // unless they line up, the reading stops rather than guess.
-    assert_eq!(split.unwrap_err().code, Code::NotUnderstood);
+    // unless they line up, none is taken rather than guessed.
+    let (split, _) = read(&connection, None, &account).unwrap();
+    assert_eq!(titles(&split), ["Vase"]);
+    assert!(split[0].record.relations.is_empty());
+    assert!(
+        split[0]
+            .unread
+            .iter()
+            .any(|u| u.path == "ca_objects.related")
+    );
+    assert!(!published(split, Domain::Museum).join("").contains(CANARY));
 
     let mut row = object(1, "1", "Vase");
     for bundle in row["bundles"].as_array_mut().unwrap() {
