@@ -101,12 +101,38 @@ pub fn public_id(source: &str, record_id: &str) -> String {
     format!("{source}_{readable}~{}", digest(record_id))
 }
 
+/// The image a record's thing shows.
+pub fn visual_id(public_id: &str) -> String {
+    format!("visual-{public_id}")
+}
+
+/// A file a record gives. A file of ours keeps its name if the site moves.
+pub fn digital_id(public_id: &str, url: &str, site: &Site) -> String {
+    let url = url.strip_prefix(&site.base_url).unwrap_or(url);
+    format!("digital-{}-{public_id}", digest(url))
+}
+
+/// The public identifier of the record an image or a file belongs to; the
+/// other entities belong to none.
+pub fn record_of(entity_id: &str) -> Option<&str> {
+    let record = match entity_id.strip_prefix("visual-") {
+        Some(record) => record,
+        None => {
+            let (digest, record) = entity_id.strip_prefix("digital-")?.split_once('-')?;
+            (digest.len() == DIGEST).then_some(record)?
+        }
+    };
+    (!record.is_empty()).then_some(record)
+}
+
 impl Site {
     /// The public address of an entity.
     pub fn entity_url(&self, id: &str) -> String {
         format!("{}/entities/{id}", self.base_url)
     }
 }
+
+const DIGEST: usize = 16;
 
 /// 80 bits of a SHA-256, in lower-case base 32.
 fn digest(text: &str) -> String {
@@ -116,7 +142,7 @@ fn digest(text: &str) -> String {
         .iter()
         .take(10)
         .fold(0u128, |acc, b| (acc << 8) | u128::from(*b));
-    (0..16)
+    (0..DIGEST)
         .rev()
         .map(|i| char::from(ALPHABET[(bits >> (i * 5)) as usize & 31]))
         .collect()
@@ -223,6 +249,29 @@ mod tests {
         assert_eq!(entity_id(EntityKind::Place, &[], Some(" ? ")), None);
         assert_eq!(public_id("koha", "1234"), "koha_1234");
         assert_eq!(public_id("a", "b/c"), "a_b-c~xhrl5onazxjqtwpz");
+    }
+
+    #[test]
+    fn a_file_leads_back_to_its_record() {
+        let site = |base: &str| Site {
+            base_url: base.into(),
+            name: String::new(),
+        };
+        let record = "a_b-c~xhrl5onazxjqtwpz";
+        let here = digital_id(record, "https://a.org/media/1.jpg", &site("https://a.org"));
+        let moved = digital_id(record, "https://b.org/media/1.jpg", &site("https://b.org"));
+        assert_eq!(here, moved);
+        assert_eq!(record_of(&here), Some(record));
+        assert_eq!(record_of(&visual_id(record)), Some(record));
+        for other in [
+            "agent-mcfi4nmnwptt4cju",
+            "visual-",
+            "digital-é",
+            "digital-a-b",
+            "",
+        ] {
+            assert_eq!(record_of(other), None, "{other}");
+        }
     }
 
     #[test]
