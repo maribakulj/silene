@@ -248,6 +248,7 @@ fn note_field(kind: NoteKind) -> Option<Field> {
             Some(Field::Descriptions)
         }
         NoteKind::Extent => Some(Field::Extent),
+        NoteKind::Materials => Some(Field::Materials),
         NoteKind::Inscription => Some(Field::Inscriptions),
         NoteKind::Bibliography => Some(Field::Bibliography),
         NoteKind::Provenance => Some(Field::Provenance),

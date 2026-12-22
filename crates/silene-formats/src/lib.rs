@@ -12,6 +12,7 @@ pub mod ids;
 pub mod lang;
 pub mod lido;
 pub mod marc;
+pub mod vocab;
 pub mod xml;
 
 use silene_model::SourceRecord;
