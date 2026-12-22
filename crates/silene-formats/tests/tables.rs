@@ -1,5 +1,7 @@
 //! Tables as offices and web services give them, and as nobody should.
 
+#![allow(clippy::unwrap_used)]
+
 mod shared;
 
 use shared::{data, mutate};

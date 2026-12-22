@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 mod shared;
 
 use shared::{all, data, mutate, published, site};

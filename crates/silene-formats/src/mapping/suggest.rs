@@ -393,7 +393,8 @@ fn conform(target: Target, values: &Values) -> Option<usize> {
 
 /// What the values alone tell of a column whose name says nothing.
 fn by_values(values: &Values) -> Option<Target> {
-    let tests: [(Target, fn(&str) -> bool); 8] = [
+    type Test = fn(&str) -> bool;
+    let tests: [(Target, Test); 8] = [
         (Target::Isbn, |v| ids::isbn(v).is_some()),
         (Target::Issn, |v| ids::issn(v).is_some()),
         (Target::Doi, |v| ids::doi(v).is_some()),

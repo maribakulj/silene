@@ -4,21 +4,31 @@ use crate::{Site, dc};
 use serde_json::{Map, Value, json};
 use silene_model::*;
 use silene_policy::Published;
+use std::io;
 
 const CONTEXT: &str = "http://iiif.io/api/presentation/3/context.json";
 
-/// The manifest of a record's pictures, to be served at `address`: its image
-/// services if it has any, else its plain images. `None` without a picture.
-pub fn manifest(item: &Published, site: &Site, address: &str) -> Option<Value> {
-    let r = &item.record;
+/// Whether a record has a picture for [`manifest`] to show.
+pub fn has_pictures(item: &Published) -> bool {
+    !pictures(&item.record).is_empty()
+}
+
+/// The image services of a record if it has any, else its plain images.
+fn pictures(r: &Record) -> Vec<&Media> {
     let of = |kind| r.media.iter().filter(move |m| m.kind == kind);
-    let mut pictures: Vec<&Media> = of(MediaKind::IiifImage).collect();
-    if pictures.is_empty() {
-        pictures = of(MediaKind::Image).collect();
+    let services: Vec<_> = of(MediaKind::IiifImage).collect();
+    match services.is_empty() {
+        true => of(MediaKind::Image).collect(),
+        false => services,
     }
-    if pictures.is_empty() {
-        return None;
-    }
+}
+
+/// The manifest of a record's pictures, to be served at
+/// [`Site::manifest_url`]. Without a picture it is valid, and empty.
+pub fn manifest(item: &Published, site: &Site) -> String {
+    let r = &item.record;
+    let address = &site.manifest_url(&item.id);
+    let pictures = pictures(r);
     let canvases = pictures.iter().enumerate();
     let mut out = json!({
         "@context": CONTEXT,
@@ -43,7 +53,7 @@ pub fn manifest(item: &Published, site: &Site, address: &str) -> Option<Value> {
     if !metadata.is_empty() {
         put("metadata", metadata.into());
     }
-    if let Some(thumbnail) = of(MediaKind::Thumbnail).next() {
+    if let Some(thumbnail) = r.media.iter().find(|m| m.kind == MediaKind::Thumbnail) {
         put("thumbnail", json!([resource(thumbnail)]));
     }
     // The rights in the pictures alone: those in the work are in the metadata.
@@ -60,45 +70,48 @@ pub fn manifest(item: &Published, site: &Site, address: &str) -> Option<Value> {
             pair("Credit", "Crédit", texts(said.iter().copied())),
         );
     }
-    Some(out)
+    out.to_string()
 }
 
-/// The collection of the manifests of `items`, to be served at `address`.
-/// `manifest_address` gives where each is; a record with a manifest of its own
-/// is linked to that one, and one without a picture is left out.
-pub fn collection<'a>(
-    items: impl IntoIterator<Item = &'a Published>,
+/// The collection of the manifests of `items`, to be served at `id_url`. A
+/// record with a manifest of its own is linked to that one, and one without a
+/// picture is left out.
+pub fn collection(
+    id_url: &str,
+    label: &str,
+    items: impl IntoIterator<Item = Published>,
     site: &Site,
-    address: &str,
-    title: &Text,
-    manifest_address: impl Fn(&Published) -> String,
-) -> Value {
-    let link = |item: &Published| {
-        let first = |kinds: &[MediaKind]| {
-            let mut media = item.record.media.iter();
-            media.find(|m| kinds.contains(&m.kind))
-        };
-        let id = match first(&[MediaKind::IiifManifest]) {
-            Some(own) => own.url.clone(),
-            None => {
-                first(&[MediaKind::IiifImage, MediaKind::Image])?;
-                manifest_address(item)
-            }
-        };
-        let mut out = json!({ "id": id, "type": "Manifest", "label": label(item) });
-        if let Some(thumbnail) = first(&[MediaKind::Thumbnail]) {
-            out["thumbnail"] = json!([resource(thumbnail)]);
-        }
-        Some(out)
-    };
-    json!({
+    out: &mut dyn io::Write,
+) -> io::Result<()> {
+    let head = json!({
         "@context": CONTEXT,
-        "id": address,
+        "id": id_url,
         "type": "Collection",
-        "label": texts([title]),
+        "label": { "none": [label] },
         "provider": [provider(site)],
-        "items": items.into_iter().filter_map(link).collect::<Vec<_>>(),
     })
+    .to_string();
+    write!(out, "{},\"items\":[", head.trim_end_matches('}'))?;
+    let mut comma = "";
+    for link in items.into_iter().filter_map(|item| reference(&item, site)) {
+        write!(out, "{comma}{link}")?;
+        comma = ",";
+    }
+    write!(out, "]}}")
+}
+
+fn reference(item: &Published, site: &Site) -> Option<Value> {
+    let first = |kind| item.record.media.iter().find(|m| m.kind == kind);
+    let id = match first(MediaKind::IiifManifest) {
+        Some(own) => own.url.clone(),
+        None if has_pictures(item) => site.manifest_url(&item.id),
+        None => return None,
+    };
+    let mut out = json!({ "id": id, "type": "Manifest", "label": label(item) });
+    if let Some(thumbnail) = first(MediaKind::Thumbnail) {
+        out["thumbnail"] = json!([resource(thumbnail)]);
+    }
+    Some(out)
 }
 
 fn provider(site: &Site) -> Value {

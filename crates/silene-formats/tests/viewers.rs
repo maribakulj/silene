@@ -1,5 +1,7 @@
 //! IIIF manifests of records made here.
 
+#![allow(clippy::unwrap_used)]
+
 mod shared;
 
 use serde_json::{Value, json};
@@ -8,7 +10,9 @@ use silene_formats::iiif;
 use silene_model::*;
 use silene_policy::Published;
 
-const ADDRESS: &str = "https://archives.example.org/iiif/r-1/manifest";
+fn manifest(item: &Published) -> Value {
+    serde_json::from_str(&iiif::manifest(item, &site())).unwrap()
+}
 
 fn image(url: &str, kind: MediaKind, size: Option<(u32, u32)>) -> Media {
     Media {
@@ -108,22 +112,17 @@ fn items() -> Vec<Published> {
     ]
 }
 
-fn collection(items: &[Published]) -> Value {
-    let address = |p: &Published| format!("https://archives.example.org/iiif/{}/manifest", p.id);
-    let title = Text::with_lang("Dessins", Some("fr"));
-    iiif::collection(
-        items,
-        &site(),
-        "https://archives.example.org/iiif/c",
-        &title,
-        address,
-    )
+fn collection(items: Vec<Published>) -> Value {
+    let mut out = Vec::new();
+    let address = "https://archives.example.org/iiif";
+    iiif::collection(address, "Dessins", items, &site(), &mut out).unwrap();
+    serde_json::from_slice(&out).unwrap()
 }
 
 #[test]
 fn image_services_first() {
     let items = items();
-    let m = iiif::manifest(&items[0], &site(), ADDRESS).unwrap();
+    let m = manifest(&items[0]);
     assert_eq!(
         m["label"],
         json!({"fr": ["Vue de Rome"], "en": ["View of Rome"]})
@@ -162,20 +161,20 @@ fn image_services_first() {
 #[test]
 fn plain_images_and_none() {
     let items = items();
-    let m = iiif::manifest(&items[1], &site(), ADDRESS).unwrap();
+    let m = manifest(&items[1]);
     assert_eq!(m["items"][0]["width"], 800);
     assert!(
         m["items"][0]["items"][0]["items"][0]["body"]
             .get("service")
             .is_none()
     );
-    let untitled = iiif::manifest(&items[3], &site(), ADDRESS).unwrap();
+    let untitled = manifest(&items[3]);
     assert_eq!(untitled["label"], json!({"none": ["r-4"]}));
     assert!(untitled.get("rights").is_none());
-    assert!(iiif::manifest(&items[2], &site(), ADDRESS).is_none());
-    assert!(iiif::manifest(&items[4], &site(), ADDRESS).is_none());
+    assert!(!iiif::has_pictures(&items[2]));
+    assert!(!iiif::has_pictures(&items[4]));
 
-    let c = collection(&items);
+    let c = collection(items);
     let ids: Vec<_> = c["items"]
         .as_array()
         .unwrap()
@@ -185,10 +184,10 @@ fn plain_images_and_none() {
     assert_eq!(
         ids,
         [
-            "https://archives.example.org/iiif/r-1/manifest",
-            "https://archives.example.org/iiif/r-2/manifest",
+            "https://archives.example.org/records/r-1/manifest",
+            "https://archives.example.org/records/r-2/manifest",
             "https://other.example.org/m.json",
-            "https://archives.example.org/iiif/r-4/manifest",
+            "https://archives.example.org/records/r-4/manifest",
         ]
     );
 }
@@ -200,11 +199,9 @@ fn plain_images_and_none() {
 fn manifests_are_valid() {
     let schemas = std::env::var("SILENE_SCHEMAS").expect("SILENE_SCHEMAS");
     let items = items();
-    let manifests = items
-        .iter()
-        .filter_map(|i| iiif::manifest(i, &site(), ADDRESS));
-    let all: Vec<Value> = manifests.chain([collection(&items)]).collect();
-    assert_eq!(all.len(), 4);
+    let mut all: Vec<Value> = items.iter().map(manifest).collect();
+    all.push(collection(items));
+    all.push(collection(Vec::new()));
     let code = "import json, sys, jsonschema\n\
         schema = json.load(open(sys.argv[1]))\n\
         check = jsonschema.Draft7Validator(schema, format_checker=jsonschema.FormatChecker())\n\

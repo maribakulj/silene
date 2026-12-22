@@ -63,4 +63,9 @@ impl Site {
     pub fn record_url(&self, id: &str) -> String {
         format!("{}/records/{id}", self.base_url)
     }
+
+    /// The public address of the IIIF manifest of its pictures.
+    pub fn manifest_url(&self, id: &str) -> String {
+        format!("{}/manifest", self.record_url(id))
+    }
 }

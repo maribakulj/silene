@@ -1,6 +1,8 @@
 //! Photographs made here: the points, and around them the blocks of metadata
 //! as cameras and software write them.
 
+#![allow(clippy::unwrap_used)]
+
 mod shared;
 
 use exif::{Field, In, Rational, Tag, Value, experimental::Writer};
