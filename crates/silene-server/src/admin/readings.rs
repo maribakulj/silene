@@ -367,6 +367,9 @@ impl AdminState {
             }
         }
         reading.commit(None, true)?;
+        if !source.policy.allows(&Field::Collections) {
+            store.forget_collections(&source.key)?;
+        }
         Ok(())
     }
 

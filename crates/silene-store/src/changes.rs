@@ -247,6 +247,19 @@ impl Store {
         })
     }
 
+    /// The collections of a source are no longer published: what is deleted
+    /// stays deleted, without the names of those it was in.
+    pub fn forget_collections(&self, source: &str) -> Result<()> {
+        self.write(|tx| {
+            tx.execute(
+                "UPDATE tombstones SET collections = '[]'
+                 WHERE source = ?1 AND collections <> '[]'",
+                [source],
+            )?;
+            Ok(())
+        })
+    }
+
     /// The collections a record belongs to, by slug: its sets.
     pub fn collections_of(item: &Published) -> Vec<String> {
         let code = facet_code(Facet::Collection);
