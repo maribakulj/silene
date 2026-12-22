@@ -295,6 +295,24 @@ fn damaged_input_never_panics() {
 }
 
 #[test]
+fn what_is_marked_internal_hides_all_it_holds() {
+    let ead = |ead: &str, dsc: &str| {
+        let xml = format!(
+            "<ead {ead}><eadheader><eadid>f</eadid></eadheader><archdesc level='fonds'><did>\
+             <unittitle>Papers</unittitle></did><dsc {dsc}><c01><did><unittitle>Letters</unittitle></did>\
+             <c02><did><unittitle>One</unittitle></did></c02></c01></dsc></archdesc></ead>"
+        );
+        let records = read(xml.as_bytes()).unwrap();
+        ["Papers", "Letters", "One"].map(|t| hidden(titled(&records, t)))
+    };
+    let internal = "audience='internal'";
+    assert_eq!(ead("", ""), [false; 3]);
+    // How ArchivesSpace writes a resource that is not published.
+    assert_eq!(ead(internal, ""), [true; 3]);
+    assert_eq!(ead("", internal), [false, true, true]);
+}
+
+#[test]
 fn a_description_beside_its_measures_is_kept() {
     let xml = "<ead><archdesc level='fonds'><did><unitid>1985-0042</unitid><unittitle>Plans</unittitle>\
         <physdesc>Parchemin, <extent>3 plans</extent> et un cadre</physdesc></did></archdesc></ead>";
