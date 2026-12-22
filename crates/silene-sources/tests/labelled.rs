@@ -1,15 +1,20 @@
 //! How good the proposals are, on real records that already carry the answer:
 //! their identifiers are hidden, the authorities are asked, and what they give
-//! is compared. Needs the network and LIDO files; the answers are kept beside
-//! them, so that a second run asks nothing again.
+//! is compared. Needs the network and files of LIDO, or of MARC (`.marc.xml`);
+//! the answers are kept beside them, so that a second run asks nothing again.
+//! `same.tsv`, if there, gives other addresses for the identifiers of the files.
 //!
-//! `SILENE_LABELLED=<dir of LIDO files> SILENE_SAMPLE=100 cargo test
-//! --release -p silene-sources --test labelled -- --ignored --nocapture`
+//! `SILENE_LABELLED=<dir> SILENE_SAMPLE=100 cargo test -p silene-sources
+//! --test labelled -- --ignored --nocapture`
+//!
+//! `SILENE_ONLY=idref` and `SILENE_SLOT=agent` keep one authority, one list.
+//! .github/workflows/authorities.yml runs it on French records.
 #![allow(clippy::unwrap_used)]
 
-use silene_formats::lido;
+use silene_formats::{lido, marc};
 use silene_model::{Cited, Domain, Point, SourceRecord};
 use silene_policy::{Context, Decision, Policy};
+use silene_sources::failure::Code;
 use silene_sources::http::{Cancel, Network};
 use silene_sources::reconcile::{
     Authority, Entry, Online, Reconciler, Show, Slot, Standing, Topic,
@@ -36,7 +41,8 @@ fn files(folder: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn hide(record: &mut SourceRecord, truth: &mut Truth) {
+fn hide(record: &mut SourceRecord, same: &HashMap<String, String>, truth: &mut Truth) -> bool {
+    let mut labelled = false;
     record.record.cited(&mut |mut cited| {
         let ids = match &mut cited {
             Cited::Agent { agent, .. } => std::mem::take(&mut agent.ids),
@@ -45,11 +51,17 @@ fn hide(record: &mut SourceRecord, truth: &mut Truth) {
                 std::mem::take(&mut c.ids)
             }
         };
-        let known = ids.iter().filter_map(|i| Authority::of(i)).map(|(_, i)| i);
+        let known = ids.iter().map(|i| same.get(i).unwrap_or(i));
+        let known = known.filter_map(|i| Authority::of(i)).map(|(_, i)| i);
         if let Some(topic) = Topic::of(&cited) {
-            truth.entry(topic).or_default().extend(known);
+            let of = truth.entry(topic).or_default();
+            for iri in known {
+                labelled = true;
+                of.insert(iri);
+            }
         }
     });
+    labelled
 }
 
 /// Adds to what the sources gave what the authorities say is the same entry:
@@ -92,34 +104,67 @@ fn right(entry: &Entry, truth: &BTreeSet<String>) -> Option<bool> {
     said
 }
 
+/// The service is down, or does not let this machine in: nothing is learnt.
+fn is_away(code: Code) -> bool {
+    matches!(
+        code,
+        Code::Unreachable
+            | Code::NameNotFound
+            | Code::Timeout
+            | Code::AccessDenied
+            | Code::BotProtection
+            | Code::RateLimited
+            | Code::ServerError
+    )
+}
+
 #[test]
 #[ignore = "needs the network and labelled records"]
 fn measure() {
     let folder = PathBuf::from(std::env::var("SILENE_LABELLED").expect("SILENE_LABELLED"));
     let sample = std::env::var("SILENE_SAMPLE").map_or(100, |n| n.parse().unwrap());
     let only = std::env::var("SILENE_ONLY").ok();
+    let slots = std::env::var("SILENE_SLOT").ok();
     let store = Store::open(folder.join("answers.db")).unwrap();
-    let mut policy = Policy::proposed(Domain::Museum);
+    let mut paths = Vec::new();
+    files(&folder, &mut paths);
+    let is_marc = |p: &Path| p.to_string_lossy().ends_with(".marc.xml");
+    let domain = match paths.iter().any(|p| is_marc(p)) {
+        true => Domain::Library,
+        false => Domain::Museum,
+    };
+    let mut policy = Policy::proposed(domain);
     policy.unknown_visibility_is_public = true;
     let context = Context {
         today: Point::parse_iso("2026-12-22").unwrap(),
     };
     let mut truth = Truth::new();
-    let mut paths = Vec::new();
-    files(&folder, &mut paths);
+    let same = std::fs::read_to_string(folder.join("same.tsv")).unwrap_or_default();
+    let same: HashMap<String, String> = same
+        .lines()
+        .filter_map(|l| l.split_once('\t'))
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        .collect();
+    let mut labelled = 0;
     let mut reading = store.begin("m", Mode::Full, 1).unwrap();
     for path in paths {
         let file = std::io::BufReader::new(std::fs::File::open(&path).unwrap());
         let mut keep = |mut record: SourceRecord| {
-            hide(&mut record, &mut truth);
+            labelled += u32::from(hide(&mut record, &same, &mut truth));
             if let Decision::Publish { record, .. } = policy.apply(record, &context) {
                 reading.put(&record).unwrap();
             }
             std::ops::ControlFlow::Continue(())
         };
-        let _ = lido::read(file, &mut keep);
+        if is_marc(&path) {
+            marc::read_xml(file, &marc::Options::default(), &mut keep).unwrap();
+        } else {
+            let _ = lido::read(file, &mut keep);
+        }
     }
-    println!("{} records", reading.commit(None, true).unwrap().records);
+    let records = reading.commit(None, true).unwrap().records;
+    println!("{records} records, {labelled} with an identifier");
+    assert!(labelled > 0, "nothing to compare with");
 
     let given = truth.clone();
     widen(&store, &mut truth);
@@ -137,11 +182,15 @@ fn measure() {
         lang: "en",
         instead: None,
     };
+    let mut faults = Vec::new();
     for slot in Slot::ALL {
+        if slots.as_ref().is_some_and(|s| s != slot.name()) {
+            continue;
+        }
         for authority in Authority::ALL {
             let wanted = only.as_ref().is_none_or(|o| o == authority.name());
-            // No account; and it cuts the connections of the test machine.
-            let away = matches!(authority, Authority::Geonames | Authority::Idref);
+            // Without an account.
+            let away = authority.needs_account();
             if !wanted || away || !authority.answers(slot) {
                 continue;
             }
@@ -164,6 +213,7 @@ fn measure() {
             // Any order that is not that of the names.
             items.sort_by_key(|i| i.topic.key.chars().rev().collect::<String>());
             let mut counts: BTreeMap<&str, u32> = BTreeMap::new();
+            let mut silent = 0;
             for item in items.iter().take(sample) {
                 let found = match item.proposal.clone() {
                     Some(found) => found,
@@ -172,10 +222,24 @@ fn measure() {
                         Err(failure) => {
                             println!("{} {}: {failure:?}", authority.name(), item.label);
                             *counts.entry("failed").or_default() += 1;
+                            if !is_away(failure.code) {
+                                faults.push(format!("{}: {failure:?}", item.label));
+                                continue;
+                            }
+                            silent += 1;
+                            if silent == 3 {
+                                println!(
+                                    "::warning title=Authorities::{}: NOT REACHABLE ({failure:?}). \
+                                     Nothing more is measured there.",
+                                    authority.title()
+                                );
+                                break;
+                            }
                             continue;
                         }
                     },
                 };
+                silent = 0;
                 let truth = &truth[&item.topic];
                 let first = found.candidates.first();
                 let said = first.and_then(|c| right(&c.entry, truth));
@@ -227,6 +291,12 @@ fn measure() {
                 authority.name(),
                 items.len()
             );
+            let count = |name| counts.get(name).copied().unwrap_or(0);
+            let wrong = count("strong, WRONG");
+            if slot == Slot::Agent && wrong > 1 + count("strong, right") / 50 {
+                faults.push(format!("{wrong} people of {} wrong", authority.name()));
+            }
         }
     }
+    assert!(faults.is_empty(), "{faults:#?}");
 }
