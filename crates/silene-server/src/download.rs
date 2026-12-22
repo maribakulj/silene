@@ -222,8 +222,16 @@ mod tests {
         tokio::task::yield_now().await;
     }
 
+    /// Never lets the runtime rest: it would move the clock by itself, to the
+    /// end of the patience of a writer that is only late.
     async fn next(body: &mut Body) -> Option<Result<Frame<Bytes>, axum::Error>> {
-        std::future::poll_fn(|cx| Pin::new(&mut *body).poll_frame(cx)).await
+        let mut quiet = Context::from_waker(std::task::Waker::noop());
+        loop {
+            if let Poll::Ready(piece) = Pin::new(&mut *body).poll_frame(&mut quiet) {
+                return piece;
+            }
+            pass(Duration::ZERO).await;
+        }
     }
 
     /// Without the cut, this never ends: what is written has no end.
@@ -231,6 +239,7 @@ mod tests {
     async fn reading_drop_by_drop_keeps_no_place() {
         let folder = tempfile::tempdir().expect("a folder");
         let store = Store::open(folder.path().join("silene.db")).expect("a store");
+        store.set_serving(true).expect("open");
         let state = AppState::new(store, Settings::default()).expect("a state");
         let start = |last: u8| {
             let who = Who::of([203, 0, 113, last].into());
@@ -244,9 +253,12 @@ mod tests {
 
         // One takes a piece from time to time.
         let mut slow = start(1).expect("a place");
+        let mut pieces = 0;
         while next(&mut slow).await.expect("an end that is said").is_ok() {
+            pieces += 1;
             pass(TICK).await;
         }
+        assert!(pieces > 1, "it was given some time");
         assert!(next(&mut slow).await.is_none());
 
         // The others take nothing.

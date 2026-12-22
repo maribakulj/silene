@@ -142,6 +142,19 @@ async fn a_source_asked_directly() {
     assert_eq!(sources["direct"][0]["id"], "fonds");
     asked.lock().unwrap().clear();
     app.get("/v1/search?q=lac").await;
+    // Nor promised to those who take everything.
+    for path in [
+        "/oai?verb=ListRecords&metadataPrefix=oai_dc",
+        "/oai?verb=ListSets",
+        "/v1/export/jsonl",
+    ] {
+        let whole = app.get(path).await;
+        let whole = whole.text();
+        assert!(
+            !whole.contains("lac") && !whole.contains("fonds_"),
+            "{path}"
+        );
+    }
     assert!(asked.lock().unwrap().is_empty());
     let both = app.get("/v1/search?source=fonds&source=musee").await;
     assert_eq!(both.status, StatusCode::BAD_REQUEST);
