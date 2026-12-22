@@ -4,10 +4,10 @@
 
 mod shared;
 
-use shared::{data, mutate};
+use shared::{data, mutate, mutate_part, through};
 use silene_formats::{
     FileKind, ReadError, ReadSummary, detect,
-    mapping::{apply, suggest},
+    mapping::{Confidence, apply, suggest},
     table::{Layout, Options, Row, inspect, read},
 };
 use std::{
@@ -213,6 +213,20 @@ fn anything(bytes: &[u8], kind: FileKind) -> Result<ReadSummary, ReadError> {
     })
 }
 
+fn damaged_table(bytes: &[u8], kind: FileKind) {
+    through(|sink| {
+        let mut input = Cursor::new(bytes);
+        let layout = inspect(&mut input, kind, &Options::default())?;
+        // As if a person had agreed to all.
+        let mut proposal = suggest(&layout.sample, None);
+        for column in &mut proposal.columns {
+            column.confidence = Confidence::Sure;
+        }
+        let mapping = proposal.mapping();
+        read(&mut input, &layout, &mut |row| sink(apply(&row, &mapping)))
+    });
+}
+
 #[test]
 fn damaged_files_never_panic() {
     let json = br#"{"data":[{"id":1,"titre":"A","d":{"e":["x",2.5]}},{"id":2,"titre":"\u00e9"}]}"#;
@@ -227,7 +241,7 @@ fn damaged_files_never_panic() {
     ] {
         mutate(&bytes, rounds, |damaged| {
             detect(damaged, "x");
-            let _ = anything(damaged, kind);
+            damaged_table(damaged, kind);
         });
     }
 }
@@ -244,26 +258,7 @@ fn damaged_sheets_never_panic() {
         ("ods", FileKind::Ods, "content.xml"),
     ] {
         let bytes = data(&format!("table/inventaire.{name}"));
-        let mut parts = Vec::new();
-        let mut zip = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
-        for i in 0..zip.len() {
-            let mut file = zip.by_index(i).unwrap();
-            let mut content = Vec::new();
-            std::io::copy(&mut file, &mut content).unwrap();
-            parts.push((file.name().unwrap().into_owned(), content));
-        }
-        let at = parts.iter().position(|(n, _)| n == part).unwrap();
-        mutate(&parts[at].1.clone(), 100, |damaged| {
-            let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
-            let stored = zip::write::SimpleFileOptions::default()
-                .compression_method(zip::CompressionMethod::Stored);
-            for (i, (name, content)) in parts.iter().enumerate() {
-                zip.start_file(name.as_str(), stored).unwrap();
-                let content = if i == at { damaged } else { content };
-                zip.write_all(content).unwrap();
-            }
-            let _ = anything(&zip.finish().unwrap().into_inner(), kind);
-        });
+        mutate_part(&bytes, part, 100, |damaged| damaged_table(damaged, kind));
     }
 }
 

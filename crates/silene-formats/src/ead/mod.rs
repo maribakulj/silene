@@ -20,6 +20,7 @@ use std::{
     hash::{DefaultHasher, Hash, Hasher},
     io::BufRead,
     ops::ControlFlow,
+    rc::Rc,
 };
 
 pub use write::write;
@@ -113,8 +114,9 @@ struct Unit {
     withheld: Vec<String>,
     /// Why neither it nor what is under it may be shown.
     hidden: Option<String>,
-    /// Conditions of access and of use, its own or those above.
-    access: Vec<Text>,
+    /// Conditions of access and of use, its own or those above. Each condition
+    /// of access is judged once, whatever the number of units under it.
+    access: Rc<[(Text, Access)]>,
     rights: Vec<Text>,
     holder: Option<Agent>,
     /// Components seen, to number those without an identifier.
@@ -126,9 +128,8 @@ struct Unit {
 
 impl Unit {
     /// Nothing is said of it, not even where it stands above another.
-    fn is_closed(&self, today: Option<Point>) -> bool {
-        let closed = |t: &Text| access::judge(&t.value, today) == Access::Closed;
-        self.hidden.is_some() || self.access.iter().any(closed)
+    fn is_closed(&self) -> bool {
+        self.hidden.is_some() || self.access.iter().any(|(_, a)| *a == Access::Closed)
     }
 }
 
@@ -382,7 +383,11 @@ impl<'a> State<'a> {
         };
         let (access, rights) = (texts("accessrestrict"), texts("userestrict"));
         if !access.is_empty() {
-            unit.access = access;
+            let judged = |t: Text| {
+                let verdict = access::judge(&t.value, self.options.today);
+                (t, verdict)
+            };
+            unit.access = access.into_iter().map(judged).collect();
         }
         if !rights.is_empty() {
             unit.rights = rights;
@@ -401,12 +406,12 @@ impl<'a> State<'a> {
             .iter()
             .map(|u| Link {
                 // Its title may be why it is closed.
-                label: u.label.clone().filter(|_| !u.is_closed(self.options.today)),
+                label: u.label.clone().filter(|_| !u.is_closed()),
                 record_id: Some(u.id.clone()),
                 uri: None,
             })
             .collect();
-        let record = describe(unit, ancestors, self.options.today);
+        let record = describe(unit, ancestors);
         unit.own = Vec::new();
         self.summary.read += 1;
         sink(record)

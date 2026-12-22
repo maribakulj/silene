@@ -2,7 +2,7 @@
 
 mod shared;
 
-use shared::{all, data, mutate, published, site};
+use shared::{all, data, mutate, published, site, through};
 use silene_formats::{dc, marc, xml};
 use silene_model::*;
 
@@ -284,12 +284,12 @@ fn damaged_input_never_panics() {
         "marc/koha-marc21-public.xml",
     ] {
         mutate(&data(path), 600, |bytes| {
-            let _ = all(|sink| marc::read(bytes, &options, sink));
+            through(|sink| marc::read(bytes, &options, sink));
         });
     }
     for path in ["dc/atom-list.xml", "dc/loc-mods.xml"] {
         mutate(&data(path), 150, |bytes| {
-            let _ = all(|sink| dc::read(bytes, sink));
+            through(|sink| dc::read(bytes, sink));
         });
     }
 }
