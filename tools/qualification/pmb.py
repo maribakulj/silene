@@ -1,5 +1,6 @@
 """Fills a fresh PMB through its own forms, as a librarian does in a browser:
-pmb.py ADDRESS DATABASE IMPORT_FOLDER, prints the address of its OAI source."""
+pmb.py ADDRESS DATABASE IMPORT_FOLDER, prints the address of its OAI source.
+Then "pmb.py ADDRESS DATABASE later" makes the changes of later.sh."""
 
 import html
 import os
@@ -12,7 +13,6 @@ from html.parser import HTMLParser
 from http.cookiejar import CookieJar
 
 BASE, DATABASE, IMPORTS = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
-CANARY = os.environ["CANARY"]
 SHOWN = "1"  # "Sans statut particulier", made by the installer.
 STATUS_FIELD = "f_31"
 OAI = "3"
@@ -150,6 +150,15 @@ def number(page, label):
 
 
 ask("main.php", [("database", DATABASE), ("user", "admin"), ("password", "admin"), ("ret_url", "")])
+if "later" in sys.argv:
+    def edit(notice, **values):
+        page = ask(f"catalog.php?categ=modif&id={notice}")
+        send(form(page, lambda f: "f_tit1" in dict(f["fields"])), "catalog.php", **values)
+
+    edit(1, f_tit1=os.environ["CHANGED"])
+    edit(2, form_notice_statut=number(ask("admin.php?categ=notices&sub=statut"), "Reserve Q"))
+    ask("catalog.php?categ=delete&id=3")
+    sys.exit()
 step, before = "lancement", None
 while step != before:
     page = ask(f"admin/misc/alter.php?categ=alter&sub=&action={step}")
@@ -162,8 +171,9 @@ send(form(page, lambda f: f["name"] == "statutform"), form_gestion_libelle="Rese
      form_visible_gestion="1", form_visible_opac=None, form_visu_expl=None, form_explnum_visu=None,
      form_visu_abon=None, form_expl_visu_abon=None, form_class_html="statutnot4")
 hidden = number(ask("admin.php?categ=notices&sub=statut"), "Reserve Q")
-load([marc(n, f"Silene visible {n}") for n in (1, 2, 3)], SHOWN)
-load([marc(4, CANARY)], hidden)
+titles = [os.environ[name] for name in ("ONE", "TWO", "THREE", "CANARY")]
+load([marc(n, title) for n, title in enumerate(titles[:3], 1)], SHOWN)
+load([marc(4, titles[3])], hidden)
 
 # The set to publish: the search "status = shown", given to a set.
 SETS = "admin.php?categ=connecteurs&sub=out_sets"

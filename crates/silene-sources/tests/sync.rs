@@ -188,9 +188,10 @@ fn changes_deletions_and_hidden_records_follow() {
     let second = bench.sync();
     assert!(!second.full);
     assert_eq!((second.read, second.gone, second.records), (1, 1, 11));
-    bench.later(20);
+    // At 18 h, the reading after this one could come later than 24 h.
+    bench.later(12);
     let third = bench.sync();
-    assert!(third.full, "a day has passed");
+    assert!(third.full, "the last reading of the day");
     assert_eq!(third.records, 10);
 
     // Another set of rules: everything is read again.

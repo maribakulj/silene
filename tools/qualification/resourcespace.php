@@ -1,24 +1,37 @@
 <?php
 // Fills a fresh ResourceSpace by its own functions, and prints the key of the
-// user that reads: one who sees more than the public does.
+// user that reads: one who sees more than the public does. With "later", makes
+// the changes of later.sh.
 $suppress_headers = true;
 include_once getenv('SITE') . '/include/boot.php';
 include_once getenv('SITE') . '/include/api_functions.php';
 include_once getenv('SITE') . '/include/image_processing.php';
-check_db_structs();
 const ADMINISTRATORS = 3, PHOTO = 1, TITLE = 8;
+function access(int $resource, int $access): void {
+    ps_query('UPDATE resource SET access = ? WHERE ref = ?', ['i', $access, 'i', $resource]);
+}
+if (($argv[1] ?? '') === 'later') {
+    setup_user(get_user(ps_value("SELECT ref AS value FROM user WHERE username = 'admin'", [], 0)));
+    $errors = [];
+    [$one, $two, $three] = ps_array('SELECT ref AS value FROM resource WHERE ref > 0 ORDER BY ref LIMIT 3');
+    update_field($one, TITLE, getenv('CHANGED'), $errors);
+    access($two, 2);
+    delete_resource($three);
+    exit($errors ? 1 : 0);
+}
+check_db_structs();
 $admin = new_user('admin', ADMINISTRATORS);
 setup_user(get_user($admin));
 $canary = getenv('CANARY');
 $open = ['access' => 0, 'archive' => 0];
-$made = ['Silene visible 1' => $open, 'Silene visible 2' => $open, 'Silene visible 3' => $open,
+$made = [getenv('ONE') => $open, getenv('TWO') => $open, getenv('THREE') => $open,
     "$canary confidential" => ['access' => 2, 'archive' => 0],
     "$canary pending" => ['access' => 0, 'archive' => -1]];
 foreach ($made as $title => $state) {
     $resource = create_resource(PHOTO, $state['archive'], $admin);
     $errors = [];
     update_field($resource, TITLE, $title, $errors);
-    ps_query('UPDATE resource SET access = ? WHERE ref = ?', ['i', $state['access'], 'i', $resource]);
+    access($resource, $state['access']);
     if ($errors) { fwrite(STDERR, join("\n", $errors)); exit(1); }
 }
 new_user('silene', ADMINISTRATORS);

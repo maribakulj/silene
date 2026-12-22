@@ -22,10 +22,15 @@ album() { call -d method=pwg.categories.add --data-urlencode "name=$1" -d "statu
 OPEN="$(album "Open" public)" CLOSED="$(album "$CANARY album" private)"
 add() {
     php -r '$i=imagecreatetruecolor(300,200); imagefill($i,0,0,imagecolorallocate($i,rand(0,255),rand(0,255),$argv[2]*9)); imagejpeg($i,$argv[1]);' "$WORK/$3.jpg" "$3"
-    call -F method=pwg.images.addSimple -F "image=@$WORK/$3.jpg" -F "category=$2" -F "name=$1" -F "author=Studio Q" >/dev/null
+    call -F method=pwg.images.addSimple -F "image=@$WORK/$3.jpg" -F "category=$2" -F "name=$1" -F "author=Studio Q" | number
 }
-for n in 1 2 3; do add "Silene visible $n" "$OPEN" "$n"; done
+A="$(add "$ONE" "$OPEN" 1)" B="$(add "$TWO" "$OPEN" 2)" C="$(add "$THREE" "$OPEN" 3)"
 add "$CANARY" "$CLOSED" 4
 # What was just sent waits there until somebody looks.
 call -d method=pwg.images.emptyLounge >/dev/null
+later URL WORK TOKEN CLOSED CHANGED A B C call <<'SH'
+call -d method=pwg.images.setInfo -d "image_id=$A" -d "name=$CHANGED" -d single_value_mode=replace
+call -d method=pwg.images.setInfo -d "image_id=$B" -d "categories=$CLOSED" -d multiple_value_mode=replace
+call -d method=pwg.images.delete -d "image_id=$C" -d "pwg_token=$TOKEN"
+SH
 tell "SILENE_Q_URL=$URL/"
