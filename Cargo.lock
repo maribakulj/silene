@@ -3361,6 +3361,8 @@ name = "silene-sources"
 version = "0.1.0"
 dependencies = [
  "httpdate",
+ "image",
+ "kamadak-exif",
  "reqwest",
  "serde",
  "serde_json",
@@ -3382,6 +3384,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "silene-formats",
  "silene-model",
  "silene-policy",
  "tempfile",

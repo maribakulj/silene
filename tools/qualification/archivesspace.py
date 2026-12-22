@@ -1,0 +1,47 @@
+"""Fills a fresh ArchivesSpace through its own interface: archivesspace.py ADDRESS"""
+
+import json
+import os
+import sys
+import urllib.parse
+import urllib.request
+
+BASE, CANARY = sys.argv[1], os.environ["CANARY"]
+ASK = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+session = {}
+
+
+def post(path, body):
+    request = urllib.request.Request(BASE + path, body, {"Content-Type": "application/json", **session})
+    try:
+        with ASK.open(request, timeout=60) as answer:
+            return json.load(answer)
+    except urllib.error.HTTPError as error:
+        sys.exit(f"{path}: {error.read().decode()[:800]}")
+
+
+def make(path, **values):
+    return post(path, json.dumps(values).encode())["uri"]
+
+
+login = urllib.request.Request(f"{BASE}/users/admin/login", urllib.parse.urlencode({"password": "admin"}).encode())
+session["X-ArchivesSpace-Session"] = json.load(ASK.open(login, timeout=60))["session"]
+
+
+def note(text, publish):
+    return {"jsonmodel_type": "note_multipart", "type": "scopecontent", "publish": publish,
+            "subnotes": [{"jsonmodel_type": "note_text", "content": text, "publish": publish}]}
+
+
+repository = make("/repositories", repo_code="Q", name="Archives Q", publish=True)
+for n, (title, publish) in enumerate([("Silene visible 1", True), ("Silene visible 2", True),
+                                      ("Silene visible 3", True), (CANARY, False)], 1):
+    resource = make(f"{repository}/resources", title=title, id_0=f"Q{n}", level="fonds", publish=publish,
+                    finding_aid_language="fre", finding_aid_script="Latn",
+                    lang_materials=[{"language_and_script": {"language": "fre", "script": "Latn"}}],
+                    dates=[{"date_type": "inclusive", "label": "creation", "begin": "1901", "end": "1902"}],
+                    extents=[{"portion": "whole", "number": "1", "extent_type": "linear_feet"}],
+                    notes=[note("Lettres et photographies.", publish), note(f"{CANARY} note", False)])
+    if n == 1:
+        make(f"{repository}/archival_objects", title=f"{CANARY} part", level="file", publish=False,
+             resource={"ref": resource})

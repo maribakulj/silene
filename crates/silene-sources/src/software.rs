@@ -95,6 +95,26 @@ const EAD_RIGHTS: [&str; 2] = [
     "OAI-PMH access to the published finding aids only, in EAD if possible, or failing that a regular EAD export of them",
 ];
 
+/// They have no page to know them by: their own answer tells.
+const fn index(id: &'static str, name: &'static str, kind: Kind) -> Software {
+    Software {
+        id,
+        name,
+        domain: None,
+        way: Way::Open(kind),
+        marks: &[],
+        inside: &[],
+        advice: [
+            "Donnez à Silene une adresse qu'il peut joindre et, si le moteur est protégé, une clé limitée à la lecture de l'index du catalogue.",
+            "Give Silene an address it can reach and, if the engine is protected, a key limited to reading the catalogue's index.",
+        ],
+        rights: [
+            "l'adresse du moteur et une clé limitée à la lecture du seul index du catalogue public",
+            "the address of the engine and a key limited to reading the public catalogue's index only",
+        ],
+    }
+}
+
 /// The first one a page shows is taken: the most telling marks come first.
 pub static ALL: &[Software] = &[
     Software {
@@ -192,6 +212,7 @@ pub static ALL: &[Software] = &[
             "ca_collectiveaccess_ui_locale",
             "/pawtucket",
             "collectiveaccess=",
+            "collectiveaccess logo",
         ],
         inside: &["/index.php", "/service.php", "/Detail", "/Browse", "/Front"],
         advice: [
@@ -546,6 +567,9 @@ pub static ALL: &[Software] = &[
         ],
         rights: OAI_RIGHTS,
     },
+    index("elasticsearch", "Elasticsearch", Kind::Elasticsearch),
+    index("opensearch", "OpenSearch", Kind::Opensearch),
+    index("solr", "Solr", Kind::Solr),
     Software {
         id: "winbiap",
         name: "WinBIAP",

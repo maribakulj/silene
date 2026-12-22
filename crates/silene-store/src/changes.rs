@@ -1,14 +1,15 @@
 //! One record, the change list, the parts of an archive.
 
 use crate::{
-    Change, ChangePage, Error, Facet, Hit, Page, Result, Set, Store,
-    index::{facet_code, index},
-    names::public_id,
+    Among, Change, ChangePage, Error, Facet, Hit, Page, Result, Set, Store,
+    index::{facet_code, index, name_of},
     parse_rfc3339, rfc3339,
     search::{Bits, records_with},
 };
 use rusqlite::{OptionalExtension, Row, Transaction, params, types::Type};
+use silene_formats::names::public_id;
 use silene_policy::{PublicRecord, Published};
+use std::collections::HashSet;
 
 const PUBLISHED: &str = "SELECT d.id, d.source, b.json, c.at, d.changed, d.doc FROM docs d
      JOIN bodies b USING (doc) JOIN commits c ON c.no = d.changed";
@@ -132,6 +133,20 @@ impl Store {
         })
     }
 
+    /// Which of these public identifiers a published record has.
+    pub fn published(&self, ids: &[String]) -> Result<HashSet<String>> {
+        self.read(|tx| {
+            let mut one = tx.prepare_cached("SELECT 1 FROM docs WHERE id = ?1")?;
+            let mut out = HashSet::new();
+            for id in ids {
+                if one.exists([id])? {
+                    out.insert(id.clone());
+                }
+            }
+            Ok(out)
+        })
+    }
+
     /// The direct parts of a record, in the order of the source.
     pub fn children(&self, id: &str, offset: u32, limit: u32) -> Result<Page> {
         self.read(|tx| {
@@ -167,13 +182,13 @@ impl Store {
     /// What changed between two dates (RFC 3339 in UTC, both included), the
     /// oldest first: each record once, at its last change, and what is gone.
     /// `resume` is the [`ChangePage::next`] of the page before, with the same
-    /// dates and set. Give `until`, even "now", to keep a long list closed to
+    /// dates and records. Give `until`, even "now", to keep a long list closed to
     /// the changes made while it is read.
     pub fn changes(
         &self,
         from: Option<&str>,
         until: Option<&str>,
-        set: Option<&Set>,
+        among: &Among,
         resume: Option<&str>,
         limit: u32,
     ) -> Result<ChangePage> {
@@ -203,8 +218,8 @@ impl Store {
                 id: String::new(),
             });
             // One more than asked, to know whether there is a rest.
-            let docs = changed_docs(tx, &start, last, set, limit + 1)?;
-            let gone = gone(tx, &start, last, set, limit + 1)?;
+            let docs = changed_docs(tx, &start, last, among, limit + 1)?;
+            let gone = gone(tx, &start, last, among.set, limit + 1)?;
             let mut lines: Vec<Place> = docs;
             lines.extend(gone);
             lines.sort_by(|a, b| {
@@ -248,10 +263,10 @@ fn changed_docs(
     tx: &Transaction,
     start: &Place,
     last: i64,
-    set: Option<&Set>,
+    among: &Among,
     limit: usize,
 ) -> Result<Vec<Place>> {
-    let allowed: Option<Bits> = match set {
+    let in_set: Option<Bits> = match among.set {
         None => None,
         Some(Set::Source(key)) => Some(records_with(tx, Facet::Source, std::slice::from_ref(key))?),
         Some(Set::Collection(slug)) => Some(records_with(
@@ -260,6 +275,14 @@ fn changed_docs(
             std::slice::from_ref(slug),
         )?),
     };
+    let of_kind = match among.kinds {
+        [] => None,
+        kinds => {
+            let kinds: Vec<String> = kinds.iter().map(name_of).collect();
+            Some(records_with(tx, Facet::Kind, &kinds)?)
+        }
+    };
+    let allowed = |doc| in_set.iter().chain(&of_kind).all(|bits| bits.has(doc));
     // The deletions of the first change are all that is left of it.
     let (commit, doc) = if start.deletions {
         (start.commit + 1, 0)
@@ -268,15 +291,16 @@ fn changed_docs(
     };
     let mut query = tx.prepare_cached(
         "SELECT changed, doc FROM docs INDEXED BY docs_changed
-         WHERE (changed, doc) > (?1, ?2) AND changed <= ?3 ORDER BY changed, doc",
+         WHERE (changed, doc) > (?1, ?2) AND changed <= ?3 AND (NOT ?4 OR parent IS NULL)
+         ORDER BY changed, doc",
     )?;
-    let mut rows = query.query([commit, doc, last])?;
+    let mut rows = query.query(params![commit, doc, last, among.tops])?;
     let mut out = Vec::new();
     while out.len() < limit
         && let Some(row) = rows.next()?
     {
         let doc: i64 = row.get(1)?;
-        if allowed.as_ref().is_none_or(|bits| bits.has(doc)) {
+        if allowed(doc) {
             out.push(Place {
                 commit: row.get(0)?,
                 deletions: false,

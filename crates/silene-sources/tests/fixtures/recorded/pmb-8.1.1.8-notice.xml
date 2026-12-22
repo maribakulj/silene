@@ -1,0 +1,56 @@
+<notice>
+  <rs>n</rs>
+  <dt>a</dt>
+  <bl>m</bl>
+  <hl>0</hl>
+  <el>1</el>
+  <ru>i</ru>
+  <f c="001">1</f>
+  <f c="100" ind="  ">
+    <s c="a">20260101u        u  u0frey50      ba</s>
+  </f>
+  <f c="009" ind="  ">
+    <s c="a">2001-01-01</s>
+    <s c="c">2026-01-01 00:00:00</s>
+    <s c="u">2026-12-22 10:50:22</s>
+  </f>
+  <f c="200" ind="1 ">
+    <s c="a">Silene visible 1</s>
+  </f>
+  <f c="101" ind="0 ">
+    <s c="a">fre</s>
+  </f>
+  <f c="319" ind="  ">
+    <s c="a">Aucun droit spécifique</s>
+  </f>
+  <f c="700" ind=" 1">
+    <s c="a">Martin</s>
+    <s c="b">Anne</s>
+    <s c="4">070</s>
+    <s c="9">id:1</s>
+  </f>
+  <f c="210" ind="  ">
+    <s c="a">Paris</s>
+    <s c="b">Paris</s>
+    <s c="c">Q</s>
+    <s c="d">2001</s>
+    <s c="h">2001-01-01</s>
+    <s c="9">id:1</s>
+  </f>
+  <f c="214" ind="  ">
+    <s c="a">Paris</s>
+    <s c="b">Paris</s>
+    <s c="c">Q</s>
+    <s c="d">2001</s>
+    <s c="h">2001-01-01</s>
+    <s c="9">id:1</s>
+  </f>
+  <f c="896" ind="  ">
+    <s c="a">http://127.0.0.1:8461/pmb/opac_css/thumbnail.php?type=1&amp;id=1&amp;database=pmb</s>
+  </f>
+  <f c="801" ind="  ">
+    <s c="a">INTERNE</s>
+    <s c="b">FR</s>
+    <s c="c">20261222</s>
+  </f>
+</notice>

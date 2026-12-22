@@ -11,10 +11,13 @@ use crate::http::{Client, failure_of_io};
 use crate::profiles::Access;
 use crate::rows::Mapper;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use silene_formats::mapping::Mapping;
 use silene_formats::table::{self, Row};
-use silene_formats::{FileKind, ReadSummary, dc, detect, ead, lido, marc};
-use silene_model::{Point, SourceRecord};
+use silene_formats::{FileKind, ReadSummary, dc, detect, ead, lido, marc, photo};
+use silene_model::{MediaKind, Point, SourceRecord};
+use std::cell::{OnceCell, RefCell};
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader, Cursor, Read};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
@@ -25,6 +28,7 @@ const MAX_DEPTH: usize = 12;
 const MAX_DOWNLOAD: u64 = 20 * 1024 * 1024 * 1024;
 /// A table is held in memory; the other forms are read as they come.
 const MAX_TABLE: u64 = 512 * 1024 * 1024;
+const MAX_PHOTO: u64 = 512 * 1024 * 1024;
 /// What tells the form of a file.
 const START: usize = 64 * 1024;
 /// A file touched more recently is looked at twice before it is read.
@@ -39,6 +43,11 @@ pub struct Files {
     today: Option<Point>,
     table: table::Options,
     mapper: Mapper,
+    /// The files of the folder that can be a photograph: by their place, in
+    /// lower case.
+    places: OnceCell<BTreeMap<String, PathBuf>>,
+    /// The photographs a record already names.
+    cited: RefCell<BTreeSet<PathBuf>>,
 }
 
 /// A file as it was found; the list of them says whether anything changed.
@@ -75,12 +84,16 @@ impl Files {
     ) -> Result<Self, Failure> {
         let remote = connection.kind == Kind::File && connection.address.contains("://");
         Ok(Self {
-            client: remote.then(|| access.client(connection)).transpose()?,
+            client: remote
+                .then(|| access.signed_client(connection))
+                .transpose()?,
             connection: connection.clone(),
             cancel: access.cancel.clone(),
             today: access.today,
             table: connection.options.table.clone().unwrap_or_default(),
             mapper: Mapper::new(mapping),
+            places: OnceCell::new(),
+            cited: RefCell::default(),
         })
     }
 
@@ -140,6 +153,68 @@ impl Files {
         Ok(second)
     }
 
+    /// The photograph a record names: by its place in the folder, or by its
+    /// name alone when only one file has it, as in a table made elsewhere.
+    fn place(&self, name: &str) -> Option<PathBuf> {
+        if self.connection.kind != Kind::Folder {
+            return None;
+        }
+        let places = match self.places.get() {
+            Some(places) => places,
+            None => {
+                // Only what the walk found: nothing outside, no link.
+                let files = self.look().ok()?;
+                let places = files.into_iter();
+                let places = places.map(|(path, seen)| (folded(&seen.name), path));
+                self.places.get_or_init(|| places.collect())
+            }
+        };
+        let name = folded(name);
+        if let Some(path) = places.get(name.trim_start_matches("./")) {
+            return Some(path.clone());
+        }
+        let last = name.rsplit('/').next().filter(|n| !n.is_empty())?;
+        let mut same = places
+            .iter()
+            .filter(|(place, _)| place.rsplit('/').next() == Some(last));
+        match (same.next(), same.next()) {
+            (Some((_, path)), None) => Some(path.clone()),
+            _ => None,
+        }
+    }
+
+    fn cite(&self, record: &SourceRecord) {
+        for media in &record.record.media {
+            if media.kind == MediaKind::LocalFile {
+                self.cited.borrow_mut().extend(self.place(&media.url));
+            }
+        }
+    }
+
+    /// A photograph that no other file describes. Its place is nobody's
+    /// business: the record is known by a hash of it, and a failure says none.
+    fn photograph(&self, path: &Path, name: &str) -> Item {
+        let id = hex(&Sha256::digest(name))[..32].to_owned();
+        let beside = [path.with_extension("xmp"), {
+            let mut whole = path.as_os_str().to_owned();
+            whole.push(".xmp");
+            whole.into()
+        }];
+        let sidecar = beside.iter().find_map(|p| bounded(p, MAX_PHOTO).ok());
+        let read = bounded(path, MAX_PHOTO)
+            .and_then(|bytes| Ok(photo::read(&bytes, sidecar.as_deref(), name)?));
+        match read {
+            Ok(mut out) => {
+                out.record.id = id;
+                out.into()
+            }
+            Err(f) => Item::Failed {
+                id: Some(id),
+                reason: format!("a photograph: {}", f.code.name()),
+            },
+        }
+    }
+
     /// Reads one file, and says whether Silene knows its form.
     fn read_one(&self, from: impl Read, name: &str, sink: Sink<'_>) -> Result<bool, Failure> {
         let mut from = BufReader::with_capacity(START, from);
@@ -148,14 +223,16 @@ impl Files {
             return Ok(false);
         };
         let mut stopped = None;
-        let mut give =
-            |record: SourceRecord| match self.cancel.check().and_then(|()| sink(record.into())) {
-                Ok(()) => ControlFlow::Continue(()),
-                Err(f) => {
-                    stopped = Some(f);
-                    ControlFlow::Break(())
-                }
-            };
+        let mut give = |record: SourceRecord| match self.cancel.check().and_then(|()| {
+            self.cite(&record);
+            sink(record.into())
+        }) {
+            Ok(()) => ControlFlow::Continue(()),
+            Err(f) => {
+                stopped = Some(f);
+                ControlFlow::Break(())
+            }
+        };
         let read = match kind {
             FileKind::Lido => lido::read(from, &mut give),
             FileKind::Marc | FileKind::MarcXml => {
@@ -259,13 +336,39 @@ fn walk(
 fn fingerprint(files: &[(PathBuf, Seen)]) -> String {
     let seen: Vec<&Seen> = files.iter().map(|(_, s)| s).collect();
     // One line of a folder of 100 000 files must not weigh on each reading.
-    use sha2::Digest;
-    let text = serde_json::to_vec(&seen).unwrap_or_default();
-    let hash = sha2::Sha256::digest(text);
-    hash.iter().map(|b| format!("{b:02x}")).collect()
+    hex(&Sha256::digest(
+        serde_json::to_vec(&seen).unwrap_or_default(),
+    ))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// As Windows writes a place, and as others do.
+fn folded(place: &str) -> String {
+    place.trim().replace('\\', "/").to_lowercase()
+}
+
+/// A regular file, whole.
+fn bounded(path: &Path, limit: u64) -> Result<Vec<u8>, Failure> {
+    let about = std::fs::symlink_metadata(path).map_err(failure_of_io)?;
+    if !about.is_file() {
+        return Err(Code::OutsideFolder.into());
+    }
+    if about.len() > limit {
+        return Err(Code::TooLarge.into());
+    }
+    std::fs::read(path).map_err(failure_of_io)
 }
 
 impl Connector for Files {
+    fn picture(&self, name: &str) -> Result<Vec<u8>, Failure> {
+        self.cancel.check()?;
+        let path = self.place(name).ok_or(Code::FileMissing)?;
+        bounded(&path, MAX_PHOTO)
+    }
+
     fn unmapped(&self) -> Vec<Row> {
         self.mapper.unmapped()
     }
@@ -282,7 +385,7 @@ impl Connector for Files {
         Ok(if same { Plan::Nothing } else { Plan::Full })
     }
 
-    fn read(&self, _: &Start, sink: Sink<'_>) -> Result<connector::Cursor, Failure> {
+    fn read(&self, start: &Start, sink: Sink<'_>) -> Result<connector::Cursor, Failure> {
         if let Some(client) = &self.client {
             let url = self.connection.url()?;
             let name = url
@@ -305,21 +408,64 @@ impl Connector for Files {
                 self.connection.address.clone(),
             ));
         }
-        let mut unknown = Vec::new();
+        let (mut unknown, mut photographs) = (Vec::new(), Vec::new());
+        let mut described = false;
         for (path, seen) in &files {
-            let file = std::fs::File::open(path).map_err(failure_of_io)?;
-            if !self.read_one(file, &seen.name, sink)? {
+            let mut file = std::fs::File::open(path).map_err(failure_of_io)?;
+            let mut first = Vec::new();
+            let head = (&mut file).take(START as u64).read_to_end(&mut first);
+            head.map_err(failure_of_io)?;
+            match detect(&first, &seen.name) {
+                Some(FileKind::Image) => {
+                    photographs.push((path, &seen.name));
+                    continue;
+                }
+                // Read with its photograph.
+                Some(FileKind::Sidecar) => continue,
+                _ => {}
+            }
+            let file = Cursor::new(first).chain(file);
+            if self.read_one(file, &seen.name, sink)? {
+                described = true;
+            } else {
                 unknown.push(seen.name.clone());
             }
         }
         if unknown.len() == files.len() {
             return Err(Failure::new(Code::UnknownFormat, unknown.swap_remove(0)));
         }
+        // After the files that describe photographs, so as not to read those
+        // twice. Alone, they can be left and taken up again.
+        let mark = fingerprint(&files);
+        let alone = !described;
+        let done: usize = match &start.resume {
+            None => 0,
+            // What was read of the folder as it was before is dropped.
+            Some(point) => point
+                .strip_prefix(&mark)
+                .and_then(|n| n.trim().parse().ok())
+                .ok_or_else(|| Failure::from(Code::FileChanging))?,
+        };
+        if alone {
+            sink(Item::Announced(photographs.len() as u64))?;
+        }
+        for (n, (path, name)) in photographs.into_iter().enumerate() {
+            if n < done {
+                continue;
+            }
+            if alone && n > done {
+                sink(Item::Checkpoint(format!("{mark} {n}")))?;
+            }
+            self.cancel.check()?;
+            if !self.cited.borrow().contains(path) {
+                sink(self.photograph(path, name))?;
+            }
+        }
         // A "read me" among the exports does not stop them.
         for name in unknown {
             let reason = format!("{name}: a form Silene does not read");
             sink(Item::Failed { id: None, reason })?;
         }
-        Ok(Some(fingerprint(&files)))
+        Ok(Some(mark))
     }
 }

@@ -1,0 +1,200 @@
+line	address	trade	software_said	step	state	software	version	read_as	public	records	evidence	failures	requests	seconds
+2	http://biblioteca.ifpb.edu.br/	library	koha	typed	Nothing(AccessDenied)				Ask			access_denied	20	7.6
+3	https://library.iitj.ac.in	library	koha	typed	Nothing(TlsInvalid)				Ask			tls_invalid	1	2.1
+4	http://catalogo.uninavarra.edu.co/	library	koha	typed	Nothing(BotProtection)				Ask			bot_protection	4	1.1
+5	http://koha.aur.edu	library	koha	typed	Nothing(BotProtection)				Ask			bot_protection	4	1.6
+6	https://www.sreeayyappacollege.ac.in/facility/central-library	library	koha	typed	Nothing(NotFound)				Ask				24	8.6
+7	http://www.lewistonlibrary.org	library	koha	typed	Nothing(NothingFound)				Ask				20	6.3
+8	https://niepmd.tn.nic.in/library.php	library	koha	typed	Nothing(Timeout)				Ask			timeout	1	12.3
+9	http://opac.pkru.ac.th	library	koha	typed	Nothing(BotProtection)				Ask			bot_protection	4	1.2
+10	http://rochestervtpubliclibrary.com/	library	koha	typed	Nothing(Moved)				Ask			moved	20	13.1
+10	http://rochestervtpubliclibrary.com/	library	koha	led to https://koha.rochestervtpubliclibrary.com:81/cgi-bin/koha/opac-search.pl?advsearch=1&	Nothing(Unreachable)	koha			Ask		/cgi-bin/koha/	unreachable	1	4.7
+11	https://alcantara.ifma.edu.br/biblioteca/	library	koha	typed	Nothing(BotProtection)				Ask			bot_protection	4	1.5
+12	https://library.graa.com/	library	koha	typed	Nothing(UnsafeVersion)	koha			No		content="koha	unsafe_version	2	2.5
+13	https://worthen.kohavt.org	library	aspen	typed	Closed	aspen			Ask		aspen discovery		11	4.0
+14	https://bu.univ-amu.fr/fr/bibliotheques-universitaires/bu-inspe-aix	library	koha	typed	Nothing(Moved)				Ask			moved	24	8.9
+14	https://bu.univ-amu.fr/fr/bibliotheques-universitaires/bu-inspe-aix	library	koha	led to https://catalogue.univ-amu.fr/cgi-bin/koha/opac-user.pl	Nothing(BotProtection)	koha			Ask		/cgi-bin/koha/	bot_protection	5	3.4
+15	https://warren.kohavt.org/	library	aspen	typed	Closed	aspen			Ask		aspen discovery		11	3.7
+16	https://catalogue-delavouet.pikoloco.com/cgi-bin/koha/opac-main.pl	library	koha	typed	Nothing(BotProtection)	koha			Ask		/cgi-bin/koha/	bot_protection	5	2.6
+17	https://cat-bib.nimes.fr/cgi-bin/koha/opac-search.pl?idx=&q=&branch_group_limit=branch%3ASC	library	koha	typed	Nothing(BotProtection)	koha			Ask		/cgi-bin/koha/	bot_protection	5	3.7
+18	https://sb-fuerstenwalde.lmscloud.net/cgi-bin/koha/opac-main.pl	library	koha	typed	Nothing(InterfaceClosed)	koha			Ask		/cgi-bin/koha/	access_denied	13	5.0
+19	https://library.palestine-studies.org/cgi-bin/koha/opac-detail.pl?biblionumber=65432	library	koha	typed	Nothing(BotProtection)	koha			Ask		/cgi-bin/koha/	bot_protection	5	1.5
+20	https://catalog.oc-cultura.eu/cgi-bin/koha/opac-library.pl?branchcode=CRCOPP	library	koha	typed	Nothing(UnsafeVersion)	koha	20.1111000	Koha	No		/cgi-bin/koha/	unsafe_version	2	18.4
+21	https://www.introcedo.com/bibli.RC/opac_css/?database=pmbdb	library	pmb	typed	Nothing(InterfaceClosed)	pmb			Ask		/opac_css/		11	3.7
+22	http://lasource.diocese85.org/pmb/opac_css/	library	pmb	typed	Nothing(InterfaceClosed)	pmb			Ask		/opac_css/		13	6.5
+23	https://moulins.bibliossimo.net/pmb/opac_css/	library	pmb	typed	Nothing(InterfaceClosed)	pmb			Ask		/opac_css/		13	4.1
+24	https://biblidio72.bibliossimo.net/pmb/opac_css/	library	pmb	typed	Nothing(Timeout)	pmb			Ask		/opac_css/	timeout	1	12.1
+25	http://cdaslivres.free.fr/pmb/opac_css/	library	pmb	typed	Nothing(Unreachable)	pmb			Ask		/opac_css/	unreachable	1	5.3
+26	http://www.bibliotheque-diocesaine-reims.fr/opac/opac_css/index.php?lvl=author_see&id=4202	library	pmb	typed	Nothing(InterfaceClosed)	pmb			Ask		/opac_css/		13	4.0
+27	http://bibliotheque.catholique78.org/pmb/opac_css/index.php	library	pmb	typed	Nothing(TlsInvalid)	pmb			Ask		/opac_css/	tls_invalid	1	0.7
+28	https://katalog.mikanda.info/pmb/opac_css/	library	pmb	typed	Nothing(InterfaceClosed)	pmb			Ask		/opac_css/		13	11.9
+29	http://bibliodioctours.catholique.fr/pmb/opac_css/	library	pmb	typed	Nothing(InterfaceClosed)	pmb			Ask		/opac_css/		13	5.2
+30	https://intradoc-cd30.syracuse.cloud/accueil-archives.aspx	library		typed	Closed	syracuse			Ask		.syracuse.cloud	bot_protection	4	1.9
+31	https://www.kocaeliansiklopedisi.com/Default/Az	library		typed	Nothing(Timeout)				Ask			timeout	1	12.0
+32	https://slsp-rzs.primo.exlibrisgroup.com/discovery/search?vid=41SLSP_RZS:VU06&lang=de	library	primo	typed	Closed	primo			Ask		exlibrisgroup.com		11	3.8
+33	https://primo.bib.htw-dresden.de/discovery/search?vid=49HTW_INST:49HTW_VU1	library	primo	typed	Nothing(NothingFound)				Ask			timeout	22	20.4
+34	https://unopertutto.unige.net/primo-explore/search?vid=39GEN_VU1&sortby=rank&lang=it_IT	library	primo	typed	Closed	primo			Ask		/primo-explore/		11	4.7
+35	https://search-jmw.obvsg.at/primo-explore/search?vid=JMW&lang=de_DE	library	primo	typed	Closed	primo			Ask		/primo-explore/		11	3.8
+36	https://ntu.primo.exlibrisgroup.com/	library	primo	typed	Closed	primo			Ask		exlibrisgroup.com		11	4.8
+37	https://primo.fu-berlin.de	library	primo	typed	Nothing(Moved)				Ask			moved	1	2.8
+37	https://primo.fu-berlin.de	library	primo	led to https://fu-berlin.primo.exlibrisgroup.com/discovery/search?vid=49KOBV_FUB:FUB	Closed	primo			Ask		exlibrisgroup.com		11	3.6
+38	https://julac-network.primo.exlibrisgroup.com/discovery/search?vid=852JULAC_LUN:LINGNAN&lang=en	library	primo	typed	Closed	primo			Ask		exlibrisgroup.com		11	4.1
+39	http://www.agencederrieux.fr/liste_artistes.cfm/liste_integrale.html	library		typed	Nothing(Unreachable)				Ask			unreachable	1	5.2
+40	https://www.parismuseescollections.paris.fr/fr/recherche/type/oeuvre/musee/12	library		typed	Nothing(Timeout)				Ask			timeout	1	12.1
+41	https://univem-paris.com/showcase/	library		typed	Nothing(NothingFound)				Ask				24	15.2
+42	https://bibliotheque.nantes.cef.fr/	library		typed	Nothing(Moved)				Ask			moved	1	2.0
+42	https://bibliotheque.nantes.cef.fr/	library		led to https://nantes.bibliossimo.info/	Nothing(AccessDenied)				Ask			timeout access_denied	20	17.7
+43	https://catalogue.bnf.fr	library		typed	Nothing(Unreachable)				Ask			unreachable	1	7.7
+44	https://collections.louvre.fr/en/	library		typed	Nothing(NothingFound)				Ask				24	8.4
+45	https://musba-bordeaux.opacweb.fr/	library		typed	Closed	webmuseo			Ask		opacweb		11	5.6
+46	https://collections.mbaq.fr/	library		typed	Closed	webmuseo			Ask		aw-thirds.js		11	4.6
+47	https://arquivohistorico.camara.leg.br/index.php/	archive	atom	typed	Ready	atom		Atom	Yes		informationobject/browse		2	7.9
+48	http://www.albertaonrecord.ca/	archive	atom	typed	Nothing(BotProtection)				Ask			bot_protection	7	3.0
+49	http://atom.moa.ubc.ca/	archive	atom	typed	Nothing(InterfaceClosed)	atom			Ask		informationobject/browse		13	4.2
+50	http://nspantelakis.gr/family-archives/	archive	atom	typed	Nothing(Moved)				Ask			moved	1	1.0
+51	http://arquivomunicipal.caxias.rs.gov.br/index.php/	archive	atom	typed	Nothing(Timeout)				Ask			timeout	1	12.2
+52	http://archivos.cedinci.org/	archive	atom	typed	Nothing(BotProtection)				Ask			bot_protection	4	1.2
+53	http://portal.cehr.ft.lisboa.ucp.pt/arquivos/	archive	atom	typed	Nothing(Moved)				Ask			moved	1	1.7
+53	http://portal.cehr.ft.lisboa.ucp.pt/arquivos/	archive	atom	led to https://papir.cehr.ft.ucp.pt/	Nothing(InterfaceClosed)	atom			Ask		informationobject/browse		13	4.8
+54	http://archivessearch.twu.ca/	archive	atom	typed	Nothing(BotProtection)	atom			Ask		atom_challenge	bot_protection	5	1.8
+55	http://www.memorybc.ca/	archive	atom	typed	Nothing(BotProtection)	atom			Ask		atom_challenge	bot_protection	5	1.6
+56	https://www.archivohistoricovenado.com.ar/	archive	atom	typed	Nothing(TlsInvalid)				Ask			tls_invalid	1	1.0
+57	http://archivospresidenciales.archivonacional.cl/	archive	atom	typed	Nothing(Unreachable)				Ask			unreachable	1	0.7
+58	http://atom.archives.sfu.ca/	archive	atom	typed	Nothing(BotProtection)	atom			Ask		atom_challenge	bot_protection	5	2.0
+59	http://fonte.ufsm.br/	archive	atom	typed	Nothing(Timeout)				Ask			timeout	1	12.1
+60	https://sparc.utas.edu.au/	archive	atom	typed	Nothing(InterfaceClosed)	atom			Ask		informationobject/browse ; sparc.utas.edu.au/;oai	server_error	13	10.8
+61	http://archives.graduateinstitute.ch/	archive	atom	typed	Nothing(BotProtection)	atom			Ask		atom_challenge	bot_protection	5	2.7
+62	https://atom.unb.br/	archive	atom	typed	Nothing(TlsInvalid)				Ask			tls_invalid	1	1.0
+63	https://archives.ofpra.gouv.fr/	archive	ligeo	typed	Nothing(BotProtection)				Ask			bot_protection	4	2.8
+64	https://archives.ardeche.fr	archive	ligeo	typed	Nothing(BotProtection)				Ask			bot_protection	4	2.9
+65	https://archives.aveyron.fr/	archive	ligeo	typed	Nothing(BotProtection)				Ask			bot_protection	4	2.3
+66	https://archives.valdoise.fr/	archive	ligeo	typed	Nothing(BotProtection)				Ask			bot_protection	4	2.5
+67	https://lasource.archives.lacharente.fr/	archive	ligeo	typed	Nothing(BotProtection)				Ask			bot_protection	4	2.6
+68	https://archives.lessablesdolonne.fr	archive	ligeo	typed	Nothing(BotProtection)				Ask			bot_protection	4	2.4
+69	https://www.departement06.fr/archives-departementales	archive	ligeo	typed	Nothing(BotProtection)				Ask			bot_protection	4	1.7
+70	https://www.archives.rennes.fr	archive	ligeo	typed	Nothing(BotProtection)				Ask			bot_protection	4	2.1
+71	https://archives.geneve.ch/	archive	ligeo	typed	Nothing(BotProtection)				Ask			bot_protection	4	2.4
+72	https://archives-historiques.banque-france.fr	archive	ligeo	typed	Nothing(BotProtection)				Ask			bot_protection	4	1.4
+73	https://www.archives57.com/	archive	ligeo	typed	Nothing(BotProtection)				Ask			bot_protection	4	2.3
+74	https://archives.lozere.fr	archive	ligeo	typed	Nothing(BotProtection)				Ask			bot_protection	4	1.9
+75	https://archives.haute-garonne.fr/	archive	ligeo	typed	Closed	ligeo			Ask		ligeo		11	4.9
+76	https://archives.auxerre.fr	archive	ligeo	typed	Nothing(BotProtection)				Ask			bot_protection	4	1.9
+77	https://archives.touraine.fr	archive		typed	Nothing(Timeout)				Ask			timeout	1	12.1
+78	https://archives.var.fr	archive		typed	Nothing(BotProtection)				Ask			bot_protection	4	1.5
+79	http://archives-num.dordogne.fr	archive		typed	Nothing(Moved)				Ask			moved	1	1.6
+79	http://archives-num.dordogne.fr	archive		led to https://archives.dordogne.fr/	Closed	arkotheque			Ask		arkotheque		11	4.1
+80	http://archives.cg08.fr	archive		typed	Nothing(TlsInvalid)				Ask			tls_invalid	1	1.0
+81	https://archives.charente-maritime.fr	archive		typed	Nothing(BotProtection)				Ask			bot_protection	4	1.4
+82	https://archives.territoiredebelfort.fr/	archive		typed	Nothing(Timeout)				Ask			timeout	1	12.3
+83	http://www.archives71.fr	archive		typed	Nothing(BotProtection)				Ask			bot_protection	4	2.0
+84	https://archives.hautes-alpes.fr/	archive		typed	Nothing(BotProtection)				Ask			bot_protection	4	1.5
+85	http://archives.creuse.fr	archive		typed	Nothing(AccessDenied)				Ask			access_denied	20	6.3
+86	http://www.archives04.fr/	archive		typed	Nothing(BotProtection)				Ask			bot_protection	4	2.1
+87	https://www.archives06.fr	archive		typed	Nothing(TlsInvalid)				Ask			tls_invalid	1	1.1
+88	https://archives.yonne.fr	archive		typed	Nothing(BotProtection)				Ask			bot_protection	4	2.2
+89	http://www.archives.sarthe.com/	archive		typed	Nothing(Unreachable)				Ask			unreachable	1	5.3
+90	http://archives.rhone.fr	archive		typed	Nothing(Timeout)				Ask			timeout	1	12.0
+91	https://aspace.library.jhu.edu	archive	archivesspace	typed	Nothing(BotProtection)				Ask			bot_protection	4	1.3
+92	https://sandbox.archivesspace.org	archive	archivesspace	typed	Ready	archivesspace		Archivesspace	Yes		_archivesspace-public_session		2	1.7
+93	https://archives.yale.edu	archive	archivesspace	typed	Nothing(AccessDenied)				Ask			access_denied	20	5.9
+94	https://findingaids.library.georgetown.edu	archive	archivesspace	typed	Nothing(BotProtection)				Ask			bot_protection	4	1.2
+95	https://hollisarchives.lib.harvard.edu	archive	archivesspace	typed	Nothing(BotProtection)				Ask			bot_protection	4	1.2
+96	https://archives.lib.duke.edu	archive	archivesspace	typed	Nothing(Unreachable)				Ask			unreachable	1	0.7
+97	https://archives.nypl.org	archive	archivesspace	typed	Nothing(BotProtection)				Ask			bot_protection	4	1.2
+98	https://archivesspace.library.northeastern.edu	archive	archivesspace	typed	Nothing(InterfaceClosed)	archivesspace			Ask		_archivesspace-public_session		12	3.9
+99	https://emuseum.nasher.duke.edu/	museum	emuseum	typed	Nothing(Timeout)				Ask			timeout	1	12.1
+100	http://emp-web-84.zetcom.ch/eMP/eMuseumPlus	museum	museumplus	typed	Nothing(Moved)	museumplus			Ask		emuseumplus	moved	1	1.4
+101	https://collection.sciencemuseumgroup.org.uk/	museum		typed	Nothing(NothingFound)				Ask				20	6.5
+102	https://sammlung-online.berlinischegalerie.de/eMP/eMuseumPlus?service=StartPage&lang=en	museum	museumplus	typed	Closed	museumplus			Ask		emuseumplus		11	3.9
+103	https://emp-web-95.zetcom.ch/eMP/eMuseumPlus	museum	museumplus	typed	Closed	museumplus			Ask		emuseumplus		11	5.7
+104	https://wallacelive.wallacecollection.org/eMP/eMuseumPlus	museum	museumplus	typed	Closed	museumplus			Ask		emuseumplus		11	7.3
+105	https://emuseum.nyhistory.org/	museum	emuseum	typed	Nothing(BotProtection)				Ask			bot_protection	4	1.4
+106	https://blockmuseum.emuseum.com/collections	museum	emuseum	typed	Closed	emuseum			Ask		.emuseum.com	bot_protection	4	1.1
+107	https://mmb-apw.adlibhosting.com/search/simple	museum	axiell	typed	Closed	axiell			Ask		adlibhosting.com		11	4.1
+108	https://ais.axiellcollections.cloud/FLEHITE/	museum	axiell	typed	Nothing(Moved)	axiell			Ask		axiellcollections.cloud	moved	1	2.8
+109	https://collectie.rembrandthuis.nl/ais/search/	museum	axiell	typed	Nothing(Unreachable)				Ask			unreachable	1	0.7
+110	http://datenbanksammlungen.mfk.ch	museum	museumplus	typed	Nothing(Moved)				Ask			moved	1	2.5
+110	http://datenbanksammlungen.mfk.ch	museum	museumplus	led to https://mfk.rechercheonline.ch/	Nothing(NothingFound)				Ask				20	6.6
+111	http://www.smb-digital.de/eMuseumPlus	museum	museumplus	typed	Nothing(Moved)	museumplus			Ask		emuseumplus	moved	1	3.3
+111	http://www.smb-digital.de/eMuseumPlus	museum	museumplus	led to https://search.smb.museum/	Nothing(NothingFound)				Ask				20	6.3
+112	https://emp-web-94.zetcom.ch/eMP/eMuseumPlus	museum	museumplus	typed	Nothing(Unreachable)	museumplus			Ask		emuseumplus	unreachable	1	0.9
+113	https://berlin.museum-digital.de/objects?instnr=29	museum	museum_digital	typed	Ready	museum_digital		MuseumDigital	Yes	11170	.museum-digital.de		2	2.1
+114	https://bawue.museum-digital.de/institution/138	museum	museum_digital	typed	Ready	museum_digital		MuseumDigital	Yes	533	.museum-digital.de		2	2.1
+115	https://rheinland.museum-digital.de/institution/43	museum	museum_digital	typed	Ready	museum_digital		MuseumDigital	Yes	2520	.museum-digital.de		2	2.3
+116	https://cep.museepicassoparis.fr/	museum		typed	Closed	navigart			Ask		navigart		11	3.8
+117	https://ow-mba.angers.fr/fr/	museum		typed	Closed	webmuseo			Ask		aw-thirds.js		11	4.1
+118	https://lugdunum.grandlyon.com/fr/Decouvrir/Les-collections/Catalogue-des-aeuvres	museum		typed	Nothing(NothingFound)				Ask			moved	24	13.5
+119	https://mhc-opacweb.lille.fr/fr/search?onlyHasImage=true&p=1	museum		typed	Closed	webmuseo			Ask		opacweb		11	4.3
+120	https://collection.centrepompidou.fr/artworks	museum		typed	Closed	navigart			Ask		navigart		13	5.0
+121	https://webmuseo.com/ws/musee-courbet/app/collection/all	museum		typed	Closed	webmuseo			Ask		webmuseo		13	5.3
+122	http://collections-mba.nancy.fr/	museum		typed	Closed	webmuseo			Ask		aw-thirds.js		11	4.6
+123	https://collections.mba.rennes.fr/	museum		typed	Nothing(Timeout)				Ask			timeout	1	12.1
+124	http://www.ncam.jp/collection/	museum		typed	Nothing(NothingFound)				Ask				24	20.0
+125	http://jmapps.ne.jp/utsubo/	museum		typed	Nothing(NothingFound)				Ask				24	8.3
+126	https://grm-collections.adlibhosting.com/ais6/	museum		typed	Closed	axiell			Ask		/ais6/		11	4.4
+127	https://altperu.museum-kassel.de/	museum		typed	Nothing(ServerError)				Ask			server_error	20	9.5
+128	https://historymuseum.am/en/archaeological-collection/	museum		typed	Nothing(NothingFound)				Ask				13	20.4
+129	https://opac.lagallerianazionale.com/	museum		typed	Nothing(Unreachable)				Ask			unreachable	1	0.2
+130	https://collections.lacma.org/	museum		typed	Nothing(NothingFound)				Ask				20	6.4
+131	https://www.themorgan.org/collection	museum		typed	Nothing(AccessDenied)				Ask			access_denied	24	7.0
+132	https://digital.deutsches-museum.de/	museum		typed	Nothing(NothingFound)				Ask				24	15.9
+133	https://www.uffizi.it/opere/cerca	museum		typed	Nothing(NothingFound)				Ask				24	14.3
+134	https://museuartecontemporanea.gov.pt/pt/colecao	museum		typed	Nothing(NothingFound)				Ask				24	10.3
+135	https://itteki.jp/librarysearch	museum		typed	Nothing(NothingFound)				Ask				24	9.1
+136	https://www.mori.art.museum/jp/collection/	museum		typed	Nothing(NothingFound)				Ask				24	8.4
+137	https://www.ohara.or.jp/collection/	museum		typed	Nothing(NothingFound)				Ask				24	10.6
+138	https://www.lenbachhaus.de/digital/sammlung-online	museum		typed	Nothing(NothingFound)				Ask				24	8.7
+139	https://collections.mba-lyon.fr/	museum		typed	Closed	webmuseo			Ask		aw-thirds.js		11	5.7
+140	https://bellasartes.gob.ar/coleccion/	museum		typed	Nothing(BotProtection)				Ask			bot_protection	4	1.4
+141	https://www.teien-art-museum.ne.jp/collection/	museum		typed	Nothing(NothingFound)				Ask				24	11.3
+142	https://emuseum.museoarteponce.org	museum		typed	Closed	emuseum			Ask		emuseumcore		12	4.2
+143	https://www.rekihaku.otsu.shiga.jp/db/shuzo/	museum		typed	Nothing(NothingFound)				Ask				24	8.6
+144	https://kmska.be/fr/overzicht/de-collectie	museum		typed	Nothing(NothingFound)				Ask				24	13.1
+145	https://db.itami-im.jp/museweb/	museum		typed	Nothing(Timeout)				Ask			timeout	1	12.2
+146	https://collection.museum.bucknell.edu	museum	collectiveaccess	typed	NeedsAccount(Password)	collectiveaccess		Collectiveaccess	Ask		ca_collectiveaccess_ui_locale		1	0.8
+147	https://www.chicagofilmarchives.org/collections/	museum	collectiveaccess	typed	Nothing(NothingFound)				Ask			moved	20	7.3
+148	https://kress.nga.gov	museum	collectiveaccess	typed	NeedsAccount(Password)	collectiveaccess		Collectiveaccess	Ask		ca_collectiveaccess_ui_locale		1	0.5
+149	https://fcart.collectionspace.org/cspace/fcart/	museum	collectionspace	typed	Ready	collectionspace		Collectionspace	Yes	1	cspace-ui		2	2.0
+150	https://core.collectionspace.org/cspace/core/	museum	collectionspace	typed	Ready	collectionspace		Collectionspace	Yes	1	cspace-ui		2	1.1
+151	https://hearingtheamericas.org/s/the-americas/page/welcome	repository	omeka_s	typed	Nothing(InterfaceClosed)	omeka_s			Ask		/application/asset/		12	5.9
+152	https://reve.warwick.ac.uk/ns/reve?format=html	repository	omeka_s	typed	Ready	omeka_s		OmekaS	Yes	100620	reve.warwick.ac.uk/api/items		4	4.9
+153	https://www.goudatijdmachine.nl/data/	repository	omeka_s	typed	Ready	omeka_s		OmekaS	Yes	1567534	www.goudatijdmachine.nl/omeka/api/items		4	14.2
+154	https://exhibits.lib.utah.edu/s/this-abominable-slavery/page/welcome	repository	omeka_s	typed	Ready	omeka_s		OmekaS	Yes	65252	exhibits.lib.utah.edu/api/items		4	4.0
+155	https://expo.oscapps.jyu.fi/s/vanhakartta/page/sanson-family-as-cartographers-of-finland	repository	omeka_s	typed	Ready	omeka_s		OmekaS	Yes	10638	expo.oscapps.jyu.fi/api/items		4	5.0
+156	https://patrimoniocultural.ujaen.es/	repository	omeka_s	typed	Nothing(Moved)				Ask			moved	1	0.7
+157	https://exhibits.bentley.umich.edu/s/constructing_gender	repository	omeka_s	typed	Nothing(BotProtection)				Ask			bot_protection	4	1.5
+158	https://digital.domains.uflib.ufl.edu/omeka/s/nehoralhistory/page/home	repository	omeka_s	typed	Ready	omeka_s		OmekaS	Yes	382439	digital.domains.uflib.ufl.edu/omeka/api/items		4	19.9
+159	https://glam.uoregon.edu/yokaisenjafuda	repository	omeka_s	typed	Nothing(Moved)				Ask			moved	1	0.4
+160	http://braddockheritage.org	repository	omeka_classic	typed	Nothing(NothingFound)				Ask				20	5.8
+161	https://exhibits.earlham.edu/	repository	omeka_classic	typed	Nothing(ServerError)				Ask			server_error	20	5.9
+162	https://redhookwaterstories.org/	repository	omeka_classic	typed	Nothing(InterfaceClosed)	omeka_classic			Ask		/application/views/scripts/	access_denied	13	4.4
+163	http://cds.library.brown.edu/NBHouse/	repository	omeka_classic	typed	Nothing(Moved)				Ask			moved	1	1.3
+163	http://cds.library.brown.edu/NBHouse/	repository	omeka_classic	led to https://sso.brown.edu/idp/profile/SAML2/Redirect/SSO;jsessionid=07422C59F9DC4078C4E155259214DF08?execution=e1s1	Nothing(NothingFound)				Ask				24	7.4
+164	https://exhibits.lib.ku.edu/exhibits/show/naismith150	repository	omeka_classic	typed	Nothing(InterfaceClosed)	omeka_classic			Ask		/application/views/scripts/	access_denied	13	3.9
+165	https://exhibitions.abdn.ac.uk/university-collections/browse	repository	omeka_classic	typed	Nothing(InterfaceClosed)	omeka_classic			Ask		/application/views/scripts/		16	6.7
+166	http://omeka.brunnsmuseet.se	repository	omeka_classic	typed	Nothing(Timeout)				Ask			timeout	1	12.0
+167	https://www.codicesfennici.fi/	repository	omeka_classic	typed	Ready	omeka_classic		OaiPmh	Ask	238	/application/views/scripts/ ; www.codicesfennici.fi/oai-pmh-repository/request	access_denied	8	5.7
+168	http://seagerlanternslides.nz	repository	omeka_classic	typed	Nothing(ServerError)				Ask			server_error	20	5.8
+169	http://omeka.philaathenaeum.org/ColorInACan/	repository	omeka_classic	typed	Ready	omeka_classic		OaiPmh	Ask	64	/application/views/scripts/ ; omeka.philaathenaeum.org/ColorInACan/oai-pmh-repository/request	access_denied	9	4.9
+170	https://www.weizenbaum-library.de/	repository	dspace	typed	Nothing(BotProtection)				Ask			bot_protection	4	4.1
+171	https://ir.canterbury.ac.nz/collections/d063d30f-559e-41db-b274-48a376023a3c	repository	dspace	typed	Nothing(AccessDenied)				Ask			access_denied	20	5.8
+172	https://digital.csic.es/	repository	dspace	typed	Nothing(InterfaceClosed)	dspace			Ask		content="dspace		13	7.5
+173	https://tubdok.tub.tuhh.de/	repository	dspace	typed	Nothing(Moved)				Ask			moved	1	2.5
+173	https://tubdok.tub.tuhh.de/	repository	dspace	led to https://tore.tuhh.de/	Nothing(InterfaceClosed)	dspace			Ask		<ds-app	not_understood	13	5.6
+174	http://dspace.epoka.edu.al/	repository	dspace	typed	Nothing(TlsInvalid)				Ask			tls_invalid	1	1.3
+175	https://repository.kulib.kyoto-u.ac.jp/	repository	dspace	typed	Ready	dspace		Dspace	Yes	258743	<ds-app		2	4.2
+176	https://repositorio.usp.br/	repository	dspace	typed	Nothing(Timeout)				Ask			timeout	1	12.0
+177	https://open.icm.edu.pl/home	repository	dspace	typed	Ready	dspace	7.5	Dspace	Yes	25678	content="dspace		2	10.0
+178	https://shodhganga.inflibnet.ac.in/	repository	dspace	typed	Nothing(InterfaceClosed)	dspace			Ask		/jspui/		13	8.6
+179	https://dbc.rug.nl/digital/collection/DNPPaffiches	repository		typed	Ready	contentdm		OaiPmh	Ask		contentdm ; dbc.rug.nl/oai/oai.php	moved	4	11.1
+180	https://ressources.piwigo.com	photo		typed	Ready	piwigo		Piwigo	Yes	1957	content="piwigo		2	2.4
+181	https://oceanopolis.piwigo.com	photo		typed	Nothing(InterfaceClosed)	piwigo			Ask		content="piwigo	access_denied	12	4.6
+182	https://demo.phraseanet.com	photo		typed	NeedsAccount(Key)	phraseanet		Phraseanet	Ask		phraseanet		1	1.8
+183	https://stadt.vetschau.de/bildung-soziales-freizeit/bibliothek-luebbenau-vetschau/online-katalog/vetschau.html	photo		typed	Nothing(NothingFound)				Ask				24	9.3
+184	https://mediathek.hgk.fhnw.ch/amp/Search	photo		typed	Nothing(NothingFound)				Ask				24	14.1
+185	http://www.bayreuth.de/rathaus_buerger_service/bildung_wissenschaft/stadtbibliothek/katalog__konto__onleihe_2433.html	photo		typed	Nothing(NotFound)				Ask				24	17.5
+186	http://www.mediathek.raunheim.de	photo		typed	Nothing(Timeout)				Ask			timeout	1	12.2
+187	https://www.righini-fries.ch/die-sammlung/bildsammlung/	photo		typed	Nothing(NothingFound)				Ask				24	9.1
+188	http://www.sigmaringen.de/k4cms/de/buerger/schule-und-bildung/stadtbibliothek.html	photo		typed	Nothing(NotFound)				Ask				24	8.2
+189	https://www.kintetsu-g-hd.co.jp/culture/yamato/common/images/product_list.pdf	photo		typed	Nothing(NothingFound)				Ask				24	18.9
+190	http://webopac.mediathek-wehr.de/webopac/index.asp?DB=w_biblio	photo		typed	Nothing(TlsInvalid)				Ask			tls_invalid	1	1.3

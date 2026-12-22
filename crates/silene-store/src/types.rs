@@ -1,4 +1,5 @@
 use crate::EntityKind;
+use silene_model::Kind;
 use silene_policy::Published;
 use std::collections::BTreeMap;
 
@@ -147,11 +148,11 @@ pub struct FacetValue {
     pub count: u64,
 }
 
-/// A value visitors can search, starting with what they typed.
+/// Something visitors can search, that holds what they typed.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Suggestion {
-    pub facet: Facet,
-    pub value: FacetValue,
+pub enum Suggestion {
+    Value { facet: Facet, value: FacetValue },
+    Record { id: String, title: String },
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -198,7 +199,17 @@ pub enum Set {
     Collection(String),
 }
 
-/// An agent, a place or a concept, as the published records cite it.
+/// Which records a change list gives. What is gone is told whatever it was.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Among<'a> {
+    pub set: Option<&'a Set>,
+    /// Any of these; every kind when empty.
+    pub kinds: &'a [Kind],
+    /// Only those under no other published record.
+    pub tops: bool,
+}
+
+/// An agent, a place, a concept, an exhibition or a collection, as the published records cite it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entity {
     pub id: String,

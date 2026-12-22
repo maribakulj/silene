@@ -13,6 +13,8 @@ itself:
 - `nubis-omeka-s-items.json`: NuBIS, Bibliothèque interuniversitaire de la
   Sorbonne, `https://nubis.univ-paris1.fr/api/items`, two items, indented.
   Licence Ouverte / Open Licence 2.0 (Etalab).
+- `pmb-8.1.1.8-notice.xml`: what PMB 8.1.1.8 itself answers for a record of
+  ours, installed by `tools/qualification/pmb.sh`.
 
 The tests also replay the LIDO of museum-digital kept by `silene-formats`.
 

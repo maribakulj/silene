@@ -39,6 +39,22 @@ impl Access<'_> {
     pub fn client(&self, connection: &Connection) -> Result<Client, Failure> {
         connection.client(self.network, self.cancel)
     }
+
+    /// With the account of the connection, if it has one, as any web server
+    /// takes it.
+    pub(crate) fn signed_client(&self, connection: &Connection) -> Result<Client, Failure> {
+        let client = self.client(connection)?;
+        match connection.secret(self.secrets)? {
+            None => Ok(client),
+            Some(Credential::Password { user, password }) => {
+                client.with_basic(&connection.url()?, &user, &password)
+            }
+            Some(Credential::Key { key, .. }) => {
+                let bearer = format!("Bearer {key}");
+                client.with_header(&connection.url()?, "authorization", bearer)
+            }
+        }
+    }
 }
 
 /// Several sets of one source, one after the other. A record in two of them
@@ -114,7 +130,7 @@ pub fn open(
             Box::new(collectiveaccess::CollectiveAccess::new(connection, access)?)
         }
         Kind::Sru => Box::new(SruSource {
-            client: access.client(connection)?,
+            client: access.signed_client(connection)?,
             connection: connection.clone(),
             today: access.today,
         }),
@@ -191,18 +207,8 @@ impl JsonSource {
         let api = connection.options.api.clone();
         let api = api.ok_or_else(|| Failure::new(Code::BadConfiguration, "api"))?;
         let address = connection.url()?;
-        let client = access.client(connection)?;
-        let client = match connection.secret(access.secrets)? {
-            None => client,
-            Some(Credential::Password { user, password }) => {
-                client.with_basic(&address, &user, &password)?
-            }
-            Some(Credential::Key { key, .. }) => {
-                client.with_header(&address, "authorization", format!("Bearer {key}"))?
-            }
-        };
         Ok(Self {
-            client,
+            client: access.signed_client(connection)?,
             address,
             api,
             mapper: Mapper::new(mapping),
