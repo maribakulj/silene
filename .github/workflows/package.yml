@@ -293,7 +293,7 @@ jobs:
           retention-days: 14
 
   windows-user:
-    name: Windows, someone who is not an administrator
+    name: Windows, another account and the buttons
     needs: windows
     runs-on: windows-2025
     timeout-minutes: 15
@@ -309,6 +309,17 @@ jobs:
           path: all
       - shell: pwsh
         run: packaging/test/other-user.ps1 -Package "all/silene-$env:VERSION-windows-x64.exe"
+      - name: Click through the installer
+        if: always()
+        shell: powershell
+        run: packaging/test/clicks.ps1 -Package "all/silene-$env:VERSION-windows-x64.exe" -Shots shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shots-windows-user
+          path: shots
+          if-no-files-found: ignore
+          retention-days: 14
 
   distributions:
     name: Server on ${{ matrix.image }}
@@ -316,7 +327,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ["debian:12", "debian:13", "ubuntu:22.04", "fedora:latest", "rockylinux:9", "opensuse/leap:15.6"]
+        image: ["debian:12", "debian:13", "ubuntu:22.04", "fedora:latest", "rockylinux:9", "opensuse/leap:16.1"]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

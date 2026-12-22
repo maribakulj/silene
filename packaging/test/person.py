@@ -87,6 +87,7 @@ class System:
     package_updates_itself = True
     # The uninstaller asks what to do with the data. Elsewhere the page does.
     uninstaller_erases = False
+    why_no_icon = "the system knows none"
     # Elsewhere the entry stays, and the system ignores it.
     uninstall_forgets_login = False
 
@@ -131,17 +132,22 @@ class Windows(System):
                 ("guid", ctypes.c_byte * 16),
             ]
 
-        find = ctypes.windll.user32.FindWindowW
+        find = ctypes.windll.user32.FindWindowExW
+        find.argtypes = [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
         find.restype = wintypes.HWND
-        window = find("tray_icon_app", None)
-        for number in range(5):
-            wanted = Identifier(ctypes.sizeof(Identifier), window, number)
-            place = wintypes.RECT()
-            answer = ctypes.windll.shell32.Shell_NotifyIconGetRect(
-                ctypes.byref(wanted), ctypes.byref(place)
-            )
-            if window and answer == 0:
-                return f"window {window}, icon {number}, x {place.left} y {place.top}"
+        window = None
+        said = []
+        while window := find(None, window, "tray_icon_app", None):
+            for number in range(5):
+                wanted = Identifier(ctypes.sizeof(Identifier), window, number)
+                place = wintypes.RECT()
+                answer = ctypes.windll.shell32.Shell_NotifyIconGetRect(
+                    ctypes.byref(wanted), ctypes.byref(place)
+                )
+                if answer == 0:
+                    return f"window {window}, icon {number}, x {place.left} y {place.top}"
+                said.append(f"{window}/{number}: {answer & 0xFFFFFFFF:x}")
+        self.why_no_icon = said or "no window"
         return None
 
     def login_command(self):
@@ -447,7 +453,12 @@ def first_day(person, package):
 
     say("The icon")
     # GitHub's computers are slow to draw their desktop.
-    check(wait("the system shows the icon", system.icon, 60), "where the system says")
+    try:
+        icon = wait("the system shows the icon", system.icon, 60)
+    except AssertionError:
+        say(f"No icon: {system.why_no_icon}")
+        raise
+    check(icon, "where the system says")
     print(f"   {system.icon()}")
     check(re.search("near the clock|près de l", page.text()), "the page mentions the icon")
 
