@@ -16,7 +16,7 @@
 <form method="post" action="/admin/login">{% include "proof.html" %}{% if not at_login %}<input type="hidden" name="on" value="1">{% endif %}<button class="second">{% if at_login %}{{ t("login.off") }}{% else %}{{ t("login.on") }}{% endif %}</button></form></section>
 {% endif %}
 <section id="update"><h2>{{ t("update.title") }}</h2>
-<p>{{ t("update.version", version=program_version) }}</p>
+<p>{{ t("update.version", version=program_version) }} <a href="/licences.txt">{{ t("licences") }}</a></p>
 {% if update.store %}<p>{{ t("update.store") }}</p>
 {% else %}
 <p role="status">{% if update.state == "available" or update.state == "elsewhere" %}{{ t("update." ~ update.state, version=update.version) }}{% else %}{{ t("update." ~ update.state) }}{% endif %}</p>

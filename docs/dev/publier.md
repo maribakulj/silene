@@ -45,13 +45,17 @@ Si Microsoft refuse la seconde, retirez-la du manifeste avec `FileSystemWriteVir
 
 Il n'est pas signé. Le service de signature de Microsoft est ouvert aux organisations de l'Union européenne, pas aux particuliers ; un certificat d'organisation est l'autre voie. Le choix dépend de qui distribue Silene. L'étape `signtool` reste à écrire à ce moment-là, sur `silene.exe`, `silene-desktop.exe`, puis l'installateur.
 
+### Signalement des failles
+
+Dans GitHub, *Settings, Security*, activez **Private vulnerability reporting** : [`SECURITY.md`](../../SECURITY.md) y renvoie.
+
 ## Faire une version
 
 1. Changez `version` dans `Cargo.toml`, et `VERSION` et `NEXT` dans `package.yml` : le workflow vérifie que les deux premiers concordent. `NEXT` ne sert qu'à essayer une mise à jour, ses paquets ne se publient pas.
 2. Attendez que *CI* et *Packages* soient verts sur ce commit.
 3. Lancez *Packages* à la main sur ce commit, avec **sign** si le compte Apple existe. Téléchargez les paquets `linux`, `windows` et `macos`, et gardez dans un dossier ceux de la version.
 4. Installez vous-même au moins celui de votre système.
-5. Décrivez la version, puis signez cette description sur votre ordinateur :
+5. Ajoutez au dossier la liste des bibliothèques (`sbom`, du workflow *Dependencies*, qui doit être vert lui aussi) et complétez [`CHANGELOG.md`](../../CHANGELOG.md). Décrivez la version, puis signez cette description sur votre ordinateur :
 
    ```sh
    packaging/update-manifest.py 1.2.3 dossier \

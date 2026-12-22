@@ -32,9 +32,9 @@ jobs:
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
       - name: Tools
         run: |
-          cargo install --locked cargo-deny@DENY
-          cargo install --locked cargo-about@ABOUT --features cli
-          cargo install --locked cargo-cyclonedx@CDX
+          cargo install --locked cargo-deny@0.22.3
+          cargo install --locked cargo-about@0.9.3 --features cli
+          cargo install --locked cargo-cyclonedx@0.5.10
       - name: Vulnerabilities, licences and origins
         run: cargo deny check
       - name: The licences given with Silene are up to date
