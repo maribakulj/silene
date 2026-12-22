@@ -5,6 +5,7 @@
 //! and nothing else: what the policy withheld cannot reach it.
 
 pub mod lido;
+pub mod names;
 pub mod vocab;
 pub mod xml;
 
@@ -44,4 +45,11 @@ pub struct Site {
     pub base_url: String,
     /// The institution's name.
     pub name: String,
+}
+
+impl Site {
+    /// The public address of a record.
+    pub fn record_url(&self, id: &str) -> String {
+        format!("{}/records/{id}", self.base_url)
+    }
 }
