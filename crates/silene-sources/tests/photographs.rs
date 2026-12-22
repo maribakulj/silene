@@ -210,6 +210,8 @@ fn nothing_of_a_photograph_escapes_but_what_was_agreed() {
         let own = said.replace("preview.jpg", "").replace("thumbnail.jpg", "");
         assert!(!own.contains(hidden), "{hidden}");
     }
+    // Windows lets nobody read the files of a store in use.
+    drop(store);
     let mut bytes = Vec::new();
     kept(&folder.0.join("catalogue"), &mut bytes);
     for hidden in [CANARY, "pont-secret", "Dupont", "Exif\0"] {
@@ -217,6 +219,8 @@ fn nothing_of_a_photograph_escapes_but_what_was_agreed() {
     }
 
     // Images withheld: not even the copies are made.
+    let store = Store::open(folder.0.join("catalogue/silene.db")).unwrap();
+    store.set_serving(true).unwrap();
     source.policy.fields.remove(&Gate::Images);
     source.policy.revision += 1;
     let report = run(&store, &source);
