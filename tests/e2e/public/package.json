@@ -1,0 +1,7 @@
+{
+  "name": "silene-e2e-public",
+  "private": true,
+  "description": "The public pages of Silene, in a real browser.",
+  "scripts": { "test": "node run.js" },
+  "devDependencies": { "axe-core": "4.14.1", "playwright": "1.63.0" }
+}

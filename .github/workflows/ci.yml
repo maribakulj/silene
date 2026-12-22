@@ -49,3 +49,19 @@ jobs:
       - run: cargo test -p silene-formats --test archive --test library --test viewers --locked -- --ignored valid
         env:
           SILENE_SCHEMAS: ${{ runner.temp }}/schemas
+  # The public pages in a real browser, with axe-core.
+  public-pages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - run: cargo build -p silene-server --example demo --locked
+      - run: npm ci --ignore-scripts
+        working-directory: tests/e2e/public
+      - run: npx playwright install --with-deps chromium
+        working-directory: tests/e2e/public
+      - run: node run.js
+        working-directory: tests/e2e/public

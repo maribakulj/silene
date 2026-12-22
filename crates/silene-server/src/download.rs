@@ -9,6 +9,7 @@ use axum::{
 use hyper::body::Frame;
 use std::{
     io,
+    panic::{AssertUnwindSafe, catch_unwind},
     pin::Pin,
     sync::PoisonError,
     task::{Context, Poll},
@@ -134,7 +135,11 @@ pub(crate) fn stream(
             send,
             held: Vec::new(),
         };
-        let done = write(&mut pipe).and_then(|()| io::Write::flush(&mut pipe));
+        // A writer that panics would else end the answer as if it were whole.
+        let done = catch_unwind(AssertUnwindSafe(|| {
+            write(&mut pipe).and_then(|()| io::Write::flush(&mut pipe))
+        }))
+        .unwrap_or_else(|_| Err(io::Error::other("the writer panicked")));
         if let Err(error) = done {
             if error.kind() != io::ErrorKind::BrokenPipe {
                 tracing::error!(%error, "a download was cut");

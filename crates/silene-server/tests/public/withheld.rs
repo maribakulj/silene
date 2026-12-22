@@ -33,10 +33,16 @@ fn holds(bytes: &[u8], word: &str) -> bool {
         .any(|w| w.eq_ignore_ascii_case(word))
 }
 
-/// The same bytes in lower case, to look for many words quickly.
 fn folded(bytes: &[u8]) -> String {
-    let text: String = bytes.iter().map(|b| char::from(*b)).collect();
-    text.to_ascii_lowercase()
+    String::from_utf8_lossy(&bytes.to_ascii_lowercase()).into_owned()
+}
+
+/// The words of ours in there, whichever they are: far quicker than looking
+/// for each.
+fn told(text: &str) -> BTreeSet<String> {
+    let starts = text.match_indices("zq").map(|(at, _)| &text[at..]);
+    let words = starts.filter_map(|t| t.find("qz").map(|end| t[..end + 2].to_owned()));
+    words.collect()
 }
 
 /// Our own addresses in JSON.
@@ -88,9 +94,9 @@ async fn nowhere(app: &App, withheld: &BTreeSet<String>) {
         // OAI-PMH says so when no record has a form.
         assert!(known, "{path}: {}", reply.status);
         let body = folded(&reply.body);
-        for word in withheld {
-            assert!(!body.contains(word.as_str()), "{word} in {path}");
-        }
+        let mut told = told(&body);
+        told.retain(|w| withheld.contains(w));
+        assert!(told.is_empty(), "{told:?} in {path}");
         assert!(!body.contains("48.123"), "coordinates in {path}");
         waiting.extend(links(reply.text()));
         waiting.extend(own(reply.text()));
@@ -114,13 +120,9 @@ async fn nowhere(app: &App, withheld: &BTreeSet<String>) {
             continue;
         };
         let bytes = folded(&bytes);
-        for word in withheld {
-            assert!(
-                !bytes.contains(word.as_str()),
-                "{word} in {:?}",
-                file.file_name()
-            );
-        }
+        let mut told = told(&bytes);
+        told.retain(|w| withheld.contains(w));
+        assert!(told.is_empty(), "{told:?} in {:?}", file.file_name());
     }
 }
 
