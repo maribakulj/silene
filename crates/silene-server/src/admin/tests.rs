@@ -102,6 +102,7 @@ fn no_text_is_left_unused() {
         "trade.",
         "things.",
         "never.",
+        "open.",
         "refused.",
         "state.",
         "time.",

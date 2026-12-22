@@ -7,14 +7,14 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | Lot | État |
 |---|---|
 | R0 Preuves | fait ([rapport](essais/r0-2026-12-22.md)) |
-| R1 Produit vide installable | programme, paquets des trois systèmes et essais en CI écrits ; les essais sur machines neuves ne sont pas encore tous verts |
+| R1 Produit vide installable | serveurs Linux verts sur six distributions ; installation réussie sur macOS 15 (Apple et Intel) et Windows Server 2022 et 2025 ; encore rouges : bureau Ubuntu, Windows 11 ARM, MSIX sur Windows Server 2022, installateur Windows depuis un autre compte ; macOS 26 sans réponse |
 | R2 Modèle, dates, politique | fait : sur des dates jamais vues, 155 justes, 1 fausse, 12,4 % d'abstentions ([rapport](essais/r2-dates-2026-12-22.md)) |
 | R3 LIDO, CRM, Linked Art, vocabulaires | fait : aucune perte non signalée, aucune fausse attribution, 489 auteurs sur 499 et toutes les matières face à Yale ([rapport](essais/r3-2026-12-22.md)). LIDO-MC n'a été relu par aucune équipe du ministère |
-| R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) sauf le branchement de tous les formats |
-| R5 Assistant | en cours |
-| R6 Connexion générique | OAI-PMH, SRU, fichiers, tableurs, API inconnue écrits ; mesure sur cent adresses en cours |
-| R7 à R9 Profils par métier | écrits et essayés sur des réponses enregistrées ou construites ; **aucun n'est encore essayé sur le vrai logiciel**, donc aucun n'est certifié |
-| R10 Moteurs de recherche | lecture des index écrite ; recherche directe à faire |
+| R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) : tous les formats sont servis ; mesures à 250 000 notices à refaire avec eux |
+| R5 Assistant | écrit et joué par un navigateur piloté dans cinq situations, en français et en anglais ; aucune personne ne l'a encore essayé |
+| R6 Connexion générique | fait ; sur 189 catalogues réels, 18 lus sans démarche et 32 avec une marche à suivre ([rapport](essais/r6-reconnaissance-2026-12-22.md)) |
+| R7 à R9 Profils par métier | écrits ; plusieurs essayés localement sur le vrai logiciel ; aucun certifié tant que ces essais ne sont pas verts en CI (`qualification.yml`) |
+| R10 Moteurs de recherche | lecture des index et recherche directe écrites ; à qualifier en CI |
 | R11 Mode expert, rapprochements | en cours |
 | R12, R13 | à faire |
 
@@ -34,6 +34,8 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | « Anonyme » et « inconnu » ne sont jamais une personne partagée entre notices | Ils réuniraient des œuvres sans rapport |
 | 2026-12-22 | Toute colonne d'un tableau est montrée avec de vraies valeurs avant d'être publiée, même quand Silene se dit sûr | Sur des tableaux jamais vus, 79 % des colonnes sont bien proposées et 8 sur 195 l'étaient à tort avec assurance |
 | 2026-12-22 | La vérification des schémas LIDO passe par un dossier temporaire privé, exception à la règle « formats sans disque » | La bibliothèque XSD ne lit ses imports que sur disque |
+| 2026-12-22 | Pour chaque logiciel reconnu, l'assistant donne les étapes pour ouvrir son interface ou exporter un fichier, tirées de sa documentation ; à défaut, seulement une lettre | Neuf catalogues sur dix ne se lisent pas par leur seule adresse |
+| 2026-12-22 | Silene s'arrête devant une protection contre les robots et ne la contourne pas | L'institution doit ouvrir elle-même son catalogue |
 
 ## Ce qui dépend d'une personne
 
