@@ -920,10 +920,29 @@ async fn a_catalogue_that_nearly_vanished_waits_for_a_yes() {
     assert!(!page.contains("/admin/s/objects/accept"), "{page}");
     assert_eq!(desk.total().await, 36);
 
+    // The larger file is still the one that is read, and changed.
+    let uploads = desk.data.path().join("uploads/objects");
+    let kept = || std::fs::read_to_string(uploads.join("objects.csv")).unwrap();
+    assert_eq!(kept(), table(40));
+    desk.send("/admin/s/objects/change", "").await;
+    let (_, page) = desk.page("/admin/s/objects/preview").await;
+    assert!(page.contains("36 objects"), "{page}");
+    desk.send("/admin/s/objects/drop", "").await;
+
+    // Nor does a file nobody can read take its place.
+    let (_, page) = desk
+        .upload("/admin/s/objects/replace", "new.csv", "\0\u{1}\u{2}")
+        .await;
+    assert!(page.contains("role=\"alert\""), "{page}");
+    assert_eq!((kept(), desk.total().await), (table(40), 36));
+
     desk.upload("/admin/s/objects/replace", "new.csv", &table(4))
         .await;
-    desk.send("/admin/s/objects/accept", "").await;
-    assert_eq!(desk.total().await, 4);
+    // The answer may come another day.
+    let desk = desk.again();
+    let (_, page) = desk.send("/admin/s/objects/accept", "").await;
+    assert_eq!(desk.total().await, 4, "{page}");
+    assert_eq!(kept(), table(4));
 }
 
 /// Puts a copy of the store in its place, as a restored backup does.

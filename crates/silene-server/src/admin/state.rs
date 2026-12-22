@@ -381,6 +381,14 @@ impl AdminState {
         kept.file.is_some() && !kept.own_file().is_some_and(here)
     }
 
+    /// Where the file sent to take the place of the one of `kept` waits until
+    /// it was read, and accepted.
+    pub(super) fn newer_file(&self, kept: &Kept) -> Option<PathBuf> {
+        // No file of theirs has such a name, and backups leave it out.
+        let folder = self.uploads(&kept.source.key).join(".newer.part");
+        Some(folder.join(kept.own_file()?))
+    }
+
     /// Some of the files people sent are here.
     pub(super) fn has_files(&self) -> silene_store::Result<bool> {
         let sources = self.sources()?;
