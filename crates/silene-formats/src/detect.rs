@@ -54,6 +54,8 @@ pub fn detect(prefix: &[u8], filename: &str) -> Option<FileKind> {
             // Old Office files of all kinds start the same.
             return (!matches!(extension, "doc" | "ppt" | "msg" | "mdb")).then_some(FileKind::Xls);
         }
+        // The start of a PDF is text.
+        [b'%', b'P', b'D', b'F', ..] => return None,
         _ if is_iso2709(prefix) => return Some(FileKind::Marc),
         _ => {}
     }
@@ -63,8 +65,9 @@ pub fn detect(prefix: &[u8], filename: &str) -> Option<FileKind> {
         '<' => xml(text),
         '{' | '[' => Some(FileKind::Json),
         _ => {
-            let tabular = matches!(extension, "csv" | "tsv" | "tab" | "txt" | "");
-            (tabular && crate::table::looks_tabular(text)).then_some(FileKind::Csv)
+            let named = matches!(extension, "csv" | "tsv" | "tab");
+            let unsaid = matches!(extension, "txt" | "");
+            (named || (unsaid && crate::table::looks_tabular(text))).then_some(FileKind::Csv)
         }
     }
 }

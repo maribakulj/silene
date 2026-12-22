@@ -1,0 +1,877 @@
+set	source	column	accepted	values
+A	albert-kahn	identifiant_fakir	id|other_identifier	IF98149 ¦ IF103354 ¦ IF134461 ¦ IF134473
+A	albert-kahn	numero_d_inventaire	inventory	A 6 414 ¦ A 6 501 ¦ A 6 511 ¦ A 6 523
+A	albert-kahn	legende_originale_titre	title|description	France, Rouen ¦ France, Beauvais, Vitraux de l'Eglise St Etienne ¦ France, Chartres, Bords de l'Eure ¦ France, Chartres, Intérieur de l'Eglise St Aignan
+A	albert-kahn	legende_revisee	description|title	La fontaine du Gros-Horloge ¦ Eglise de la Sainte Trinité ¦ Rue au Char ¦ Cagnas dans le bois Margotin : quartier Vercingetorix
+A	albert-kahn	lieu	capture_place|creation_place|place_shown	Rouen, Seine-Maritime, Normandie, France ¦ Beauvais, Oise, France ¦ Chartres, France ¦ Caen, Calvados, Normandie, France
+A	albert-kahn	date_de_prise_de_vue	capture_date	juin 1912 (?) ¦ 8 juin 1912 ¦ 30 mai 1912 ¦ juillet 1912
+A	albert-kahn	operateur	photographer	Auguste Léon ¦ Stéphane Passet ¦ Anders Beer Wilse ¦ Georges Chevalier
+A	albert-kahn	mission_serie	collection|series|part_of	Mission Auguste Léon en Normandie en 1912 (?) ¦ Mission Auguste Léon en France en 1912 ¦ Mission Auguste Léon en Eure-et-Loir le 30 mai 1912 ¦ Mission Auguste Léon en Normandie en 1912
+A	albert-kahn	lieu_actuel	place_shown	Rouen (Seine-Maritime / Haute-Normandie / Normandie / France ¦ Beauvais (Oise / Picardie / France / Europe) ¦ Chartres (Eure-et-Loir / Centre / France / Europe) ¦ Caen (Calvados / Basse-Normandie / Normandie / France / Euro
+A	albert-kahn	themes	subject	Activite économique > Boutique / magasin ¦ Habitat / Architecture > Habitation ¦ Inscription / information > Inscription commémorative ¦ Activite économique > Restauration / hôtellerie
+A	albert-kahn	sujets	subject	Café / bar, Décor sculpté, Enseigne, Fontaine ¦ Eglise, Grille, Vitraux, Voûte ¦ Pont, Rivière ¦ Autel, Décor peint, Eglise
+A	albert-kahn	procede_technique	technique	Autochrome ¦ Positif noir et blanc ¦ Positif sur verre noir et blanc ¦ Positif sur verre noir et blanc viré
+A	albert-kahn	taille	dimensions	12 x 9 cm ¦ 9 x 12 cm
+A	albert-kahn	appartenance_actuelle	holder	Département des Hauts-de-Seine, musée Albert-Kahn
+A	albert-kahn	collection	collection	Archives de la Planète
+A	albert-kahn	continent	none|place_shown	Europe ¦ Asie ¦ Afrique
+A	albert-kahn	pays	place_shown|creation_place|capture_place	France ¦ Norvège ¦ Suède ¦ Inde
+A	albert-kahn	departement	place_shown|creation_place|capture_place	Seine-Maritime ¦ Oise ¦ Eure-et-Loir ¦ Calvados
+A	albert-kahn	ville	place_shown|creation_place|capture_place	Rouen ¦ Beauvais ¦ Chartres ¦ Caen
+A	albert-kahn	region	place_shown|creation_place|capture_place	Proche-Orient ¦ Balkans
+A	albert-kahn	geo_point/lat	latitude|coordinates	49.922992 ¦ 49.42953869999999 ¦ 48.44385399999999 ¦ 49.145922
+A	albert-kahn	geo_point/lon	longitude|coordinates	1.0774830000000293 ¦ 2.080712299999959 ¦ 1.4890120000000024 ¦ 0.22784899999999197
+A	albert-kahn	photo_ftp/url	image	https://opendata.hauts-de-seine.fr/api/explore/v2.1/catalog/ ¦ https://opendata.hauts-de-seine.fr/api/explore/v2.1/catalog/ ¦ https://opendata.hauts-de-seine.fr/api/explore/v2.1/catalog/ ¦ https://opendata.hauts-de-seine.fr/api/explore/v2.1/catalog/
+A	albert-kahn	photo_ftp/width	none	593 ¦ 800
+A	albert-kahn	photo_ftp/id	none	ccc182a6702e929558848d9746ac4569 ¦ 258e231846d04d84857188da9a9b64a7 ¦ 43542aa01bf2988915208a109c43bfaf ¦ 8143b9e8c2b2de61e1b74675c67faca3
+A	albert-kahn	lieu_retraite	place_shown|creation_place|capture_place	Europe, France, Seine-Maritime, Rouen ¦ Europe, France, Oise, Beauvais ¦ Europe, France, Eure-et-Loir, Chartres ¦ Europe, France, Calvados, Caen
+A	albert-kahn	licence_reutilisation_1	licence|rights	Librement réutilisable (CC-00) - Domaine Public ¦ Librement réutilisable (CC-BY-4.0)
+A	albert-kahn	droits_cessibles	none|rights	Non
+A	albert-kahn	personnes	person_shown	Kari-moster ¦ Johan Henrik Palme ¦ Pradel
+A	bordeaux	partitionkey	none	f7939b07-0c75-4873-ab67-4f8042fb4116 ¦ f8273d60-145d-407e-af3d-960bfafb16f7 ¦ f991c070-01ba-4cc6-bb00-7a98f310fd74 ¦ f9fc09b4-0b24-4a09-b0e5-3b23529e7d1a
+A	bordeaux	timestamp	none|modified	2015-05-06T10:30:38.3899097Z ¦ 2015-05-06T10:30:40.3987178Z ¦ 2015-05-06T10:30:38.3781227Z ¦ 2015-05-06T10:30:33.4722252Z
+A	bordeaux	entityid	id|other_identifier	f7939b07-0c75-4873-ab67-4f8042fb4116 ¦ f8273d60-145d-407e-af3d-960bfafb16f7 ¦ f991c070-01ba-4cc6-bb00-7a98f310fd74 ¦ f9fc09b4-0b24-4a09-b0e5-3b23529e7d1a
+A	bordeaux	num_inv	inventory	05-345 ¦ D-2009.2.1 ¦ 1990-15 ¦ 1987-32 (2)
+A	bordeaux	auteur	creator	FEYZDJOU Chohreh ¦ LE DEUNFF Laurent ¦ GAUTHIER Dominique ¦ COMBAS Robert
+A	bordeaux	titre	title	(Sans titre) ¦ Grizzli ¦ Accrochage Ellipse ¦ Vercingétorix ( contre les romains à Alésia ) encore Frais e
+A	bordeaux	domaine	type	Dessin ¦ Sculpture ¦ Peinture ¦ Nouveaux médias
+A	bordeaux	matsupptech	material|technique	Papier à dessin ¦ papier peint ¦ encre ¦ aquarelle
+A	bordeaux	description	description	Petits dessins collés sur papier peint ¦ Série des TotemsSculpture animalière en forme de totem, de d ¦ 5 parties ¦ 1 dessin + 1 texte (29,7x14,7) cm
+A	bordeaux	dimensions	dimensions	234x533 cm ¦ 246,5x50x50 cm ¦ 250x380 cm ¦ 24x32 cm
+A	bordeaux	designation	title|type	Lendemain de fête ¦ Moïse exposé sur le Nil ¦ Il Bambino ¦ Le Théâtre, n° 80
+A	bordeaux	executant	contributor|printer	Boussod, Valadon & Cie ¦ Manzi, Joyant & Cie ¦ Goupil & Cie ¦ Boussod, Manzi, Joyant & Cie
+A	bordeaux	technique	technique	Gravure en taille douce ¦ Papier albuminé ¦ Photoglyptie ton chaud ¦ Typogravure
+A	bordeaux	date_creation	creation_date	Néolithique ¦ EPOQUE ROMAINE ¦ 17e siècle ¦ 1865/04/25
+A	augustins	num_inventaire	inventory	ME 77 ¦ ME 139 ¦ 86 3 1 ¦ 90 2 1
+A	augustins	numero_acquisition	other_identifier	1811 ¦ 1986.1 ¦ 1990.3 ¦ 1996.1
+A	augustins	mode_acquisition	acquisition_method	Donation ¦ Achat ¦ Achat en vente publique ¦ Don
+A	augustins	date_acqui	acquisition_date	1811-01-01 ¦ 1986-01-01 ¦ 1990-10-04 ¦ 1997-09-24
+A	augustins	designation	title|type	Prophète ¦ base de colonne simple ¦ Le Révérend Père Pierre Jean Cayron ¦ Le Cloître des Augustins
+A	augustins	designation_2	title|alternative_title|type	statue colonne ¦ relief ¦ tableau ¦ ronde-bosse
+A	augustins	domaine	type	Sculpture ¦ Peinture ¦ Dessin ¦ Arts graphiques
+A	augustins	matiere	material	pierre ¦ toile ¦ plâtre ¦ marbre
+A	augustins	technique	technique	taille directe ¦ peinture à l'huile ¦ moulage ¦ taille avec mise aux points
+A	augustins	mesure_1	dimensions	Hauteur : 1.12 ¦ Hauteur : 22 ¦ Hauteur : 60 ¦ Hauteur : 92
+A	augustins	auteur_1	creator	Anonyme toulousain ¦ DESPAX, Jean-Baptiste ¦ CAPOUL, Charles ¦ CLERC, Sylvestre
+A	augustins	auteur_2	creator	Troisième atelier de la Daurade ¦ Deuxième atelier de la Daurade ¦ BRIL, Paul ¦ BOSCH, Jacob van den
+A	augustins	datation_1	creation_date	1151-1175 ¦ 1120 entre ¦ 1754 ¦ 1890 vers
+A	augustins	collecteur	finder|previous_owner	DU MEGE, Alexandre ¦ Atelier de Restauration des Musées de la Ville de
+A	augustins	site_de_collecte	find_place	/ Monastère N-D de la Daurade : salle capitulaire : Toulouse ¦ / Monastère Notre-Dame de la Daurade : cloître : Toulouse ¦ / Eglise Notre-Dame de la Dalbade : clocher : Toulouse ¦ / Couvent des Augustins : église : Toulouse
+A	augustins	date_de_collecte	find_date	1811 ¦ 1926 ¦ 1957 ¦ 1976
+A	augustins	fonction_usage	note|type	décor d'architecture ¦ commande ¦ plafond ¦ projet de décoration
+A	augustins	prov_geo	find_place|provenance|creation_place	Monastère Notre-Dame de la Daurade ¦ Toulouse ¦ Eglise Saint-Rome ¦ Eglise des Pénitents blancs
+A	augustins	localisation	storage|holder	musée des Augustins
+A	augustins	image/url	image	https://data.toulouse-metropole.fr/api/explore/v2.1/catalog/ ¦ https://data.toulouse-metropole.fr/api/explore/v2.1/catalog/ ¦ https://data.toulouse-metropole.fr/api/explore/v2.1/catalog/ ¦ https://data.toulouse-metropole.fr/api/explore/v2.1/catalog/
+A	augustins	image/height	none	800 ¦ 616 ¦ 1200 ¦ 700
+A	augustins	credit_photo	credit	© Photo Daniel Martin ¦ © Ville de Toulouse - musée des Augustins ¦ © STC - Mairie de Toulouse ¦ © Bernard Delorme
+A	augustins	datation_2	creation_date	1130 et ¦ 1965 ¦ 1826-1850 ¦ 1851-1875
+A	augustins	notes_aquisition	internal_note|note|provenance|acquisition_method|previous_owner	Achat avec l’aide du FRAM Midi-Pyrénées. ¦ Acquis en 1996 - achat en vente publique (fonds d’atelier de ¦ Oeuvre livrée par J.-L. Laffont le 13 janvier 1998. Provenan ¦ De la main de D. Milhau dans le D.O. : "aucun renseignement.
+A	augustins	inscription_type_1	inscription	Insc. donnant l'id. du modèle ¦ Signature ¦ Date ¦ Croix
+A	augustins	inscription_emplace	inscription	face ¦ S. en bas à droite ¦ sur le socle, à gauche ¦ S. en bas à gauche
+A	augustins	inscription_transcr	inscription	PATER.PETRUS IOANNES.CAYRON.S.J. ¦ Ch Capoul ¦ julie charpentier 1822 ¦ H.SCHOPIN
+A	augustins	precision_auteur_1	creator_attribution	Attribué à ¦ Ecole ¦ ?
+A	augustins	commanditaire	commissioner	Etat ¦ CHABAUD, Léon, maître ¦ LEVIS, Philippe de ¦ Père Simplicien Saint Martin
+A	augustins	date_affec	acquisition_date|none	2014-09-26 ¦ 1925-10-12 ¦ 1949-04-27 ¦ 2006-04-01
+A	augustins	date_entre	acquisition_date	2014-09-26 ¦ 1925-10-12 ¦ 1949-04-27 ¦ 2006-04-01
+A	augustins	prix_achat	price	500,00 FRF ¦ 12 700,00 € ¦ 906,87 € ¦ 15 000,00 FRF
+A	saint-raymond	numero_d_inventaire	inventory	75.1.8 ¦ 75.1.93 ¦ 75.1.107 ¦ 75.1.135
+A	saint-raymond	autre_numero	other_identifier	Numéro Barry : 381-386 ¦ Numéro Barry : 349-368 ? ¦ Numéro Barry : 296-297 ¦ Numéro Barry : 97 ?
+A	saint-raymond	epoque	period	2ème âge du Fer ¦ époque romaine ¦ Epoque médiévale ¦ Epoque gauloise
+A	saint-raymond	lieu_de_collecte	find_place	Provenance inconnue ¦ Dunes (trésor) Dunes ¦ Galane (commune de Lombez) Galane ¦ Amphithéâtre de Purpan Toulouse
+A	saint-raymond	libelle	none|description|material	Bronze ¦ Bronze mouluré, patine verte ¦ Bronze anciennement incrusté ? ¦ Fer
+A	saint-raymond	longueur_en_cm	length	6 ¦ 5,29 ¦ 3,7 ¦ 4
+A	saint-raymond	largeur_en_cm	width	2,8 ¦ 1,1 ¦ 2,2 ¦ 3,9
+A	saint-raymond	hauteur_en_cm	height	3,2 ¦ 2,03 ¦ 1,1 ¦ 6,4
+A	saint-raymond	collection_anterieure	previous_owner	Barry Edward ¦ Du Mège Alexandre ¦ Joulin Léon ¦ Tissèdre Jean
+A	saint-raymond	situation	storage|on_display	Non exposé ¦ Exposé au second étage du musée ¦ Disparu
+A	saint-raymond	ndeg_guid_micromusee	id|other_identifier	d066deb7-7ab2-489d-82ce-a7bc9c5f38b6 ¦ 30bf7e87-fc06-4cf0-b4ea-6d8ed3474673 ¦ 32f644e5-e4dd-4eea-9fc6-586a316d7058 ¦ cd89194c-62b6-4878-8427-533897a140aa
+A	saint-raymond	date_de_creation_mini	creation_date_begin	1er siècle av JC : entre ¦ 1er siècle : entre ¦ 1er siècle ¦ 4e quart 5e siècle : entre
+A	saint-raymond	date_de_creation_maxi	creation_date_end	1er siècle : et ¦ 2e siècle : et ¦ 6e siècle : et ¦ 170.0
+A	saint-raymond	epaisseur_en_cm	depth	ressort 0,71 ¦ 0,7 ¦ 0,9 ¦ 2,9
+A	saint-raymond	statut	none	Actuel ¦ Antérieur
+A	saint-raymond	acquisition	acquisition_method|previous_owner|provenance	1874 achat Barry ¦ 1980 achat Tissèdre ¦ 1980 don Mesplé ¦ 1977 achat Courtot
+A	saint-raymond	element_wikidata	other_identifier|none	Clé 75.2.32 ¦ Fibule (91.2.22) ¦ Elément de charnière 97.1.6 ¦ Aiguille 97.19.10
+A	saint-raymond	url_wikidata	other_identifier|page	https://www.wikidata.org/wiki/Q58685068 ¦ https://www.wikidata.org/wiki/Q28768276 ¦ https://www.wikidata.org/wiki/Q87823868 ¦ https://www.wikidata.org/wiki/Q89646818
+A	saint-raymond	images_sur_wikimedia_commons	page|image	https://commons.wikimedia.org/wiki/Category:Musée_Saint-Raym ¦ https://commons.wikimedia.org/wiki/Category:Musée_Saint-Raym ¦ https://commons.wikimedia.org/wiki/Category:Musée_Saint-Raym ¦ https://commons.wikimedia.org/wiki/Category:Musée_Saint-Raym
+A	saint-raymond	url_base_joconde	page	https://www.pop.culture.gouv.fr/notice/joconde/05630030446 ¦ https://www.pop.culture.gouv.fr/notice/joconde/05630030463 ¦ https://www.pop.culture.gouv.fr/notice/joconde/05630001325 ¦ https://www.pop.culture.gouv.fr/notice/joconde/05630030531
+A	saint-raymond	diametre_en_cm	diameter	1,6 (anneau) ¦ 3,7 ¦ manche 0,2/0,5 ¦ 2,6
+A	saint-raymond	date_d_entree_prise_en_charge_du_bien	acquisition_date	26/04/1875 ¦ 19/12/1980
+A	saint-raymond	titre_typologie	title|type	monnaie à la croix ; monnaie à la croix ¦ petit bronze ¦ type Deneauve IX A ¦ type Drag. 29
+A	saint-raymond	poids_en_gr_kg	weight	Poids en gr : 3,348 ¦ Poids en gr : 3,269 ¦ Poids en gr : 3,409 ¦ Poids en gr : 2,832
+A	saint-raymond	collecteur	finder|previous_owner	Mesplé Paul ¦ Pajot Bernard ¦ équipe dirigée par Raphaël de Filippo ¦ équipe dirigée par Daniel Schaad ; équipe dirigée par Raphaë
+A	saint-raymond	fonction_role_auteur	none	Emetteur
+A	saint-raymond	auteur_commanditaire	creator|commissioner	Valentinien Ier ¦ Longostalètes ¦ Tolosates ¦ Pétrocores
+A	saint-raymond	lieu_de_creation	creation_place	Arles ¦ Italie ¦ Galane ¦ Gaule centrale
+A	saint-raymond	axe_en_heures	none	5 ¦ 7
+A	saint-raymond	prix_d_achat	price	250,00 € ¦ 140,00 € ¦ 220,00 € ¦ 240,00 €
+A	saint-raymond	depot	loan_terms|storage|holder|previous_owner	1864 Musée des Augustins
+A	augustins-deposits	numero_de_depot_inv	inventory|other_identifier	D 1803 16 ¦ D 1857 2 ¦ D 1864 3 ¦ D 1888 1
+A	augustins-deposits	num_deposant	other_identifier	Ro 412 ¦ Ro 265 ¦ Ro 718 ¦ Ro 317
+A	augustins-deposits	date_du_de	none|acquisition_date	1803-01-01 ¦ 1857-01-01 ¦ 1864-01-01 ¦ 1888-01-01
+A	augustins-deposits	proprietaire	previous_owner|holder	Gouvernement consulaire ¦ Etat ¦ Direction des Musées de France ¦ Centre public d'apprentissage Hélène Boucher
+A	augustins-deposits	localisation_perman	storage|holder	musée des Augustins
+A	augustins-deposits	copyright	rights|credit	© Photo Daniel Martin ¦ © Photo STC - Mairie de Toulouse ¦ © Bernard Delorme ¦ © Ville de Toulouse - musée des Augustins
+A	augustins-deposits	notes_depot	internal_note|note|loan_terms|storage|provenance	Liste civile de Napoléon III ¦ Propriété de l'Etat, dépôt antérieur à 1912, Musée des Augus ¦ Le 13 juillet 1937, attribué par le ministre de l'Education  ¦ Œuvre récupérée à la fin de la Seconde Guerre mondiale, dépo
+A	augustins-deposits	date_fin_d	none|loan_terms	2017-03-30
+A	augustins-loans	ndeg_inventaire	inventory	52 3 1 ¦ D 1959 3 ¦ Ra 950 ¦ Ra 836
+A	augustins-loans	titre_de_l_oeuvre	title	Buste d'Esquié ¦ La Vierge à l’Enfant et le mystère de la Passion ¦ Tarcisius martyr chrétien ¦ Epitaphe de Géraud de Jonquières
+A	augustins-loans	titre_de_l_exposition	exhibition	Toulouse : l’architecture au XIXe siècle ¦ Parmigianino ¦ Maestà di Roma. Da Ingres a Degas ¦ Cathares
+A	augustins-loans	musee	holder	Musée Paul-Dupuy ¦ Galleria Nazionale di Parma ¦ Académie de France ¦ Musée Saint-Raymond/Ensemble conventuel des Jacobins
+A	augustins-loans	date_de_debut	none	2000-04-14 ¦ 2003-02-08 ¦ 2003-03-05 ¦ 2024-04-05
+A	augustins-loans	date_de_fin	none	2000-09-30 ¦ 2003-05-15 ¦ 2003-06-30 ¦ 2025-01-05
+A	augustins-loans	credits	credit	Source : Mairie de Toulouse, musée des Augustins – Photo Dan ¦ Source : Mairie de Toulouse, musée des Augustins – Photo STC ¦ Source : Photo Mairie de Toulouse, musée des Augustins ¦ Source : Mairie de Toulouse, musée des Augustins – Photo Ber
+A	tate	id	id	1035 ¦ 1036 ¦ 1037 ¦ 1038
+A	tate	accession_number	inventory	A00001 ¦ A00002 ¦ A00003 ¦ A00004
+A	tate	artist	creator	Blake, Robert ¦ Blake, William ¦ Richmond, George ¦ British School 18th century
+A	tate	artistRole	none|creator_attribution	artist ¦ attributed to
+A	tate	artistId	none	38 ¦ 39 ¦ 447 ¦ 59
+A	tate	title	title	A Figure Bowing before a Seated Old Man with his Arm Outstre ¦ Two Drawings of Frightened Figures, Probably for ‘The Approa ¦ The Preaching of Warning. Verso: An Old Man Enthroned Betwee ¦ Six Drawings of Figures with Outstretched Arms
+A	tate	dateText	creation_date	date not known ¦ ?c.1785 ¦ 1826–7, reprinted 1892 ¦ 1828, reprinted 1874
+A	tate	medium	material|technique	Watercolour, ink, chalk and graphite on paper. Verso: graphi ¦ Graphite on paper ¦ Graphite on paper. Verso: graphite on paper ¦ Line engraving on paper
+A	tate	creditLine	credit	Presented by Mrs John Richmond 1922 ¦ Purchased with the assistance of a special grant from the Na ¦ Purchased with the assistance of a special grant from the Na ¦ Bequeathed by Miss Julia Emily Gordon 1896
+A	tate	year	creation_date	1785 ¦ 1826 ¦ 1828 ¦ 1825
+A	tate	acquisitionYear	acquisition_date	1922 ¦ 1919 ¦ 1896 ¦ 1916
+A	tate	dimensions	dimensions	support: 394 x 419 mm ¦ support: 311 x 213 mm ¦ support: 343 x 467 mm ¦ support: 318 x 394 mm
+A	tate	width	width	394 ¦ 311 ¦ 343 ¦ 318
+A	tate	height	height	419 ¦ 213 ¦ 467 ¦ 394
+A	tate	units	none	mm
+A	tate	inscription	inscription	date inscribed
+A	tate	thumbnailCopyright	rights|credit	
+A	tate	thumbnailUrl	thumbnail|image	http://www.tate.org.uk/art/images/work/A/A00/A00001_8.jpg ¦ http://www.tate.org.uk/art/images/work/A/A00/A00002_8.jpg ¦ http://www.tate.org.uk/art/images/work/A/A00/A00003_8.jpg ¦ http://www.tate.org.uk/art/images/work/A/A00/A00004_8.jpg
+A	tate	url	page	http://www.tate.org.uk/art/artworks/blake-a-figure-bowing-be ¦ http://www.tate.org.uk/art/artworks/blake-two-drawings-of-fr ¦ http://www.tate.org.uk/art/artworks/blake-the-preaching-of-w ¦ http://www.tate.org.uk/art/artworks/blake-six-drawings-of-fi
+B	met	Object Number	inventory	1979.486.1 ¦ 1980.264.5 ¦ 67.265.9 ¦ 67.265.10
+B	met	Is Highlight	none	False ¦ True
+B	met	Is Public Domain	rights|licence	False ¦ True
+B	met	Object ID	id	1 ¦ 2 ¦ 3 ¦ 4
+B	met	Gallery Number	on_display	706 ¦ 724 ¦ 741 ¦ 728
+B	met	Department	collection	The American Wing
+B	met	AccessionYear	acquisition_date	1979 ¦ 1980 ¦ 1967 ¦ 1916
+B	met	Object Name	type	Coin ¦ Peso ¦ Centavos ¦ Pesos
+B	met	Title	title	One-dollar Liberty Head Coin ¦ Ten-dollar Liberty Head Coin ¦ Two-and-a-Half Dollar Coin ¦ Two-and-a-half-dollar Indian Head Coin
+B	met	Culture	culture	Mexican ¦ Guatemalan ¦ American ¦ British (American market)
+B	met	Period	period	
+B	met	Dynasty	period	
+B	met	Reign	period	
+B	met	Portfolio	part_of|none|series	
+B	met	Constituent ID	none	16429 ¦ 107 ¦ 108 ¦ 16459
+B	met	Artist Role	none|creator_attribution	Maker ¦ Designer|Manufacturer ¦ Designer|Maker ¦ Architect
+B	met	Artist Prefix	creator_attribution	Designed by|Manufactured by ¦ Attributed to ¦ Designed by| ¦ Designed by
+B	met	Artist Display Name	creator	James Barton Longacre ¦ Christian Gobrecht ¦ Bela Lyon Pratt ¦ James Gillinder and Sons
+B	met	Artist Display Bio	none	American, Delaware County, Pennsylvania 1794–1869 Philadelph ¦ 1785–1844 ¦ 1867–1917 ¦ American, 1861–ca. 1930
+B	met	Artist Suffix	none|creator_attribution	|
+B	met	Artist Alpha Sort	none	Longacre, James Barton ¦ Gobrecht, Christian ¦ Pratt, Bela Lyon ¦ Gillinder and Sons, James
+B	met	Artist Nationality	none	American ¦ American|American ¦ French ¦ German (Stuttgart, principality of Württemberg)
+B	met	Artist Begin Date	creator_birth	1794 ¦ 1785 ¦ 1867 ¦ 1861
+B	met	Artist End Date	creator_death	1869 ¦ 1844 ¦ 1917 ¦ 1930
+B	met	Artist Gender	none	|
+B	met	Artist ULAN URL	none	http://vocab.getty.edu/page/ulan/500011409 ¦ http://vocab.getty.edu/page/ulan/500077295 ¦ http://vocab.getty.edu/page/ulan/500095555 ¦ http://vocab.getty.edu/page/ulan/500524407
+B	met	Artist Wikidata URL	none	https://www.wikidata.org/wiki/Q3806459 ¦ https://www.wikidata.org/wiki/Q5109648 ¦ https://www.wikidata.org/wiki/Q4881787 ¦ https://www.wikidata.org/wiki/Q99264077
+B	met	Object Date	creation_date	1853 ¦ 1901 ¦ 1909–27 ¦ 1912
+B	met	Object Begin Date	creation_date_begin	1853 ¦ 1901 ¦ 1909 ¦ 1912
+B	met	Object End Date	creation_date_end	1853 ¦ 1901 ¦ 1927 ¦ 1912
+B	met	Medium	material|technique	Gold ¦ Silver ¦ Bronze or copper ¦ Nickel
+B	met	Dimensions	dimensions	Dimensions unavailable ¦ Diam. 11/16 in. (1.7 cm) ¦ Diam. 1/2 in. (1.3 cm) ¦ Diam. 1 1/8 in. (2.9 cm)
+B	met	Credit Line	credit	Gift of Heinz L. Stoppelmann, 1979 ¦ Gift of Heinz L. Stoppelmann, 1980 ¦ Gift of C. Ruxton Love Jr., 1967 ¦ Gift of Mrs. Russell Sage, 1916
+B	met	Geography Type	none	Made in ¦ Probably made in ¦ Possibly made in|Possibly made in ¦ Made in|Probably made in
+B	met	City	creation_place	Philadelphia ¦ Bristol ¦ New York ¦ Lebanon
+B	met	State	creation_place|none	Staffordshire
+B	met	County	creation_place|none	Staffordshire
+B	met	Country	creation_place	Mexico ¦ Guatemala ¦ United States ¦ England
+B	met	Region	creation_place|find_place	New England
+B	met	Excavation	find_place	
+B	met	River	none	
+B	met	Classification	type	
+B	met	Rights and Reproduction	rights	
+B	met	Link Resource	page	http://www.metmuseum.org/art/collection/search/1 ¦ http://www.metmuseum.org/art/collection/search/2 ¦ http://www.metmuseum.org/art/collection/search/3 ¦ http://www.metmuseum.org/art/collection/search/4
+B	met	Object Wikidata URL	other_identifier|page	https://www.wikidata.org/wiki/Q116250677 ¦ https://www.wikidata.org/wiki/Q116373732 ¦ https://www.wikidata.org/wiki/Q83545838 ¦ https://www.wikidata.org/wiki/Q116373733
+B	met	Metadata Date	modified	8/14/2024 4:52:51 AM ¦ 4/6/2021 4:41:04 AM ¦ 1/10/2024 4:57:19 AM ¦ 11/9/2023 4:56:44 AM
+B	met	Repository	holder	Metropolitan Museum of Art, New York, NY
+B	met	Tags	subject	Birds|Coins ¦ Eagles|Men|Profiles ¦ Abraham Lincoln|Men|Portraits ¦ Landscapes|Boats
+B	met	Tags AAT URL	none	http://vocab.getty.edu/page/aat/300266506|http://vocab.getty ¦ http://vocab.getty.edu/page/aat/300250049|http://vocab.getty ¦ http://vocab.getty.edu/page/ulan/500344436|http://vocab.gett ¦ http://vocab.getty.edu/page/aat/300132294|http://vocab.getty
+B	moma	Artist	creator	Otto Wagner ¦ Christian de Portzamparc ¦ Emil Hoppe ¦ Bernard Tschumi
+B	moma	ConstituentID	none	6210 ¦ 7470 ¦ 7605 ¦ 7056
+B	moma	ArtistBio	none	(Austrian, 1841–1918) ¦ (French, born 1944) ¦ (Austrian, 1876–1957) ¦ (French and Swiss, born Switzerland 1944)
+B	moma	Nationality	none	(Austrian) ¦ (French) ¦ () ¦ (American)
+B	moma	BeginDate	creator_birth|none	(1841) ¦ (1944) ¦ (1876) ¦ (1901)
+B	moma	EndDate	creator_death|none	(1918) ¦ (0) ¦ (1957) ¦ (1974)
+B	moma	Gender	none	(male) ¦ (male) (male) ¦ (male) (female) ¦ (male) (male) (male)
+B	moma	Date	creation_date	1896 ¦ 1987 ¦ 1903 ¦ 1980
+B	moma	CreditLine	credit	Fractional and promised gift of Jo Carole and Ronald S. Laud ¦ Gift of the architect in honor of Lily Auchincloss ¦ Gift of Jo Carole and Ronald S. Lauder ¦ Purchase and partial gift of the architect in honor of Lily 
+B	moma	AccessionNumber	inventory	885.1996 ¦ 1.1995 ¦ 1.1997 ¦ 2.1995
+B	moma	DateAcquired	acquisition_date	1996-04-09 ¦ 1995-01-17 ¦ 1997-01-15 ¦ 1966-01-11
+B	moma	Cataloged	none	Y ¦ N
+B	moma	ObjectID	id	2 ¦ 3 ¦ 4 ¦ 5
+B	moma	URL	page	https://www.moma.org/collection/works/2 ¦ https://www.moma.org/collection/works/3 ¦ https://www.moma.org/collection/works/4 ¦ https://www.moma.org/collection/works/5
+B	moma	ImageURL	image	https://www.moma.org/media/W1siZiIsIjUyNzc3MCJdLFsicCIsImNvb ¦ https://www.moma.org/media/W1siZiIsIjUyNzM3NCJdLFsicCIsImNvb ¦ https://www.moma.org/media/W1siZiIsIjUyNzM3NSJdLFsicCIsImNvb ¦ https://www.moma.org/media/W1siZiIsIjUyNzQ3NCJdLFsicCIsImNvb
+B	moma	OnView	on_display	"MoMA, Floor 5, 511" ¦ "MoMA, Floor 5, 519" ¦ "MoMA, Floor 4, 417"
+B	moma	Circumference (cm)	none|diameter	
+B	moma	Depth (cm)	depth	1.3 ¦ 3.8 ¦ 87.3127
+B	moma	Diameter (cm)	diameter	
+B	moma	Height (cm)	height	48.6 ¦ 40.6401 ¦ 34.3 ¦ 50.8
+B	moma	Length (cm)	length	
+B	moma	Weight (kg)	weight	
+B	moma	Width (cm)	width	168.9 ¦ 29.8451 ¦ 31.8 ¦ 50.8
+B	moma	Seat Height (cm)	none|height	
+B	moma	Duration (sec.)	none|extent	
+B	nga	objectid	id	0 ¦ 1 ¦ 2 ¦ 3
+B	nga	uuid	id|other_identifier	b5dc500c-be86-4b05-93fa-59a25d8775fb ¦ 59e0e07c-208e-4d24-a3d3-f4a56d20d6d3 ¦ 95cfbfd3-5947-4834-b1cf-bf92ee1a7340 ¦ 3277a6d0-d92e-4684-9d86-2be2cbe3c5f2
+B	nga	accessioned	none	1
+B	nga	accessionnum	inventory	1937.1.2.c ¦ 1937.1.3 ¦ 1937.1.4.a ¦ 1937.1.4.b
+B	nga	locationid	storage	8198 ¦ 8205 ¦ 8203 ¦ 8192
+B	nga	title	title	Saint James Major ¦ Saint Paul and a Group of Worshippers ¦ Saint Andrew and Saint Benedict with the Archangel Gabriel [ ¦ Madonna and Child Enthroned with Twelve Angels, and with the
+B	nga	displaydate	creation_date	c. 1310 ¦ 1333 ¦ shortly before 1387 ¦ c. 1430
+B	nga	beginyear	creation_date_begin	1310 ¦ 1333 ¦ 1387 ¦ 1430
+B	nga	endyear	creation_date_end	1310 ¦ 1333 ¦ 1387 ¦ 1430
+B	nga	visualbrowsertimespan	none|period	1300 to 1400 ¦ 1401 to 1500 ¦ 1501 to 1550 ¦ before 1300
+B	nga	medium	material|technique	tempera on panel ¦ tempera on poplar panel ¦ tempera (?) on panel ¦ tempera on single poplar panel
+B	nga	markings	inscription	
+B	nga	attributioninverted	creator	Grifo di Tancredi ¦ Daddi, Bernardo ¦ Gaddi, Agnolo ¦ Angelico, Fra
+B	nga	attribution	creator|creator_attribution	Grifo di Tancredi ¦ Bernardo Daddi ¦ Agnolo Gaddi ¦ Fra Angelico
+B	nga	provenancetext	provenance	By 1808 in the collection of Alexis-François Artaud de Monto ¦ The often-repeated statement in the earlier literature that  ¦ Probably in the sacristy of the church of San Miniato al Mon ¦ Probably in the sacristy of the church of San Miniato al Mon
+B	nga	classification	type	Painting ¦ Sculpture
+B	nga	subclassification	type	Statue ¦ Bust ¦ Relief ¦ Statuette
+B	nga	parentid	part_of	34 ¦ 206122 ¦ 206126 ¦ 206127
+B	nga	isvirtual	none	0
+B	nga	departmentabbr	collection|none	CIS-R ¦ CNE-R ¦ CNE-B ¦ CIS-B
+B	nga	portfolio	part_of|none|series	
+B	nga	volume	none|extent	
+B	nga	watermarks	inscription|none	
+B	nga	lastdetectedmodification	modified	2023-05-09 17:01:03.48-04 ¦ 2024-02-12 16:33:23.167-05 ¦ 2024-03-08 14:32:09.57-05 ¦ 2024-08-23 22:01:59.447-04
+B	nga	wikidataid	other_identifier	Q20172973 ¦ Q20173083 ¦ Q20173290 ¦ Q20173280
+B	nga	customprinturl	none|page	https://customprints.nga.gov/detail/461254/duccio-di-buonins ¦ https://customprints.nga.gov/detail/464721/botticelli-portra ¦ https://customprints.nga.gov/detail/493901/botticelli-madonn ¦ https://customprints.nga.gov/detail/461255/botticelli-the-ad
+B	cleveland	share_license_status	licence|rights	CC0 ¦ Copyrighted
+B	cleveland	tombstone	none|description	Fishmarket, 1902. Camille Pissarro (French, 1830–1903). Oil  ¦ A Miller's Carriage, c. 1895. Albert-Charles Lebourg (French ¦ Leda and the Swan, c. 1846–83. Adolphe Yvon (French, 1817–18 ¦ The Monks, c. 1802–30. François Marius Granet (French, 1775–
+B	cleveland	current_location	storage|on_display	211 Fabergé ¦ 223 20th Century Avant-Garde ¦ 222 Impressionism & Post-Impressionism ¦ ALOB Asian Lobby
+B	cleveland	title_in_original_language	alternative_title|title	Militaires sous un arbre ¦ 鼓動 ¦ 櫻八題 嵐山 ¦ 亀と鯉
+B	cleveland	series	series|part_of	Bedford Series ¦ Conversations with the Dead, Photographs of Prison Life with ¦ Conversations with the Dead: Photographs of Prison Life with
+B	cleveland	creation_date	creation_date	1902 ¦ c. 1895 ¦ c. 1846–83 ¦ c. 1802–30
+B	cleveland	creation_date_earliest	creation_date_begin	1902 ¦ 1890 ¦ 1834 ¦ 1797
+B	cleveland	creation_date_latest	creation_date_end	1902 ¦ 1900 ¦ 1893 ¦ 1835
+B	cleveland	artists_tags	none	['Jewish artists', 'male'] ¦ ['male'] ¦ [] ¦ ['gender unknown']
+B	cleveland	technique	technique|material	oil on canvas ¦ black and white chalk with stumping on beige wove paper ¦ Charcoal and gouache with touches of pastel ¦ watercolor, pen and brown ink on laid paper
+B	cleveland	support_materials	material	[] ¦ beige laid paper ¦ brown wove paper ¦ laid paper
+B	cleveland	collection	collection	Mod Euro - Painting 1800-1960 ¦ DR - French ¦ DR - German ¦ Decorative Arts
+B	cleveland	type	type	Painting ¦ Drawing ¦ Bound Volume ¦ Ceramic
+B	cleveland	measurements	dimensions	Unframed: 66 x 81.3 cm (26 x 32 in.) ¦ Sheet: 33.2 x 49.7 cm (13 1/16 x 19 9/16 in.) ¦ Sheet: 39.7 x 54.5 cm (15 5/8 x 21 7/16 in.) ¦ Sheet: 35 x 25.2 cm (13 3/4 x 9 15/16 in.); Primary mount: 3
+B	cleveland	state_of_the_work	none|edition|condition	
+B	cleveland	edition_of_the_work	edition|none	ed. of 34 ¦ AP 8/16 ¦ 38/50 ¦ Numbered from an edition of 28
+B	cleveland	copyright	rights	© Delaware Art Museum / Artists Rights Society (ARS), New Yo ¦ © Estate of Reginald Marsh / Art Students League, New York / ¦ © Heirs of Josephine N. Hopper / Licensed by Artists Rights  ¦ © Artists Rights Society (ARS), New York
+B	cleveland	inscriptions	inscription	signed and dated lower left: 1902 C. Pissarro ¦ Verso: upper right in green ink: 80355 / circular estate sta ¦ lower right, in brown gouache: Ad. Yvon ¦ Watermark: BLAUW and five-pointed star on primary support; o
+B	cleveland	exhibitions	exhibition	CURRENT: Impressionism to Modernism: The Keithley Collection ¦ **LEGACY: <em>Exposition de Lebourg.</em> Musée de Rouen (19 ¦ CURRENT: Napoli Ottocento (Mar 26, 2024) ¦ **LEGACY: New York City: Shepherd Gallery (Nov. 1977- Feb. 1
+B	cleveland	provenance	provenance	Possibly Georges Petit [1856-1920] Paris, France; (possibly  ¦ (Shepherd Gallery, New York, sold to Mrs. Muriel Butkin) (19 ¦ [] ¦ Georges Martin du Nord/Galerie B.G. Verte, Paris, France; Mr
+B	cleveland	find_spot	find_place	
+B	cleveland	related_works	none	[] ¦ The Unknown, 1862. Félix Bracquemond (French, 1833–1914), A. ¦ Winter in Paris, 1879. Félix Hilaire Buhot (French, 1847–189
+B	cleveland	former_accession_numbers	other_identifier	[]
+B	cleveland	did_you_know	none|note	Pissarro painted this work from an upper level hotel room in ¦ Albert Lebourg was the leader of an artistic movement called ¦ In addition to working as an artist, Granet served as curato ¦ Dehodencq used drawing as a means to record his travels thro
+B	cleveland	description	description	This impressive view of a bustling fish market belongs to a  ¦ Albert Rouen was known for his work in charcoal, the medium  ¦ In the late 1520s Michelangelo made a painting depicting Led ¦ The French artist François Granet traveled to Rome in 1802, 
+B	cleveland	external_resources	none|page	{'wikidata': ['https://www.wikidata.org/wiki/Q87480807'], 'i ¦ {'wikidata': ['https://www.wikidata.org/wiki/Q77897633'], 'i ¦ {'wikidata': ['https://www.wikidata.org/wiki/Q77897967'], 'i ¦ {'wikidata': ['https://www.wikidata.org/wiki/Q79875687'], 'i
+B	cleveland	citations	bibliography	California Palace of the Legion of Honor. <em>Catalogue, Ina ¦ [] ¦ Rohowsky, Peter S. French Nineteenth Century Drawings, Paste ¦ Lehmann, Henri, and Marie-Madeleine Aubrun. Henri Lehmann, 1
+B	cleveland	url	page	https://clevelandart.org/art/2020.113 ¦ https://clevelandart.org/art/2015.449 ¦ https://clevelandart.org/art/2015.451 ¦ https://clevelandart.org/art/2018.1059
+B	cleveland	alternate_images	image|none	[] ¦ [{'web': {'url': 'https://openaccess-cdn.clevelandart.org/20 ¦ [{'web': {'url': 'https://openaccess-cdn.clevelandart.org/20 ¦ [{'web': {'url': 'https://openaccess-cdn.clevelandart.org/20
+B	cleveland	image_credit	credit	
+B	cleveland	sketchfab_url	page|none	
+B	cleveland	gallery_donor_text	previous_owner	Michael J. Horvitz Family Gallery ¦ Nancy F. and Joseph P. Keithley Gallery ¦ Walter and Jean Kalberer Foundation Gallery
+B	cleveland	creators	creator	Camille Pissarro (French, 1830–1903), artist ¦ Albert-Charles Lebourg (French, 1849–1928), artist ¦ Adolphe Yvon (French, 1817–1893), artist ¦ François Marius Granet (French, 1775–1849), artist
+B	cleveland	image_web	image	https://openaccess-cdn.clevelandart.org/2020.113/2020.113_we ¦ https://openaccess-cdn.clevelandart.org/2015.449/2015.449_we ¦ https://openaccess-cdn.clevelandart.org/2015.451/2015.451_we ¦ https://openaccess-cdn.clevelandart.org/2018.1059/2018.1059_
+B	cleveland	image_full	image	https://openaccess-cdn.clevelandart.org/2020.113/2020.113_fu ¦ https://openaccess-cdn.clevelandart.org/2015.449/2015.449_fu ¦ https://openaccess-cdn.clevelandart.org/2015.451/2015.451_fu ¦ https://openaccess-cdn.clevelandart.org/2018.1059/2018.1059_
+B	cleveland	updated_at	modified	2026-06-11 12:17:38.967000 ¦ 2026-10-20 11:25:15.036000 ¦ 2026-11-07 15:29:04.466000 ¦ 2026-08-22 11:53:09.669000
+B	nantes	titre	title	Villa Aldobrandini ¦ Etude ¦ Veduta interna della Villa di Mecenate(Vue intérieure de la  ¦ Le chapeau de velours
+B	nantes	auteur	creator	Jules Elie DELAUNAY ¦ Giovanni Battista PIRANESI ¦ Jean-Emile LABOUREUR ¦ Pier Leone GHEZZI
+B	nantes	date_creation	creation_date	1857 ¦ XIXe siècle ¦ XVIIIe siècle ¦ s.d.
+B	nantes	dates_naissance_deces_artiste	creator_birth|none	1828, Nantes (Loire-Atlantique, France) - 1891, Paris (Franc ¦ 1720, Mogliano Veneto (Italie) - 1778, Rome (Italie) ¦ 1877, Nantes (Loire-Atlantique, France) - 1943, Pénestin (Mo ¦ 1674, Rome (Italie) - 1755, Rome (Italie)
+B	nantes	domaine	type	Dessin ¦ Estampe ¦ Peinture ¦ Sculpture
+B	nantes	technique	technique|material	DessinMine de plomb et estompe - papier crème ¦ DessinFusain ¦ Estampe, EpreuveGravure n°7Eau-forte sur papier ¦ DessinFusain et sanguine sur papier gris
+B	nantes	dimensions	dimensions	22,4 x 29,4 cm ¦ 24 x 14,8 cm ¦ 56,2 x 78,5 cm46,7 x 61,9 cm (hors marge) ¦ 32,6 x 25 cm
+B	nantes	annee_acquisition	acquisition_date	0 ¦ 1810 ¦ 1852 ¦ 1949
+B	nantes	type_acquisition	acquisition_method	Mode d'acquisition non renseigné ¦ Dépôt ¦ Achat ¦ Dépôt Etat
+B	nantes	precisions_acquisition	acquisition_method|provenance|internal_note|previous_owner|none	Acquisition ¦ AcquisitionDépôt à la Bibliothèque municipale de Nantes ¦ Achat à M. François Cacault en 1810 ¦ AcquisitionEtatDépôt au Musée des Beaux-Arts de Nantes en 18
+B	nantes	no_inventaire	inventory	4478 ¦ 6161 ¦ D.2020.0.21.7.E ¦ 977.5.8.D
+B	nantes	lien_navigart	page	https://www.navigart.fr/museedartsdenantes/#/artwork/1100000 ¦ https://www.navigart.fr/museedartsdenantes/#/artwork/1100000 ¦ https://www.navigart.fr/museedartsdenantes/#/artwork/1100000 ¦ https://www.navigart.fr/museedartsdenantes/#/artwork/1100000
+B	nantes	lieu_exposition	on_display|holder	Musée d'Arts - Cube - Niveau -1 ¦ Musée d'Arts - Palais - Salle 8 ¦ Musée d'Arts - Palais - Salle 24 ¦ Musée d'Arts - Palais - Salle 18
+B	unesco	title_en	title	
+B	unesco	creator	creator	
+B	unesco	materials_techniques_fr	material|technique	
+B	unesco	domain_classification_fr	type	
+B	unesco	uuid	id	
+B	unesco	image_urls	image	
+B	unesco	description_fr	description	
+B	clermont	cote	call_number	I 4 ¦ I 5 ¦ I 6 1 ¦ I 6 4
+B	clermont	lien_overnia	page	https://www.bibliotheques-clermontmetropole.eu/overnia/notic ¦ https://www.bibliotheques-clermontmetropole.eu/overnia/notic ¦ https://www.bibliotheques-clermontmetropole.eu/overnia/notic ¦ https://www.bibliotheques-clermontmetropole.eu/overnia/notic
+B	clermont	edition	edition	S. l. ? : [S.n].
+B	clermont	langue	language	latin ¦ français
+B	clermont	siecle	period|creation_date	13 ¦ 15 ¦ 18 ¦ 14
+B	clermont	objectid	id	2 ¦ 6 ¦ 7 ¦ 17
+B	castellon-books	id	id	
+B	castellon-books	titulo	title	
+B	castellon-books	autor	creator	
+B	castellon-books	coleccion	series|collection	
+B	castellon-books	sinopsis	abstract	
+B	castellon-books	isbn_13	isbn	
+B	castellon-books	precio_papel	price	
+B	castellon-books	n_o_de_pags	extent	
+B	castellon-books	precio_pdf	price	
+B	castilla-libraries	ano	creation_date|publication_date	
+B	castilla-libraries	provincia	none|place_shown	
+B	castilla-libraries	localidad	none|place_shown|creation_place	
+B	castilla-libraries	biblioteca_institucion	holder	
+B	seattle-library	bibnum	id	
+B	seattle-library	title	title	
+B	seattle-library	author	creator	
+B	seattle-library	isbn	isbn	
+B	seattle-library	publicationyear	publication_date	
+B	seattle-library	publisher	publisher	
+B	seattle-library	subjects	subject	
+B	seattle-library	itemtype	type	
+B	seattle-library	itemcollection	collection|none	
+B	seattle-library	floatingitem	none	
+B	seattle-library	itemlocation	storage	
+B	seattle-library	reportdate	none	
+B	seattle-library	itemcount	none	
+B	orleans-posters	lien_ark	ark|page	http://archives.orleans-metropole.fr/ark:/24625/s005bcfa0641 ¦ http://archives.orleans-metropole.fr/ark:/24625/s005bcf14c02 ¦ http://archives.orleans-metropole.fr/ark:/24625/s005bcfa0641 ¦ http://archives.orleans-metropole.fr/ark:/24625/s005bcfa0641
+B	orleans-posters	cote	call_number	15Fi11 ¦ 15Fi29 ¦ 15Fi38 ¦ 15Fi46
+B	orleans-posters	numerisation	none	Oui ¦ Non
+B	orleans-posters	emetteur	creator|none	Mairie d'Orléans ¦ France. Tribunal de première instance (Orléans) ¦ Loiret ¦ Mairie de Sully-sur-Loire
+B	orleans-posters	titres	title	Police des Chargements et Déchargements. Avis aux Commerçant ¦ Tranquillité Publique. ¦ Mendicité et Vagabondage. ¦ Travaux de Charité.
+B	orleans-posters	dates	creation_date	26 septembre 1807 ¦ 5 septembre 1821 ¦ 29 octobre 1829 ¦ 27 août 1830
+B	orleans-posters	jour	none	26 ¦ 5 ¦ 29 ¦ 27
+B	orleans-posters	mois	none	9 ¦ 10 ¦ 8 ¦ 4
+B	orleans-posters	annee	creation_date	1807 ¦ 1821 ¦ 1828 ¦ 1830
+B	orleans-posters	editeur_imprimeur	publisher|printer	Rouzeau-Montaut, Jean-Mathieu (175.?-18.. ; imprimeur-librai ¦ Danicourt, Louis-Armand (1795-18..) ¦ Darnault-Maurant, Antoine (17..-1846) ¦ Imprimerie Jacob, Alexandre, Henri (Orléans)
+B	orleans-posters	lieu_d_edition	publication_place	Orléans ¦ 7 rue Vieille poterie, Orléans ¦ 7 rue Vieille poterie, Orléans ¦ 34 Rue Bourgogne Saint-Sauveur, Orléans
+B	orleans-posters	dimensions	dimensions	53x41 ¦ 54 x 44 ¦ 51 x 42 ¦ 36 x 45
+B	orleans-posters	observations	internal_note|note	Lié à 2 documents manuscrits ¦ Affiches en 2 parties de même taille ¦ Imprimeur d'après le "dictionnaire des imprimeurs et lithogr ¦ Imprimeur d'après le "dictionnaire des imprimeurs et lithogr
+B	orleans-posters	theme_general	subject	Communication ¦ Administration ¦ Société ¦ Agriculture
+B	orleans-posters	sous_theme	subject	Transport ¦ Police ¦ Population ¦ Emploi
+B	orleans-posters	mot_cle	subject	Sécurité routière ¦ Maintien de l'ordre ¦ Sans domicile fixe | Mendicité ¦ Atelier de charité
+B	orleans-posters	contexte_historique	note	Premier Empire (1804-1815) ¦ Restauration (1815-1830) ¦ Monarchie de juillet (1830-1848) ¦ Deuxième République (1848-1852)
+B	orleans-posters	contenu	description	Concerne les chiens ¦ Concerne le Duc d'Orléans ¦ Concerne l'épidémie de choléra à Paris ¦ Concerne MM. Benoist Edmond et Cie
+B	orleans-posters	lieu	place_shown|creation_place	Orléans (Loiret, France) -- Place Sainte-Croix (?-2099) ¦ Orléans (Loiret, France) -- Rue de la Cigogne (?-2099) ¦ Orléans (Loiret, France) -- Rue Jeanne-d'Arc (1840-2099) | O ¦ Orléans (Loiret, France) -- Rue de la Hallebarde (1895-2099)
+B	orleans-posters	personne	person_shown	Louis-Philippe 1er
+B	dunkerque-photos	analyse	title|description	Dunkerque. - Première Guerre mondiale : ancienne maternité e ¦ Dunkerquois. - Première Guerre mondiale : inondations straté ¦ Dunkerque. - Première Guerre mondiale : tombe de militaires  ¦ Dunkerque. - Première Guerre mondiale : phare du port, destr
+B	dunkerque-photos	type_doc	type	Photographie noir et blanc
+B	dunkerque-photos	support	material	Papier
+B	dunkerque-photos	nom_du_fichier/url	image	https://data.opendatasoft.com/api/explore/v2.1/catalog/datas ¦ https://data.opendatasoft.com/api/explore/v2.1/catalog/datas ¦ https://data.opendatasoft.com/api/explore/v2.1/catalog/datas ¦ https://data.opendatasoft.com/api/explore/v2.1/catalog/datas
+B	dunkerque-photos	nom_du_fichier/filename	none|image	13fi06431.jpg ¦ 13fi06652.jpg ¦ 13fi06721.jpg ¦ 13fi06585.jpg
+B	dunkerque-photos	nom_du_fichier/width	none	2531 ¦ 4246 ¦ 2890 ¦ 4301
+B	dunkerque-photos	nom_de_la_photo	title|other_identifier	13Fi06431 ¦ 13Fi06652 ¦ 13Fi06721 ¦ 13Fi06585
+B	dunkerque-photos	liste_des_auteurs	creator|photographer	Dr Pierre Marie [ Auteur ] ¦ APAH [ Auteur ] ¦ Docteur Lorgnier [ Auteur ]
+B	dunkerque-photos	editeurs	publisher	APAH ¦ Service photographique de l'armée belge
+B	dunkerque-accessions	identifiant	id	3.0 ¦ 11.0 ¦ 52.0 ¦ 42.0
+B	dunkerque-accessions	date_d_entree	acquisition_date	2022-01-26 ¦ 2022-05-31 ¦ 2022-07-06 ¦ 2022-07-07
+B	dunkerque-accessions	mode_d_entree	acquisition_method	Versement ¦ Don ¦ Duplication ¦ Réintégration
+B	dunkerque-accessions	domaine	type|subject	Affaires juridiques ¦ Sécurité publique ¦ Administration générale ¦ Patrimoine, foncier, immobilier et mobilier
+B	dunkerque-accessions	organisation_versante_ou_productrice	previous_owner|creator|none	Mairie de Dunkerque ¦ DEFURNES Philippe ¦ Archives départementales du Nord ¦ Mairie de Bray-Dunes
+B	dunkerque-accessions	service_versant	previous_owner|none	Service RAPO ¦ Direction des Affaires Juridiques ¦ Service Protocole ¦ Service Fourriere
+B	dunkerque-accessions	descripition_du_contenu	description	Dossiers de Recours Administratifs Préalables Obligatoires ( ¦ Vie économique, affaires notariales et juridiques dunkerquoi ¦ Mandat municipal a la mairie de Zuydcoote et engagement asso ¦ Premiere guerre mondiale. Sépulture d’un soldat inconnu dans
+B	dunkerque-accessions	date_extreme_debut	creation_date_begin	2019.0 ¦ 1880.0 ¦ 0.0 ¦ 1957.0
+B	dunkerque-accessions	date_extreme_fin	creation_date_end	2020.0 ¦ 1964.0 ¦ 0.0 ¦ 1957.0
+B	dunkerque-accessions	nature_du_support	type|material	Support physique ¦ Support électronique
+B	dunkerque-accessions	statut_juridique	acquisition_method|confidential|none|rights	Archives publiques ¦ Archives privées ¦ Archives publiques et privées
+B	dunkerque-accessions	metrage	extent	0.8 ¦ 0.0 ¦ 9.4 ¦ 0.48
+B	dunkerque-accessions	volume_electronique	extent	0.0 ¦ 30.0
+B	saint-maur	sujet_final	subject	
+B	saint-maur	ville	place_shown|capture_place|creation_place	
+B	saint-maur	dpt	place_shown|none	
+B	saint-maur	reg	none|place_shown	
+B	saint-maur	date	creation_date|capture_date	
+B	saint-maur	latitude	latitude|coordinates	
+B	saint-maur	file/url	image|document	
+B	saint-maur	file/exif_orientation	none	
+B	hyon-archives	reference_commande	call_number|other_identifier	
+B	hyon-archives	communes	place_shown|none	
+B	hyon-archives	numeros	none|other_identifier|call_number	
+B	hyon-archives	description	description|title	
+B	hyon-archives	annees	creation_date	
+B	hyon-archives	importance_materielle	extent	
+B	hyon-archives	titre_1	title|part_of|none	
+B	hyon-archives	rubriques	subject|part_of|none	
+B	hyon-archives	decennies	none|period|creation_date	
+B	hyon-archives	siecles	period|creation_date	
+B	hyon-archives	id_unique	id	
+B	hyon-archives	sous_description	none|description	
+B	hyon-archives	remarques	internal_note|note	
+B	grand-paris-sud-postcards	descriptif	description	Etablissement Decauville, atelier de montage des moteurs ¦ La passerelle au-dessus de la Seine ¦ Jardin de la Préfecture ¦ Quartier du Champtier du coq
+B	grand-paris-sud-postcards	themes	subject	Industrie ¦ Fleuve ¦ Administration ¦ Habitation
+B	grand-paris-sud-postcards	date	creation_date	ND ¦ 1903 ¦ 1920 ¦ 1904
+B	grand-paris-sud-postcards	code_insee	none	91228 ¦ 91182 ¦ 91521 ¦ 91086
+B	grand-paris-sud-postcards	commune	place_shown	Evry ¦ Courcouronnes ¦ Ris-Orangis ¦ Bondoufle
+B	grand-paris-sud-postcards	identifiant	id	1FI335 ¦ 1FI468 ¦ 1FI483 ¦ 1FI487
+B	grand-paris-sud-postcards	image/filename	none|image	1fi335_petit_bourg_etablissement_decauville_a_n__atelier_de_ ¦ 1fi468_evry_petit_bourg_coin_charmant_au_bord_de_la_seine.jp ¦ 1fi483_evry_jardins_de_la_prefecture.jpg ¦ 1fi487_evry_champtier_du_coq.jpg
+B	bologna-memory	quartiere	none|place_shown	
+B	bologna-memory	tema_generale	subject	
+B	bologna-memory	tema	subject	
+B	bologna-memory	nome	title	
+B	bologna-memory	descrizione	description	
+B	bologna-memory	foto/url	image	
+B	bologna-memory	foto/mimetype	none	
+B	bologna-memory	xcoord	coordinates|longitude	
+B	bologna-memory	ycoord	coordinates|latitude	
+B	bologna-memory	geopoint/lat	coordinates|latitude	
+B	lombardy	idbene	id	
+B	lombardy	categoria	type	
+B	lombardy	denominazione	title|type	
+B	lombardy	definizione	type|title|description	
+B	lombardy	autore	creator	
+B	lombardy	epoca	period	
+B	lombardy	provincia	none|place_shown	
+B	lombardy	siglaprovincia	none	
+B	lombardy	comune	none|place_shown	
+B	lombardy	indirizzo	contact	
+B	lombardy	cap	none|contact	
+B	lombardy	materia	material	
+B	lombardy	misure	dimensions	
+B	lombardy	abstract	abstract	
+B	lombardy	descrizione	description	
+B	lombardy	compilatore	confidential|none	
+B	lombardy	datacompilazione	none|modified	
+B	lombardy	searchfield	none	
+B	lombardy	notiziestoriche	provenance|note|description	
+B	lombardy	tipologia	type	
+B	lombardy	idbene_museo	none|holder|other_identifier	
+B	rietberg-himmelheber	Inv_Nr	inventory	
+B	rietberg-himmelheber	Titel	title	
+B	rietberg-himmelheber	UrheberIn	creator	
+B	rietberg-himmelheber	Datierung	creation_date	
+B	rietberg-himmelheber	Geografische_Referenz_ALT	creation_place|place_shown|none	
+B	rietberg-himmelheber	Kultur_ALT	culture	
+B	rietberg-himmelheber	Stil_Kultur_NEU	culture	
+B	rietberg-himmelheber	Material	material	
+B	rietberg-himmelheber	Creditline	credit	
+B	rietberg-himmelheber	Schlagworte	subject	
+B	rietberg-himmelheber	Linked_Objects	none	
+B	rietberg-himmelheber	Link_to_Foto	image|page	
+B	rietberg-kamerun	Inventarnummer_ISIL	other_identifier|inventory	CH-001319-0.Obj.2014.0260b ¦ CH-001319-0.Obj.2015.0053 ¦ CH-001319-0.Obj.2015.0078 ¦ CH-001319-0.Obj.2017.0447
+B	rietberg-kamerun	Objekttyp	type	Textil ¦ Schmuck ¦ Figur ¦ Gerät / Zubehör / Kleinobjekt
+B	rietberg-kamerun	Material_Technik	material|technique	null; null ¦ null ¦ null; null; null; null; null; null ¦ null; null; null; null
+B	rietberg-kamerun	Geographischer_Bezug	creation_place|place_shown|none	Herstellungsort: Kamerun ¦ Herstellungsort: Nord-Region (Kamerun) oder Region Hoher Nor ¦ Herstellungsort: Kamerun; Kameruner Waldland oder Kameruner  ¦ Herstellungsort: Region Hoher Norden (Kamerun)
+B	rietberg-kamerun	Inventarnummer	inventory	2014.260b ¦ 2015.53 ¦ 2015.78 ¦ 2017.447
+B	rietberg-kamerun	URL_SammlungenOnline	page	https://rietberg.ch/sammlungen/2014-260b ¦ https://rietberg.ch/sammlungen/2015-53 ¦ https://rietberg.ch/sammlungen/2015-78 ¦ https://rietberg.ch/sammlungen/2017-447
+B	rietberg-kamerun	Titel_Bezeichnungen	title	Titel: Tuch für Büffelmaske Titel_Typ: Titel/Untertitel DE ¦ Titel: Beschnitzter Elfenbeinzahn Titel_Typ: Titel/Untertite ¦ Titel: Textil, ndop Titel_Typ: Titel/Untertitel DE ¦ Titel: Figur, ham pilu Titel_Typ: Titel/Untertitel DE
+B	rietberg-kamerun	Masse	dimensions	Masse_Typ: Gesamtmass Masse_Breite: 110,00 Masse_Hohe: 130,0 ¦ Masse_Typ: Gesamtmass Masse_Breite: 41,00 Masse_Hohe: 51,00  ¦ Masse_Typ: Gesamtmass Masse_Breite: 310,00 Masse_Hohe: 205,0 ¦ Masse_Typ: Masse_Breite: 10,50 Masse_Hohe: 17,70 Masse_Einhe
+B	rietberg-kamerun	Provenienz_Details	provenance|previous_owner	Provenienz_Sortierung: 1 Provenienz_Person_QID: Provenienz_O ¦ Provenienz_Sortierung: 1 Provenienz_Person_QID: Provenienz_O ¦ Provenienz_Sortierung: 1 Provenienz_Person_QID: Provenienz_O ¦ Provenienz_Sortierung: 1 Provenienz_Person_QID: Provenienz_O
+B	rietberg-kamerun	Inschriften	inscription	Inschrift_Eintrag: Anhängeetikett mit Beschriftung "F. M. 17 ¦ Inschrift_Eintrag: Anhängeetikett mit Beschriftung "F. M. 95 ¦ Inschrift_Eintrag: Beschriftung "A.F. 84.", in schwarzer Far ¦ Inschrift_Eintrag: Anhängeetikett mit Beschriftung "F. M. 60
+B	rietberg-kamerun	Literatur	bibliography	Literatur_Typ: Literatur_Publikation: Literatur_Seite: Liter ¦ Literatur_Typ: Abbildung Literatur_Publikation: Katlaog zur  ¦ Literatur_Typ: Literatur_Publikation: Literatur_Seite: Liter ¦ Literatur_Typ: Literatur_Publikation: Gardi, René, Kirdi: Un
+B	rietberg-kamerun	Herstellungsort	creation_place	Geo_QID: Q1009 Geo_geonames: 2233387 Geo_Administrativ: Kame ¦ Geo_QID: Geo_geonames: Geo_Administrativ: Nord-Region Geo_un ¦ Geo_QID: Q1009 Geo_geonames: 2233387 Geo_Administrativ: Kame ¦ Geo_QID: Geo_geonames: Geo_Administrativ: Region Hoher Norde
+B	rietberg-kamerun	Zuschreibung	creator_attribution	
+B	rietberg-kamerun	UrheberIn_von	creator|none	
+B	rietberg-kamerun	Date_Label	creation_date	um 1900 ¦ 20. Jh. ¦ vor 1980 ¦ 1. Hälfte 20. Jh.
+B	rietberg-kamerun	Date_Typ	none	Herstellung
+B	rietberg-kamerun	Date_Von	creation_date_begin	1880 ¦ 1900 ¦ 1970 ¦ 1926
+B	rietberg-kamerun	Date_Bis	creation_date_end	1906 ¦ 2000 ¦ 1980 ¦ 1950
+B	rietberg-patolu	inventar_nummer	inventory	
+B	rietberg-patolu	bezeichnung	title|type	
+B	rietberg-patolu	urheber	creator	
+B	rietberg-patolu	geo	creation_place|none|coordinates	
+B	rietberg-patolu	datum	creation_date	
+B	rietberg-patolu	masse	dimensions	
+B	rietberg-patolu	sammlung	collection	
+B	rietberg-patolu	provenienz	provenance	
+B	rietberg-patolu	kurzbeschreibung	description|abstract	
+B	rietberg-patolu	bildnachweis	credit	
+B	rietberg-patolu	credits	credit|licence|rights	
+B	rietberg-patolu	dateiname	image	
+B	zurich-photos-1910	Bildcode	id|other_identifier|call_number|none	
+B	zurich-photos-1910	Bildbeschreibung	description	
+B	zurich-photos-1910	Anmerkungen zum Bild	note	
+B	zurich-photos-1910	Ort	place_shown|creation_place|capture_place	
+B	zurich-photos-1910	Stadtquartier	none|place_shown	
+B	zurich-photos-1910	Adresse_1	contact|place_shown	
+B	zurich-photos-1910	Baujahr_1	none	
+B	zurich-photos-1910	Abbruchjahr_1	none	
+B	zurich-photos-1910	Bemerkungen_zum_Bau_1	internal_note|note	
+B	zurich-photos-1910	Bau_1_Latitude	latitude|coordinates	
+B	zurich-photos-1910	FotografIn	photographer	
+B	zurich-photos-1910	Künstlerische Technik	technique	
+B	zurich-photos-1910	Aufnahmeart	type|none	
+B	zurich-photos-1910	Lizenz	licence	
+B	zurich-photos-1910	Asset-Name	image|none|title	
+B	zurich-photos-1910	Dateiformat	none	
+B	zurich-photos-1910	Bildbreite	none	
+B	zurich-photos-1910	Bildhöhe	none	
+B	zurich-photos-1910	Direktlink	page	
+B	uster-photos	X	none|coordinates|longitude	
+B	uster-photos	Dateiname	image	
+B	uster-photos	Urheber	creator|photographer	
+B	uster-photos	Entstehung	creation_date|capture_date|none	
+B	uster-photos	Koordninat	none|coordinates	
+B	uster-photos	Adresse	contact|place_shown	
+B	uster-photos	PLZ/Ort	place_shown|none|contact|creation_place	
+B	uster-photos	Inhalt	description	
+B	uster-photos	Format	none|type|dimensions	
+B	uster-photos	Ereignis	none|subject|description	
+B	uster-photos	Verwertung	licence|rights	
+B	uster-photos	longitude	longitude|coordinates	
+D	cooper-hewitt	accession_number	inventory	56.2015.10 ¦ 56.2015.4 ¦ 56.2015.7 ¦ 56.2015.12
+D	cooper-hewitt	creditline	credit	Courtesy of Pixar Animation Studios ¦ Gift of Friedman Benda ¦ Gift of Marc Benda and Barry Friedman, courtesy of the artis ¦ Museum purchase from General Acquisitions Endowment Fund
+D	cooper-hewitt	date	creation_date	2006 ¦ June 15, 1981 ¦ 2011 ¦ 1800–1830
+D	cooper-hewitt	decade	none|period|creation_date	2000 ¦ 1980 ¦ 2010 ¦ 1940
+D	cooper-hewitt	department_id	none	404529577 ¦ 35347493 ¦ 35347503 ¦ 35347501
+D	cooper-hewitt	dimensions	dimensions	H x W: 21.6 × 45.7 cm (8 1/2 in. × 18 in.) ¦ H x W: 27.9 × 21.6 cm (11 in. × 8 1/2 in.) ¦ H x W: 23.5 × 47.6 cm (9 1/4 × 18 3/4 in.) ¦ H x W: 24.4 × 34.3 cm (9 5/8 × 13 1/2 in.)
+D	cooper-hewitt	dimensions_raw	none|dimensions	
+D	cooper-hewitt	gallery_text	note|description|on_display	The natural environment plays a large role in the story of C ¦ While on a research road trip for Cars along Route 66, artis ¦ As people often see human and other animal shapes in rock fo ¦ Using research of the landscape’s natural colors—dirt and ro
+D	cooper-hewitt	id	id	135726747 ¦ 135726733 ¦ 135726743 ¦ 135726751
+D	cooper-hewitt	inscribed	inscription	Inscribed in graphite, lower right: D3 [encircled] Trees 201 ¦ Inscriptions in graphite, right margin, arrow pointing to ta ¦ Inscribed in graphite, lower right: D11 [encircled] TREES 20 ¦ Printed, lower left: S / P. ZWART.
+D	cooper-hewitt	is_active	none	
+D	cooper-hewitt	is_loan_object	none|loan_terms	0
+D	cooper-hewitt	justification	internal_note|none|note	This is one of two sheets of designs for tables by Michele D ¦ This drawing is one of five under consideration for acquisit ¦ This is a single panel of a Chinese scenic paper hand painte ¦ Both the aesthetic and the working methods of the Bauhaus we
+D	cooper-hewitt	label_text	description|note	This vase is a collaboration in which Scarpa revived an old  ¦ This iconic Dutch poster advertises a 1928 avant-garde film  ¦ Imagined by the inventor in the 1990s as a tiny vessel with  ¦ This high-resolution map shows six overlaid masks, or layers
+D	cooper-hewitt	markings	inscription	Acid etched on base: "Venini Murano Made in Italy"; Venini p ¦ Stamped Herter Bros once on each end piece on verso near top ¦ Painted on shoulder: "Sicard" and "Weller". No marks on bott ¦ Incised with artist's monogram: "CJ. D/L 741C/W". Impressed:
+D	cooper-hewitt	media_id	none	136300493 ¦ 35420425 ¦ 35402689 ¦ 35520783
+D	cooper-hewitt	medium	material|technique	dirt, plastic, and tape ¦ pastel on paper ¦ acrylic on board ¦ pen and black ink, color crayon on cream paper
+D	cooper-hewitt	on_display	on_display	1
+D	cooper-hewitt	period_id	none	
+D	cooper-hewitt	primary_image	image	https://images.collection.cooperhewitt.org/195794_e7e9984b3b ¦ https://images.collection.cooperhewitt.org/194673_9fe00b1a8c ¦ https://images.collection.cooperhewitt.org/182014_e517975411 ¦ https://images.collection.cooperhewitt.org/195136_e72cf4602f
+D	cooper-hewitt	provenance	provenance	Michele de Lucchi; Larry Laske; Friedman Benda Gallery until ¦ Andrea Branzi; Friedman Benda Gallery until February 2013 ¦ Michele de Lucchi; Larry Laske; Friedman Benda Gallery until ¦ 2013 purchased from Carolle Thibaut-Pomerantz, Paris, who bo
+D	cooper-hewitt	signed	inscription	Signed in black ink, lower left: M. de Lucchi / 15. VI. 1981 ¦ Signed in graphite, lower left: Andrea Branzi ¦ Signed in graphite, lower left: Andrea Branzi 2011 ¦ Signed in black ink, lower left: M. de Lucchi/ 15. VI. 1981.
+D	cooper-hewitt	title	title	Dirt Sample, 2006 ¦ Concept Art, Ornament Valley, Cars, 2006 ¦ Concept Art, Ornament Valley Texture and Color, Cars, 2006 ¦ Concept Art, Cadillac Range with Radiator Butte, Cars, 2006
+D	cooper-hewitt	title_raw	none|title|alternative_title	Ornament Valley, Cars ¦ Ornament Valley Texture and Color, Cars ¦ Cadillac Range with Radiator Butte, Cars ¦ Route 66
+D	cooper-hewitt	tms:id	other_identifier|id	284852 ¦ 284846 ¦ 284849 ¦ 284854
+D	cooper-hewitt	type	type	Dirt sample ¦ Concept art ¦ Magnet ¦ map
+D	cooper-hewitt	type_id	none	136300499 ¦ 136251375 ¦ 136300511 ¦ 35237919
+D	cooper-hewitt	url	page	https://collection.cooperhewitt.org/objects/135726747/ ¦ https://collection.cooperhewitt.org/objects/135726733/ ¦ https://collection.cooperhewitt.org/objects/135726743/ ¦ https://collection.cooperhewitt.org/objects/135726751/
+D	cooper-hewitt	videos	none|page	
+D	cooper-hewitt	woe:country	none|creation_place	23424977 ¦ 23424853 ¦ 23424781 ¦ 23424975
+D	cooper-hewitt	woe:country_id	none	23424977 ¦ 23424853 ¦ 23424781 ¦ 23424975
+D	cooper-hewitt	woe:country_name	creation_place	United States ¦ Italy ¦ China ¦ United Kingdom
+D	cooper-hewitt	year_acquired	acquisition_date	2013 ¦ 1949 ¦ 1935 ¦ 1948
+D	cooper-hewitt	year_end	creation_date_end	
+D	cooper-hewitt	year_start	creation_date_begin	
+D	williams-college	maker	creator	
+D	williams-college	department	collection|holder	
+D	williams-college	classification	type	
+D	williams-college	culture	culture	
+D	williams-college	source_name	holder|previous_owner|none	
+D	williams-college	object_name	type	
+D	williams-college	credit_line	credit	
+D	williams-college	paper_support	material|none	
+D	williams-college	catalogue_raisonne	bibliography|none	
+D	williams-college	portfolio	part_of|none|series	
+D	williams-college	signed	inscription	
+D	williams-college	marks	inscription	
+D	williams-college	filename	image	
+D	williams-college	element_type	none	
+D	williams-college	width_cm	width	
+D	williams-college	height_in	height	
+D	williams-college	area_in	none	
+D	williams-college	size_s_m_l	none|dimensions	
+D	williams-college	orientation_p_l_s	none	
+D	williams-college	accession_date	acquisition_date	
+D	williams-college	ULAN	none	
+D	williams-college	copyright_holder	rights_holder	
+D	williams-college	data_date	modified|none	
+D	williams-college	academic_use	none|internal_note	
+D	sevres-postcards	geo_point_2d/lon	longitude|coordinates	2.2098332000000482 ¦ 2.3039651999999933 ¦ 2.209543800000006 ¦ 2.21925
+D	sevres-postcards	identifiant	id	9FI/SEV_9 ¦ 9FI/SEV_20 ¦ 9FI/SEV_23 ¦ 9FI/SEV_25
+D	sevres-postcards	commune	place_shown	Sèvres
+D	sevres-postcards	titre	title	Vue Générale et Brasserie de la Meuse ¦ Les Bords de la Seine - Le pont de Sèvres, Boulogne et le Mo ¦ Boucle de la Seine. - Panorama sur Saint-Cloud. - Suresnes - ¦ Panorama de Sèvres, suresnes et Saint-Cloud
+D	sevres-postcards	date	creation_date	1900
+D	sevres-postcards	theme_1	subject	Panorama,Usine ¦ Etang et fleuve,Panorama,Pont ¦ Panorama ¦ Château et maison particulière,Rue et place
+D	sevres-postcards	themes_associes	subject	Panorama Usine>Brasserie de la Meuse ¦ Etang et fleuve Panorama Pont ¦ Panorama ¦ Château et maison particulière Rue et place
+D	sevres-postcards	image	image	https://opendata.hauts-de-seine.fr/api/explore/v2.1/catalog/ ¦ https://opendata.hauts-de-seine.fr/api/explore/v2.1/catalog/ ¦ https://opendata.hauts-de-seine.fr/api/explore/v2.1/catalog/ ¦ https://opendata.hauts-de-seine.fr/api/explore/v2.1/catalog/
+D	sevres-postcards	colonne1	none	4
+D	sevres-postcards	localisation	place_shown|storage	Panorama quartier Brancas ¦ Panorama sur le Pont de Sèvres ¦ panorama sur le quartier Brancas ¦ 0
+D	sevres-postcards	lot	none|part_of	LOT 3
+D	sevres-postcards	img	none	OUI
+D	sevres-postcards	formule	none	Panorama Usine>Brasserie de la Meuse ¦ Etang et fleuve Panorama Pont ¦ Panorama ¦ Château et maison particulière Rue et place
+D	sevres-postcards	arborescence	none	> >
+D	noisy-postcards	point_geo/lat	latitude|coordinates	48.85418645 ¦ 48.85415291 ¦ 48.85308053 ¦ 48.85302758
+D	noisy-postcards	cote	call_number	11Fi121 ¦ 11Fi123 ¦ 11Fi126 ¦ 11Fi127
+D	noisy-postcards	editeur	publisher	MALCUIT ¦ inconnu ¦ POUPET ¦ GEORGES
+D	noisy-postcards	lieu_edition	publication_place	Paris ¦ inconnu ¦ Noisy-le-Grand ¦ Nantes
+D	noisy-postcards	vue_1_recto/filename	none|image	frac93051_11fi121-r.jpg ¦ frac93051_11fi123-r.jpg ¦ frac93051_11fi126-r.jpg ¦ frac93051_11fi127-r.jpg
+D	noisy-postcards	vue_1_recto/url	image	https://data.opendatasoft.com/api/explore/v2.1/catalog/datas ¦ https://data.opendatasoft.com/api/explore/v2.1/catalog/datas ¦ https://data.opendatasoft.com/api/explore/v2.1/catalog/datas ¦ https://data.opendatasoft.com/api/explore/v2.1/catalog/datas
+D	noisy-postcards	point_geo_final	coordinates	48.85418645, 2.55307954 ¦ 48.85415291, 2.56774318 ¦ 48.85308053, 2.5427315 ¦ 48.85302758, 2.5425813
+D	noisy-postcards	localisation	place_shown|storage	17 quai de la Marne ¦ 40 quai de la rive charmante ¦ 37 quai de la rive charmante ¦ 19 avenue Emile Cossonneau
+D	noisy-postcards	code_postal	none|contact	93160
+D	noisy-postcards	coordonnees_gps_1/lon	longitude|coordinates	2.568346 ¦ 2.544422 ¦ 2.544002 ¦ 2.55843
+D	hauts-de-seine-posters	cotation	call_number	DR7/397/73 ¦ DR7/397/61 ¦ 23FI65 ¦ DR7/259/125
+D	hauts-de-seine-posters	fichier_image/url	image	https://data.opendatasoft.com/api/explore/v2.1/catalog/datas ¦ https://data.opendatasoft.com/api/explore/v2.1/catalog/datas ¦ https://data.opendatasoft.com/api/explore/v2.1/catalog/datas ¦ https://data.opendatasoft.com/api/explore/v2.1/catalog/datas
+D	hauts-de-seine-posters	fichier_image/width	none	1417 ¦ 1984 ¦ 2022 ¦ 1882
+D	hauts-de-seine-posters	themes_1	subject	Affiches guerre 1914-1918 ¦ Affiches guerre 1870 et Commune de Paris ¦ Affiches publicitaires ¦ Affiches guerre 1939-1945
+D	hauts-de-seine-posters	description	description	Emprunt de la Défense Nationale ¦ Paiement des allocations aux familles nécessiteuses des mobi ¦ Deutschland, England und Frankreich in ihren Wirtschaftliche ¦ Avis relatif au payement des allocations militaires
+D	hauts-de-seine-posters	auteur	creator	PAL, Jean de PALEOLOGUE, dit ¦ PROUVE, Victor ¦ BOMBLED, Louis Charles ¦ JONAS, Lucien Hector
+D	hauts-de-seine-posters	role	none|creator_attribution	ILLUSTRATEUR
+D	brittany-objects	gml_id	none|other_identifier|id	etude_patrimoine_mobilier.IM35021310 ¦ etude_patrimoine_mobilier.IM35001546 ¦ etude_patrimoine_mobilier.IM35009478 ¦ etude_patrimoine_mobilier.IM35015348
+D	brittany-objects	reference	id|inventory|other_identifier	IM35021310 ¦ IM35001546 ¦ IM35009478 ¦ IM35015348
+D	brittany-objects	cadre_etude	none	inventaire préliminaire ¦ pré-inventaire ¦ inventaire topographique ¦ étude d'inventaire ; inventaire topographique
+D	brittany-objects	date_enquete	none	2005 ¦ 1974 ¦ 2000 ¦ 2003
+D	brittany-objects	date_bordereau	none	2005 ¦ 1974 ; 1993 ¦ 2000 ¦ 2003
+D	brittany-objects	nature_dossier	none|type	dossier individuel ¦ sous-dossier
+D	brittany-objects	type_dossier	none|type	OeuvreObjet ¦ Mobilier
+D	brittany-objects	phase	none	recensé ¦ étudié
+D	brittany-objects	auteur_dossier	confidential|none	Menant Marie-Dominique ¦ Castel Yves-Pascal ; Quillivic Claude ¦ Menant Marie-Dominique ; Harent Sophie ¦ Menant Marie-Dominique ; Lauranceau Elise
+D	brittany-objects	titre_courant	title	Vase à fleurs 3 ¦ Boîte aux saintes huiles, église paroissiale Saint-Martin (G ¦ Ensemble de 4 chandeliers funéraires ¦ Ornement noir 2 : chasuble, bourse de corporal, étole, manip
+D	brittany-objects	denomination	type	vase à fleurs ¦ coffret aux saintes huiles ¦ chandelier funéraire ¦ chasuble ; bourse de corporal ; étole ; manipule ; voile de 
+D	brittany-objects	edifice_de_conservation	storage|holder|on_display	Le patrimoine mobilier de l'église ¦ Eglise paroissiale Saint-Martin (Guignen) ¦ Le mobilier de l'église paroissiale Saint-Melaine ¦ Le mobilier de l'église
+D	brittany-objects	commune	place_shown|holder|none	Guipel ¦ Guignen ¦ Lieuron ¦ Breteil
+D	brittany-objects	code_insee	none	35128 ¦ 35127 ¦ 35151 ¦ 35040
+D	brittany-objects	materiaux_principaux	material	porcelaine ¦ argent ¦ bois ¦ soie ; fil métal
+D	brittany-objects	datation_principale	creation_date	2e moitié 19e siècle ¦ 1er quart 20e siècle ¦ 4e quart 19e siècle ¦ 1ère moitié 19e siècle
+D	brittany-objects	datation_min	creation_date_begin	1850 ¦ 1900 ¦ 1875 ¦ 1800
+D	brittany-objects	datation_max	creation_date_end	1899 ¦ 1924 ¦ 1849 ¦ 1599
+D	brittany-objects	statut	none|previous_owner|confidential	propriété de la commune ¦ propriété d'une association ¦ propriété publique ¦ propriété de l'État
+D	brittany-objects	selection	none	repéré ¦ sélection possible
+D	brittany-objects	lien_dossier	page	https://patrimoine.bzh/gertrude-diffusion/dossier/4037292b-1 ¦ https://patrimoine.bzh/gertrude-diffusion/dossier/c561e1c2-1 ¦ https://patrimoine.bzh/gertrude-diffusion/dossier/456c2f23-7 ¦ https://patrimoine.bzh/gertrude-diffusion/dossier/b0d16476-3
+D	brittany-objects	lien_image	image	https://patrimoine.bzh/gertrude-diffusion/img/f6d2d897-ca8c- ¦ https://patrimoine.bzh/gertrude-diffusion/img/20942097-b2f0- ¦ https://patrimoine.bzh/gertrude-diffusion/img/f7e89ef0-e44c- ¦ https://patrimoine.bzh/gertrude-diffusion/img/a80966d7-7092-
+D	brittany-objects	domaine	type|subject	OBJET CIVIL DOMESTIQUE ¦ OBJET RELIGIEUX ¦ MEUBLE RELIGIEUX ¦ TEXTILE RELIGIEUX ; TEXTILE RELIGIEUX ; TEXTILE RELIGIEUX ; 
+D	brittany-objects	id	id	4037292b-19de-4846-b159-e73908145a5a ¦ c561e1c2-121b-4be6-93aa-7ea24ed01382 ¦ 456c2f23-7283-48db-b89e-98c74a6fc4e4 ¦ b0d16476-3236-4e0c-a151-7c6024249b14
+D	brittany-objects	type_geom	none	polygone ¦ point
+D	brittany-objects	lien_vignette	thumbnail	https://patrimoine.bzh/gertrude-diffusion/img/3770d0fa-f777- ¦ https://patrimoine.bzh/gertrude-diffusion/img/84679481-0f02- ¦ https://patrimoine.bzh/gertrude-diffusion/img/c276f461-183c- ¦ https://patrimoine.bzh/gertrude-diffusion/img/a7bdd28d-aead-
+D	brittany-objects	adresse	contact	place Abbé Duine ¦ rue de Montfort ¦ Rue de l' Hôpital Frémeur ¦ place Notre-Dame
+D	brittany-objects	precision_representation	description|subject	Représentation végétale. ¦ Sur le pied : ornementation. ¦ Sur la miséricorde : plusieurs feuilles, nervurées et dentel ¦ Les vingt quatre scènes représentent chacune un miracle de s
+D	brittany-objects	commentaire_descriptif	description	Deux boîtes cylindriques liées par deux branches. ¦ Retable de style lavallois, en pierre blanche et colonnes de ¦ Stalle située sur le rang des stalles basses côté nord du ch ¦ Sainte Catherine d'Alexandrie est représentée debout tenant 
+D	brittany-objects	milieu_implantation	none	en village ¦ en ville ¦ en écart ¦ isolé
+D	brittany-objects	texte_libre	note|none|description	Ce dossier correspond à une transcription numérique d’élémen ¦ Ce dossier correspond à une transcription numérique d’élémen ¦ Extrait de : Vallée du Blavet. Le canton de Baud. Bretagne.  ¦ Ce dossier correspond à une transcription numérique d’élémen
+D	brittany-objects	auteur_profession	creator	Pieraccini (éditeur) ; Pélissier (éditeur) ¦ Guillaume (commanditaire) ¦ O.S.T. (éditeur) ; Rouillard Pierre(marchand) ; Richomme Lou ¦ Martin & Dejean (orfèvre)
+D	brittany-objects	lieudit	none|place_shown|holder|storage	Bourg ¦ Kérélon ¦ Guelhouit ¦ Saint-Hervé
+D	brittany-objects	commentaire_historique	provenance|note|description	Statue datant probablement de la première moitié du 19e sièc ¦ Retable datant de la 2e moitié du 17e siècle. Détruit dans l ¦ Le lambris peint de la voûte de la chapelle Notre-Dame du Gu ¦ Statue de sainte Catherine du 16e siècle dont la provenance 
+D	brittany-objects	liens_web_titre	none	Lien vers la base Objets Mobiliers Palissy (notice Monuments
+D	brittany-objects	liens_web_href	page	http://www.culture.gouv.fr/public/mistral/palissy_fr?ACTION= ¦ https://www.pop.culture.gouv.fr/notice/palissy/PM56000135 ¦ https://www.pop.culture.gouv.fr/notice/palissy/PM22001506
+D	brittany-objects	partie_constituante_non_etudie	none	statue ¦ tableau commémoratif des morts
+D	brittany-objects	dates	creation_date	1877 ¦ 1683 ; 1840 ¦ 1804 ; 1807 ¦ 1826
+D	occitanie-palissy	ref	id	IM34000013 ¦ IM66000343 ¦ IM34000141 ¦ IM34000220
+D	occitanie-palissy	aire	none|place_shown	Gignac ¦ Rivesaltes ¦ Villefort ¦ Pézenas
+D	occitanie-palissy	autr	creator	auteur inconnu ¦ Boude E. (peintre) ¦ Basnier Jacques-Alexandre (orfèvre, fabricant marchand) ¦ Favier Pierre-Henry
+D	occitanie-palissy	cate	type|technique	peinture ¦ sculpture ¦ orfèvrerie ¦ dessin
+D	occitanie-palissy	com	none|place_shown|holder	Arboras ¦ Salses-le-Château ¦ Gignac ¦ Popian
+D	occitanie-palissy	coor	coordinates	0692500 ; 30157420 ¦ 0647600 ; 30059500 ¦ 0698000 ; 30151500 ¦ 0696750 ; 30147310
+D	occitanie-palissy	copy	rights|credit	(c) Inventaire général Région Occitanie ¦ (c) Région Languedoc-Roussillon - Inventaire général ¦ (c) Inventaire général Région Occitanie ; (c) Communauté de  ¦ (c) Région Languedoc-Roussillon - Inventaire général ; (c) R
+D	occitanie-palissy	dbor	none	1989-01-01 ¦ 1990-01-01 ¦ 2011-01-01 ¦ 2014-01-01
+D	occitanie-palissy	deno	type	tableau ¦ statue ¦ fontaine ¦ bas-relief (3)
+D	occitanie-palissy	denq	none	1977.0 ¦ 1968.0 ¦ 1974.0 ¦ 1976.0
+D	occitanie-palissy	dims	dimensions	h = 320 ; la = 200 ¦ h = 168 ¦ dimensions non prises ¦ h = 250 ; l = 177
+D	occitanie-palissy	dmis	none|modified	1991-03-14 ¦ 1990-07-16 ¦ 1992-06-11 ¦ 1990-05-25
+D	occitanie-palissy	doss	none	dossier individuel ¦ dossier avec sous-dossier ¦ sous-dossier
+D	occitanie-palissy	edif	holder|storage|none|on_display	église paroissiale Saint-Laurent ¦ église paroissiale Saint-Etienne ¦ demeure dite couvent des soeurs de Notre-Dame ¦ église paroissiale Saint-Vincent
+D	occitanie-palissy	empl	storage	choeur, derrière autel ¦ provisoirement au fond de la nef ¦ maison 14 et maison 16 ¦ choeur derrière l'autel
+D	occitanie-palissy	etud	none	inventaire topographique ; reprise de lantériorité ¦ inventaire topographique ¦ enquête thématique régionale (ornements liturgiques de Pézen ¦ opération ponctuelle
+D	occitanie-palissy	matr	material	toile (support) : peinture à l'huile;bois (cadre) : mouluré, ¦ bois : taillé, stuc, doré, peint (polychrome) ¦ toile (support) : peinture à l'huile ¦ calcaire
+D	occitanie-palissy	noms	confidential|none	Arnal Françine;Palouzié Hélène ¦ Sournia Bernard;Palouzié Hélène ¦ Grandjouan Marie-Sylvie;Palouzié Hélène ¦ Nougaret Jean;Palouzié Hélène
+D	occitanie-palissy	permalien	page	http://ressourcespatrimoines.laregion.fr/ark:/46855/inventai ¦ http://ressourcespatrimoines.laregion.fr/ark:/46855/inventai ¦ http://ressourcespatrimoines.laregion.fr/ark:/46855/inventai ¦ http://ressourcespatrimoines.laregion.fr/ark:/46855/inventai
+D	occitanie-palissy	peta	condition	toile très sale ¦ Partie centrale délavée ¦ Buste du 20e siècle ¦ manque une burette
+D	occitanie-palissy	reg	none|place_shown	Languedoc-Roussillon ¦ Midi-Pyrénées
+D	occitanie-palissy	repr	description|subject	scène biblique (saint Laurent, charité, symbole : palme, gri ¦ figure (diacre, dalmatique, auréole : rayons lumineux, livre ¦ figure (saint Vincent, martyre) ¦ ornementation (godron)
+D	occitanie-palissy	scle	period|creation_date	1ère moitié 19e siècle ¦ 18e siècle ¦ 3e quart 18e siècle ¦ 1er quart 19e siècle
+D	occitanie-palissy	stat	confidential|none|previous_owner	propriété publique ¦ propriété privée ¦ propriété de la commune ¦ propriété d'une association
+D	occitanie-palissy	tico	title	tableau : saint Laurent ¦ statue (grandeur nature) : diacre ¦ ensemble (porte, dessus-de-baie) ¦ tableau : saint Vincent
+D	occitanie-palissy	titr	title|alternative_title	Saint Laurent ¦ Diacre ¦ Saint Vincent ¦ Collage
+D	occitanie-palissy	date	creation_date	1772 VERS ¦ 1861 ¦ 1870
+D	occitanie-palissy	dmaj	modified	2006-06-16 ¦ 2011-02-18 ¦ 1990-07-16 ¦ 2015-05-20
+D	occitanie-palissy	refp	none|part_of|other_identifier	IM34000142;IM34000143 ¦ IM30001464 ; IM30001467 ; IM30001466 ¦ IM30001556 ; IM30001551
+D	occitanie-palissy	etat	condition	mauvais état ¦ oeuvre complétée ¦ bon état ¦ hors état de marche
+D	occitanie-palissy	insc	inscription	signature;date;inscription concernant l'iconographie ¦ poinçon de maître;garantie gros ouvrages 1er titre départeme ¦ poinçon de maître ¦ inscription (gravé) ; signature (fondu)
+D	occitanie-palissy	pins	inscription	E.BOUDE 1861 ; S.VENCENTIUS MART ¦ garantie sur le bord de la coupe et le bord du couvercle ; p ¦ Dédicace sur plaque sur la face principale de la stèle, tran ¦ transcription de l'inscription (au revers du tableau de sain
+D	occitanie-palissy	exec	creation_place	Ile-de-France, 75, Paris ¦ lieu d'exécution : Ile-de-France, 75, Paris ¦ lieu d'exécution : Nord-Pas-de-Calais, 59, Valenciennes ¦ Midi-Pyrénées, 31, Saint-Gaudens : (?)
+D	occitanie-palissy	adrs	contact	Chevaliers de Saint-Jean (rue des) ¦ de l'Eglise (Place) ¦ Souvenir-Français (place) ¦ Olivier Lombard (Place)
+D	occitanie-palissy	dpro	none	classé au titre objet ¦ inscrit au titre immeuble partiellement
+D	acmi	id	id	114790 ¦ 92567 ¦ 85937 ¦ 73228
+D	acmi	acmi_id	other_identifier|inventory|id	S00370 ¦ 315865 ¦ 307417 ¦ 010280
+D	acmi	title	title	Indonesia ¦ Vikings: warriors from the sea ¦ Flying action ¦ The Story of a violin
+D	acmi	title_annotation	none|title|note	Facsimile
+D	acmi	slug	none	indonesia ¦ vikings-warriors-from-the-sea ¦ flying-action ¦ the-story-of-a-violin
+D	acmi	creator_credit	creator|credit	David Hall, Graham Holloway and Odin Productions ¦ Castle Films ¦ Jacques Bobet and ONF | NFB ¦ Societe d'informations Cinematographiques
+D	acmi	credit_line	credit	<p>Courtesy National Film and Sound Archive</p>
+D	acmi	headline_credit	none|credit	Unknown ¦ United Kingdom, 1998 ¦ United States, 1951 ¦ Canada, 1947
+D	acmi	has_video	none	false
+D	acmi	record_type	none|type	group ¦ work
+D	acmi	type	type	Film ¦ TV show ¦ Object ¦ Music video
+D	acmi	is_on_display	on_display	False ¦ True
+D	acmi	last_on_display_place	none|on_display|exhibition	ACMI: Gallery 1 ¦ ACMI Viewing Booths
+D	acmi	last_on_display_date	none	2019-04-22 ¦ 2023-02-09 ¦ 2031-02-16
+D	acmi	material_description	material|description	digital screen recording of @meghamohan's Twitter ¦ leather, ox horn, bamboo, oil paint
+D	acmi	unpublished	visibility|none	False
+D	acmi	first_production_date	creation_date	1998-01-01T11:00:00+11:00 ¦ 1951-01-01T10:00:00+10:00 ¦ 1947-01-01T10:00:00+10:00 ¦ 1969-01-01T10:00:00+10:00
+D	acmi	brief_description	abstract|description	<p>Filmed in Norway and on the Isle of Man, this documentary ¦ <p>Newsreel shots of the development of aircraft from 1901 ( ¦ <p>This film shows how a violin is made in story form. When  ¦ <p>French cinemagazine items: 1. Vers le Paris o&#8217;lan 2
+D	acmi	title_for_label	none|title	<p>Indonesia</p> ¦ <p>Vikings: warriors from the sea</p> ¦ <p>Flying action</p> ¦ <p>The Story of a violin</p>
+D	acmi	description	description	<p>Filmed in Norway and on the Isle of Man, this documentary ¦ <p>Newsreel shots of the development of aircraft from 1901 ( ¦ <p>This film shows how a violin is made in story form. When  ¦ <p>French cinemagazine items: 1. Vers le Paris o&#8217;lan 2
+D	acmi	tap_count	none	0 ¦ 1339 ¦ 1 ¦ 2
+D	acmi	links	page|none	https://www.justwatch.com/au/movie/the-asphalt-jungle ¦ https://www.justwatch.com/au/movie/coyote-ugly ¦ https://www.justwatch.com/au/movie/the-great-escape ¦ https://www.justwatch.com/au/movie/la-cage-aux-folles-3-the-
+D	acmi	creators_primary	none|creator	79640,25755,79640,34207 ¦ 11231 ¦ 74545,66965 ¦ 30058
+D	acmi	media_note	none|note	Sorry, we don't have images or video for this item. ¦ Sorry, we aren't able to make images or video for this item 
+D	acmi	holdings	none|storage|internal_note	VHS; Access Print (Section 1) ¦ 16mm film; Limited Access Print (Section 2),16mm film; Acces ¦ 16mm film; Access Print (Section 1),16mm film; Limited Acces ¦ 16mm film; Access Print (Section 1)
+D	acmi	part_of	part_of	
+D	acmi	parts	none	
+D	acmi	source	none|provenance	Vernon
+D	acmi	source_identifier	other_identifier	57931 ¦ 50047 ¦ 41999 ¦ 28947
+D	acmi	production_places	creation_place	Unknown ¦ United Kingdom ¦ United States ¦ Canada
+D	acmi	production_dates	creation_date	1998 ¦ 1951 ¦ 1947 ¦ 1969
+D	acmi	external_references	other_identifier|page|none|bibliography	(Wikidata,Q510657) ¦ (Wikidata,Q3281810) ¦ (Wikidata,Q7092733) ¦ (Wikidata,Q728485)
+C	tms-en	ObjectNumber	inventory	1987.12.3 ¦ L.2004.15
+C	tms-en	DisplayArtist	creator	Attributed to Jan Steen ¦ Unknown
+C	tms-en	Dated	creation_date	ca. 1885 ¦ 1901-1903
+C	tms-en	DateBegin	creation_date_begin	1880 ¦ 1901
+C	tms-en	DateEnd	creation_date_end	1890 ¦ 1903
+C	tms-en	Medium	material	Oil on canvas ¦ Bronze
+C	tms-en	CuratorialRemarks	internal_note	Check the date with the donor's family
+C	tms-en	InsuranceValue	insurance	12000 ¦ 350000
+C	tms-en	Current Valuation	price	$12,000 ¦ $350,000
+C	tms-en	Home Location	storage	Store B, rack 12
+C	tms-en	Donor Name	previous_owner	Mrs. A. Example
+C	tms-en	Vendor	previous_owner	Example Gallery Ltd
+C	tms-en	Condition Notes	condition	Foxing in lower margin
+C	tms-en	Loan In Conditions	loan_terms	No travel; 50 lux
+C	tms-en	Constituent Address	contact	1 Example Street
+C	tms-en	Constituent Email	contact	a@example.org ¦ b@example.org
+C	tms-en	Public Access	visibility	1 ¦ 0
+C	tms-en	On View	on_display	1 ¦ 0
+C	tms-en	Alternate Numbers	other_identifier	TR-22 ¦ old 14
+C	tms-en	Purchase Price	price	1200 ¦ 85
+C	museumplus-de	Inventar-Nr.	inventory	1998/12 ¦ 1998/13
+C	museumplus-de	Objektbezeichnung	title|type	Teller ¦ Vase
+C	museumplus-de	Künstler/Hersteller	creator	Meissen ¦ Unbekannt
+C	museumplus-de	Zugangsart	acquisition_method	Kauf ¦ Schenkung
+C	museumplus-de	Zugangsdatum	acquisition_date	12.03.1998 ¦ 1998
+C	museumplus-de	Veräußerer	previous_owner	Herr Beispiel
+C	museumplus-de	Voreigentümer	previous_owner	Familie Beispiel
+C	museumplus-de	Versicherungswert	insurance	5.000 € ¦ 200 €
+C	museumplus-de	Kaufpreis	price	1.200,00 € ¦ 80,00 €
+C	museumplus-de	Standort	storage	Depot 2, Regal 4
+C	museumplus-de	Erhaltungszustand	condition	gut ¦ Riss links
+C	museumplus-de	Abmessungen	dimensions	12 x 9 cm ¦ 30 x 20 cm
+C	museumplus-de	Beschriftung	inscription	sign. u. r.
+C	museumplus-de	Bemerkungen intern	internal_note	noch prüfen
+C	museumplus-de	Bearbeiter	confidential	mm ¦ kb
+C	museumplus-de	Telefon	contact	030 1234567
+C	museumplus-de	Leihvertrag	loan_terms	LV 2004-3
+C	museumplus-de	Datum von	creation_date_begin	1750 ¦ 1800
+C	museumplus-de	Freigabe Internet	visibility	ja ¦ nein
+C	museumplus-de	Fundort	find_place	Trier
+C	micromusee-fr	N° inventaire	inventory	D.998.1.1 ¦ 2003.4.2
+C	micromusee-fr	Dénomination	type	assiette ¦ pichet
+C	micromusee-fr	Appellation / titre	title|alternative_title	Le Moissonneur
+C	micromusee-fr	Auteur / exécutant	creator	Anonyme ¦ Dupont Jean
+C	micromusee-fr	Période de création	creation_date|period	19e siècle ¦ 1er quart 20e siècle
+C	micromusee-fr	Matière / Technique	material|technique	faïence ; peint
+C	micromusee-fr	Hauteur (cm)	height	12,5 ¦ 30
+C	micromusee-fr	Valeur d'assurance	insurance	1500 ¦ 200
+C	micromusee-fr	Valeur assurance (€)	insurance	1500 ¦ 200
+C	micromusee-fr	Prix d'achat	price	300 F ¦ 45,00 €
+C	micromusee-fr	Donateur / vendeur	previous_owner	M. Exemple
+C	micromusee-fr	Emplacement réserve	storage	R2 - E4 - T3
+C	micromusee-fr	Localisation actuelle	storage	Réserve 2
+C	micromusee-fr	État de conservation	condition	bon ¦ moyen
+C	micromusee-fr	Constat d'état	condition	éclat au bord
+C	micromusee-fr	Observations internes	internal_note	à revoir
+C	micromusee-fr	Lieu de découverte	find_place	Autun
+C	micromusee-fr	Date de découverte	find_date	1921 ¦ vers 1880
+C	micromusee-fr	Publiable	visibility	Oui ¦ Non
+C	micromusee-fr	Mode d'entrée	acquisition_method	don manuel ¦ achat
+C	micromusee-fr	Adresse du déposant	contact|previous_owner	12 rue de l'Exemple
+C	micromusee-fr	Conditions de prêt	loan_terms	vitrine fermée
+C	micromusee-fr	Rédacteur de la fiche	confidential	MB ¦ JL
+C	micromusee-fr	Iconographie	subject	fleur ¦ oiseau
+C	micromusee-fr	Époque / style	period	Louis XV ¦ Empire
+C	pmb-fr	Titre propre	title	Les Misérables ¦ Germinal
+C	pmb-fr	Auteur principal	creator	Hugo, Victor ¦ Zola, Émile
+C	pmb-fr	Éditeur	publisher	Gallimard ¦ Hachette
+C	pmb-fr	Année d'édition	publication_date	1998 ¦ 2004
+C	pmb-fr	ISBN	isbn	978-2-07-040850-4 ¦ 0-306-40615-2
+C	pmb-fr	Nombre de pages	extent	312 ¦ 250 p.
+C	pmb-fr	Langue	language	fre ¦ eng
+C	pmb-fr	Cote	call_number	R HUG ¦ R ZOL
+C	pmb-fr	Code-barres	other_identifier|none	300012 ¦ 300013
+C	pmb-fr	Section	storage|type|none	Adulte ¦ Jeunesse
+C	pmb-fr	Prix	price	12,00 € ¦ 7,50 €
+C	pmb-fr	Emprunteur	patron	Exemple Marie
+C	pmb-fr	Date de retour	loan_terms|patron	2023-02-01
+C	pmb-fr	Commentaire non bloquant	internal_note	page 12 déchirée
+C	pmb-fr	Résumé	abstract	Un ancien forçat...
+C	pmb-fr	Mots-clés	subject	roman ; justice
+C	pmb-fr	Collection	series|collection	Folio ¦ Le Livre de poche
+C	pmb-fr	Lieu d'édition	publication_place	Paris ¦ Lyon
+C	koha-en	biblionumber	id	1 ¦ 2
+C	koha-en	itemcallnumber	call_number	843 HUG ¦ 843 ZOL
+C	koha-en	replacementprice	price	12.00 ¦ 7.50
+C	koha-en	booksellerid	previous_owner	3 ¦ 4
+C	koha-en	cardnumber	patron	23529001
+C	koha-en	homebranch	holder	CPL ¦ MPL
+C	koha-en	itemnotes_nonpublic	internal_note	damaged cover
+C	koha-en	copyrightdate	publication_date	1998 ¦ 2004
+C	koha-en	barcode	other_identifier|none	39999000001310
+C	piwigo-fr	fichier	image	DSC_0012.jpg ¦ fete-1954.tif
+C	piwigo-fr	date_creation	creation_date|capture_date	1954-07-14 ¦ 1960-01-01
+C	piwigo-fr	photographe	photographer	Dupont ¦ Studio Exemple
+C	piwigo-fr	légende	description	Fête du village
+C	piwigo-fr	personnes photographiées	person_shown	Mme Exemple
+C	piwigo-fr	autorisation parentale	confidential|none	oui ¦ non
+C	piwigo-fr	lieu de la prise de vue	capture_place	Autun
+C	piwigo-fr	coordonnées GPS	coordinates	46.95, 4.30 ¦ 46.96, 4.31
+C	piwigo-fr	téléphone du modèle	contact	06 12 34 56 78
+C	piwigo-fr	crédit photographique	credit	© Studio Exemple
+C	piwigo-fr	négatif n°	other_identifier	N 12 ¦ N 13
+C	darwin-core	catalogNumber	inventory	B-1201 ¦ B-1202
+C	darwin-core	scientificName	subject|title|type	Quercus robur ¦ Fagus sylvatica
+C	darwin-core	recordedBy	finder	Example, J.
+C	darwin-core	eventDate	find_date	1921-05-04 ¦ 1922
+C	darwin-core	decimalLatitude	latitude	46.95 ¦ 46.96
+C	darwin-core	decimalLongitude	longitude	4.30 ¦ 4.31
+C	darwin-core	institutionCode	holder	MNHN ¦ AUT
+C	darwin-core	locality	find_place	Forêt de Planoise
+C	darwin-core	verbatimLocality	find_place	Nid d'aigle, sous le rocher
+C	darwin-core	occurrenceID	id	urn:1 ¦ urn:2
+C	domus-es	Número de inventario	inventory	CE00123 ¦ CE00124
+C	domus-es	Título	title	Retrato de dama
+C	domus-es	Autor	creator	Anónimo ¦ Goya, Francisco de
+C	domus-es	Datación	creation_date	1801=1825 ¦ siglo XIX
+C	domus-es	Dimensiones	dimensions	Altura = 12 cm
+C	domus-es	Valoración económica	price	1200 ¦ 300
+C	domus-es	Valor de seguro	insurance	1200 ¦ 300
+C	domus-es	Donante	previous_owner	Sra. Ejemplo
+C	domus-es	Ubicación	storage	Almacén 2
+C	domus-es	Estado de conservación	condition	Bueno ¦ Regular
+C	domus-es	Forma de ingreso	acquisition_method	Compra ¦ Donación
+C	domus-es	Fecha de ingreso	acquisition_date	12/03/1987 ¦ 1990
+C	domus-es	Correo electrónico	contact	a@example.org
+C	domus-es	Precio de compra	price	1.000 ptas
+C	domus-es	Lugar de hallazgo	find_place	Mérida
+C	domus-es	Observaciones	internal_note	revisar
+C	sirbec-it	Numero inventario	inventory	123 ¦ 124
+C	sirbec-it	Titolo	title	Ritratto
+C	sirbec-it	Materia e tecnica	material|technique	tela/ pittura a olio
+C	sirbec-it	Collocazione deposito	storage	Deposito A
+C	sirbec-it	Stato di conservazione	condition	discreto
+C	sirbec-it	Valore assicurativo	insurance	3000
+C	sirbec-it	Prezzo di acquisto	price	450
+C	sirbec-it	Donatore	previous_owner	Sig. Esempio
+C	sirbec-it	Datazione	creation_date	sec. XIX ¦ 1885
+C	sirbec-it	Provenienza	provenance	Convento di S. Marco
+C	sirbec-it	Telefono referente	contact	02 1234567
+C	sirbec-it	Note interne	internal_note	da verificare
+C	adlib-nl	Objectnummer	inventory	1998-12 ¦ 1998-13
+C	adlib-nl	Titel	title	Gezicht op Delft
+C	adlib-nl	Vervaardiger	creator	onbekend
+C	adlib-nl	Datering	creation_date	1650-1660 ¦ ca. 1885
+C	adlib-nl	Afmetingen	dimensions	12 x 9 cm
+C	adlib-nl	Standplaats	storage	Depot 3
+C	adlib-nl	Verzekerde waarde	insurance	5000
+C	adlib-nl	Aankoopprijs	price	300
+C	adlib-nl	Schenker	previous_owner	Mevr. Voorbeeld
+C	adlib-nl	Toestand	condition	goed
+C	adlib-nl	Verwervingsmethode	acquisition_method	schenking ¦ aankoop
+C	adlib-nl	E-mailadres	contact	a@example.org
+C	adlib-nl	Opmerkingen	internal_note	nog controleren
+C	adlib-nl	Trefwoorden	subject	schip ¦ haven
+C	filemaker-fr	N°	inventory|other_identifier|id|none	1 ¦ 2
+C	filemaker-fr	Objet	title|type|none	Rouet ¦ Baratte
+C	filemaker-fr	Qui l'a donné ?	previous_owner|none	Mme Exemple
+C	filemaker-fr	Où c'est rangé	storage|none	grenier, étagère 3
+C	filemaker-fr	Estimation	price	50 € ¦ 120 €
+C	filemaker-fr	Etat	condition	bon ¦ cassé
+C	filemaker-fr	Photo	image	rouet.jpg ¦ baratte.jpg
+C	filemaker-fr	Dimensions (HxLxP)	dimensions	30 x 20 x 12 cm
+C	filemaker-fr	Tél. donateur	contact	03 85 12 34 56
+C	filemaker-fr	Provenance (famille)	provenance|previous_owner	famille Exemple
+C	filemaker-fr	Histoire de l'objet	note|provenance|description	utilisé jusqu'en 1950
+C	filemaker-fr	Coût restauration	price	300 € ¦ 80 €
+C	filemaker-fr	Légataire	previous_owner	Exemple
+C	filemaker-fr	Mot de passe	confidential	xxxx
+C	archives-fr	Cote	call_number	1 Fi 12 ¦ 3 E 4
+C	archives-fr	Intitulé	title	Registre des délibérations
+C	archives-fr	Dates extrêmes	creation_date	1790-1802 ¦ 1914-1918
+C	archives-fr	Niveau de description	level	fonds ¦ article
+C	archives-fr	Importance matérielle	extent	3 boîtes ¦ 0,5 ml
+C	archives-fr	Producteur	creator	Mairie d'Exemple
+C	archives-fr	Conditions d'accès	rights	Communicable
+C	archives-fr	Magasin / travée	storage	M2 T14
+C	archives-fr	Historique de conservation	provenance	versement de 1950
+C	archives-fr	Date de communicabilité	visibility|none	2045

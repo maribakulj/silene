@@ -86,6 +86,12 @@ fn delimiter_of(text: &str) -> Option<u8> {
     best.2
 }
 
+/// For rows of all widths, or of a single column.
+fn commonest(text: &str) -> u8 {
+    let count = |d: &u8| text.bytes().filter(|b| b == d).count();
+    DELIMITERS.into_iter().max_by_key(count).unwrap_or(b',')
+}
+
 /// Turns any encoding into UTF-8 as it is read.
 pub(super) struct Decoded<R> {
     inner: R,
@@ -200,8 +206,7 @@ pub(super) fn inspect(
     let text = String::from_utf8_lossy(&text);
     let delimiter = match options.delimiter {
         Some(c) => u8::try_from(c).map_err(|_| malformed("the delimiter is one ASCII sign"))?,
-        // A single column has none.
-        None => delimiter_of(&text).unwrap_or(b','),
+        None => delimiter_of(&text).unwrap_or_else(|| commonest(&text)),
     };
     let first: Vec<Vec<String>> = reader(text.as_bytes(), delimiter, &Allowance::new())
         .records()
