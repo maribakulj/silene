@@ -19,7 +19,7 @@ Silene tells you what will not follow: passwords, to be typed again; folders of 
 
 Whoever installs Silene follows [Putting a server online](../going-online.md) and gives you access to its pages.
 
-1. **Take up a catalogue prepared elsewhere**: give the transfer file.
+1. **Take up a catalogue prepared elsewhere**: give the transfer file. Silene shows what would become public, and opens nothing until you agree.
 2. **Put online on the Internet**: give the address you want. Silene checks that it leads to this server. If not, it says what to correct and writes the request to send.
 3. Read and accept the terms of the body that issues the certificate, the proof that the site is yours. Silene asks for it, then renews it by itself.
 4. Click **Open these pages at the new address**, and carry on from there.
