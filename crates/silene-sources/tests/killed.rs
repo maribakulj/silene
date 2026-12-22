@@ -51,6 +51,7 @@ fn child() {
         secrets: &NoSecrets,
         cancel: &Cancel::default(),
         today: None,
+        folders: None,
     };
     let request = Request {
         full: full == "full",
@@ -260,8 +261,10 @@ impl Bench {
         std::thread::sleep(wait);
         child.kill().unwrap();
         let ended = child.wait().unwrap();
-        assert!(ended.success() || ended.code().is_none(), "{ended}");
-        self.kills += usize::from(!ended.success());
+        // Windows gives 1 to a program that is killed; a test that fails, 101.
+        let killed = ended.code() == cfg!(windows).then_some(1);
+        assert!(ended.success() || killed, "{ended}");
+        self.kills += usize::from(killed);
     }
 
     /// How long a reading takes in all, and to be applied.

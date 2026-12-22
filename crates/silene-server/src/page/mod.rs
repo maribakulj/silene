@@ -7,6 +7,7 @@ use crate::{
     AppState, Language, Settings,
     answer::{self, Problem, ask},
     direct,
+    formats::CSV,
     guard::Head,
     linked_art,
     params::{self, Params, address, sort_name},
@@ -115,7 +116,8 @@ impl Visit {
             settings,
             language,
             asked: form_urlencoded::parse(query.as_bytes()).any(|(n, _)| n == "lang"),
-            path: path.to_owned(),
+            // Two of them at the start would be the address of another site.
+            path: format!("/{}", path.trim_start_matches(['/', '\\'])),
             params: Params(known),
         }
     }
@@ -273,6 +275,24 @@ impl Visit {
             previous => (number > 1).then(|| href(number - 1)),
             next => (number < last).then(|| href(number + 1)),
         }
+    }
+
+    /// Where the results are given as a table, when they can be. Spreadsheets
+    /// set in French expect semicolons.
+    fn table(&self, direct: bool, total: u64) -> Option<String> {
+        let mut formats = self.settings.formats.iter().flat_map(|f| f.exports);
+        if direct || total > u64::from(MAX_DEPTH) || !formats.any(|e| e.name == CSV) {
+            return None;
+        }
+        let asked = self.params.0.iter();
+        let mut kept: Vec<_> = asked
+            .filter(|(name, _)| params::NARROWS.contains(&name.as_str()))
+            .cloned()
+            .collect();
+        if self.language == Language::French {
+            kept.push(("separator".to_owned(), "semicolon".to_owned()));
+        }
+        Some(address("/v1/export/csv", &kept))
     }
 
     pub fn render(&self, name: &str, content: Value) -> Result<String, Problem> {
@@ -618,6 +638,7 @@ async fn results(state: &AppState, visit: Visit) -> Result<(String, Option<Strin
             facets,
             items => visit.items(&found),
             pager => visit.pager(page, found.total),
+            table => visit.table(direct.is_some(), found.total),
         },
     )?;
     Ok((text, None))

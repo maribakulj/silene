@@ -9,6 +9,7 @@ use silene_sources::failure::{Code, Failure};
 use silene_sources::http::Network;
 use silene_sources::json::{Api, PageStyle, Size};
 use silene_sources::oai::Oai;
+use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -357,9 +358,15 @@ fn a_site_that_answers_the_same_everywhere_is_left_soon() {
             detect(&format!("{}/catalogue/", server.address), false, access)
         });
         assert!(found.connection.is_none() && !found.failures.is_empty());
+        let requests = server.requests();
+        let read = requests
+            .iter()
+            .filter(|r| r.target.ends_with("verb=ListMetadataFormats"))
+            .map(|r| &r.target);
+        // The address typed, then three others.
+        assert_eq!(read.collect::<HashSet<_>>().len(), 4);
         // Reading at every address that answers takes 46 and 102.
-        let asked = server.requests().len();
-        assert!(asked < 40, "{asked} requests");
+        assert!(requests.len() < 40, "{} requests", requests.len());
     }
 }
 

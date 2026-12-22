@@ -54,6 +54,7 @@ pub(crate) const WORDS: &[(&str, &str, &str)] = &[
     ("results.chosen", "Filtres choisis", "Chosen filters"),
     ("results.remove", "Retirer", "Remove"),
     ("results.filter", "Affiner la recherche", "Refine the search"),
+    ("results.table", "Télécharger ces résultats en tableau (CSV)", "Download these results as a table (CSV)"),
     ("results.more", "Voir plus", "See more"),
     ("pager.label", "Pages de résultats", "Result pages"),
     ("pager.page", "Page", "Page"),

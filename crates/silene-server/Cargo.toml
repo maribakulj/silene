@@ -35,6 +35,7 @@ tower-http = { version = "0.6", features = ["compression-br", "compression-gzip"
 tracing = "0.1"
 
 [dev-dependencies]
+csv.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["io-util", "test-util"] }
 tower = { version = "0.5", features = ["util"] }

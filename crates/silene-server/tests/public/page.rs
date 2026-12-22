@@ -34,6 +34,25 @@ async fn every_link_leads_somewhere_and_nothing_comes_from_outside() {
     assert!(seen.len() > 100, "{} pages", seen.len());
 }
 
+/// "//other.example" is the page of another site.
+#[tokio::test]
+async fn an_address_never_becomes_a_link_to_elsewhere() {
+    let app = App::full();
+    for path in [
+        "//other.example/",
+        "///other.example/a?lang=en",
+        "/\\other.example/",
+    ] {
+        let reply = app.get(path).await;
+        assert_eq!(reply.status, StatusCode::NOT_FOUND);
+        let page = read(reply.text());
+        for link in page.split("href=\"").skip(1) {
+            let link = link.replace('\\', "/");
+            assert!(!link.starts_with("//"), "{path}: {link:.40}");
+        }
+    }
+}
+
 #[tokio::test]
 async fn shows_a_painting_with_its_reserves() {
     let app = App::full();

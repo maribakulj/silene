@@ -9,12 +9,13 @@ Une seule page pour ce qu'il faut savoir avant de s'y fier. Les mesures sont dan
 - **Il n'écrit jamais dans le logiciel lu.** Une erreur se corrige à la source.
 - Il n'a ni comptes de lecteurs, ni prêts, ni réservations.
 - Un ordinateur éteint ne montre rien : pour un catalogue ouvert à tous en permanence, il faut un serveur ([mettre en ligne](mettre-en-ligne.md)).
-- Une source interrogée à chaque visite, sans copie, n'est offerte ni à la moisson ni à l'export, et ses noms n'ont pas de liens vers les référentiels.
+- Une source interrogée à chaque visite, sans copie, n'est offerte ni à la moisson ni à l'export, et ses noms n'ont pas de liens vers les référentiels. Si une nouvelle information y dit un jour qui peut voir une notice, Silene ne s'en aperçoit pas : il faut revoir ses réglages. Une source lue, elle, s'arrête et le demande.
 
 ## Ce qui prend du temps
 
 - Une notice supprimée ou masquée disparaît à la lecture suivante, six heures par défaut, quand le logiciel l'annonce. **Certains ne l'annoncent pas** : c'est alors dans la journée. La [liste](certification.md) le dit pour chacun. Pour la retirer tout de suite, cachez-la dans Silene ([Cacher une notice](guide/apres.md)) : elle quitte aussitôt tout ce qui est public et n'y revient que si vous le demandez. Elle reste dans votre logiciel, et mille notices au plus par catalogue se cachent ainsi une à une.
-- Une image dont l'autorisation de publication prend fin, quand la source le dit, est retirée à la lecture complète suivante : dans la journée. Si la source ne répond plus, elle reste jusqu'à ce que le catalogue se ferme.
+- **Une notice que vous avez cachée et qui change de numéro** dans votre logiciel est retenue à la lecture complète. Si le logiciel n'annonce pas l'ancien numéro comme supprimé, elle peut paraître sous le nouveau jusqu'à cette lecture : un jour au plus.
+- Une image dont l'autorisation de publication prend fin, quand la source le dit, est retirée à la lecture complète suivante : dans la journée. Si la source ne répond plus, elle reste jusqu'à ce que le catalogue se ferme. Une source que vous avez choisi de ne lire qu'à la demande la garde jusqu'à ce que vous la relisiez.
 - Un moissonneur qui a déjà pris une notice en garde une copie. Silene lui annonce la suppression ; il ne peut pas l'imposer.
 
 ## Ce qui se trompe parfois

@@ -17,6 +17,7 @@ Ouvrez Silene : sa page d'accueil dit si le catalogue est visible, de qui, combi
 | corriger une fiche | corrigez-la dans votre logiciel, puis faites relire le catalogue, ou remplacez le fichier. Silene ne modifie pas les fiches |
 | cacher une notice tout de suite | **Cacher une notice**, collez son adresse, vérifiez son titre, **Cacher maintenant** |
 | en ajouter un second | **Ajouter un autre catalogue** |
+| obtenir une liste de notices dans Excel ou LibreOffice | cherchez-les sur la page publique, puis **Télécharger ces résultats en tableau (CSV)**, sous la liste : 10 000 notices au plus. Le tableau ne contient que ce qui est public |
 | montrer le catalogue hors de cet ordinateur | **Changer qui peut le voir** ; pour Internet, [Mettre en ligne](en-ligne.md) |
 | relier vos auteurs et vos termes à IdRef, VIAF ou l'AAT | [Relier les noms et les termes](referentiels.md) |
 | garder une copie de sûreté | **Entretien**, **Faire une sauvegarde**. Sur votre ordinateur, Silene n'en fait pas de lui-même, sauf avant une mise à jour : faites-en une de temps en temps |
@@ -36,6 +37,8 @@ Deux choses restent à faire ailleurs. La notice est toujours dans votre logicie
 **« Une colonne nouvelle dit peut-être qui peut voir une notice »** : votre tableau a changé, par exemple avec une colonne « Confidentiel ». Silene s'arrête avant de publier, et le public garde l'ancienne version. Cliquez sur **Répondre** : la page est la même que la première fois. Il fait de même si une telle colonne disparaît. Une réponse jamais vue dans une colonne connue n'arrête rien ; les notices qui la portent restent chez vous jusqu'à votre réponse.
 
 **« … notices que vous avez cachées pourraient revenir au public »** : elles ne sont plus sous leur numéro, souvent après un changement de logiciel. Cherchez-les chez vous, cachez-les d'avance sous leur nouveau numéro, puis cochez **J'ai vérifié**. Rien n'est publié avant.
+
+**« Silene ne sait plus quelles notices vous aviez cachées »** : vous avez remis une sauvegarde à la place d'un catalogue abîmé, et la liste n'a pas pu être relue. Elle le peut le plus souvent. Si une famille, un ayant droit ou un juge vous a demandé un retrait depuis cette sauvegarde, cachez de nouveau la notice, puis cochez **J'ai caché ces notices de nouveau, ou il n'y en avait aucune**. Le catalogue reste fermé avant.
 
 **« Ces personnes ne sont pas publiées »** : votre logiciel relie des personnes aux notices par un mot que Silene ne connaît pas. **Dire leur rôle** vous laisse choisir, mot par mot ; tant que ce n'est pas fait, il se tait, car ce pourrait être un donateur ou un ancien propriétaire.
 

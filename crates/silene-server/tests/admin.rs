@@ -28,7 +28,7 @@ use silene_sources::{
 use silene_store::Store;
 use std::{
     fs::File,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicI64, Ordering},
@@ -42,6 +42,7 @@ use tower::ServiceExt;
 #[derive(Default)]
 struct Desk {
     server: bool,
+    folders: Vec<PathBuf>,
     online: Mutex<Online>,
     replaced: Mutex<Option<i64>>,
     free: Arc<Mutex<Option<u64>>>,
@@ -51,6 +52,7 @@ impl Program for Desk {
     fn about(&self) -> About {
         About {
             desktop: !self.server,
+            folders: self.folders.clone(),
             public_url: "http://127.0.0.1:7453".to_owned(),
             ..About::default()
         }
@@ -680,6 +682,86 @@ async fn a_catalogue_without_its_file_stays_published_and_asks_for_it_when_it_ch
     assert_eq!(desk.total().await, 18);
     let (_, page) = desk.page("/admin/maintenance").await;
     assert!(page.contains("name=\"files\""), "{page}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_reads_only_the_folders_its_keeper_named() {
+    let machine = tempfile::tempdir().unwrap();
+    let place = |name: &str| {
+        let folder = machine.path().join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    };
+    let (named, nightly, secret) = (place("export"), place("export/nightly"), place("secret"));
+    std::fs::write(nightly.join("catalogue.csv"), table(20)).unwrap();
+    std::fs::write(secret.join("catalogue.csv"), table(20)).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&secret, named.join("way_out")).unwrap();
+    let on_server = |folders: Vec<PathBuf>| Desk {
+        server: true,
+        folders,
+        ..Desk::default()
+    };
+
+    // Nobody named one: what to ask for is ready.
+    let desk = Desktop::with(tempfile::tempdir().unwrap(), on_server(Vec::new()));
+    desk.send("/admin/language", "language=en").await;
+    let (_, page) = desk.page("/admin/new").await;
+    assert!(page.contains("A folder on the server"), "{page}");
+    let (_, page) = desk.page("/admin/folder").await;
+    assert!(page.contains("folders = ["), "{page}");
+    let at = |folder: &Path| format!("at={}", form_urlencoded(&folder.to_string_lossy()));
+    let refused = "Here Silene only reads the folders named";
+    let (_, page) = desk.send("/admin/folder", &at(&nightly)).await;
+    assert!(page.contains(refused), "{page}");
+
+    let desk = desk.again_on(on_server(vec![named.clone()]));
+    let (_, page) = desk.page("/admin/folder").await;
+    assert!(page.contains(">nightly<"), "{page}");
+    assert!(!page.contains("way_out") && !page.contains("Folder above"));
+    let above = named.join("..");
+    let climbing = nightly.join("../../secret");
+    for outside in [
+        machine.path(),
+        &secret,
+        &above,
+        &climbing,
+        &named.join("way_out"),
+    ] {
+        if !outside.exists() {
+            continue;
+        }
+        let address = format!("/admin/folder?{}", at(outside));
+        let reply = ask(&desk.private, asking(&address)).await;
+        assert_eq!(reply.status, StatusCode::NOT_FOUND, "{outside:?}");
+        // Typed where an address is asked for, it is no better.
+        let (_, page) = desk.send("/admin/folder", &at(outside)).await;
+        assert!(page.contains(refused), "{outside:?}: {page}");
+        let (_, page) = desk
+            .send("/admin/folder", &at(&outside.join("catalogue.csv")))
+            .await;
+        assert!(page.contains(refused), "{outside:?}: {page}");
+    }
+    let (_, page) = desk.page(&format!("/admin/folder?{}", at(&nightly))).await;
+    assert!(
+        page.contains("Folder above") && page.contains("1 file"),
+        "{page}"
+    );
+    let (at_step, _) = desk.send("/admin/folder", &at(&nightly)).await;
+    let key = at_step.split('/').nth(3).unwrap().to_owned();
+    let to = |step: &str| format!("/admin/s/{key}/{step}");
+    desk.send(&to("columns"), COLUMNS).await;
+    desk.send(&to("fields"), FIELDS).await;
+    desk.send(&to("reach"), "site=Museum&reach=network").await;
+    let (at_step, page) = desk.send(&to("publish"), "").await;
+    assert_eq!(at_step, to("done"), "{page}");
+    assert_eq!(desk.total().await, 18);
+
+    // No longer named: no longer read, and what was public stays.
+    let desk = desk.again_on(on_server(vec![secret]));
+    let (_, page) = desk.send(&to("read"), "").await;
+    assert!(page.contains(refused), "{page}");
+    assert_eq!(desk.total().await, 18);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1395,8 +1477,7 @@ async fn nothing_opens_while_nobody_knows_what_was_hidden() {
     // The store is damaged, and the person had agreed beforehand.
     let current = desk.data.path().join("silene.sqlite");
     drop((desk.public, desk.private));
-    desk.admin.stop();
-    desk.admin.close();
+    let_go(desk.admin, &desk.data);
     std::fs::write(&current, "a disk that dies".repeat(1000)).unwrap();
     let aside = elsewhere.path().join("compared.sqlite");
     std::fs::copy(&copy, &aside).unwrap();
@@ -1414,6 +1495,24 @@ async fn nothing_opens_while_nobody_knows_what_was_hidden() {
     hide(&desk, "1990.3", "").await;
     desk.send("/admin/restored", "looked=yes").await;
     assert_eq!(desk.total().await, 17);
+
+    // Nothing came back: it is asked once there is a catalogue again.
+    desk.send("/admin/s/objects/remove", "").await;
+    let desk = {
+        let empty = tempfile::tempdir().unwrap();
+        std::fs::write(empty.path().join("restored.json"), "{").unwrap();
+        drop(desk);
+        Desktop::open(empty)
+    };
+    desk.send("/admin/language", "language=en").await;
+    desk.page("/admin").await;
+    desk.prepare(20).await;
+    let (at, page) = desk.send("/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/restored", "{page}");
+    assert!(page.contains("no longer knows which records"), "{page}");
+    assert!(!page.contains("nothing more than before"), "{page}");
+    let shut = desk.public("/v1/search").await.status;
+    assert_eq!(shut, StatusCode::SERVICE_UNAVAILABLE);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1429,6 +1528,7 @@ async fn going_back_to_older_settings_shows_no_hidden_record() {
             "/v1/facets",
             "/v1/suggest?q=teap",
             "/v1/export/jsonl",
+            "/v1/export/csv",
             "/v1/export/nt",
             "/v1/export/lido.xml",
             "/oai?verb=ListRecords&metadataPrefix=oai_dc",
@@ -1658,17 +1758,15 @@ async fn omeka(uri: Uri, _: HeaderMap) -> Response {
     Json(if later { json!([]) } else { json!([item]) }).into_response()
 }
 
-/// The public gateway of a museum's CollectionSpace.
-async fn gateway(uri: Uri, _: HeaderMap) -> Response {
-    if uri.path() != "/gateway/core/es/doc/_search" {
-        return StatusCode::NOT_FOUND.into_response();
+/// A museum's page in a portal of museum-digital, constructed.
+async fn portal(uri: Uri, _: HeaderMap) -> Response {
+    match uri.path() {
+        "/oai" => repository(&uri, 1..=3, ""),
+        "/" => {
+            Html("<a href=\"https://hessen.museum-digital.de/objects\">Objects</a>").into_response()
+        }
+        _ => StatusCode::NOT_FOUND.into_response(),
     }
-    let title = json!([{"title": "The weaver"}]);
-    let row = json!({"_id": "x", "sort": [1], "_source": {
-        "ecm:name": "abc-1", "collectionobjects_common:titleGroupList": title}});
-    Json(json!({"timed_out": false, "_shards": {"failed": 0},
-        "hits": {"total": 1, "hits": [row]}}))
-    .into_response()
 }
 
 /// A photo library that asks for a key.
@@ -1716,9 +1814,8 @@ async fn only_what_was_tried_is_called_certified() {
     assert!(page.contains("Recognised: Omeka S"), "{page}");
     assert!(page.contains(said), "{page}");
 
-    let gateway = format!("{}gateway/core", serve(gateway).await);
-    let (_, page) = desk.connect(&gateway).await;
-    assert!(page.contains("Recognised: CollectionSpace"), "{page}");
+    let (_, page) = desk.connect(&serve(portal).await).await;
+    assert!(page.contains("Recognised: museum-digital"), "{page}");
     assert!(!page.contains("Certified"), "{page}");
 }
 
@@ -1984,6 +2081,7 @@ async fn shows(desk: &Desktop, record: &str, is_there: bool) {
         "/v1/search?q=teapot",
         "/v1/search?source=objects",
         "/v1/export/jsonl",
+        "/v1/export/csv",
         "/oai?verb=ListRecords&metadataPrefix=oai_dc",
     ] {
         let text = desk.public(address).await.text;
@@ -2133,7 +2231,7 @@ async fn nothing_is_read_without_room() {
     });
     let (_, page) = desk.send("/admin/s/objects/read", "").await;
     assert!(page.contains("almost no room left"), "{page}");
-    assert!(page.contains("Only 100 MB are free"), "{page}");
+    assert!(page.contains("Only 100\u{a0}MB are free"), "{page}");
     assert_eq!(desk.total().await, 1);
     *free.lock().unwrap() = Some(50_000_000_000);
     ahead.fetch_add(3600, Ordering::Relaxed);
@@ -2143,7 +2241,7 @@ async fn nothing_is_read_without_room() {
         "{page}"
     );
     let (_, page) = desk.page("/admin/maintenance").await;
-    assert!(page.contains("50 GB"), "{page}");
+    assert!(page.contains("50\u{a0}GB"), "{page}");
 }
 
 /// Whether the museum has just tied a person with a new word.
@@ -2156,10 +2254,10 @@ async fn forgetful(uri: Uri, _: HeaderMap) -> Response {
     } else {
         3
     };
-    repository(&uri, 1..=left)
+    repository(&uri, 1..=left, "")
 }
 
-fn repository(uri: &Uri, held: std::ops::RangeInclusive<u8>) -> Response {
+fn repository(uri: &Uri, held: std::ops::RangeInclusive<u8>, more: &str) -> Response {
     let asked = uri.query().unwrap_or_default();
     let record = |n: u8| {
         format!(
@@ -2186,7 +2284,7 @@ fn repository(uri: &Uri, held: std::ops::RangeInclusive<u8>) -> Response {
         "<error code=\"noRecordsMatch\">none</error>".to_owned()
     } else {
         let records: String = held.map(record).collect();
-        format!("<ListRecords>{records}</ListRecords>")
+        format!("<ListRecords>{records}{more}</ListRecords>")
     };
     let page = format!(
         "<?xml version=\"1.0\"?><OAI-PMH xmlns=\"http://www.openarchives.org/OAI/2.0/\">\
@@ -2226,12 +2324,46 @@ async fn a_record_deleted_without_a_word_goes_when_everything_is_read() {
     assert_eq!(desk.total().await, 2);
 }
 
+async fn thousands(uri: Uri, _: HeaderMap) -> Response {
+    let more = "<resumptionToken completeListSize=\"1200000\">next</resumptionToken>";
+    repository(&uri, 1..=60, more)
+}
+
+async fn nobody_counted(uri: Uri, _: HeaderMap) -> Response {
+    repository(&uri, 1..=60, "<resumptionToken>next</resumptionToken>")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_preview_says_what_reading_everything_will_take() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    let preview = async |address: String| {
+        let source = Source {
+            key: "objects".to_owned(),
+            name: "Letters".to_owned(),
+            domain: Domain::Library,
+            connection: Connection::new(Kind::OaiPmh, address),
+            mapping: None,
+            policy: Policy::proposed(Domain::Library),
+            schedule: Schedule::default(),
+        };
+        desk.import(&configuration(&source)).await;
+        desk.page("/admin/s/objects/preview").await.1
+    };
+    let page = preview(format!("{}oai", serve(thousands).await)).await;
+    assert!(page.contains("Silene will read 1,200,000 records. It will take"));
+    assert!(page.contains("It will need at most"), "{page}");
+    let page = preview(format!("{}oai", serve(nobody_counted).await)).await;
+    assert!(page.contains("cannot tell beforehand"), "{page}");
+    assert!(!page.contains("will need at most"), "{page}");
+}
+
 async fn letters(uri: Uri, _: HeaderMap) -> Response {
-    repository(&uri, 1..=3)
+    repository(&uri, 1..=3, "")
 }
 
 async fn postcards(uri: Uri, _: HeaderMap) -> Response {
-    repository(&uri, 4..=6)
+    repository(&uri, 4..=6, "")
 }
 
 #[tokio::test(flavor = "multi_thread")]

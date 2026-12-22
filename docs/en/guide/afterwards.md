@@ -17,6 +17,7 @@ Open Silene: its home page says whether the catalogue can be seen, by whom, how 
 | correct a record | correct it in your software, then have the catalogue read again, or replace the file. Silene does not change records |
 | hide one record at once | **Hide a record**, paste its address, check its title, **Hide now** |
 | add a second one | **Add another catalogue** |
+| get a list of records in Excel or LibreOffice | search for them on the public page, then **Download these results as a table (CSV)**, below the list: 10,000 records at most. The table only holds what is public |
 | show the catalogue beyond this computer | **Change who can see it**; for the Internet, [Putting it online](online.md) |
 | link your makers and your terms to VIAF, ULAN or the AAT | [Linking names and terms](links.md) |
 | keep a safety copy | **Maintenance**, **Make a backup**. On your own computer Silene makes none by itself, except before an update: make one from time to time |
@@ -36,6 +37,8 @@ Two things remain to be done elsewhere. The record is still in your software: hi
 **"A new column may say who can see a record"**: your sheet has changed, for example with a "Confidential" column. Silene stops before it publishes, and the public keeps the former version. Click **Answer**: the page is the same as the first time. It does the same if such a column disappears. An answer never seen before in a known column stops nothing; the records that hold it stay with you until you answer.
 
 **"… records you have hidden could come back to the public"**: they are no longer under their number, often after a change of software. Look for them on your side, hide them ahead under their new number, then tick **I have checked**. Nothing is published before.
+
+**"Silene no longer knows which records you had hidden"**: you put a backup back in place of a damaged catalogue, and the list could not be read. Most often it can. If a family, a rights holder or a judge asked you for a removal since that backup, hide the record again, then tick **I have hidden these records again, or there were none**. The catalogue stays closed before.
 
 **"These people are not published"**: your software ties people to records with a word Silene does not know. **Say their part** lets you choose, word by word; until you do, it stays silent, because it could be a donor or a former owner.
 

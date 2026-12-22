@@ -114,7 +114,7 @@ sudo silene restore /var/lib/silene/backups/silene-daily-….zip
 sudo systemctl start silene
 ```
 
-Si la sauvegarde rendait public quelque chose qui ne l'est plus, le site reste fermé jusqu'à votre réponse : ouvrez l'administration, qui en donne la liste. Pour répondre d'avance : `sudo silene restore … --publish`. Les réglages de la machine ne viennent jamais d'une sauvegarde.
+Si la sauvegarde rendait public quelque chose qui ne l'est plus, le site reste fermé jusqu'à votre réponse : ouvrez l'administration, qui en donne la liste. Pour répondre d'avance : `sudo silene restore … --publish`. Une seule question reste posée malgré cela : quelles notices étaient cachées, si le catalogue remplacé est trop abîmé pour le dire. Les réglages de la machine ne viennent jamais d'une sauvegarde.
 
 La commande est lancée par root, mais c'est le service, sous son propre compte, qui touche à son dossier.
 
@@ -125,6 +125,21 @@ Ce que la sauvegarde remplace est gardé trente jours dans le même dossier. Le 
 Dans le navigateur, **Reprendre un catalogue préparé ailleurs**. Ou, service arrêté, `sudo silene import transfert.zip`. Le fichier vient de Windows, de macOS ou de Linux.
 
 Rien n'est public avant votre accord : l'administration montre ce qui le deviendrait, source par source. `--publish` donne cet accord d'avance. Une source lue dans un fichier ou un dossier de l'autre ordinateur garde ses notices, mais ne se met plus à jour : envoyez le fichier, ou indiquez un dossier du serveur. Les réglages propres à l'autre ordinateur, comme son adresse et son port, ne suivent pas.
+
+## Un dossier où un logiciel dépose ses exports
+
+Un logiciel de gestion peut déposer chaque nuit un export sur le serveur, et Silene le relit seul. L'administration ne lit de la machine que les dossiers nommés dans `/etc/silene/config.toml`, en haut du fichier, avant la première ligne entre crochets :
+
+```toml
+folders = ["/srv/export"]
+```
+
+Puis `sudo systemctl restart silene`. Le service doit pouvoir lire le dossier et ses fichiers ; il n'y écrit rien. Il ne voit pas `/home`. Si tout le monde ne peut pas lire le dossier, `sudo systemctl edit silene` donne au service le groupe qui le peut :
+
+```ini
+[Service]
+SupplementaryGroups=ce-groupe
+```
 
 ## Retirer l'adresse
 

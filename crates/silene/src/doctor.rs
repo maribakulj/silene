@@ -1,6 +1,6 @@
 //! `silene doctor`: what to read, or to send, when something is wrong.
 
-use std::fs;
+use std::fs::{self, File};
 use std::process::ExitCode;
 
 use anyhow::{Result, anyhow};
@@ -106,7 +106,9 @@ fn folder(settings: &Settings) -> Result<String> {
     let data = &settings.data;
     create_private_dir(data)?;
     let probe = data.join(".silene-doctor");
-    fs::write(&probe, "").map_err(|error| anyhow!("{}: {error}", data.display()))?;
+    // Not through a link left there: root may be asking.
+    fs::remove_file(&probe).ok();
+    File::create_new(&probe).map_err(|error| anyhow!("{}: {error}", data.display()))?;
     fs::remove_file(&probe)?;
     let (path, free) = (data.display(), fs4::available_space(data)? / 1_000_000);
     Ok(say!("{path}, {free} Mo libres", "{path}, {free} MB free"))

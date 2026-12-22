@@ -23,14 +23,12 @@
 <p id="typed-help">{{ t("where.address_help") }}</p>
 <input type="text" id="typed" name="typed" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="typed-help" placeholder="{{ t('where.address_example') }}">
 </div>
-{% if desktop %}
 <p class="or">{{ t("or") }}</p>
 <div class="way">
-<p class="big">{{ t("where.folder") }}</p>
+<p class="big">{% if desktop %}{{ t("where.folder") }}{% else %}{{ t("where.server_folder") }}{% endif %}</p>
 <p>{{ t("where.folder_help") }}</p>
 <a class="button second" href="/admin/folder{% if instead %}?instead={{ instead }}{% endif %}">{{ t("where.folder_button") }}</a>
 </div>
-{% endif %}
 </div>
 <div class="actions"><button data-busy="{{ t('busy.look') }}">{{ t("continue") }}</button></div>
 </form>

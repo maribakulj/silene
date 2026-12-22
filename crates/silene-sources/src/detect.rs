@@ -6,7 +6,7 @@
 use crate::config::{Connection, Kind, under, with_query};
 use crate::connector::{Collection, Item, Start};
 use crate::failure::{Code, Failure, Lang};
-use crate::files::Files;
+use crate::files::{Files, located};
 use crate::guard::parse_address;
 use crate::http::{Answer, Client, Network, place, same_site};
 use crate::json::{propose_api, text_at};
@@ -286,6 +286,7 @@ pub fn detect(typed: &str, internal: bool, access: &Access<'_>) -> Detection {
 }
 
 fn local(path: &Path, access: &Access<'_>, found: &mut Detection) -> Result<(), Failure> {
+    located(path, access.folders)?;
     let kind = if path.is_dir() {
         Kind::Folder
     } else {
@@ -403,8 +404,9 @@ fn remote(
         found.evidence.push(mark.to_owned());
     }
     let page = match client.ask(&address) {
-        // Typed without "https://", it may be a site that has none.
-        Err(f) if f.code == Code::Unreachable && !typed.contains("://") => {
+        // Typed without "https://", it may be a site that has none, behind a
+        // firewall that refuses or says nothing.
+        Err(f) if matches!(f.code, Code::Unreachable | Code::Timeout) && !typed.contains("://") => {
             address = parse_address(&format!("http://{typed}"))?;
             client.ask(&address)?
         }

@@ -4,7 +4,7 @@ use crate::{
     AppState, Settings, answer,
     answer::{Problem, ask},
     direct, download,
-    formats::{MANIFEST, Writer, checked, write_tree},
+    formats::{CSV, MANIFEST, Writer, checked, write_tree},
     guard::Who,
     linked_art, openapi,
     params::{self, Params, address, search},
@@ -18,12 +18,16 @@ use axum::{
     routing::get,
 };
 use serde_json::{Map, Value, json};
-use silene_formats::iiif;
+use silene_formats::{iiif, spreadsheet};
 use silene_policy::Published;
-use silene_store::{Change, Facet, FacetValue, Hit, Page, Store, Suggestion};
+use silene_store::{Change, Facet, FacetValue, Hit, MAX_DEPTH, Page, Query, Store, Suggestion};
 use std::collections::BTreeMap;
 
 type Answer = Result<Response, Problem>;
+
+/// The results a download takes from the store at once.
+const AT_ONCE: u32 = 100;
+const CHANGED: &str = "the catalogue changed during the download";
 
 pub(crate) fn router() -> Router<AppState> {
     Router::new()
@@ -463,32 +467,102 @@ async fn collection_manifest(
     })
 }
 
-/// `/v1/export/{format}`: every record, in one file.
+/// `/v1/export/{format}`: every record, or the results of a search, in one
+/// file.
 async fn export(
     State(state): State<AppState>,
     Extension(who): Extension<Who>,
     Path(name): Path<String>,
     RawQuery(query): RawQuery,
 ) -> Answer {
-    Params::read(&query.unwrap_or_default(), &[])?;
     let settings = state.settings();
     let (format, export) = settings
         .formats
         .iter()
-        .find_map(|f| Some((*f, f.export.filter(|e| e.name == name)?)))
+        .find_map(|f| Some((*f, *f.exports.iter().find(|e| e.name == name)?)))
         .ok_or_else(Problem::not_found)?;
+    let allowed: Vec<&str> = params::NARROWS
+        .into_iter()
+        .chain((name == CSV).then_some("separator"))
+        .collect();
+    let params = Params::read(&query.unwrap_or_default(), &allowed)?;
+    let semicolon = match params.one("separator")? {
+        None | Some("comma") => false,
+        Some("semicolon") => true,
+        Some(_) => {
+            let known = "One of: comma, semicolon.";
+            return Err(Problem::parameter("separator", known));
+        }
+    };
+    let asked = params.0.iter().any(|(name, _)| name != "separator");
+    let results = match asked {
+        true => Some(results(&state, &settings, search(&params)?).await?),
+        false => None,
+    };
     let store = state.store().clone();
     let mut out = download::stream(&state, who, export.mime, move |out| {
-        let items = store
-            .records()
+        let mut all = match results {
+            Some(results) => Box::new(results) as Box<dyn Iterator<Item = _>>,
+            None => Box::new(store.records()),
+        };
+        let items = all
+            .by_ref()
             .map(|i| Ok(i?.absolute(&settings.site.base_url)));
         let items = items.filter(|i| i.as_ref().map_or(true, |i| format.fits(i)));
-        checked(items, |items| (export.write)(items, &settings.site, out))
+        checked(items, |items| match semicolon {
+            true => spreadsheet::write(items, &settings.site, b';', out),
+            false => (export.write)(items, &settings.site, out),
+        })
     })?;
     if let Ok(value) = HeaderValue::from_str(&format!("attachment; filename=\"records.{name}\"")) {
         out.headers_mut().insert(header::CONTENT_DISPOSITION, value);
     }
     Ok(out)
+}
+
+/// The records a search finds, in its order.
+async fn results(
+    state: &AppState,
+    settings: &Settings,
+    mut query: Query,
+) -> Result<impl Iterator<Item = silene_store::Result<Published>> + Send + use<>, Problem> {
+    if direct::named(settings, &query)?.is_some() {
+        let why = "This source is asked at each visit: it has no download.";
+        return Err(Problem::parameter("source", why));
+    }
+    (query.offset, query.limit) = (0, AT_ONCE);
+    let first = query.clone();
+    let total = ask(state, move |s| Ok(s.search(&first)?)).await?.total;
+    if total > u64::from(MAX_DEPTH) {
+        return Err(Problem::parameter(
+            "q",
+            format!("More than {MAX_DEPTH} results: narrow the search, or take the whole file."),
+        ));
+    }
+    let store = state.store().clone();
+    let mut hits = Vec::new().into_iter();
+    // The first page is asked again: from here on, what is withdrawn cuts the
+    // download.
+    Ok(std::iter::from_fn(move || {
+        if let Some(hit) = hits.next() {
+            let hit: Hit = hit;
+            return Some(Ok(hit.item));
+        }
+        if u64::from(query.offset) >= total {
+            return None;
+        }
+        let page = store.search(&query);
+        query.offset += AT_ONCE;
+        match page {
+            Ok(page) if page.total == total => {
+                hits = page.hits.into_iter();
+                hits.next().map(|hit| Ok(hit.item))
+            }
+            // The pages would not follow each other.
+            Ok(_) => Some(Err(silene_store::Error::BadRequest(CHANGED.to_owned()))),
+            Err(error) => Some(Err(error)),
+        }
+    }))
 }
 
 async fn linked_art_document(

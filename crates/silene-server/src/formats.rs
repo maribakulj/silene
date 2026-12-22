@@ -3,7 +3,7 @@
 //! is everywhere at once.
 
 use crate::Settings;
-use silene_formats::{Site, crm, dc, ead, iiif, lido, linked_art};
+use silene_formats::{Site, crm, dc, ead, iiif, lido, linked_art, spreadsheet};
 use silene_model::Kind;
 use silene_policy::Published;
 use silene_store::Tree;
@@ -22,7 +22,7 @@ pub type Items<'a> = &'a mut dyn Iterator<Item = Published>;
 /// A record and all that stands below it, each with its depth.
 pub type Units<'a> = &'a mut dyn Iterator<Item = (usize, Published)>;
 
-/// How a format gives the whole catalogue: `/v1/export/{name}`.
+/// How a format gives many records in one file: `/v1/export/{name}`.
 #[derive(Debug, Clone, Copy)]
 pub struct Export {
     pub name: &'static str,
@@ -55,7 +55,7 @@ pub struct Format {
     pub linked: bool,
     /// Only for a format written in XML, that every record of its kinds has.
     pub oai: Option<OaiFormat>,
-    pub export: Option<Export>,
+    pub exports: &'static [Export],
 }
 
 impl Format {
@@ -127,6 +127,7 @@ pub(crate) fn checked<T>(
     }
 }
 
+pub(crate) const CSV: &str = "csv";
 pub(crate) const MANIFEST: &str = "manifest.json";
 pub(crate) const LINKED_ART: &str = "jsonld";
 
@@ -140,16 +141,23 @@ pub fn default_formats() -> Vec<Format> {
         linked: false,
         writer: Writer::One(|item, _| format!("{}\n", crate::api::record_json(item))),
         oai: None,
-        export: Some(Export {
-            name: "jsonl",
-            mime: "application/jsonl",
-            write: |items, _, out| {
-                for item in items {
-                    writeln!(out, "{}", crate::api::record_value(&item))?;
-                }
-                Ok(())
+        exports: &[
+            Export {
+                name: "jsonl",
+                mime: "application/jsonl",
+                write: |items, _, out| {
+                    for item in items {
+                        writeln!(out, "{}", crate::api::record_value(&item))?;
+                    }
+                    Ok(())
+                },
             },
-        }),
+            Export {
+                name: CSV,
+                mime: "text/csv; charset=utf-8",
+                write: |items, site, out| spreadsheet::write(items, site, b',', out),
+            },
+        ],
     };
     vec![
         every,
@@ -164,7 +172,7 @@ pub fn default_formats() -> Vec<Format> {
                 schema: "http://www.openarchives.org/OAI/2.0/oai_dc.xsd",
                 namespace: "http://www.openarchives.org/OAI/2.0/oai_dc/",
             }),
-            export: None,
+            exports: &[],
             ..every
         },
         Format {
@@ -185,11 +193,11 @@ pub fn default_formats() -> Vec<Format> {
                 schema: "http://www.lido-schema.org/schema/v1.1/lido-v1.1.xsd",
                 namespace: "http://www.lido-schema.org",
             }),
-            export: Some(Export {
+            exports: &[Export {
                 name: "lido.xml",
                 mime: "application/xml",
                 write: write_lido,
-            }),
+            }],
             ..every
         },
         Format {
@@ -204,7 +212,7 @@ pub fn default_formats() -> Vec<Format> {
                 schema: "http://www.loc.gov/ead/ead.xsd",
                 namespace: "urn:isbn:1-931666-22-9",
             }),
-            export: None,
+            exports: &[],
             ..every
         },
         Format {
@@ -213,7 +221,7 @@ pub fn default_formats() -> Vec<Format> {
             mime: linked_art::MEDIA_TYPE,
             linked: true,
             writer: Writer::One(|item, site| linked_art::object(item, site).to_string()),
-            export: None,
+            exports: &[],
             ..every
         },
         Format {
@@ -222,7 +230,7 @@ pub fn default_formats() -> Vec<Format> {
             mime: "text/turtle; charset=utf-8",
             linked: true,
             writer: Writer::One(crm::turtle),
-            export: None,
+            exports: &[],
             ..every
         },
         Format {
@@ -231,11 +239,11 @@ pub fn default_formats() -> Vec<Format> {
             mime: "application/n-triples",
             linked: true,
             writer: Writer::One(crm::ntriples),
-            export: Some(Export {
+            exports: &[Export {
                 name: "nt",
                 mime: "application/n-triples",
                 write: |items, site, mut out| crm::write_ntriples(items, site, &mut out),
-            }),
+            }],
             ..every
         },
         Format {
@@ -245,7 +253,7 @@ pub fn default_formats() -> Vec<Format> {
             applies: iiif::has_pictures,
             linked: false,
             writer: Writer::One(iiif::manifest),
-            export: None,
+            exports: &[],
             ..every
         },
     ]

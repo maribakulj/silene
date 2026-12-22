@@ -528,6 +528,7 @@ fn read(bench: &Bench, source: &Source, heard: &mut dyn FnMut()) {
         secrets: &NoSecrets,
         cancel: &Cancel::default(),
         today: None,
+        folders: None,
     };
     let request = Request {
         full: true,
@@ -734,6 +735,46 @@ fn hostile_answers_give_nothing() {
     });
     // More than Silene agrees to read.
     hostile(|_| json(format!("[\"{}\"]", "x".repeat(3 << 20))));
+}
+
+/// The second step answers with something else than a table of the entries.
+#[test]
+fn rows_that_are_no_table_are_not_understood() {
+    let bench = empty();
+    let friedrich = person("Caspar David Friedrich", Some("1774"), Some("1840"));
+    fill(&bench, &[work("1", friedrich)]);
+    let topic = first(&bench, Slot::Agent, Authority::Gnd);
+    for rows in ["[]", "[{}]", "\"x\"", "3"] {
+        let server = Server::start(move |r| match r.body.starts_with("queries=") {
+            true => json(fixture("wikidata-agent-queries.json")),
+            false => json(format!("{{\"rows\": {rows}}}")),
+        });
+        let found = ask(&bench, &server.url("/"), &topic, Authority::Wikidata);
+        assert_eq!(found.unwrap_err().code, Code::NotUnderstood, "{rows}");
+    }
+}
+
+#[test]
+fn a_birth_before_our_era_is_read() {
+    let server = Server::start(|r| {
+        let form = r.body.starts_with("queries=");
+        let step = if form { "queries" } else { "extend" };
+        let recorded = fixture(&format!("wikidata-agent-{step}.json"));
+        json(
+            recorded
+                .replace("\"1774-", "\"-0063-")
+                .replace("\"1840-", "\"-0014-"),
+        )
+    });
+    let bench = empty();
+    let mut record = work("1", person("Caspar David Friedrich", None, None));
+    record["events"][0].as_object_mut().unwrap().remove("date");
+    fill(&bench, &[record]);
+    let topic = first(&bench, Slot::Agent, Authority::Gnd);
+    let found = ask(&bench, &server.url("/"), &topic, Authority::Wikidata).unwrap();
+    let entry = &found.candidates[0].entry;
+    assert_eq!(entry.born.map(|y| y.from), Some(-63), "{entry:?}");
+    assert_eq!(entry.died.map(|y| y.from), Some(-14), "{entry:?}");
 }
 
 #[test]

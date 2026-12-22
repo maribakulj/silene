@@ -2,7 +2,7 @@
 
 **Certifié** veut dire : installé par un programme sur les machines de GitHub, dans la version nommée ici, rempli, puis lu par Silene depuis la seule adresse qu'une personne taperait. Rien n'est dit des autres versions.
 
-Passage de référence, le 22 décembre 2026 : [51103329329](https://github.com/maribakulj/silene-r/actions/runs/51103329329), sur le commit `2a21bc6`. Tous les logiciels du tableau y ont réussi, sur tous les points ci-dessous.
+Passage de référence, le 22 décembre 2026 : [51116950828](https://github.com/maribakulj/silene-r/actions/runs/51116950828), sur le commit `b6b8077`. Tous les logiciels du tableau y ont réussi, sur tous les points ci-dessous. Les ensembles cachés y sont essayés aussi : une fiche publique rangée dans un ensemble privé est publiée, et le nom de l'ensemble ne sort pas. C'est vérifié pour Omeka S, Omeka Classic, Piwigo et DSpace.
 
 | Logiciel | Versions | Ce que Silene lit | Ce qui était caché, et l'est resté | Une fiche cachée ou supprimée disparaît | Champs comparés |
 |---|---|---|---|---|---|
@@ -12,6 +12,7 @@ Passage de référence, le 22 décembre 2026 : [51103329329](https://github.com/
 | ArchivesSpace | 4.1.1 | OAI-PMH, EAD | un instrument de recherche, une partie et une note non publiés | à la lecture suivante | les quatre |
 | CollectiveAccess | 2.0.9, 2.0.12 | son interface, avec un compte | une fiche privée, une fiche privée liée à une fiche publique | à la lecture suivante | les quatre |
 | DSpace | 8.2, 9.2 | son interface publique | un document retiré | en 24 h | les quatre |
+| CollectionSpace | 9.0.1 | la passerelle de son catalogue public | un objet non publié | en 24 h | les quatre |
 | Omeka S | 4.1.1, 4.2.1 | son interface publique | un contenu, une collection et une valeur privés | en 24 h | les quatre |
 | Omeka Classic | 3.2 | son interface publique, activée | un contenu non public | en 24 h | les quatre |
 | Piwigo | 16.2.0 | son interface publique | une photo d'un album privé | à la lecture suivante | auteur, date |
@@ -43,13 +44,13 @@ Pour les moteurs de recherche, s'y ajoute l'interrogation directe de 240 fiches 
 
 - Trois fiches simples ne sont pas un catalogue : ni le volume, ni la richesse des champs, ni les réglages propres à une institution ne sont essayés ainsi. Seuls le titre et les champs du tableau sont comparés.
 - Les champs qui manquent au tableau ne sont pas comparés : Piwigo n'a de place ni pour un numéro ni pour les droits, et une ResourceSpace neuve n'a que la date. Dans Koha et PMB, la cote est sur l'exemplaire, que Silene ne lit pas par OAI-PMH.
+- CollectionSpace est essayé construit depuis ses sources, avec Elasticsearch 7.17.29, et dans le seul profil « core ».
 - Pour CollectiveAccess, les droits sont la ligne de crédit. Les personnes ne sont publiées que si leur lien avec l'objet est celui d'un auteur, d'un contributeur, d'un éditeur ou d'un imprimeur, sous les codes usuels. Tout autre lien est retenu, et Silene demande ce que veut dire le mot de l'institution : l'essai le fait avec « peintre ».
 - Les images ne sont pas essayées ici.
 - Pour ResourceSpace, Phraseanet, PMB et les moteurs de recherche, le logiciel ne dit pas à Silene que ses fiches sont publiques : la personne le confirme, et l'essai le fait à sa place.
 
 ## Pas encore certifiés
 
-- **CollectionSpace** : un CollectionSpace 9.0.1 construit depuis ses sources, avec Elasticsearch 7.17.29 et sa passerelle publique, a été lu le 22 décembre 2026 sur une machine de développement, sur tous les points ci-dessus. Il sera certifié quand le même essai aura réussi chez GitHub.
 - **museum-digital** : aucun essai sur un logiciel installé. Sa lecture est vérifiée sur des réponses enregistrées ou construites.
 
 ## SRU

@@ -114,7 +114,7 @@ sudo silene restore /var/lib/silene/backups/silene-daily-….zip
 sudo systemctl start silene
 ```
 
-If the backup would make public something that no longer is, the site stays closed until you answer: open the administration, which lists it. To answer beforehand: `sudo silene restore … --publish`. The settings of the machine never come from a backup.
+If the backup would make public something that no longer is, the site stays closed until you answer: open the administration, which lists it. To answer beforehand: `sudo silene restore … --publish`. One question is still asked: which records were hidden, if the catalogue being replaced is too damaged to tell. The settings of the machine never come from a backup.
 
 Root starts the command, but the service touches its folder, under its own account.
 
@@ -125,6 +125,21 @@ What the backup replaces is kept in the same folder for thirty days. The certifi
 In the browser, **Take up a catalogue prepared elsewhere**. Or, with the service stopped, `sudo silene import transfer.zip`. The file can come from Windows, macOS or Linux.
 
 Nothing is public before you agree: the administration shows what would become so, source by source. `--publish` agrees beforehand. A source read from a file or a folder of the other computer keeps its records, but is no longer updated: send the file, or point to a folder of the server. Settings that belong to the other computer, such as its address and port, do not follow.
+
+## A folder where a software leaves its exports
+
+A collection software can leave an export on the server every night, and Silene reads it again by itself. Of the machine, the administration only reads the folders named in `/etc/silene/config.toml`, at the top of the file, before the first line in square brackets:
+
+```toml
+folders = ["/srv/export"]
+```
+
+Then `sudo systemctl restart silene`. The service must be able to read the folder and its files; it writes nothing there. It does not see `/home`. If not everyone may read the folder, `sudo systemctl edit silene` gives the service the group that may:
+
+```ini
+[Service]
+SupplementaryGroups=that-group
+```
 
 ## Taking the address away
 

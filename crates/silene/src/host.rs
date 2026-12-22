@@ -180,6 +180,7 @@ impl Program for Host {
             at_login: self.app.starts_at_login(),
             reach,
             public_url,
+            folders: self.app.settings.folders.clone(),
         }
     }
 

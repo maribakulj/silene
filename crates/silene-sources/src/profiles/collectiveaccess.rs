@@ -142,7 +142,7 @@ impl CollectiveAccess {
             .with_header(&self.root, "authorization", bearer)
     }
 
-    fn convert(&self, row: &Value) -> Result<SourceRecord, Failure> {
+    fn convert(&self, row: &Value) -> Result<Item, Failure> {
         let found = bundles(row);
         let one = |code: &str| {
             let values = found.get(code)?;
@@ -155,6 +155,15 @@ impl CollectiveAccess {
         if codes.len() != 1 || !self.is_public(codes[0]) {
             return Err(Failure::new(Code::PrivateServed, "CollectiveAccess"));
         }
+        // Better not shown than outside a collection that is excluded.
+        let collections = match self.related(&found, "ca_collections", "collection_id", LABEL) {
+            Ok(collections) => collections,
+            Err(why) => {
+                let reason = why.to_string();
+                let id = Some(id);
+                return Ok(Item::Failed { id, reason });
+            }
+        };
         let mut record = Record {
             id,
             modified: one("ca_objects.lastModified"),
@@ -188,16 +197,12 @@ impl CollectiveAccess {
                 ..Right::default()
             });
         }
-        // One object whose lists do not line up does not stop the others.
-        let mut unread = Vec::new();
-        let mut listed = |table, key| {
-            let rows = self.related(&found, table, key, LABEL);
-            rows.unwrap_or_else(|why| {
-                unread.push((table, why.to_string()));
-                Vec::new()
-            })
+        let related = self.related(&found, "ca_objects.related", "object_id", LABEL);
+        let (related, unread) = match related {
+            Ok(related) => (related, None),
+            Err(why) => (Vec::new(), Some(why)),
         };
-        for (other, name) in listed("ca_objects.related", "object_id") {
+        for (other, name) in related {
             record.relations.push(Relation::Related {
                 link: Link {
                     label: Some(Text::new(name)),
@@ -207,7 +212,7 @@ impl CollectiveAccess {
                 label: None,
             });
         }
-        for (_, name) in listed("ca_collections", "collection_id") {
+        for (_, name) in collections {
             record.collections.push(Concept::label(name));
         }
         for field in &self.own {
@@ -218,14 +223,14 @@ impl CollectiveAccess {
             }
         }
         let mut out = SourceRecord::new(record, Visibility::Public);
-        for (table, why) in unread {
-            out.not_read(table, why);
+        if let Some(why) = unread {
+            out.not_read("ca_objects.related", why.to_string());
         }
         if let Err(why) = self.people(&found, &mut out) {
             // Better no author than another's.
             out.not_read("ca_entities", why.to_string());
         }
-        Ok(out)
+        Ok(out.into())
     }
 
     /// Adds the public people. Most institutions name their part in a word of
@@ -301,7 +306,7 @@ impl CollectiveAccess {
         };
         let (ids, names) = (list(key), list(label));
         let codes = access_codes(found, table);
-        if codes.is_empty() {
+        if codes.is_empty() && ids.iter().all(|id| id.trim().is_empty()) {
             return Ok(Vec::new());
         }
         if ids.len() != codes.len() || names.len() != codes.len() {
@@ -408,7 +413,7 @@ impl Connector for CollectiveAccess {
             sink(Item::Announced(total))?;
             paging.got(rows.iter().filter_map(|r| text_at(r, "id")))?;
             for row in rows {
-                sink(self.convert(row)?.into())?;
+                sink(self.convert(row)?)?;
             }
             here.start += rows.len();
             if rows.len() < PAGE {
