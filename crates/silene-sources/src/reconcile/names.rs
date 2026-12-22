@@ -21,9 +21,19 @@ pub enum NameFit {
 /// A name without what catalogues add to it: "(1802-1885)", "[peintre]",
 /// ", 1471-1528". What was taken off comes second.
 pub(super) fn bare(name: &str) -> (String, String) {
+    // "1471", "18..", "145?"; the numbers of "20th Century Fox" and of
+    // "Atelier 17" belong to the name.
+    let year = |at: usize| {
+        let digits = name[at..].bytes().take_while(u8::is_ascii_digit).count();
+        let hidden = name[at + digits..].bytes();
+        digits + hidden.take_while(|b| matches!(b, b'.' | b'?')).count() >= 3
+            && !name[..at].ends_with(|c: char| c.is_ascii_digit())
+    };
     let cut = name
         .char_indices()
-        .find(|(at, c)| *at > 0 && (matches!(c, '(' | '[' | '<' | '|') || c.is_ascii_digit()))
+        .find(|(at, c)| {
+            *at > 0 && (matches!(c, '(' | '[' | '<' | '|') || c.is_ascii_digit() && year(*at))
+        })
         .map_or(name.len(), |(at, _)| at);
     let (kept, rest) = name.split_at(cut);
     let kept = kept.trim().trim_end_matches([',', ';', ':']).trim_end();
@@ -251,6 +261,19 @@ mod tests {
                 Some(NameFit::Initials),
             ),
             ("Rembrandt", "Rembrandt van Rijn", Some(NameFit::Part)),
+            ("20th century-Fox", "20th Century Fox", Some(NameFit::Same)),
+            ("Atelier 17", "Atelier 17 (1927-1955)", Some(NameFit::Same)),
+            ("Atelier 17", "Atelier", Some(NameFit::Part)),
+            (
+                "Hieronymus Bosch",
+                "Bosch, Hieronymus, 145?-1516",
+                Some(NameFit::Same),
+            ),
+            (
+                "Moret, Ernest",
+                "Moret, Ernest 19..-....",
+                Some(NameFit::Same),
+            ),
             ("Jean Martin", "Jean Martinet", None),
             ("Jean Martin", "Jacques Martin", None),
             ("J. Martin", "Jacques Martin", Some(NameFit::Initials)),
