@@ -24,7 +24,7 @@ use silene_store::Store;
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError},
 };
 
 pub(super) const ADMIN: &str = "admin";
@@ -137,6 +137,7 @@ pub(super) struct Inner {
     pub data: PathBuf,
     /// Proof that a form comes from one of our own pages.
     pub proof: String,
+    folders: OnceLock<Option<Vec<PathBuf>>>,
     prefs: Mutex<Prefs>,
     pub looks: Looks,
     pub readings: Readings,
@@ -164,6 +165,7 @@ impl AdminState {
             secrets,
             data: data.to_owned(),
             proof: super::secret()?,
+            folders: OnceLock::new(),
             prefs: Mutex::new(prefs),
             looks: Looks::default(),
             readings: Readings::default(),
@@ -177,6 +179,17 @@ impl AdminState {
         admin.take_restored()?;
         admin.refresh()?;
         Ok(admin)
+    }
+
+    /// See [`silene_sources::profiles::Access::folders`]. Whoever holds the
+    /// administration of a server must not read the machine.
+    pub(super) fn folders(&self) -> Option<&[PathBuf]> {
+        let folders = || {
+            let about = self.0.program.about();
+            let sent = self.0.data.join(super::UPLOADS);
+            (!about.desktop).then(|| [vec![sent], about.folders].concat())
+        };
+        self.0.folders.get_or_init(folders).as_deref()
     }
 
     /// The files people sent are in this folder, even when what is here was

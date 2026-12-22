@@ -155,6 +155,7 @@ impl Bench {
             secrets: &NoSecrets,
             cancel: &Cancel::default(),
             today: None,
+            folders: None,
         };
         sync(&self.store, &self.source, &access, request, &mut |_| ())
     }
@@ -302,6 +303,7 @@ fn a_preview_stores_nothing() {
         secrets: &NoSecrets,
         cancel: &Cancel::default(),
         today: None,
+        folders: None,
     };
     let shown = preview(&bench.source, &access, bench.store.now(), 3).unwrap();
     assert_eq!(shown.len(), 3);
@@ -321,6 +323,7 @@ fn what_a_reading_takes_is_estimated_or_unknown() {
             secrets: &NoSecrets,
             cancel: &Cancel::default(),
             today: None,
+            folders: None,
         };
         let connector = open(&bench.source.connection, None, &access).unwrap();
         let looked = connector.look(n).unwrap();
@@ -481,6 +484,7 @@ impl Table {
             secrets: &NoSecrets,
             cancel: &Cancel::default(),
             today: None,
+            folders: None,
         };
         let mut told = Report::default();
         let (store, source) = (&self.0.store, &self.0.source);

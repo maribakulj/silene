@@ -52,6 +52,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("where.address_help", "Celle où vous consultez votre catalogue.", "The one where you look up your catalogue."),
     ("where.address_example", "catalogue.exemple.fr", "catalogue.example.org"),
     ("where.folder", "Un dossier de cet ordinateur", "A folder on this computer"),
+    ("where.server_folder", "Un dossier du serveur", "A folder on the server"),
     ("where.folder_help", "Des photographies, ou les exports que votre logiciel y dépose.", "Photographs, or the exports your software leaves there."),
     ("where.folder_button", "Choisir un dossier", "Choose a folder"),
     ("where.how", "Comment obtenir un fichier depuis mon logiciel ?", "How do I get a file out of my software?"),
@@ -66,6 +67,10 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("folder.above", "↑ Dossier au-dessus", "↑ Folder above"),
     ("folder.none", "Aucun dossier à l’intérieur.", "No folder inside."),
     ("folder.home", "Revenir à mon dossier personnel", "Back to my home folder"),
+    ("folder.all", "Tous les dossiers proposés", "All the folders offered"),
+    ("folder.ask", "Silene ne lit que les dossiers du serveur qu’on lui a permis de lire, et il n’y en a pas encore. Envoyez ce message à la personne qui s’occupe du serveur, puis revenez ici. En attendant, envoyez un fichier.", "Silene only reads the folders of the server it was allowed to read, and there is none yet. Send this message to the person who looks after the server, then come back here. Meanwhile, send a file."),
+    ("folder.request", "Message à envoyer", "Message to send"),
+    ("x.folder.letter", "Bonjour,\n\nSilene publie notre catalogue depuis notre serveur. Notre logiciel peut déposer un export dans un dossier de ce serveur, et Silene le relirait seul. Il ne lit que les dossiers nommés dans ses réglages.\n\nPouvez-vous ajouter cette ligne en haut du fichier /etc/silene/config.toml, avec le dossier où arrive l’export, puis redémarrer Silene ?\n\nfolders = [\"/srv/export\"]\n\nLe service doit pouvoir lire ce dossier et ses fichiers. Il n’y écrit rien. Un dossier de /home ne convient pas.\n\nMerci.", "Hello,\n\nSilene publishes our catalogue from our server. Our software can leave an export in a folder of that server, and Silene would read it by itself. It only reads the folders named in its settings.\n\nCould you add this line at the top of /etc/silene/config.toml, with the folder where the export arrives, then restart Silene?\n\nfolders = [\"/srv/export\"]\n\nThe service must be able to read this folder and its files. It writes nothing there. A folder in /home will not do.\n\nThank you."),
     ("folder.closed", "Ce dossier ne peut pas être ouvert.", "This folder cannot be opened."),
 
     ("waiting.title", "Silene regarde votre catalogue", "Looking at your catalogue"),

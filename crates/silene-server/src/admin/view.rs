@@ -77,6 +77,7 @@ templates!(
     "replace.html",
     "replaced.html",
     "restored.html",
+    "server_folders.html",
     "review.html",
     "sensitive.html",
     "step.html",

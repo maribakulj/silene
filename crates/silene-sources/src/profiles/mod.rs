@@ -24,6 +24,7 @@ use crate::sru::{Found, Reading, Sru};
 use silene_formats::mapping::Mapping;
 use silene_formats::table::{Row, row};
 use silene_model::{Identifier, IdentifierKind, Media, MediaKind, Note, NoteKind, Point, Text};
+use std::path::PathBuf;
 use url::Url;
 
 /// What a connection is opened with.
@@ -33,6 +34,9 @@ pub struct Access<'a> {
     pub cancel: &'a Cancel,
     /// To know which archives are communicable by now.
     pub today: Option<Point>,
+    /// The only folders of this machine to read from. `None`: any, on the
+    /// computer of the person who chooses.
+    pub folders: Option<&'a [PathBuf]>,
 }
 
 impl Access<'_> {

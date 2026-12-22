@@ -380,6 +380,7 @@ impl AdminState {
             secrets: &self.0.secrets,
             cancel,
             today: Some(self.today()),
+            folders: self.folders(),
         }
     }
 }

@@ -18,5 +18,5 @@
 {% for f in inside %}<li><a href="/admin/folder?at={{ f.path|urlencode }}{% if instead %}&amp;instead={{ instead }}{% endif %}">{{ f.name }}</a></li>
 {% else %}<li>{{ t("folder.none") }}</li>{% endfor %}
 </ul>
-{% if at != home %}<p><a href="/admin/folder{% if instead %}?instead={{ instead }}{% endif %}">{{ t("folder.home") }}</a></p>{% endif %}
+{% if at != home and (desktop or not home) %}<p><a href="/admin/folder{% if instead %}?instead={{ instead }}{% endif %}">{% if desktop %}{{ t("folder.home") }}{% else %}{{ t("folder.all") }}{% endif %}</a></p>{% endif %}
 {% endblock %}

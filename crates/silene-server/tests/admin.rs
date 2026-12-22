@@ -28,7 +28,7 @@ use silene_sources::{
 use silene_store::Store;
 use std::{
     fs::File,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicI64, Ordering},
@@ -42,6 +42,7 @@ use tower::ServiceExt;
 #[derive(Default)]
 struct Desk {
     server: bool,
+    folders: Vec<PathBuf>,
     online: Mutex<Online>,
     replaced: Mutex<Option<i64>>,
     free: Arc<Mutex<Option<u64>>>,
@@ -51,6 +52,7 @@ impl Program for Desk {
     fn about(&self) -> About {
         About {
             desktop: !self.server,
+            folders: self.folders.clone(),
             public_url: "http://127.0.0.1:7453".to_owned(),
             ..About::default()
         }
@@ -679,6 +681,86 @@ async fn a_catalogue_without_its_file_stays_published_and_asks_for_it_when_it_ch
     assert_eq!(desk.total().await, 18);
     let (_, page) = desk.page("/admin/maintenance").await;
     assert!(page.contains("name=\"files\""), "{page}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_reads_only_the_folders_its_keeper_named() {
+    let machine = tempfile::tempdir().unwrap();
+    let place = |name: &str| {
+        let folder = machine.path().join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    };
+    let (named, nightly, secret) = (place("export"), place("export/nightly"), place("secret"));
+    std::fs::write(nightly.join("catalogue.csv"), table(20)).unwrap();
+    std::fs::write(secret.join("catalogue.csv"), table(20)).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&secret, named.join("way_out")).unwrap();
+    let on_server = |folders: Vec<PathBuf>| Desk {
+        server: true,
+        folders,
+        ..Desk::default()
+    };
+
+    // Nobody named one: what to ask for is ready.
+    let desk = Desktop::with(tempfile::tempdir().unwrap(), on_server(Vec::new()));
+    desk.send("/admin/language", "language=en").await;
+    let (_, page) = desk.page("/admin/new").await;
+    assert!(page.contains("A folder on the server"), "{page}");
+    let (_, page) = desk.page("/admin/folder").await;
+    assert!(page.contains("folders = ["), "{page}");
+    let at = |folder: &Path| format!("at={}", form_urlencoded(&folder.to_string_lossy()));
+    let refused = "Here Silene only reads the folders named";
+    let (_, page) = desk.send("/admin/folder", &at(&nightly)).await;
+    assert!(page.contains(refused), "{page}");
+
+    let desk = desk.again_on(on_server(vec![named.clone()]));
+    let (_, page) = desk.page("/admin/folder").await;
+    assert!(page.contains(">nightly<"), "{page}");
+    assert!(!page.contains("way_out") && !page.contains("Folder above"));
+    let above = named.join("..");
+    let climbing = nightly.join("../../secret");
+    for outside in [
+        machine.path(),
+        &secret,
+        &above,
+        &climbing,
+        &named.join("way_out"),
+    ] {
+        if !outside.exists() {
+            continue;
+        }
+        let address = format!("/admin/folder?{}", at(outside));
+        let reply = ask(&desk.private, asking(&address)).await;
+        assert_eq!(reply.status, StatusCode::NOT_FOUND, "{outside:?}");
+        // Typed where an address is asked for, it is no better.
+        let (_, page) = desk.send("/admin/folder", &at(outside)).await;
+        assert!(page.contains(refused), "{outside:?}: {page}");
+        let (_, page) = desk
+            .send("/admin/folder", &at(&outside.join("catalogue.csv")))
+            .await;
+        assert!(page.contains(refused), "{outside:?}: {page}");
+    }
+    let (_, page) = desk.page(&format!("/admin/folder?{}", at(&nightly))).await;
+    assert!(
+        page.contains("Folder above") && page.contains("1 file"),
+        "{page}"
+    );
+    let (at_step, _) = desk.send("/admin/folder", &at(&nightly)).await;
+    let key = at_step.split('/').nth(3).unwrap().to_owned();
+    let to = |step: &str| format!("/admin/s/{key}/{step}");
+    desk.send(&to("columns"), COLUMNS).await;
+    desk.send(&to("fields"), FIELDS).await;
+    desk.send(&to("reach"), "site=Museum&reach=network").await;
+    let (at_step, page) = desk.send(&to("publish"), "").await;
+    assert_eq!(at_step, to("done"), "{page}");
+    assert_eq!(desk.total().await, 18);
+
+    // No longer named: no longer read, and what was public stays.
+    let desk = desk.again_on(on_server(vec![secret]));
+    let (_, page) = desk.send(&to("read"), "").await;
+    assert!(page.contains(refused), "{page}");
+    assert_eq!(desk.total().await, 18);
 }
 
 #[tokio::test(flavor = "multi_thread")]
