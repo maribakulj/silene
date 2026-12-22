@@ -61,6 +61,8 @@ jobs:
       - run: cargo build -p silene --locked
       - run: npm ci && npx playwright install --with-deps chromium
         working-directory: tests/e2e
+      # A public name that leads to this computer.
+      - run: echo "127.0.0.1 catalogue.example.org" | sudo tee -a /etc/hosts
       - run: node run.js
         working-directory: tests/e2e
       - if: failure()

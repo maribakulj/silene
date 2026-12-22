@@ -7,7 +7,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 const { corners } = require("./corners.js");
 const koha = require("./koha.js");
-const { online } = require("./online.js");
+const { NAME, online } = require("./online.js");
 const silene = require("./silene.js");
 const { Person } = require("./person.js");
 
@@ -333,7 +333,9 @@ async function main() {
   const all = words.includes("--all");
   const guide = words.includes("--guide");
   // Without a UTF-8 locale, Chromium cannot open a file whose name has accents.
-  const browser = await chromium.launch({ env: { ...process.env, LC_ALL: "C.UTF-8" } });
+  // The name of the tests is this computer: a proxy could not find it.
+  const direct = [process.env.no_proxy, "127.0.0.1", NAME].filter(Boolean).join(",");
+  const browser = await chromium.launch({ env: { ...process.env, LC_ALL: "C.UTF-8", no_proxy: direct, NO_PROXY: direct } });
   const figures = [];
   const failures = [];
   for (const [turn, name] of Object.keys(SCENARIOS).entries()) {

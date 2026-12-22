@@ -396,7 +396,10 @@ async fn a_server_goes_online_once_the_name_leads_there_and_the_terms_are_accept
     let (at, page) = desk.send(ask_for, "agreed=1").await;
     assert_eq!(at, here);
     assert!(page.contains("Your address is online"), "{page}");
-    let (_, page) = desk.send("/admin/online/off", "").await;
+    let body = format!("proof={proof}");
+    let said = ask(&desk.private, sending("/admin/online/off", &body)).await;
+    assert!(said.text.contains("no longer online"), "{}", said.text);
+    let (_, page) = desk.page(here).await;
     assert!(page.contains("The address you want"), "{page}");
 }
 

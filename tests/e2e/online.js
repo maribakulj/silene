@@ -27,6 +27,7 @@ function certificate(folder) {
   return [chain, key].map((file) => fs.readFileSync(file, "utf8"));
 }
 
+exports.NAME = NAME;
 exports.online = async ({ context, language, person: sit }) => {
   const [plain, secure] = [await freePort(), await freePort()];
   const settings = {
@@ -94,6 +95,9 @@ exports.online = async ({ context, language, person: sit }) => {
     };
     await check("catalogue.intranet");
     await person.look("name-refused");
+    assert.equal(await page.locator("textarea.letter").count(), 0, "no request for a name that cannot be");
+    await check("nowhere.example.org");
+    await person.look("name-unknown");
     assert((await page.locator("textarea.letter").inputValue()).length > 200, "a letter to send");
 
     const leads = await dns.lookup(NAME).then((r) => r.address === "127.0.0.1", () => false);
@@ -111,10 +115,15 @@ exports.online = async ({ context, language, person: sit }) => {
       assert.equal((await answer.json()).total, 60);
       await person.click(page.locator("form[action$='/enter'] button"));
       await page.waitForURL((url) => url.protocol === "https:" && url.pathname.startsWith("/admin"));
+      assert(await page.locator("a[href='/admin/links']").count(), "the session is open at the new address");
       await person.look("home-online");
       await at("/admin/online");
       await page.locator("form[action$='/off']").evaluate((e) => (e.parentElement.open = true));
-      await person.click(page.locator("form[action$='/off'] button")).catch(() => {});
+      await person.click(page.locator("form[action$='/off'] button"));
+      await page.waitForURL((url) => url.pathname.endsWith("/off"));
+      assert((await person.heading()).length > 10, "it says that the address is gone");
+      // Its style and its script were served there too.
+      person.errors = person.errors.filter((e) => !e.includes("ERR_CONNECTION_REFUSED"));
       await page.goto(machine.link());
       await at("/admin/online");
       assert(await page.locator("#domain").count(), "no longer online");
