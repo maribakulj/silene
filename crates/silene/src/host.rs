@@ -11,7 +11,7 @@ use anyhow::{Context, Result};
 use axum::Router;
 use silene_server::Language;
 use silene_server::admin::{
-    About, Authority, DomainReport, Finding, News, NewsState, Online, Program, Reach, Said,
+    About, Authority, DomainReport, Extras, Finding, News, NewsState, Online, Program, Reach, Said,
 };
 use tokio::runtime::Handle;
 use tokio_util::sync::CancellationToken;
@@ -250,13 +250,13 @@ impl Program for Host {
         Ok(())
     }
 
-    fn backup(&self, pictures: bool) -> Said<(String, File)> {
+    fn backup(&self, extras: Extras) -> Said<(String, File)> {
         let settings = &self.app.settings;
         let make = || {
             let folder = backup::folder(&settings.data);
             crate::instance::create_private_dir(&folder)?;
             let path = folder.join(format!("{}.zip", crate::access::secret()?));
-            backup::make(&settings.data, settings.config.as_deref(), pictures, &path)?;
+            backup::make(&settings.data, settings.config.as_deref(), extras, &path)?;
             let file = File::open(&path)?;
             // Its content stays readable until the file is closed.
             fs::remove_file(&path)?;

@@ -250,7 +250,7 @@ fn program(install: &Install) -> Vec<PathBuf> {
 /// last step, once this process has ended, and starts the new version.
 pub fn apply(settings: &Settings, install: &Install, ready: &Ready) -> Result<()> {
     let data = &settings.data;
-    let backup = backup::keep(data, settings.config.as_deref(), "before-update-")?;
+    let backup = backup::keep(data, settings.config.as_deref(), false, "before-update-")?;
 
     let aside = folder(data).join("previous");
     fs::remove_file(folder(data).join("previous.json")).ok();

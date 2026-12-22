@@ -1,0 +1,132 @@
+# Putting a server online
+
+*[En français](../mettre-en-ligne.md)*
+
+For the person who has a Linux machine and a name, and nothing else. Whoever prepares the catalogue has [a page of their own](guide/online.md).
+
+You need:
+
+- a Linux machine with systemd that is always on: Debian 12, Ubuntu 22.04, Fedora, Rocky 9, openSUSE Leap 16, or later, on an x86-64 processor;
+- a name, such as `catalogue.your-museum.org`, that leads to this machine;
+- ports 80 and 443 open to it.
+
+Silene never opens a port, a firewall or a tunnel itself. If one is missing, it says so.
+
+## Two commands
+
+Install the package:
+
+| System | Command |
+|---|---|
+| Debian, Ubuntu | `sudo apt install ./silene-…-linux-x64.deb` |
+| Fedora, Rocky, Red Hat | `sudo dnf install ./silene-…-linux-x64.rpm` |
+| openSUSE | `sudo zypper install --allow-unsigned-rpm ./silene-…-linux-x64.rpm` |
+
+Then:
+
+```sh
+sudo silene online catalogue.your-museum.org
+```
+
+Silene starts its service, checks the name and the ports, shows the terms of the authority that issues the certificates (Let's Encrypt), waits for your agreement, gets the certificate and prints a single-use address, valid for 30 minutes. Open it: everything else happens in the browser, including taking up a catalogue prepared elsewhere. For another way in: `sudo silene open --print`.
+
+If you would rather do everything in the browser, start the service alone:
+
+```sh
+sudo systemctl enable --now silene
+sudo silene open --print
+```
+
+The address it prints is then `http://127.0.0.1:7453`, visible from that machine only. From your own computer, go through SSH: `ssh -L 7453:127.0.0.1:7453 you@the-machine`.
+
+## When the name or the ports are not right
+
+```sh
+sudo silene online catalogue.your-museum.org --check    # checks, changes nothing
+sudo silene online catalogue.your-museum.org --letter   # the request to the IT department
+sudo silene online                                      # how the address is doing
+```
+
+The letter says what to open, to which machine and why.
+
+| What Silene says | What to do |
+|---|---|
+| The name is unknown, or leads elsewhere | correct the DNS record. A change can take hours to be seen everywhere |
+| Another program uses port 80 or 443 | there is already a web server: see below |
+| The port is closed, seen from outside | open the port in the firewall, or forward it to this machine |
+| The machine could not reach itself | this is only a doubt: some networks forbid it. You can go on |
+| The authority gives no certificate for this name | look at the CAA record of the domain, or use the institution's certificate |
+| Too many requests | wait as long as it says; nothing else helps |
+
+Silene asks for the certificate directly. A machine that can only reach the Internet through a mandatory proxy cannot get one this way: use a certificate of the institution.
+
+## There is already a web server
+
+Leave HTTPS to it, and have it pass the name on to Silene. In `/etc/silene/config.toml`:
+
+```toml
+public_url = "https://catalogue.your-museum.org"
+```
+
+Then `sudo systemctl restart silene`. With nginx:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:7453;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    client_max_body_size 4g;
+}
+```
+
+If that server is on another machine, also give `address`, where Silene listens, and `proxies`, the address of the web server: without it, all visitors would look like one, and share the same limit on requests.
+
+## The institution's certificate
+
+```sh
+sudo silene online catalogue.your-museum.org --certificate chain.pem --key key.pem
+```
+
+The chain starts with the certificate of the site, followed by those of its authority. The key must not have a password. Silene refuses a certificate made for another name, one that has ended, or one whose key does not match, and then keeps the one in place. The same command gives the next one, without a restart: the tool that renews it can run it. Silene does not renew it itself.
+
+An internal authority that speaks the ACME protocol also works: see `[online]` in `/etc/silene/config.toml`.
+
+## What Silene then does by itself
+
+- **The certificate** is renewed at two thirds of its life. If that fails, the old one stays in place, Silene tries again and says so on the page and in `sudo silene online`.
+- **A crash**: the service starts again within two seconds, with the same certificate.
+- **A backup a day**, in `/var/lib/silene/backups`; the last seven are kept. They hold neither the files that were sent, nor the previews of photographs, nor the passwords of the sources, nor the certificate.
+
+**These backups are on the same machine: they are lost with it.** Have that folder copied elsewhere by the institution's backup tool. The service may only write in `/var/lib/silene`. They are not encrypted. A copy made just before taking up another catalogue (`silene-before-restore-…`) does keep the files that were sent, unpublished parts included: Silene does not erase it, do so when it is of no more use.
+
+`sudo silene doctor` checks everything: the state, the public address, the last backup.
+
+## Putting a backup back
+
+```sh
+sudo systemctl stop silene
+sudo silene restore /var/lib/silene/backups/silene-daily-….zip
+sudo systemctl start silene
+```
+
+What the backup replaces is kept in the same folder. The certificate and the address stay in place. On a new machine: install the package, restore, then `sudo silene online` with the name. The passwords of the sources have to be typed again, and the files that were sent have to be given again at the next change; until then, what was published stays so. For a backup that holds them: `sudo silene backup copy.zip --files`.
+
+## Taking up a catalogue prepared on another computer
+
+In the browser, **Take up a catalogue prepared elsewhere**. Or, with the service stopped, `sudo silene import transfer.zip`. The file can come from Windows, macOS or Linux.
+
+What was published is public on the server at once. A source read from a file or a folder of the other computer keeps its records, but is no longer updated: send the file, or point to a folder of the server. Settings that belong to the other computer, such as its address and port, do not follow.
+
+## Taking the address away
+
+```sh
+sudo silene online --off
+```
+
+The site is no longer served at that address, and the key is erased. The catalogue stays.
+
+## What the outside sees
+
+On ports 80 and 443, the public reaches the public pages and the data interface. The administration needs a session opened by a single-use code. Port 80 only serves to prove the name and to send visitors to HTTPS. The service is not root: it may open these two ports and write in its own folder, nothing else.
+
+The name of the site appears in the public logs of certificates: that is how all these authorities work.

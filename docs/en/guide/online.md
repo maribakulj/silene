@@ -17,7 +17,7 @@ Silene tells you what will not follow: passwords, to be typed again, and folders
 
 ## On the server
 
-Whoever installs Silene gives you access to its pages.
+Whoever installs Silene follows [Putting a server online](../going-online.md) and gives you access to its pages.
 
 1. **Take up a catalogue prepared elsewhere**: give the transfer file.
 2. **Put online on the Internet**: give the address you want. Silene checks that it leads to this server. If not, it says what to correct and writes the request to send.

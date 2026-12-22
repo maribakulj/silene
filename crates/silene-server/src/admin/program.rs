@@ -121,6 +121,17 @@ pub enum OnlineState {
     On,
 }
 
+/// What a backup leaves out unless someone asks for it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Extras {
+    /// Those Silene made: a full reading makes them again.
+    pub pictures: bool,
+    /// Those people sent. They hold everything their software knows, insurance
+    /// values and storage places included. Without them, what is published
+    /// comes back, and the next change asks for the file again.
+    pub files: bool,
+}
+
 /// Everything here may block.
 pub trait Program: Send + Sync + 'static {
     fn about(&self) -> About;
@@ -136,9 +147,8 @@ pub trait Program: Send + Sync + 'static {
     fn undo_update(&self);
     fn set_update_daily(&self, daily: bool) -> Said<()>;
 
-    /// A backup, and the name to give it. The pictures Silene made can be made
-    /// again: they are left out unless asked for.
-    fn backup(&self, pictures: bool) -> Said<(String, File)>;
+    /// A backup, and the name to give it.
+    fn backup(&self, extras: Extras) -> Said<(String, File)>;
     /// Checks the backup, then stops Silene to put it in place.
     fn restore(&self, from: &Path) -> Said<()>;
     /// Puts in place what was prepared on another computer, whatever its

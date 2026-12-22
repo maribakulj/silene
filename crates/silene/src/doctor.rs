@@ -5,11 +5,13 @@ use std::process::ExitCode;
 
 use anyhow::{Result, anyhow};
 use rusqlite::Connection;
+use silene_server::admin::Online;
 
-use crate::backup::{STORE, check_store};
+use crate::backup::{STORE, check_store, daily_ones};
 use crate::config::{Options, Settings};
 use crate::install::Install;
 use crate::instance::{Running, create_private_dir};
+use crate::online::Ask;
 use crate::{VERSION, say};
 
 pub fn run(options: &Options) -> ExitCode {
@@ -54,27 +56,44 @@ pub fn run(options: &Options) -> ExitCode {
                 folder(&settings),
             );
             line(say!("Données", "Data"), store(&settings));
+            if let Ok(Some(last)) = daily_ones(&settings).map(|mut made| made.pop()) {
+                line(
+                    say!("Dernière sauvegarde du jour", "Last backup of the day"),
+                    Ok(last.display().to_string()),
+                );
+            }
+            let running = Running::read(&settings.data).filter(Running::answers);
             line(
                 say!("État", "State"),
-                Ok(
-                    match Running::read(&settings.data).filter(Running::answers) {
-                        Some(running) => {
-                            let address = running.local();
-                            say!(
-                                "fonctionne sur http://{address}",
-                                "running on http://{address}"
-                            )
-                        }
-                        None => say!("arrêté", "stopped"),
-                    },
-                ),
+                Ok(match &running {
+                    Some(running) => {
+                        let address = running.local();
+                        say!(
+                            "fonctionne sur http://{address}",
+                            "running on http://{address}"
+                        )
+                    }
+                    None => say!("arrêté", "stopped"),
+                }),
             );
+            if let Some(address) = running.and_then(|running| public_address(&running)) {
+                line(say!("Adresse publique", "Public address"), address);
+            }
         }
     }
     if healthy {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
+    }
+}
+
+/// `None` when Silene serves none by itself.
+fn public_address(running: &Running) -> Option<Result<String>> {
+    let online: Online = running.ask_online(&Ask::State).ok()?.ok()?;
+    match (online.trouble, online.domain) {
+        (Some(trouble), _) => Some(Err(anyhow!("{} {}", trouble.text, trouble.remedy))),
+        (None, domain) => domain.map(|name| Ok(format!("https://{name}"))),
     }
 }
 

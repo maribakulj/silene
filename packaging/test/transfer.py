@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import urllib.parse
+import zipfile
 from pathlib import Path
 
 ROWS = 20
@@ -164,6 +165,9 @@ def main():
             assert time.monotonic() < end, total
             time.sleep(1)
         silene("backup", str(out), "--pictures")
+        with zipfile.ZipFile(out) as archive:
+            told = [name for name in archive.namelist() if b"CANARY" in archive.read(name)]
+        assert not told, f"insurance values left with {told}"
         print(f"{total} records in {out}, {out.stat().st_size} bytes")
     except BaseException:
         for log in (data / "logs").iterdir():
