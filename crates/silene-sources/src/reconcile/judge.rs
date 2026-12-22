@@ -96,6 +96,8 @@ pub enum Reason {
     Within { theirs: String },
     /// Close to the point the catalogue gives.
     Nearby,
+    /// Hundreds of kilometres from it.
+    FarAway,
     /// The AAT keeps it elsewhere: an object for a material.
     OtherBranch { theirs: String },
     /// Silene's own table has this very word.
@@ -213,6 +215,8 @@ const TRADES: &[(&[Role], &[&str])] = &[
     ),
 ];
 
+/// How far apart two authorities may put one birth.
+const DISPUTED: i32 = 15;
 /// A maker is not at work before this age.
 const YOUNGEST: i32 = 10;
 /// How long after a death a work may still be dated.
@@ -261,6 +265,7 @@ fn weigh(slot: Slot, known: &Known, names: &[Vec<String>], entry: Entry) -> Opti
         }
     }
     let (mut exact, mut near, mut support) = (0, 0, 0);
+    let mut against = Vec::new();
     match slot {
         Slot::Agent => {
             if matches!(
@@ -281,12 +286,20 @@ fn weigh(slot: Slot, known: &Known, names: &[Vec<String>], entry: Entry) -> Opti
                 match fit {
                     Agreement::Exact => exact += 1,
                     Agreement::Near => near += 1,
-                    Agreement::Contradicts => excluded = true,
+                    Agreement::Contradicts => against.push(ours.gap(theirs)),
                 }
                 reasons.push(match birth {
                     true => Reason::Birth { fit, ours, theirs },
                     false => Reason::Death { fit, ours, theirs },
                 });
+            }
+            // Historians differ on a birth when nobody wrote it down. With the
+            // very year of the death, a few years do not make another person;
+            // a person looks, all the same.
+            match against[..] {
+                [] => {}
+                [gap] if exact == 1 && gap <= DISPUTED => doubtful = true,
+                _ => excluded = true,
             }
             if let Some(works) = known.active {
                 if entry.born.is_some_and(|b| works.to < b.from + YOUNGEST) {
@@ -315,11 +328,14 @@ fn weigh(slot: Slot, known: &Known, names: &[Vec<String>], entry: Entry) -> Opti
                 });
             }
             if let (Some(ours), Some(theirs)) = (known.point, entry.point) {
-                if (ours.0 - theirs.0).abs() < 0.3 && (ours.1 - theirs.1).abs() < 0.3 {
+                let apart = (ours.0 - theirs.0).abs().max((ours.1 - theirs.1).abs());
+                if apart < 0.3 {
                     exact += 1;
                     reasons.push(Reason::Nearby);
-                } else {
+                } else if apart > 5.0 {
+                    // In between, the middle of a country or of a region.
                     excluded = true;
+                    reasons.push(Reason::FarAway);
                 }
             }
         }
@@ -421,15 +437,36 @@ fn strong(slot: Slot, first: &Weighed, others: &[Weighed], more: bool) -> bool {
             first.name == NameFit::Same && !more && !others.iter().any(same_name)
         }
         Slot::Place if first.exact > 0 => {
-            first.name == NameFit::Same && !others.iter().any(|o| o.exact > 0 && same_name(o))
+            // The city, and the district around it: only a namesake of another
+            // country is no doubt.
+            let around = &first.candidate.entry.within;
+            let elsewhere = |o: &Weighed| {
+                let theirs = &o.candidate.entry.within;
+                o.exact == 0 && !theirs.is_empty() && !theirs.iter().any(|w| around.contains(w))
+            };
+            let rival = |o: &Weighed| same_name(o) && !elsewhere(o);
+            first.name == NameFit::Same && !more && !others.iter().any(rival)
         }
         _ => false,
     }
 }
 
+/// Written before a name, and never by an authority.
+const TITLES: &[&str] = &[
+    "dr", "prof", "sir", "dame", "lord", "lady", "capt", "captain", "col", "gen", "rev", "mr",
+    "mrs", "mme", "mlle", "frau", "herr",
+];
+
 /// A name, and what the catalogue adds to it: "Lyon, France" is Lyon.
 pub(super) fn split(slot: Slot, name: &str) -> (String, String) {
-    let (name, mut rest) = bare(name);
+    let (mut name, mut rest) = bare(name);
+    if slot == Slot::Agent
+        && let Some((first, others)) = name.split_once(' ')
+        && TITLES.contains(&first.trim_end_matches('.').to_lowercase().as_str())
+        && others.contains(' ')
+    {
+        name = others.to_owned();
+    }
     match name.split_once(',') {
         Some((place, region)) if slot == Slot::Place => {
             rest = format!("{region},{rest}");

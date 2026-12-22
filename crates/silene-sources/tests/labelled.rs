@@ -52,6 +52,31 @@ fn hide(record: &mut SourceRecord, truth: &mut Truth) {
     });
 }
 
+/// Adds to what the sources gave what the authorities say is the same entry:
+/// ULAN names no other, but Wikidata and VIAF name ULAN.
+fn widen(store: &Store, truth: &mut Truth) {
+    let mut named: HashMap<String, Vec<BTreeSet<String>>> = HashMap::new();
+    let answers: Vec<(String, serde_json::Value)> = store.state_list("reconcile.answer").unwrap();
+    for (_, answer) in answers {
+        for entry in answer["entries"].as_array().unwrap() {
+            let same = entry["same"].as_array().into_iter().flatten();
+            let iris = same.chain([&entry["iri"]]).filter_map(|i| i.as_str());
+            let iris: BTreeSet<String> = iris.map(str::to_owned).collect();
+            for iri in &iris {
+                named.entry(iri.clone()).or_default().push(iris.clone());
+            }
+        }
+    }
+    for given in truth.values_mut() {
+        let more: Vec<_> = given
+            .iter()
+            .filter_map(|i| named.get(i))
+            .flatten()
+            .collect();
+        given.extend(more.into_iter().flatten().cloned().collect::<Vec<_>>());
+    }
+}
+
 /// `None` when the two sides share no authority.
 fn right(entry: &Entry, truth: &BTreeSet<String>) -> Option<bool> {
     let of = |iri: &String| Authority::of(iri).map(|(a, _)| a);
@@ -96,6 +121,8 @@ fn measure() {
     }
     println!("{} records", reading.commit(None, true).unwrap().records);
 
+    let given = truth.clone();
+    widen(&store, &mut truth);
     let links = Reconciler::new(store);
     links.allow(&Authority::ALL.into()).unwrap();
     let network = Network {
@@ -125,7 +152,7 @@ fn measure() {
                 .items
                 .into_iter()
                 .filter(|i| {
-                    truth.get(&i.topic).is_some_and(|t| {
+                    given.get(&i.topic).is_some_and(|t| {
                         t.len() < 5
                             && t.iter().any(|iri| {
                                 let of = Authority::of(iri).unwrap().0;

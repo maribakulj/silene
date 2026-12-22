@@ -53,6 +53,7 @@ fn policy() -> Policy {
     let mut policy = Policy::proposed(Domain::Museum);
     policy.unknown_visibility_is_public = true;
     policy.fields.remove(&Field::Subjects);
+    policy.fields.insert(Field::Coordinates);
     policy
 }
 
@@ -112,7 +113,7 @@ fn authorities() -> Server {
             "/vocab/reconcile/" if ulan => json(fixture(&format!("ulan-{step}.json"))),
             "/vocab/reconcile/" => json(fixture(&format!("aat-{step}.json"))),
             "/fr/api" => {
-                let place = r.body.contains("Q486972") || r.body.contains("P1566");
+                let place = r.body.contains("Q56061") || r.body.contains("P1566");
                 let of = if place { "place" } else { "agent" };
                 let recorded = fixture(&format!("wikidata-{of}-{step}.json"));
                 // No group of this name, when one was asked about too.
@@ -230,11 +231,56 @@ fn a_life_that_contradicts_is_no_candidate() {
 }
 
 #[test]
+fn a_disputed_birth_is_to_be_checked() {
+    let server = authorities();
+    let bench = empty();
+    // The painter died in 1840; this catalogue has him born in 1770.
+    let friedrich = person("Dr. Caspar David Friedrich", Some("1770"), Some("1840"));
+    fill(&bench, &[work("1", friedrich)]);
+    let topic = first(&bench, Slot::Agent, Authority::Gnd);
+    let found = ask(&bench, &server.url("/"), &topic, Authority::Gnd).unwrap();
+    assert_eq!(found.standing, Standing::Possible);
+    let asked = server.requests()[0].param("query").unwrap();
+    assert_eq!(asked, "(PER all \"Caspar David Friedrich\" and BBG=Tp*)");
+}
+
+#[test]
+fn one_entry_the_getty_cannot_write_does_not_hide_the_others() {
+    let bad = "aat%2F300041402";
+    let server = Server::start(move |r| {
+        if r.body.starts_with("queries=") {
+            json(fixture("aat-queries.json"))
+        } else if r.body.contains(bad) {
+            status(422)
+        } else {
+            json(fixture("aat-extend.json"))
+        }
+    });
+    let bench = empty();
+    let mut record = work("1", person("X", None, None));
+    record["techniques"] = serde_json::json!([{"labels": [{"value": "Xylography"}]}]);
+    fill(&bench, &[record]);
+    let topic = first(&bench, Slot::Technique, Authority::Aat);
+    let found = ask(&bench, &server.url("/"), &topic, Authority::Aat).unwrap();
+    assert_eq!(found.standing, Standing::Possible);
+    let entry = &found.candidates[0].entry;
+    assert_eq!(entry.label, "xylography");
+    assert!(
+        entry.within.contains(&"Activities Facet".into()),
+        "{entry:?}"
+    );
+}
+
+#[test]
 fn places_are_sure_only_inside_what_the_catalogue_says() {
     let server = authorities();
     let bench = empty();
     let mut records = Vec::new();
-    for (id, name) in [("1", "Leipzig"), ("2", "Leipzig (Allemagne)")] {
+    for (id, name) in [
+        ("1", "Leipzig"),
+        ("2", "Leipzig (Allemagne)"),
+        ("3", "Leipzig, Canada"),
+    ] {
         let mut record = work(id, person("X", None, None));
         record["events"][0]["places"] = serde_json::json!([{"names": [{"value": name}]}]);
         records.push(record);
@@ -245,17 +291,14 @@ fn places_are_sure_only_inside_what_the_catalogue_says() {
         .list(Slot::Place, Authority::Wikidata, Show::Undecided, 0, 10);
     for item in list.unwrap().items {
         let found = ask(&bench, &server.url("/"), &item.topic, Authority::Wikidata).unwrap();
-        let best = &found.candidates[0].entry;
-        assert_eq!(best.iri, "http://www.wikidata.org/entity/Q2079");
-        assert!(
-            best.same
-                .contains(&"https://sws.geonames.org/2879139/".into())
-        );
-        let want = match item.label.as_str() {
-            "Leipzig" => Standing::Ambiguous,
-            _ => Standing::Strong,
+        // In Germany, the city and the district around it.
+        let (city, village) = ("Q2079", "Q6520140");
+        let (standing, first) = match item.label.as_str() {
+            "Leipzig, Canada" => (Standing::Strong, village),
+            _ => (Standing::Ambiguous, city),
         };
-        assert_eq!(found.standing, want, "{} {found:?}", item.label);
+        assert_eq!(found.standing, standing, "{} {found:?}", item.label);
+        assert!(found.candidates[0].entry.iri.ends_with(first));
         assert_eq!(
             ask(&bench, &server.url("/"), &item.topic, Authority::Geonames)
                 .unwrap_err()
@@ -667,12 +710,24 @@ fn geonames_answers_are_read() {
     let bench = empty();
     let mut record = work("1", person("X", None, None));
     record["events"][0]["places"] = serde_json::json!([{"names": [{"value": "Lyon, France"}]}]);
-    fill(&bench, &[record]);
-    let topic = first(&bench, Slot::Place, Authority::Geonames);
-    let found = ask(&bench, &server.url("/"), &topic, Authority::Geonames).unwrap();
-    assert_eq!(found.standing, Standing::Strong);
-    assert_eq!(
-        found.candidates[0].entry.iri,
-        "https://sws.geonames.org/2996944/"
-    );
+    let mut there = work("2", person("X", None, None));
+    there["events"][0]["places"] =
+        serde_json::json!([{"names": [{"value": "Lyon"}], "coordinates": [34.2, -90.5]}]);
+    fill(&bench, &[record, there]);
+    let list = bench
+        .links
+        .list(Slot::Place, Authority::Geonames, Show::Undecided, 0, 9);
+    for item in list.unwrap().items {
+        let found = ask(&bench, &server.url("/"), &item.topic, Authority::Geonames).unwrap();
+        assert_eq!(found.standing, Standing::Strong, "{found:?}");
+        let (want, others) = match item.label.as_str() {
+            "Lyon, France" => ("2996944", 0),
+            _ => ("4435652", 1),
+        };
+        assert_eq!(
+            found.candidates[0].entry.iri,
+            format!("https://sws.geonames.org/{want}/")
+        );
+        assert_eq!(found.excluded.len(), others);
+    }
 }

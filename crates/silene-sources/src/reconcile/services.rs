@@ -173,13 +173,33 @@ fn reconcile(
     if entries.is_empty() {
         return Ok(Vec::new());
     }
-    let ids: Vec<&str> = entries.iter().map(|(id, _)| id.as_str()).collect();
     let properties: Vec<Value> = properties.iter().map(|p| json!({"id": p})).collect();
-    let extend = json!({"ids": ids, "properties": properties}).to_string();
-    let mut more = client.post_form(address, &[("extend", &extend)])?.json()?;
-    member(&more, &["rows"], question.authority)?;
+    let extend = |ids: &[&str]| -> Result<Value, Failure> {
+        let extend = json!({"ids": ids, "properties": properties}).to_string();
+        let answer = client.post_form(address, &[("extend", &extend)])?.json()?;
+        member(&answer, &["rows"], question.authority).cloned()
+    };
+    let ids: Vec<&str> = entries.iter().map(|(id, _)| id.as_str()).collect();
+    let mut rows = match extend(&ids) {
+        // The Getty refuses them all for one entry it cannot write itself.
+        Err(failure) if failure.code == Code::ProtocolError => {
+            let mut rows = Value::Null;
+            for id in &ids {
+                match extend(&[id]) {
+                    Ok(mut one) => rows[*id] = one[*id].take(),
+                    Err(other) if other.code == Code::ProtocolError => {}
+                    Err(other) => return Err(other),
+                }
+            }
+            if rows.is_null() {
+                return Err(failure);
+            }
+            rows
+        }
+        other => other?,
+    };
     let with = entries.into_iter().map(|(id, said)| {
-        let row = more["rows"][&id].take();
+        let row = rows[&id].take();
         (id, said, row)
     });
     Ok(with.collect())
@@ -249,6 +269,8 @@ fn wikidata(
     const HUMAN: &str = "Q5";
     const ORGANISATION: &str = "Q43229";
     const SETTLEMENT: &str = "Q486972";
+    /// Countries, regions, provinces.
+    const TERRITORY: &str = "Q56061";
     let lang = match lang.get(..2) {
         Some(l) if l.bytes().all(|b| b.is_ascii_lowercase()) => l,
         _ => "en",
@@ -256,7 +278,7 @@ fn wikidata(
     let mut address = address.clone();
     address.set_path(&format!("/{lang}/api"));
     let types: &[&str] = match (question.slot, question.kind) {
-        (Slot::Place, _) => &[SETTLEMENT],
+        (Slot::Place, _) => &[SETTLEMENT, TERRITORY],
         (_, AgentKind::Person) => &[HUMAN],
         (_, AgentKind::Group) => &[ORGANISATION],
         (_, AgentKind::Unknown) => &[HUMAN, ORGANISATION],
@@ -427,25 +449,11 @@ fn idref(client: &Client, address: &Url, question: &Question) -> Result<Answers,
 }
 
 fn gnd(client: &Client, address: &Url, question: &Question) -> Result<Answers, Failure> {
-    // A phrase in quotes: neither quotes nor wildcards may stay in it.
-    let plain = |c: char| c.is_alphanumeric() || matches!(c, ' ' | ',' | '.' | '-' | '\'' | '’');
-    let name: String = question
-        .words
-        .chars()
-        .map(|c| if plain(c) { c } else { ' ' })
-        .collect();
-    let mut forms = vec![name.clone()];
-    // It knows people as "Friedrich, Caspar David".
-    if !name.contains(',')
-        && question.kind != AgentKind::Group
-        && let Some((first, last)) = name.trim().rsplit_once(' ')
-    {
-        forms.push(format!("{last}, {first}"));
-    }
-    let of = |index: &str, kind: &str| {
-        let forms: Vec<String> = forms.iter().map(|f| format!("{index}=\"{f}\"")).collect();
-        format!("(({}) and BBG={kind}*)", forms.join(" or "))
-    };
+    // Words in quotes: neither quotes nor wildcards may stay in it.
+    let plain = |c: char| c.is_alphanumeric() || matches!(c, '-' | '\'' | '’');
+    let name = question.words.replace(|c| !plain(c), " ");
+    // All the words, in any order: as one phrase it misses "Hogenberg, Frans".
+    let of = |index: &str, kind: &str| format!("({index} all \"{name}\" and BBG={kind}*)");
     let query = match (question.slot, question.kind) {
         (Slot::Agent, AgentKind::Person) => of("PER", "Tp"),
         (Slot::Agent, AgentKind::Group) => of("KOE", "Tb"),
