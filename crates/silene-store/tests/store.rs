@@ -159,6 +159,40 @@ fn a_reading_that_stops_changes_nothing() {
     assert_eq!(again.source_state("a").unwrap().unwrap().records, 1);
 }
 
+/// A program being started holds, for a moment, a copy of every file open here.
+#[test]
+fn a_closed_store_opens_again_while_programs_start() {
+    let b = Bench::new();
+    let path = b.folder.path().join("silene.db");
+    let mut store = b.store;
+    let over = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|threads| {
+        for _ in 0..3 {
+            threads.spawn(|| {
+                while !over.load(Ordering::SeqCst) {
+                    std::process::Command::new(std::env::current_exe().unwrap())
+                        .arg("--list")
+                        .output()
+                        .unwrap();
+                }
+            });
+        }
+        let mut refused = 0;
+        for _ in 0..300 {
+            assert!(matches!(open(&path, &b.time), Err(Error::InUse)));
+            drop(store);
+            store = loop {
+                match open(&path, &b.time) {
+                    Ok(store) => break store,
+                    Err(_) => refused += 1,
+                }
+            };
+        }
+        over.store(true, Ordering::SeqCst);
+        assert_eq!(refused, 0);
+    });
+}
+
 #[test]
 fn a_newer_store_is_refused() {
     let folder = tempfile::tempdir().unwrap();

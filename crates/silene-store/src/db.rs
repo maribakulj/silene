@@ -32,7 +32,16 @@ pub(crate) struct Inner {
     /// The sources being read now.
     pub busy: Mutex<HashSet<String>>,
     /// Held as long as the store is open: one Silene at a time.
-    _lock: File,
+    _lock: Lock,
+}
+
+struct Lock(File);
+
+impl Drop for Lock {
+    /// Closing is not enough: a program being started may hold a copy.
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
 }
 
 #[derive(Default)]
@@ -85,7 +94,7 @@ impl Store {
             readers: Mutex::default(),
             returned: Condvar::new(),
             busy: Mutex::default(),
-            _lock: lock_file,
+            _lock: Lock(lock_file),
         }));
         store.clean_media()?;
         Ok(store)
