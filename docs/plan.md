@@ -1,6 +1,6 @@
 # Silene en Rust : plan de réécriture et d'ouverture aux musées et galeries
 
-État au 22 décembre 2026. Ce plan est une proposition : les décisions DR-1 à DR-8 (§9) attendent le mainteneur, et aucune ligne de Rust n'est écrite. « Silene » désigne le dépôt Python (`maribakulj/silene`, commit `31886a8`), « Silene-R » la réécriture.
+État au 22 décembre 2026. La décision DR-1 est prise ([ADR 0001](adr/0001-conversion-documentaire-dans-silene-r.md)) ; DR-2 à DR-8 (§9) attendent le mainteneur, et le reste du plan est une proposition. Aucune ligne de Rust n'est écrite. « Silene » désigne le dépôt Python (`maribakulj/silene`, commit `31886a8`), « Silene-R » la réécriture.
 
 ## 1. Ce que le plan propose
 
@@ -37,7 +37,7 @@ Les dates posent le même problème en amont : `vers 1880`, `1871 - 1874`, `4e q
 
 L'ADR-002 de Silene réserve LIDO riche, Linked Art et CIDOC CRM à un compilateur documentaire en Clojure. Palomar (`maribakulj/Palomar`) répond à cette description et a fait ce travail. Il lit LIDO 1.0 et 1.1, valide contre les XSD officiels, projette vers le CRM 7.1.3 et Linked Art, et rend compte de chaque valeur perdue. Sur 500 objets du Yale Center for British Art comparés au Linked Art que ce musée publie lui-même, il retrouve 480 des 499 auteurs, les 31 influences et 1 004 des 1 027 matières (`docs/eval/ycba.md`).
 
-Ses tables de vocabulaire (types d'événements, rôles, qualificatifs d'attribution, sources d'autorité) sont des données EDN sous licence Apache-2.0, réutilisables sans porter le code. C'est l'actif le plus précieux du projet, et la décision DR-1 porte sur la façon de s'en servir.
+Ses tables de vocabulaire (types d'événements, rôles, qualificatifs d'attribution, sources d'autorité) sont des données EDN, réutilisables sans porter le code. Le dépôt est sous Apache-2.0, mais plusieurs tables reprennent la terminologie LIDO, sous CC BY 4.0 : il faut garder leurs attributions. C'est l'actif le plus précieux du projet, et l'ADR 0001 fixe la façon de s'en servir.
 
 ## 3. Pourquoi Rust, et ce que Rust n'apportera pas
 
@@ -149,7 +149,7 @@ Chaque lot est une pull request ou une courte série. Il se termine par ses preu
 
 ### R0. Preuves techniques et décisions (S)
 
-Aucun essai Rust n'a été exécuté pour préparer ce plan : la faisabilité repose ici sur la documentation des bibliothèques. R0 la vérifie par cinq essais jetables, chacun avec un résultat écrit : valider les 23 notices et des variantes fautives contre les XSD LIDO 1.0 et 1.1 ; rendre les 39 gabarits ; ouvrir un magasin Silene existant et obtenir les mêmes résultats de recherche ; compiler un binaire pour Linux, Windows et macOS ; lire en flux un LIDO de 200 Mo sous 256 Mo de mémoire. Le mainteneur tranche DR-1, DR-3, DR-4 et DR-5.
+Aucun essai Rust n'a été exécuté pour préparer ce plan : la faisabilité repose ici sur la documentation des bibliothèques. R0 la vérifie par cinq essais jetables, chacun avec un résultat écrit : valider les 23 notices et des variantes fautives contre les XSD LIDO 1.0 et 1.1 ; rendre les 39 gabarits ; ouvrir un magasin Silene existant et obtenir les mêmes résultats de recherche ; compiler un binaire pour Linux, Windows et macOS ; lire en flux un LIDO de 200 Mo sous 256 Mo de mémoire. Le mainteneur tranche DR-3, DR-4 et DR-5.
 
 **Sortie :** cinq résultats écrits. Si la validation XSD échoue par toutes les voies, elle passe en CI seulement et le serveur s'en tient à des contrôles de structure.
 
@@ -231,7 +231,7 @@ Les corpus d'entrée sont ceux de Palomar (CC0, et cinq notices du Yale Center a
 | 1 | Aucun validateur XSD en Rust pur n'est éprouvé sur LIDO, qui importe GML | essai en premier dans R0 ; repli sur libxml2 lié statiquement et isolé, puis sur une validation en CI seulement |
 | 2 | Réécriture jamais finie, deux produits à moitié | M1 utile seul ; Silene ne reçoit que des correctifs de sécurité pendant la réécriture (DR-4) |
 | 3 | Perte de durcissements acquis | harnais comparatif, liste des exigences avec preuve par exigence, revue indépendante à chaque lot |
-| 4 | Deux lectures de LIDO qui divergent | tables partagées, écarts versionnés, règle unique : une correction de vocabulaire se fait dans Palomar |
+| 4 | Deux lectures de LIDO qui divergent | ADR 0001 : tables à origine unique, écarts versionnés, une correction de vocabulaire se fait dans Palomar |
 | 5 | Affirmer plus que la source | incertitude dans le type, interdiction des déductions entre événements, cas Rodin et Varley en tests permanents |
 | 6 | Fuite par une entité secondaire | règle du §5.2, canaris sur agents, lieux, événements et compteurs |
 | 7 | Pas de pilote musée ou galerie | en chercher un dès M1 ; sans pilote, le support reste « expérimental » |
@@ -240,7 +240,7 @@ Les corpus d'entrée sont ceux de Palomar (CC0, et cinq notices du Yale Center a
 
 | # | Question | Recommandation | Si l'on choisit l'inverse |
 |---|---|---|---|
-| **DR-1** | Où vit la conversion LIDO, CRM et Linked Art, que l'ADR-002 confie au compilateur externe ? | **Dans Silene-R, limitée à ce que la source affirme**, avec les tables de Palomar et Palomar comme oracle. L'ADR-002 est remplacé. La spécification exige que Silene marche sans compilateur (PRD-07), et exiger une JVM annule l'intérêt d'un binaire unique | Silene-R appelle Palomar : R2 et R3 fondent, mais tout musée installe Java 21 |
+| **DR-1** | Où vit la conversion LIDO, CRM et Linked Art, que l'ADR-002 confie au compilateur externe ? | **Décidé le 22 décembre 2026 ([ADR 0001](adr/0001-conversion-documentaire-dans-silene-r.md)) : dans Silene-R, limitée à ce que la source affirme**, avec les tables de Palomar et Palomar comme oracle. L'ADR-002 est remplacé pour Silene-R. La spécification exige que Silene marche sans compilateur (PRD-07), et exiger une JVM annule l'intérêt d'un binaire unique | Silene-R appelle Palomar : R2 et R3 fondent, mais tout musée installe Java 21 |
 | **DR-2** | Réécrire tout, ou s'arrêter à M1 ? | décider à M1, pas maintenant | s'engager sur M3 dès aujourd'hui, sans preuve sur un vrai musée |
 | **DR-3** | Rompre le contrat `/v1` ? | oui, rien n'est déployé | deux modèles publics à maintenir |
 | **DR-4** | Que devient Silene pendant ce temps ? | gelé sur `main`, correctifs de sécurité seulement | chaque ajout est à écrire deux fois |
@@ -249,7 +249,7 @@ Les corpus d'entrée sont ceux de Palomar (CC0, et cinq notices du Yale Center a
 | **DR-7** | Version du CRM ? | 7.1.3 | suivre les brouillons 7.3 et 7.4 oblige à requalifier souvent, et Linked Art 1.0 s'appuie sur 7.1.3 |
 | **DR-8** | Fenêtre de bureau native ? | non, navigateur du système | une dépendance graphique par système d'exploitation |
 
-DR-1 et DR-4 commandent le reste. Les essais de R0 peuvent démarrer tout de suite ; R1 attend les réponses à DR-1, DR-3, DR-4 et DR-5.
+DR-1 est tranchée. Les essais de R0 peuvent démarrer ; R1 attend les réponses à DR-3, DR-4 et DR-5.
 
 ## 10. Sources
 
