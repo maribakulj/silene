@@ -29,6 +29,7 @@ silene-server = { path = "crates/silene-server" }
 
 anyhow = "1"
 axum = "0.8"
+oxiri = "0.2"
 quick-xml = "0.43"
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }

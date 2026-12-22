@@ -1,3 +1,5 @@
 * text=auto eol=lf
 # Third-party schemas stay byte for byte as published.
 crates/silene-formats/data/schemas/** -text
+crates/silene-formats/tests/fixtures/crm/*.rdf -text
+crates/silene-formats/tests/fixtures/linked-art/*.json -text

@@ -37,3 +37,13 @@ unmodified (Silene rewrites their import addresses in memory when it runs)
     copyright W3C, http://www.w3.org/Consortium/Legal/)
   - www.w3.org: XML and XLink schemas, copyright W3C, W3C Software and
     Document License
+
+CIDOC CRM 7.1.3 in RDFS (February 2024)
+  Source: https://cidoc-crm.org/rdfs/7.1.3/ (ICS-FORTH for the CIDOC CRM SIG)
+  Licence: CC BY 4.0
+  Files: crates/silene-formats/tests/fixtures/crm/CIDOC_CRM_v7.1.3.rdf, unmodified
+
+JSON schemas of the Linked Art API 1.0
+  Source: https://linked.art/api/1.0/schema/ (linked-art/json-validator)
+  Licence: Apache License 2.0
+  Files: crates/silene-formats/tests/fixtures/linked-art/*.json, unmodified

@@ -68,6 +68,7 @@ fn canary() -> SourceRecord {
         NoteKind::Description,
         NoteKind::Abstract,
         NoteKind::Extent,
+        NoteKind::Materials,
         NoteKind::Inscription,
         NoteKind::Provenance,
         NoteKind::Exhibition,
