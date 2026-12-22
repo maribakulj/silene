@@ -221,3 +221,18 @@ fn an_export_left_at_an_address() {
     assert_eq!(found.state, State::Ready);
     assert_eq!(found.connection.unwrap().kind, Kind::File);
 }
+
+/// The page is that of DSpace 8.2, 9.2 and 10, cut to its title.
+#[test]
+fn the_server_of_dspace_beside_its_public_site() {
+    let server = Server::start(|r| match r.path() {
+        "/server/" => page("<title>The HAL Browser (customized for DSpace)</title>"),
+        "/server/oai/request" => oai(r, "One"),
+        _ => status(404),
+    });
+    // Its own interface is closed here: its other one still names it.
+    let found = look(&server, "/server/");
+    assert_eq!(found.software.unwrap().id, "dspace");
+    assert_eq!(found.state, State::Ready);
+    assert_eq!(found.connection.unwrap().kind, Kind::OaiPmh);
+}

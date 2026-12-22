@@ -329,6 +329,8 @@ pub static ALL: &[Software] = &[
         way: Way::Open(Kind::Dspace),
         marks: &[
             "content=\"dspace",
+            // The page of its server, beside the public site.
+            "(customized for dspace)",
             "<ds-app",
             "dspace-angular",
             "/xmlui/",

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8'?><?xml-stylesheet href='static/style.xsl' type='text/xsl'?><OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/ http://www.openarchives.org/OAI/2.0/OAI-PMH.xsd"><responseDate>2026-12-22T12:01:40Z</responseDate><request verb="ListRecords" metadataPrefix="marc">https://demo.dspace.org/server/oai/request</request><ListRecords><record><header><identifier>oai:demo.dspace.org:10673/20903</identifier><datestamp>2026-11-12T07:31:45Z</datestamp><setSpec>com_10673_1158</setSpec><setSpec>com_10673_1154</setSpec><setSpec>col_10673_1160</setSpec></header><metadata><record xmlns="http://www.loc.gov/MARC21/slim" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:doc="http://www.lyncode.com/xoai" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.loc.gov/MARC21/slim http://www.loc.gov/standards/marcxml/schema/MARC21slim.xsd">
+   <leader>00925njm 22002777a 4500</leader>
+   <datafield ind2=" " ind1=" " tag="042">
+      <subfield code="a">dc</subfield>
+   </datafield>
+   <datafield ind1="8" ind2=" " tag="024">
+      <subfield code="a">https://demo.dspace.org/handle/10673/20903</subfield>
+   </datafield>
+</record></metadata></record></ListRecords></OAI-PMH>
