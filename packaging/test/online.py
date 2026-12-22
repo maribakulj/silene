@@ -406,6 +406,8 @@ def in_the_browser(server, visitor, files):
         # Before that, the one that answers may still be the old one.
         wait("the file was used", lambda: not (server.data / "uploads/transfer.zip").exists())
         desk = wait("Silene serves again", lambda: way_in(server))
+        check(desk.total() == 0, "nothing is public before a person has seen the list")
+        desk.send("/admin/restored")
         check(desk.total() == PUBLIC, f"{PUBLIC} records are public")
         picture = urllib.parse.urlsplit(desk.found("phare")["items"][0]["thumbnail"]).path
         check(desk.ask("GET", picture)[0].headers["Content-Type"] == "image/jpeg", "with their pictures")

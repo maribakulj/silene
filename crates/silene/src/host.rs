@@ -18,7 +18,7 @@ use tokio::runtime::Handle;
 use tokio_util::sync::CancellationToken;
 
 use crate::app::{App, Exit, Update};
-use crate::backup::Bring;
+use crate::backup::Origin;
 use crate::config::save_preference;
 use crate::install::Install;
 use crate::lang::Lang;
@@ -257,7 +257,7 @@ impl Program for Host {
             let folder = backup::folder(&settings.data);
             crate::instance::create_private_dir(&folder)?;
             let path = folder.join(format!("{}.zip", crate::access::secret()?));
-            backup::make(&settings.data, settings.config.as_deref(), extras, &path)?;
+            backup::make(&settings.data, extras, &path)?;
             let file = File::open(&path)?;
             // Its content stays readable until the file is closed.
             fs::remove_file(&path)?;
@@ -268,15 +268,14 @@ impl Program for Host {
 
     fn restore(&self, from: &Path) -> Said<()> {
         said(backup::check(from))?;
-        self.app
-            .stop(Exit::Restore(from.to_owned(), Bring::Everything));
+        self.app.stop(Exit::Restore(from.to_owned(), Origin::Here));
         Ok(())
     }
 
     fn import(&self, from: &Path) -> Said<()> {
         said(backup::check(from))?;
         self.app
-            .stop(Exit::Restore(from.to_owned(), Bring::Catalogue));
+            .stop(Exit::Restore(from.to_owned(), Origin::Elsewhere));
         Ok(())
     }
 

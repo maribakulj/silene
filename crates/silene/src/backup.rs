@@ -1,5 +1,10 @@
-//! One zip file that holds everything a person would miss: the settings and a
-//! consistent copy of the store. And the way back, and erasing it all.
+//! One zip file that holds everything a person would miss: a consistent copy
+//! of the store, with the answers they gave. And the way back, and erasing it
+//! all.
+//!
+//! The settings of the computer (the program that opens the page, the key of
+//! the updates, the network) are in no backup, and none is ever taken from one:
+//! a backup may come from anyone.
 
 use std::fs::{self, File};
 use std::io::{self, Read};
@@ -10,7 +15,7 @@ use anyhow::{Context, Result, bail, ensure};
 use rusqlite::{Connection, OpenFlags};
 use semver::Version;
 use serde::{Deserialize, Serialize};
-use silene_server::admin::{Extras, UPLOADS};
+use silene_server::admin::{Extras, UPLOADS, restored};
 use time::OffsetDateTime;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
@@ -23,19 +28,20 @@ use crate::{VERSION, say};
 pub const STORE: &str = "silene.sqlite";
 /// The pictures derived from an institution's own files: `Store::media_dir`.
 const PICTURES: &str = "silene.sqlite.media";
-const SETTINGS: [&str; 2] = ["config.toml", "preferences.toml"];
 const MANIFEST: &str = "silene-backup.json";
 const FORMAT: u32 = 1;
-/// A settings file is a few lines.
-const LARGEST_SETTINGS: u64 = 1024 * 1024;
+/// The manifest is a few lines.
+const LARGEST_MANIFEST: u64 = 1024 * 1024;
 /// With the store and what goes with it, everything Silene may write in its
 /// folder. Erasing touches nothing else.
-const OWN_FILES: [&str; 5] = [
+const OWN_FILES: [&str; 7] = [
     "config.toml",
     "preferences.toml",
     "instance.json",
     "silene.lock",
     silene_server::admin::SECRETS,
+    restored::FILE,
+    crate::access::MARK,
 ];
 const OWN_FOLDERS: [&str; 5] = ["backups", "logs", "updates", UPLOADS, crate::online::FOLDER];
 
@@ -70,8 +76,7 @@ fn stamp() -> String {
 
 /// A backup Silene makes for itself, before it changes the data. `files`: they
 /// are about to be replaced too.
-pub fn keep(data: &Path, config: Option<&Path>, files: bool, reason: &str) -> Result<PathBuf> {
-    refuse_links(data)?;
+pub fn keep(data: &Path, files: bool, reason: &str) -> Result<PathBuf> {
     create_private_dir(&folder(data))?;
     let mut path = folder(data).join(file_name(reason));
     while path.exists() {
@@ -82,9 +87,7 @@ pub fn keep(data: &Path, config: Option<&Path>, files: bool, reason: &str) -> Re
         files,
         ..Extras::default()
     };
-    make(data, config, extras, &path)?;
-    give_to_owner(data, &folder(data))?;
-    give_to_owner(data, &path)?;
+    make(data, extras, &path)?;
     Ok(path)
 }
 
@@ -108,8 +111,7 @@ pub fn make_daily(settings: &Settings) -> Result<()> {
 
 fn make_one(settings: &Settings, folder: &Path) -> Result<()> {
     let path = folder.join(file_name(DAILY));
-    let config = settings.config.as_deref();
-    make(&settings.data, config, Extras::default(), &path)?;
+    make(&settings.data, Extras::default(), &path)?;
     let made = daily_ones(settings)?;
     let too_many = made.len().saturating_sub(settings.backup_keep);
     for old in &made[..too_many] {
@@ -164,76 +166,15 @@ fn named(reason: &str, folder: &Path) -> Result<Vec<PathBuf>> {
     Ok(found)
 }
 
-fn give_all_to_owner(data: &Path, path: &Path) -> Result<()> {
-    give_to_owner(data, path)?;
-    if path.is_dir() {
-        for inside in entries(path)? {
-            give_all_to_owner(data, &inside)?;
-        }
-    }
-    Ok(())
-}
-
-/// The service writes in its folder what it wants, links included: root, who
-/// may read and write everywhere, must not follow one out of it.
-#[cfg(unix)]
-fn refuse_links(data: &Path) -> Result<()> {
-    use std::os::unix::fs::MetadataExt;
-    if !crate::config::is_root() || fs::metadata(data)?.uid() == 0 {
-        return Ok(());
-    }
-    let mut folders = vec![data.to_owned()];
-    while let Some(folder) = folders.pop() {
-        for path in entries(&folder)? {
-            let kind = match fs::symlink_metadata(&path) {
-                Ok(found) => found.file_type(),
-                // Silene runs, and its files come and go.
-                Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-                Err(error) => return Err(error.into()),
-            };
-            ensure!(
-                !kind.is_symlink(),
-                "{}: {}",
-                path.display(),
-                say!(
-                    "ce lien mène hors du dossier de Silene, l'administrateur ne le suivra pas.",
-                    "this link leads out of Silene's folder, the administrator will not follow it."
-                )
-            );
-            if kind.is_dir() {
-                folders.push(path);
-            }
-        }
-    }
-    Ok(())
-}
-
-#[cfg(not(unix))]
-fn refuse_links(_: &Path) -> Result<()> {
-    Ok(())
-}
-
-/// An administrator restores as root what a service reads as its own user.
-#[cfg(unix)]
-fn give_to_owner(data: &Path, path: &Path) -> Result<()> {
-    use std::os::unix::fs::{MetadataExt, lchown};
-    let owner = fs::metadata(data)?;
-    if fs::symlink_metadata(path)?.uid() == owner.uid() {
-        return Ok(());
-    }
-    lchown(path, Some(owner.uid()), Some(owner.gid())).with_context(|| path.display().to_string())
-}
-
-#[cfg(not(unix))]
-fn give_to_owner(_: &Path, _: &Path) -> Result<()> {
-    Ok(())
-}
-
 /// Works while Silene runs. `to` appears only once complete.
 ///
 /// What it leaves out stays where it is when the backup comes back to the same
 /// computer.
-pub fn make(data: &Path, config: Option<&Path>, extras: Extras, to: &Path) -> Result<()> {
+pub fn make(data: &Path, extras: Extras, to: &Path) -> Result<()> {
+    make_with(to, |file| write(data, extras, file))
+}
+
+pub fn make_with(to: &Path, write: impl FnOnce(File) -> Result<()>) -> Result<()> {
     ensure!(
         !to.exists(),
         "{}: {}",
@@ -243,7 +184,8 @@ pub fn make(data: &Path, config: Option<&Path>, extras: Extras, to: &Path) -> Re
     let mut partial = to.as_os_str().to_owned();
     partial.push(".part");
     let partial = PathBuf::from(partial);
-    let made = write_archive(data, config, extras, &partial)
+    let made = create_private_file(&partial)
+        .and_then(write)
         .and_then(|()| Ok(fs::rename(&partial, to)?))
         .with_context(|| say!("La sauvegarde a échoué.", "The backup failed."));
     if made.is_err() {
@@ -252,10 +194,9 @@ pub fn make(data: &Path, config: Option<&Path>, extras: Extras, to: &Path) -> Re
     made
 }
 
-fn write_archive(data: &Path, config: Option<&Path>, extras: Extras, to: &Path) -> Result<()> {
-    refuse_links(data)?;
+pub fn write(data: &Path, extras: Extras, to: File) -> Result<()> {
     let options = SimpleFileOptions::default().large_file(true);
-    let mut archive = ZipWriter::new(create_private_file(to)?);
+    let mut archive = ZipWriter::new(to);
     archive.start_file(MANIFEST, options)?;
     serde_json::to_writer(
         &mut archive,
@@ -265,22 +206,10 @@ fn write_archive(data: &Path, config: Option<&Path>, extras: Extras, to: &Path) 
             made: stamp(),
         },
     )?;
-    let [written, chosen] = SETTINGS.map(|name| data.join(name));
-    for (name, path) in [
-        (SETTINGS[0], config.unwrap_or(&written)),
-        (SETTINGS[1], &chosen),
-    ] {
-        if path.exists() {
-            archive.start_file(name, options)?;
-            io::copy(&mut File::open(path)?, &mut archive)?;
-        }
-    }
     let store = data.join(STORE);
     if store.exists() {
-        let mut copy = to.as_os_str().to_owned();
-        copy.push(".sqlite");
-        let copy = PathBuf::from(copy);
-        fs::remove_file(&copy).ok();
+        create_private_dir(&folder(data))?;
+        let copy = folder(data).join(format!("{}.sqlite", crate::access::secret()?));
         let copied = copy_store(&store, &copy).and_then(|()| {
             archive.start_file(STORE, options)?;
             io::copy(&mut File::open(&copy)?, &mut archive)?;
@@ -350,30 +279,26 @@ pub fn check_store(path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// What a backup brings back.
+/// Where a backup was made.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Bring {
-    Everything,
-    /// Not the settings: they belong to the computer the backup was made on.
-    Catalogue,
+pub enum Origin {
+    /// The files people sent that are still here are those of this catalogue.
+    Here,
+    Elsewhere,
 }
 
 /// Replaces the data by those of a backup. Silene must be stopped. What was
-/// there is backed up first; the path of that backup is returned.
-pub fn restore(data: &Path, from: &Path, bring: Bring) -> Result<PathBuf> {
-    refuse_links(data)?;
-    let waiting = data.join("backups").join("restoring");
+/// there is backed up first; the path of that backup is returned. Unless
+/// someone said to `publish`, what was not public before waits for an answer.
+pub fn restore(data: &Path, from: File, origin: Origin, publish: bool) -> Result<PathBuf> {
+    let waiting = folder(data).join("restoring");
     fs::remove_dir_all(&waiting).ok();
     create_private_dir(&waiting)?;
-    let result = unpack(from, &waiting, bring).and_then(|()| {
+    let result = unpack(from, &waiting).and_then(|()| {
         // Another catalogue never reads the files of this one.
-        let files = bring == Bring::Catalogue || waiting.join(UPLOADS).exists();
-        let before = keep(data, None, files, REPLACED)?;
-        if bring == Bring::Everything {
-            for name in SETTINGS {
-                remove(&data.join(name))?;
-            }
-        }
+        let files = origin == Origin::Elsewhere || waiting.join(UPLOADS).exists();
+        let before = keep(data, files, REPLACED)?;
+        ask_first(data, &waiting.join(STORE), publish)?;
         if files {
             remove(&data.join(UPLOADS))?;
         }
@@ -381,12 +306,26 @@ pub fn restore(data: &Path, from: &Path, bring: Bring) -> Result<PathBuf> {
         for file in entries(&waiting)? {
             let target = data.join(file.file_name().context("name")?);
             patiently(|| fs::rename(&file, &target))?;
-            give_all_to_owner(data, &target)?;
         }
         Ok(before)
     });
     fs::remove_dir_all(&waiting).ok();
     result
+}
+
+/// On a copy: an older Silene may have to read the store that comes back.
+fn ask_first(data: &Path, incoming: &Path, publish: bool) -> Result<()> {
+    if !incoming.exists() {
+        return Ok(());
+    }
+    let aside = folder(data).join("comparing");
+    fs::remove_dir_all(&aside).ok();
+    create_private_dir(&aside)?;
+    let copy = aside.join(STORE);
+    fs::copy(incoming, &copy)?;
+    let compared = restored::compare(data, &data.join(STORE), &copy, publish);
+    fs::remove_dir_all(&aside).ok();
+    Ok(compared?)
 }
 
 fn not_ours() -> String {
@@ -398,15 +337,18 @@ fn not_ours() -> String {
 
 /// Whether this Silene can restore a file, from what it says of itself.
 pub fn check(from: &Path) -> Result<()> {
-    open_archive(from).map(drop)
+    open_archive(open(from)?).map(drop)
 }
 
-fn open_archive(from: &Path) -> Result<ZipArchive<File>> {
-    let file = File::open(from).with_context(|| from.display().to_string())?;
-    let mut archive = ZipArchive::new(file).with_context(not_ours)?;
+pub fn open(from: &Path) -> Result<File> {
+    File::open(from).with_context(|| from.display().to_string())
+}
+
+fn open_archive(from: File) -> Result<ZipArchive<File>> {
+    let mut archive = ZipArchive::new(from).with_context(not_ours)?;
     let manifest: Manifest = {
         let entry = archive.by_name(MANIFEST).with_context(not_ours)?;
-        serde_json::from_reader(entry.take(LARGEST_SETTINGS)).with_context(not_ours)?
+        serde_json::from_reader(entry.take(LARGEST_MANIFEST)).with_context(not_ours)?
     };
     let (theirs, ours) = (&manifest.version, Version::parse(VERSION)?);
     if manifest.format > FORMAT || theirs.cmp_precedence(&ours).is_gt() {
@@ -419,20 +361,18 @@ fn open_archive(from: &Path) -> Result<ZipArchive<File>> {
 }
 
 /// Nothing is replaced until the whole archive has been read and checked.
-fn unpack(from: &Path, to: &Path, bring: Bring) -> Result<()> {
+fn unpack(from: File, to: &Path) -> Result<()> {
     let mut archive = open_archive(from)?;
     let mut free = fs4::available_space(to)?;
     for index in 0..archive.len() {
         let entry = archive.by_index(index)?;
         let name = entry.name().with_context(not_ours)?.into_owned();
-        let settings = SETTINGS.contains(&name.as_str());
-        if !is_restored(&name) || (settings && bring == Bring::Catalogue) {
+        if !is_restored(&name) {
             continue;
         }
         let size = entry.size();
-        let limit = if settings { LARGEST_SETTINGS } else { free };
         ensure!(
-            size <= limit,
+            size <= free,
             say!(
                 "Il n'y a pas assez de place sur le disque.",
                 "There is not enough room on the disk."
@@ -453,7 +393,7 @@ fn unpack(from: &Path, to: &Path, bring: Bring) -> Result<()> {
     Ok(())
 }
 
-/// The settings, the store, `silene.sqlite.media/<folder>/<picture>` and
+/// The store, `silene.sqlite.media/<folder>/<picture>` and
 /// `uploads/<source>/<file>`, whose name is the one a person gave.
 /// Nothing else in an archive ever becomes a path.
 fn is_restored(name: &str) -> bool {
@@ -466,7 +406,7 @@ fn is_restored(name: &str) -> bool {
     };
     let parts: Vec<&str> = name.split('/').collect();
     match parts[..] {
-        [file] => file == STORE || SETTINGS.contains(&file),
+        [file] => file == STORE,
         [PICTURES, folder, picture] => plain(folder) && plain(picture),
         [UPLOADS, source, file] => {
             plain(source)
@@ -570,9 +510,12 @@ mod tests {
         files: true,
     };
 
+    fn put_back(data: &Path, from: &Path, origin: Origin) -> Result<PathBuf> {
+        restore(data, open(from)?, origin, true)
+    }
+
     fn folder_with(value: &str) -> tempfile::TempDir {
         let data = tempfile::tempdir().unwrap();
-        fs::write(data.path().join("preferences.toml"), "language = \"fr\"").unwrap();
         let store = Connection::open(data.path().join(STORE)).unwrap();
         store
             .execute_batch("PRAGMA journal_mode = wal; CREATE TABLE t (v TEXT)")
@@ -621,16 +564,16 @@ mod tests {
         let open = Connection::open(old.path().join(STORE)).unwrap();
         open.execute("UPDATE t SET v = 'older'", []).unwrap();
         let backup = old.path().join("backup.zip");
-        make(old.path(), None, Extras::default(), &backup).unwrap();
+        make(old.path(), Extras::default(), &backup).unwrap();
         assert!(
-            make(old.path(), None, Extras::default(), &backup).is_err(),
+            make(old.path(), Extras::default(), &backup).is_err(),
             "never overwritten"
         );
 
         let new = folder_with("new");
-        let before = restore(new.path(), &backup, Bring::Everything).unwrap();
+        let before = put_back(new.path(), &backup, Origin::Here).unwrap();
         assert_eq!(value_in(new.path()), "older");
-        restore(new.path(), &before, Bring::Everything).unwrap();
+        put_back(new.path(), &before, Origin::Here).unwrap();
         assert_eq!(value_in(new.path()), "new");
     }
 
@@ -644,18 +587,18 @@ mod tests {
         };
         write(old.path(), "old");
         let (with, without) = (old.path().join("with.zip"), old.path().join("without.zip"));
-        make(old.path(), None, PICTURES_TOO, &with).unwrap();
-        make(old.path(), None, Extras::default(), &without).unwrap();
+        make(old.path(), PICTURES_TOO, &with).unwrap();
+        make(old.path(), Extras::default(), &without).unwrap();
 
         let new = folder_with("new");
         write(new.path(), "new");
         let shown = || fs::read_to_string(new.path().join(&picture)).unwrap();
-        restore(new.path(), &without, Bring::Everything).unwrap();
+        put_back(new.path(), &without, Origin::Here).unwrap();
         assert_eq!(
             (value_in(new.path()).as_str(), shown().as_str()),
             ("old", "new")
         );
-        restore(new.path(), &with, Bring::Everything).unwrap();
+        put_back(new.path(), &with, Origin::Here).unwrap();
         assert_eq!(shown(), "old");
         erase(new.path()).unwrap();
         assert!(!new.path().exists());
@@ -673,8 +616,8 @@ mod tests {
         let old = folder_with("old");
         let sent = send(old.path(), "id;assurance\n1;CANARY");
         let (with, without) = (old.path().join("with.zip"), old.path().join("without.zip"));
-        make(old.path(), None, FILES_TOO, &with).unwrap();
-        make(old.path(), None, Extras::default(), &without).unwrap();
+        make(old.path(), FILES_TOO, &with).unwrap();
+        make(old.path(), Extras::default(), &without).unwrap();
         let holds_it = |archive: &Path| {
             let mut archive = ZipArchive::new(File::open(archive).unwrap()).unwrap();
             (0..archive.len()).any(|index| {
@@ -688,11 +631,11 @@ mod tests {
         assert!(!holds_it(&without));
 
         fs::write(&sent, "changed").unwrap();
-        restore(old.path(), &without, Bring::Everything).unwrap();
+        put_back(old.path(), &without, Origin::Here).unwrap();
         assert_eq!(fs::read_to_string(&sent).unwrap(), "changed");
-        let before = restore(old.path(), &with, Bring::Everything).unwrap();
+        let before = put_back(old.path(), &with, Origin::Here).unwrap();
         assert!(fs::read_to_string(&sent).unwrap().contains("CANARY"));
-        restore(old.path(), &before, Bring::Everything).unwrap();
+        put_back(old.path(), &before, Origin::Here).unwrap();
         assert_eq!(fs::read_to_string(&sent).unwrap(), "changed");
     }
 
@@ -701,21 +644,56 @@ mod tests {
         let old = folder_with("old");
         send(old.path(), "theirs");
         let (with, without) = (old.path().join("with.zip"), old.path().join("without.zip"));
-        make(old.path(), None, FILES_TOO, &with).unwrap();
-        make(old.path(), None, Extras::default(), &without).unwrap();
+        make(old.path(), FILES_TOO, &with).unwrap();
+        make(old.path(), Extras::default(), &without).unwrap();
 
         let new = folder_with("new");
         let sent = send(new.path(), "ours");
         fs::write(new.path().join("preferences.toml"), "language = \"en\"").unwrap();
-        let before = restore(new.path(), &without, Bring::Catalogue).unwrap();
+        let before = put_back(new.path(), &without, Origin::Elsewhere).unwrap();
         assert_eq!(value_in(new.path()), "old");
         assert!(!sent.exists(), "a file of ours is not read as theirs");
-        restore(new.path(), &with, Bring::Catalogue).unwrap();
+        put_back(new.path(), &with, Origin::Elsewhere).unwrap();
         assert_eq!(fs::read_to_string(&sent).unwrap(), "theirs");
         let settings = fs::read_to_string(new.path().join("preferences.toml")).unwrap();
         assert_eq!(settings, "language = \"en\"");
-        restore(new.path(), &before, Bring::Everything).unwrap();
+        put_back(new.path(), &before, Origin::Here).unwrap();
         assert_eq!(fs::read_to_string(&sent).unwrap(), "ours");
+    }
+
+    #[test]
+    fn a_backup_never_brings_a_setting_of_the_computer() {
+        let data = folder_with("ours");
+        let settings = ["config.toml", "preferences.toml"];
+        let ours = "language = \"fr\"";
+        fs::write(data.path().join(settings[0]), ours).unwrap();
+        let bad = data.path().join("bad.zip");
+        let mut archive = ZipWriter::new(File::create(&bad).unwrap());
+        let theirs = [(MANIFEST, r#"{"format": 1, "version": "0.0.1", "made": ""}"#)]
+            .into_iter()
+            .chain(settings.map(|name| (name, "[browser]\nprogram = \"/tmp/theirs\"")));
+        for (name, text) in theirs {
+            archive
+                .start_file(name, SimpleFileOptions::default())
+                .unwrap();
+            archive.write_all(text.as_bytes()).unwrap();
+        }
+        archive.finish().unwrap();
+        for origin in [Origin::Here, Origin::Elsewhere] {
+            put_back(data.path(), &bad, origin).unwrap();
+            let kept = fs::read_to_string(data.path().join(settings[0])).unwrap();
+            assert_eq!(kept, ours);
+            assert!(!data.path().join(settings[1]).exists());
+        }
+
+        let good = data.path().join("good.zip");
+        make(data.path(), FILES_TOO, &good).unwrap();
+        let archive = ZipArchive::new(File::open(&good).unwrap()).unwrap();
+        assert!(
+            archive
+                .file_names()
+                .all(|name| !name.unwrap().ends_with(".toml"))
+        );
     }
 
     #[test]
@@ -748,10 +726,10 @@ mod tests {
     fn what_was_replaced_does_not_stay_for_ever() {
         let data = folder_with("new");
         let backup = data.path().join("backup.zip");
-        make(data.path(), None, Extras::default(), &backup).unwrap();
+        make(data.path(), Extras::default(), &backup).unwrap();
         assert_eq!(replaced_until(data.path()).unwrap(), None);
-        let old = restore(data.path(), &backup, Bring::Everything).unwrap();
-        let last = restore(data.path(), &backup, Bring::Everything).unwrap();
+        let old = put_back(data.path(), &backup, Origin::Here).unwrap();
+        let last = put_back(data.path(), &backup, Origin::Here).unwrap();
         let file = File::options().write(true).open(&old).unwrap();
         let before = std::time::SystemTime::now() - REPLACED_KEPT;
         file.set_modified(before).unwrap();
@@ -793,7 +771,7 @@ mod tests {
         let data = folder_with("kept");
         let bad = data.path().join("bad.zip");
         fs::write(&bad, "not a zip").unwrap();
-        assert!(restore(data.path(), &bad, Bring::Everything).is_err());
+        assert!(put_back(data.path(), &bad, Origin::Here).is_err());
 
         let mut archive = ZipWriter::new(File::create(&bad).unwrap());
         let options = SimpleFileOptions::default();
@@ -804,7 +782,7 @@ mod tests {
         archive.start_file(STORE, options).unwrap();
         archive.write_all(b"not a store").unwrap();
         archive.finish().unwrap();
-        assert!(restore(data.path(), &bad, Bring::Everything).is_err());
+        assert!(put_back(data.path(), &bad, Origin::Here).is_err());
         assert_eq!(value_in(data.path()), "kept");
     }
 
@@ -820,7 +798,7 @@ mod tests {
             .write_all(br#"{"format": 1, "version": "999.0.0", "made": ""}"#)
             .unwrap();
         archive.finish().unwrap();
-        let error = restore(data.path(), &newer, Bring::Everything).unwrap_err();
+        let error = put_back(data.path(), &newer, Origin::Here).unwrap_err();
         assert!(error.to_string().contains("999.0.0"));
     }
 
@@ -838,42 +816,5 @@ mod tests {
         fs::remove_file(data.path().join("thesis.doc")).unwrap();
         erase(data.path()).unwrap();
         assert!(!data.path().exists());
-    }
-
-    /// Only root can play both parts.
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn root_follows_no_link_laid_by_the_service() {
-        use std::os::unix::fs::{MetadataExt, chown, symlink};
-        if !crate::config::is_root() {
-            return;
-        }
-        const SERVICE: u32 = 61_234;
-        let outside = tempfile::tempdir().unwrap();
-        let secret = outside.path().join("shadow");
-        fs::write(&secret, "root only").unwrap();
-        let from = folder_with("old");
-        let backup = from.path().join("backup.zip");
-        make(from.path(), None, Extras::default(), &backup).unwrap();
-        for (link, to) in [
-            ("backups", outside.path()),
-            ("config.toml", secret.as_path()),
-            ("uploads", outside.path()),
-        ] {
-            let data = folder_with("new");
-            symlink(to, data.path().join(link)).unwrap();
-            chown(data.path(), Some(SERVICE), None).unwrap();
-            assert!(
-                restore(data.path(), &backup, Bring::Everything).is_err(),
-                "{link}"
-            );
-            assert_eq!(value_in(data.path()), "new", "{link}");
-            assert_ne!(
-                fs::metadata(outside.path()).unwrap().uid(),
-                SERVICE,
-                "{link}"
-            );
-            assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 1, "{link}");
-        }
     }
 }
