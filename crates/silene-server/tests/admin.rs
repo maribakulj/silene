@@ -1495,6 +1495,24 @@ async fn nothing_opens_while_nobody_knows_what_was_hidden() {
     hide(&desk, "1990.3", "").await;
     desk.send("/admin/restored", "looked=yes").await;
     assert_eq!(desk.total().await, 17);
+
+    // Nothing came back: it is asked once there is a catalogue again.
+    desk.send("/admin/s/objects/remove", "").await;
+    let desk = {
+        let empty = tempfile::tempdir().unwrap();
+        std::fs::write(empty.path().join("restored.json"), "{").unwrap();
+        drop(desk);
+        Desktop::open(empty)
+    };
+    desk.send("/admin/language", "language=en").await;
+    desk.page("/admin").await;
+    desk.prepare(20).await;
+    let (at, page) = desk.send("/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/restored", "{page}");
+    assert!(page.contains("no longer knows which records"), "{page}");
+    assert!(!page.contains("nothing more than before"), "{page}");
+    let shut = desk.public("/v1/search").await.status;
+    assert_eq!(shut, StatusCode::SERVICE_UNAVAILABLE);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1742,7 +1760,7 @@ async fn omeka(uri: Uri, _: HeaderMap) -> Response {
 /// A museum's page in a portal of museum-digital, constructed.
 async fn portal(uri: Uri, _: HeaderMap) -> Response {
     match uri.path() {
-        "/oai" => repository(&uri, 1..=3),
+        "/oai" => repository(&uri, 1..=3, ""),
         "/" => {
             Html("<a href=\"https://hessen.museum-digital.de/objects\">Objects</a>").into_response()
         }
@@ -2211,7 +2229,7 @@ async fn nothing_is_read_without_room() {
     });
     let (_, page) = desk.send("/admin/s/objects/read", "").await;
     assert!(page.contains("almost no room left"), "{page}");
-    assert!(page.contains("Only 100 MB are free"), "{page}");
+    assert!(page.contains("Only 100\u{a0}MB are free"), "{page}");
     assert_eq!(desk.total().await, 1);
     *free.lock().unwrap() = Some(50_000_000_000);
     ahead.fetch_add(3600, Ordering::Relaxed);
@@ -2221,7 +2239,7 @@ async fn nothing_is_read_without_room() {
         "{page}"
     );
     let (_, page) = desk.page("/admin/maintenance").await;
-    assert!(page.contains("50 GB"), "{page}");
+    assert!(page.contains("50\u{a0}GB"), "{page}");
 }
 
 /// Whether the museum has just tied a person with a new word.
@@ -2305,7 +2323,7 @@ async fn a_record_deleted_without_a_word_goes_when_everything_is_read() {
 }
 
 async fn thousands(uri: Uri, _: HeaderMap) -> Response {
-    let more = "<resumptionToken completeListSize=\"12000\">next</resumptionToken>";
+    let more = "<resumptionToken completeListSize=\"1200000\">next</resumptionToken>";
     repository(&uri, 1..=60, more)
 }
 
@@ -2331,7 +2349,7 @@ async fn the_preview_says_what_reading_everything_will_take() {
         desk.page("/admin/s/objects/preview").await.1
     };
     let page = preview(format!("{}oai", serve(thousands).await)).await;
-    assert!(page.contains("Silene will read 12,000 records. Reading them will take"));
+    assert!(page.contains("Silene will read 1,200,000 records. It will take"));
     assert!(page.contains("It will need at most"), "{page}");
     let page = preview(format!("{}oai", serve(nobody_counted).await)).await;
     assert!(page.contains("cannot tell beforehand"), "{page}");

@@ -62,7 +62,8 @@ impl Page {
             None => self.say("estimate.time_unknown"),
             Some(seconds) => self.say_with("estimate.time", &[("time", &self.lasting(seconds))]),
         });
-        if let Some(bytes) = estimate.bytes {
+        // Nobody minds less.
+        if let Some(bytes) = estimate.bytes.filter(|bytes| *bytes >= 100_000_000) {
             said.push(self.say_with("estimate.room", &[("size", &self.weight(bytes))]));
         }
         said.join(" ")

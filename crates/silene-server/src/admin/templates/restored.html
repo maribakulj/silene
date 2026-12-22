@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ t("restored.title") }}{% endblock %}
 {% block content %}
-<h1>{% if sources %}{{ t("restored.title") }}{% else %}{{ t("restored.nothing") }}{% endif %}</h1>
-<p class="lead">{% if sources %}{{ t("restored.text") }}{% else %}{{ t("restored.nothing_text") }}{% endif %}</p>
+{% macro hide_again() %}{{ t("restored.forgotten_text") }} <a href="/admin/hidden">{{ t("hidden.title") }}</a>{% endmacro %}
+<h1>{% if sources %}{{ t("restored.title") }}{% elif forgotten %}{{ t("restored.forgotten") }}{% else %}{{ t("restored.nothing") }}{% endif %}</h1>
+<p class="lead">{% if sources %}{{ t("restored.text") }}{% elif forgotten %}{{ hide_again() }}{% else %}{{ t("restored.nothing_text") }}{% endif %}</p>
 {% for s in sources %}
 <section class="card" aria-labelledby="s-{{ s.key }}">
 <h2 id="s-{{ s.key }}">{{ s.name }}</h2>
@@ -16,8 +17,8 @@
 <a class="quiet" href="/admin/s/{{ s.key }}/remove">{{ t("dashboard.remove") }}</a></div>
 </section>
 {% endfor %}
-{% if forgotten %}<div class="notice bad"><h2>{{ t("restored.forgotten") }}</h2>
-<p>{{ t("restored.forgotten_text") }} <a href="/admin/hidden">{{ t("hidden.title") }}</a></p></div>{% endif %}
+{% if forgotten and sources %}<div class="notice bad"><h2>{{ t("restored.forgotten") }}</h2>
+<p>{{ hide_again() }}</p></div>{% endif %}
 <form class="actions" method="post" action="/admin/restored">{% include "proof.html" %}{% if forgotten %}<label class="box"><input type="checkbox" name="looked" value="yes" required><span>{{ t("restored.forgotten_looked") }}</span></label>{% endif %}<button>{{ t("restored.open") }}</button></form>
 <p class="aside">{{ t("restored.left") }}</p>
 {% endblock %}
