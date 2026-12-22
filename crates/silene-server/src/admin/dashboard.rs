@@ -263,7 +263,7 @@ async fn open(Posted { page, .. }: Posted) -> Response {
 }
 
 impl Page {
-    fn read_now(&self, key: &str, request: Request) -> Result<Response, Trouble> {
+    pub(super) fn read_now(&self, key: &str, request: Request) -> Result<Response, Trouble> {
         if self.admin.source(key)?.is_none() {
             return Err(Trouble::missing());
         }

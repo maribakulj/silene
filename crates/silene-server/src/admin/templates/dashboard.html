@@ -45,6 +45,7 @@
 {% if s.problem %}{% elif s.file %}<a class="button second" href="/admin/s/{{ s.key }}/replace">{{ t("dashboard.replace") }}</a>
 {% else %}<form method="post" action="/admin/s/{{ s.key }}/read">{% include "proof.html" %}<button class="second" data-busy="{{ t('busy.read') }}">{{ t("dashboard.read") }}</button></form>{% endif %}
 <form method="post" action="/admin/s/{{ s.key }}/change">{% include "proof.html" %}<button class="second">{% if s.draft %}{{ t("dashboard.continue") }}{% else %}{{ t("dashboard.change") }}{% endif %}</button></form>
+<a class="quiet" href="/admin/s/{{ s.key }}/origin">{{ t("origin.link") }}<span class="unseen"> {{ s.name }}</span></a>
 <a class="quiet" href="/admin/s/{{ s.key }}/remove">{{ t("dashboard.remove") }}</a>
 </div>{% else %}<form class="actions" method="post" action="/admin/s/{{ s.key }}/stop">{% include "proof.html" %}<button class="second">{{ t("progress.stop") }}</button></form>{% endif %}
 </section>

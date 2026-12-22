@@ -64,6 +64,7 @@ templates!(
     "online.html",
     "online_desktop.html",
     "online_enter.html",
+    "origin.html",
     "people.html",
     "progress.html",
     "proof.html",

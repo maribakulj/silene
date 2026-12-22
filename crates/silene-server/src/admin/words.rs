@@ -424,6 +424,12 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("dashboard.no_picture.many", "{n} photographies illisibles : leurs notices sont publiées sans image", "{n} photographs could not be read: their records are published without a picture"),
     ("dashboard.failed.one", "{n} notice illisible, laissée de côté", "{n} record could not be read and was left out"),
     ("dashboard.failed.many", "{n} notices illisibles, laissées de côté", "{n} records could not be read and were left out"),
+    ("origin.link", "Lecture et accès", "Reading and access"),
+    ("origin.read", "Relire votre catalogue", "Read your catalogue again"),
+    ("origin.read_text", "Silene demande ce qui a changé depuis la dernière lecture.", "Silene asks what has changed since the last reading."),
+    ("origin.all", "Tout relire", "Read everything again"),
+    ("origin.all_text", "Une notice supprimée chez vous se voit encore ici ? Relisez tout : c’est plus long, et elle disparaîtra.", "Does a record you deleted still show here? Read everything again: it takes longer, and the record will go."),
+    ("origin.daily", "Silene le fait aussi de lui-même, une fois par jour.", "Silene also does it by itself, once a day."),
     ("shrunk.keep", "Garder le catalogue actuel", "Keep the current catalogue"),
     ("shrunk.accept", "C’est normal, publier la nouvelle version", "This is right, publish the new version"),
 
