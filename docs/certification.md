@@ -2,16 +2,16 @@
 
 **Certifié** veut dire : installé par un programme sur les machines de GitHub, dans la version nommée ici, rempli, puis lu par Silene depuis la seule adresse qu'une personne taperait. Rien n'est dit des autres versions.
 
-Passages de référence, le 22 décembre 2026 : [51050655308](https://github.com/maribakulj/silene-r/actions/runs/51050655308), sur le commit `24c34be` ; pour DSpace, [51059083470](https://github.com/maribakulj/silene-r/actions/runs/51059083470), sur `7814326`.
+Passage de référence, le 22 décembre 2026 : [51085351472](https://github.com/maribakulj/silene-r/actions/runs/51085351472), sur le commit `21965db`. Tout y a réussi, sauf pour AtoM la fiche cachée ou supprimée ensuite : l'essai la remettait lui-même en brouillon par erreur. Les points 1 à 5 y ont réussi pour AtoM.
 
 | Logiciel | Versions | Ce que Silene lit | Ce qui était caché, et l'est resté | Une fiche cachée ou supprimée disparaît | Champs comparés |
 |---|---|---|---|---|---|
-| Koha | 25.11.11 | OAI-PMH, MARC | une notice supprimée de l'affichage public | attendu à la lecture suivante, pas encore vérifié | auteur, date, droits (attendu) |
+| Koha | 25.11.11 | OAI-PMH, MARC | une notice supprimée de l'affichage public | à la lecture suivante | auteur, date, droits |
 | PMB | 8.1.1.8 | OAI-PMH, format propre à PMB | une notice dont le statut n'est pas public ; la source OAI de PMB ne la donne pas | à la lecture suivante | auteur, date |
-| AtoM | 2.10.2 | OAI-PMH, Dublin Core | un brouillon, une description interdite aux visiteurs | attendu en 24 h, pas encore vérifié | les quatre (attendu) |
+| AtoM | 2.10.2 | OAI-PMH, Dublin Core | un brouillon, une description interdite aux visiteurs | attendu en 24 h, pas encore vérifié | les quatre |
 | ArchivesSpace | 4.1.1 | OAI-PMH, EAD | un instrument de recherche, une partie et une note non publiés | à la lecture suivante | les quatre |
 | CollectiveAccess | 2.0.9, 2.0.12 | son interface, avec un compte | une fiche privée, une fiche privée liée à une fiche publique | à la lecture suivante | les quatre |
-| DSpace | 8.2, 9.2 | son interface publique | un document retiré | en 24 h | les quatre (attendu) |
+| DSpace | 8.2, 9.2 | son interface publique | un document retiré | en 24 h | les quatre |
 | Omeka S | 4.1.1, 4.2.1 | son interface publique | un contenu, une collection et une valeur privés | en 24 h | les quatre |
 | Omeka Classic | 3.2 | son interface publique, activée | un contenu non public | en 24 h | les quatre |
 | Piwigo | 16.2.0 | son interface publique | une photo d'un album privé | à la lecture suivante | auteur, date |
@@ -36,7 +36,7 @@ PMB ne redonne pas toujours une fiche dès qu'elle change : son entrepôt OAI se
 
 AtoM fait l'adresse d'une description de son premier titre, et ne la change plus. Un titre corrigé se lit donc encore dans l'adresse que Silene donne vers AtoM.
 
-Les points 5 à 7 sont plus récents que les passages de référence. Le point 6 a réussi le 22 décembre 2026 chez GitHub, ou à défaut sur une machine de développement (PMB, Omeka S 4.1.1) ; il reste à voir pour Koha et AtoM. Le point 5 a réussi le même jour sur une machine de développement, dans une version de chaque logiciel ; il reste à voir pour Koha, AtoM, DSpace, Elasticsearch et OpenSearch. Le point 7 a réussi ce jour-là sur une machine de développement, pour tous les logiciels du tableau sauf Koha, AtoM, DSpace et Elasticsearch, qui restent à voir.
+Le point 7 est plus récent que ce passage. Il a réussi le même jour sur une machine de développement, pour tous les logiciels du tableau sauf Koha, AtoM, DSpace et Elasticsearch, qui restent à voir.
 
 Pour les moteurs de recherche, s'y ajoute l'interrogation directe de 240 fiches construites : totaux, filtres, tris, pages et adresse de chaque fiche, comparés à un calcul fait à part ([ADR 0002](adr/0002-recherche-directe.md)).
 
