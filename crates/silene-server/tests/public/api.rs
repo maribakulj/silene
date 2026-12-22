@@ -82,7 +82,10 @@ async fn refuses_what_it_does_not_understand() {
         let reply = app.get(path).await;
         assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{path:.60}");
         assert_eq!(reply.header("content-type"), "application/problem+json");
-        assert_eq!(reply.json()["parameter"], parameter, "{path:.60}");
+        let problem = reply.json();
+        assert_eq!(problem["parameter"], parameter, "{path:.60}");
+        assert_eq!(problem["code"], "invalid_parameter");
+        assert_eq!(problem["request_id"], reply.header("x-request-id"));
     }
     // Hostile text is only text.
     for path in [
@@ -197,8 +200,17 @@ async fn answers_only_what_changed() {
     let same = app.with(path, &[("if-none-match", tag)]).await;
     assert_eq!(same.status, StatusCode::NOT_MODIFIED);
     assert!(same.body.is_empty() && same.header("etag") == tag);
-    let same = app.with(path, &[("if-modified-since", date)]).await;
+    let several = format!("\"other\", {tag}");
+    let same = app.with(path, &[("if-none-match", &several)]).await;
     assert_eq!(same.status, StatusCode::NOT_MODIFIED);
+    // The same record under another name of the catalogue is another answer.
+    app.set(|s| s.site.base_url = "https://elsewhere.example.org".into());
+    for condition in [("if-none-match", tag), ("if-modified-since", date)] {
+        let moved = app.with(path, &[condition]).await;
+        assert_eq!(moved.status, StatusCode::OK, "{condition:?}");
+        assert!(moved.text().contains("elsewhere.example.org"));
+    }
+    app.set(|s| s.site.base_url = BASE.into());
     let mut changed = catalogue::exhibition();
     changed.on_display = Some("Salle 2".into());
     catalogue::incremental(&app.store, "musee", &[changed], &[], 1);
