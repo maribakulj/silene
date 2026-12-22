@@ -2,7 +2,7 @@
 {% block title %}{{ t("internal.title") }}{% endblock %}
 {% block question %}
 <h1>{{ t("internal.title") }}</h1>
-<p class="lead">{% if moved %}{{ t("internal.moved", address=moved) }}{% else %}{{ t("internal.text", address=typed) }}{% endif %}</p>
+<p class="lead">{% if moved %}{{ t("internal.moved", address=moved) }}{% elif imported %}{{ t("internal.imported", address=imported) }}{% else %}{{ t("internal.text", address=typed) }}{% endif %}</p>
 <div class="actions">
 <form method="post" action="/admin/s/{{ key }}/internal">{% include "proof.html" %}<button data-busy="{{ t('busy.look') }}">{{ t("internal.yes") }}</button></form>
 <form method="post" action="/admin/s/{{ key }}/drop">{% include "proof.html" %}<button class="second">{{ t("internal.no") }}</button></form>

@@ -112,12 +112,14 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("account.password", "Mot de passe", "Password"),
     ("account.key", "Clé d’accès", "Access key"),
     ("account.kept", "Gardé sur cet ordinateur seulement, et jamais montré à nouveau.", "Kept on this computer only, and never shown again."),
+    ("account.goes_to", "Il ne sera envoyé qu’à {address}.", "It will only be sent to {address}."),
     ("account.try", "Essayer", "Try it"),
     ("account.none", "Je n’ai pas ces informations", "I do not have these"),
 
     ("internal.title", "Est-ce bien votre catalogue ?", "Is this your catalogue?"),
     ("internal.text", "L’adresse {address} mène à un ordinateur du réseau de votre établissement, et non à un site public. Silene ne lit le réseau interne qu’avec votre accord.", "The address {address} leads to a computer on your institution’s network, not to a public site. Silene only reads the internal network if you agree."),
     ("internal.moved", "Votre catalogue semble avoir déménagé vers {address}.", "Your catalogue seems to have moved to {address}."),
+    ("internal.imported", "La configuration demande à Silene de lire {address}. Rien n’y a encore été lu.", "The configuration asks Silene to read {address}. Nothing was read there yet."),
     ("internal.yes", "Oui, le lire", "Yes, read it"),
     ("internal.no", "Non", "No"),
 
@@ -689,6 +691,8 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("x.export", "Télécharger la configuration (TOML)", "Download the configuration (TOML)"),
     ("x.import.text", "Coller une configuration. Chaque source devient un brouillon : rien n’est publié avant votre accord.", "Paste a configuration. Each source becomes a draft: nothing is published until you agree."),
     ("x.import", "Importer", "Import"),
+    ("x.import.accounts", "Accès à donner à nouveau : {names}.", "Accounts to give again: {names}."),
+    ("x.import.left", "Laissé de côté, car cela règle un ordinateur et non un catalogue : {names}.", "Left out, as it sets up a computer and not a catalogue: {names}."),
     ("x.imported.one", "{n} source importée, à vérifier avant publication.", "{n} source imported, to check before publishing."),
     ("x.imported.many", "{n} sources importées, à vérifier avant publication.", "{n} sources imported, to check before publishing."),
     ("x.log", "Journal", "Log"),

@@ -72,6 +72,8 @@ pub enum Found {
     Choose,
     /// The address is one of the internal network: is it theirs?
     ConfirmInternal,
+    /// A configuration names this place: nothing is read there before a yes.
+    ConfirmImported,
     /// Recognised, but it has no open door.
     Closed,
     /// The name of a failure's code.
@@ -147,6 +149,7 @@ impl Draft {
             typed: kept.source.connection.address.clone(),
             internal: kept.source.connection.internal,
             file: kept.file.clone(),
+            account: kept.account,
             found: Some(Found::Ready),
             software: kept.software.clone(),
             open: if kept.source.policy.unknown_visibility_is_public {

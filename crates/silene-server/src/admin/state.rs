@@ -2,6 +2,7 @@
 //! prepared, and what the last readings gave. No value of a record is here.
 
 use super::{
+    draft::Account,
     links::Linking,
     looks::Looks,
     online::Checked,
@@ -96,6 +97,9 @@ pub struct Kept {
     /// The file the person sent, by its own name.
     #[serde(default)]
     pub file: Option<String>,
+    /// The account its software asks for: the account itself is elsewhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<Account>,
 }
 
 impl Kept {
@@ -146,7 +150,7 @@ impl AdminState {
         let store = public.store();
         let mut prefs: Prefs = store.state_get(ADMIN, PREFS)?.unwrap_or_default();
         let secrets = SecretFile::open(data.join(secrets::FILE))?;
-        if let Some(Credential::Key { key, .. }) = secrets.get(PROXY) {
+        if let Some(Credential::Key { key, .. }) = secrets.get(PROXY, PROXY) {
             prefs.network.proxy = Some(key);
         }
         let admin = Self(Arc::new(Inner {
@@ -230,6 +234,7 @@ impl AdminState {
     pub(super) fn set_network(&self, network: Network) -> Result<(), super::view::Trouble> {
         match &network.proxy {
             Some(proxy) => self.0.secrets.set(
+                PROXY,
                 PROXY,
                 Credential::Key {
                     user: None,

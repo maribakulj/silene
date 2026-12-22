@@ -158,12 +158,14 @@ impl std::fmt::Debug for Credential {
 
 /// Where the accounts are kept: the system's keyring, a private file.
 pub trait Secrets {
-    fn get(&self, name: &str) -> Option<Credential>;
+    /// The account of this name, if it was given for this very address: a
+    /// backup or a configuration may keep the name and lead elsewhere.
+    fn get(&self, name: &str, address: &str) -> Option<Credential>;
 }
 
 /// For tests and for sources without an account.
 impl Secrets for BTreeMap<String, Credential> {
-    fn get(&self, name: &str) -> Option<Credential> {
+    fn get(&self, name: &str, _: &str) -> Option<Credential> {
         BTreeMap::get(self, name).cloned()
     }
 }
@@ -171,7 +173,7 @@ impl Secrets for BTreeMap<String, Credential> {
 pub struct NoSecrets;
 
 impl Secrets for NoSecrets {
-    fn get(&self, _: &str) -> Option<Credential> {
+    fn get(&self, _: &str, _: &str) -> Option<Credential> {
         None
     }
 }
@@ -205,7 +207,7 @@ impl Connection {
         match &self.credential {
             None => Ok(None),
             Some(name) => secrets
-                .get(name)
+                .get(name, &self.address)
                 .map(Some)
                 .ok_or_else(|| Failure::new(Code::MissingSecret, name)),
         }

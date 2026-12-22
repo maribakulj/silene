@@ -294,6 +294,7 @@ async fn publish(Path(key): Path<String>, Posted { page, .. }: Posted) -> Respon
             source,
             software: draft.software.clone(),
             file: draft.file.clone(),
+            account: draft.account,
         })?;
         page.admin.drop_draft(&key)?;
         page.admin.0.looks.forget(&key);
