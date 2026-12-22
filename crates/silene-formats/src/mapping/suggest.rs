@@ -10,10 +10,13 @@ use super::{
 use crate::{ids, lang, table::Row, text::fold};
 use silene_model::{DateSpan, Domain, Point};
 use std::{
+    cmp::Reverse,
     collections::{BTreeSet, HashMap, HashSet},
     sync::LazyLock,
 };
 
+/// What an export writes where there is nothing.
+const NOTHING: &[&str] = &["", "-", "#N/A", "N/A", "NULL", "NaN", "n/a", "null"];
 const EXAMPLES: usize = 3;
 const EXAMPLE_CHARS: usize = 120;
 
@@ -50,7 +53,7 @@ static DICTIONARY: LazyLock<Dictionary> = LazyLock::new(|| {
             let bare = name.trim_start_matches(['=', '?']);
             entries.push(Entry {
                 target,
-                words: words(bare),
+                words: words(bare).into_iter().collect(),
                 alone: name.starts_with('='),
                 doubtful: name.trim_start_matches('=').starts_with('?'),
             });
@@ -65,11 +68,26 @@ static DICTIONARY: LazyLock<Dictionary> = LazyLock::new(|| {
     Dictionary { entries, by_word }
 });
 
+/// The first words of a kind of object, of a material: `data/values.txt`.
+static KINDS: LazyLock<Vec<(Target, Vec<Vec<String>>)>> = LazyLock::new(|| {
+    let lines = include_str!("../../data/values.txt").lines();
+    lines
+        .filter_map(|line| {
+            let (target, names) = line.split_once(": ")?;
+            let words = |name: &str| name.split(' ').map(single).collect();
+            Some((
+                Target::from_name(target)?,
+                names.split(", ").map(words).collect(),
+            ))
+        })
+        .collect()
+});
+
 /// Words that name nothing by themselves.
 const EMPTY: &[&str] = &[
     "a", "au", "aux", "d", "da", "das", "de", "del", "della", "dello", "den", "der", "des", "di",
     "die", "do", "du", "e", "el", "en", "et", "for", "het", "in", "l", "la", "las", "le", "les",
-    "los", "of", "par", "pour", "the", "to", "und", "van", "von", "y", "zu", "zum", "zur",
+    "los", "of", "pour", "the", "to", "und", "van", "von", "y", "zu", "zum", "zur",
 ];
 /// Words that change nothing to the one beside them.
 const NEUTRAL: &[&str] = &[
@@ -108,6 +126,21 @@ const NEUTRAL: &[&str] = &[
     "record",
     "werk",
     "objekt",
+    "kunstwerk",
+    "naam",
+    "obj",
+    "obra",
+    "opera",
+    "principale",
+    "s",
+    "par",
+    "numerique",
+    "digital",
+    "digitale",
+];
+/// What stands between a thing and what it is a thing of: "échelle du plan".
+const LINKS: &[&str] = &[
+    "avec", "d", "de", "del", "della", "dello", "der", "des", "di", "du", "of", "sur", "van", "von",
 ];
 /// Names that say nothing without the one above them ("auteur/nom").
 const GENERIC: &[&str] = &[
@@ -140,24 +173,91 @@ const GENERIC: &[&str] = &[
 /// author is not the author.
 const FEATURES: &[&str] = &[
     "abbr",
+    "authorship",
     "bio",
+    "biografia",
+    "biografie",
     "biographie",
     "biography",
+    "cadre",
+    "code",
+    "codice",
+    "codigo",
+    "daten",
+    "frame",
+    "funktion",
     "gender",
+    "geschlecht",
     "id",
+    "kode",
+    "nacionalidad",
     "nationalite",
+    "nationalitat",
     "nationality",
+    "nazionalita",
+    "protocol",
+    "protocole",
+    "rahmen",
+    "rank",
+    "rol",
     "role",
+    "rolle",
+    "ruolo",
+    "sesso",
     "sexe",
+    "sexo",
+    "sistema",
     "sort",
     "suffix",
+    "system",
+    "systeme",
     "typ",
     "type",
     "ulan",
+    "uncertainty",
     "uri",
     "url",
     "viaf",
     "wikidata",
+];
+/// Words beside a date that leave it the same date.
+const SAME_DATE: &[&str] = &[
+    "annee",
+    "approximatif",
+    "approximative",
+    "art",
+    "begin",
+    "beginning",
+    "certain",
+    "certaine",
+    "creation",
+    "date",
+    "display",
+    "end",
+    "estime",
+    "estimee",
+    "exact",
+    "exacte",
+    "execution",
+    "extreme",
+    "format",
+    "genau",
+    "iso",
+    "jahr",
+    "normalise",
+    "normalisee",
+    "period",
+    "periode",
+    "precise",
+    "precision",
+    "probable",
+    "production",
+    "realisation",
+    "ungefahr",
+    "verbatim",
+    "wort",
+    "worten",
+    "year",
 ];
 /// Empty words that mean something at the end of a name: "Datum von", "part of".
 const LAST: &[&str] = &["of", "to", "van", "von"];
@@ -166,12 +266,11 @@ const NUMBER: &[&str] = &[
     "n", "nbr", "ndeg", "no", "nr", "nro", "num", "number", "numero", "nummer",
 ];
 
-/// The words of a name, folded, in the singular, its own numbers left out.
-fn words(name: &str) -> BTreeSet<String> {
+/// A name folded, its humps and its numbers apart: "objectNumber", "auteur1".
+fn spaced(name: &str) -> String {
     let mut spaced = String::with_capacity(name.len() + 8);
     let mut before = ' ';
     for c in name.replace('ß', "ss").chars() {
-        // "objectNumber", "auteur1"
         let hump = c.is_uppercase() && before.is_lowercase();
         if hump || c.is_ascii_digit() != before.is_ascii_digit() {
             spaced.push(' ');
@@ -179,7 +278,12 @@ fn words(name: &str) -> BTreeSet<String> {
         spaced.push(c);
         before = c;
     }
-    let folded = fold(&spaced);
+    fold(&spaced)
+}
+
+/// The words of a name in their order, in the singular, its numbers left out.
+fn words(name: &str) -> Vec<String> {
+    let folded = spaced(name);
     let mut parts: Vec<&str> = folded
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty() && !w.bytes().all(|b| b.is_ascii_digit()))
@@ -190,35 +294,56 @@ fn words(name: &str) -> BTreeSet<String> {
     parts.into_iter().map(single).collect()
 }
 
+/// The words before the first link: what the name is about. None without a
+/// link, or when they say nothing.
+fn head(name: &str) -> Option<Vec<String>> {
+    let folded = spaced(name);
+    let parts: Vec<&str> = folded
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    let link = parts.iter().position(|w| LINKS.contains(w))?;
+    let mut head = known_words(&parts[..link].join(" "));
+    head.retain(|w| !NEUTRAL.contains(&w.as_str()));
+    (!head.is_empty()).then_some(head)
+}
+
 /// The singular of a word, and one word for all the "numbers".
 fn single(word: &str) -> String {
     match word.strip_suffix(['s', 'x']) {
         _ if NUMBER.contains(&word) => "number",
-        // In the French databases, those who wrote the notice.
-        _ if word == "noms" => word,
+        // In the French databases, those who wrote the notice; a bequest is not
+        // a caption ("LEG").
+        _ if matches!(word, "noms" | "legs") => word,
         Some(single) if single.len() > 2 && !single.ends_with('s') => single,
         _ => word,
     }
     .to_owned()
 }
 
-/// The words of a name, those written as one apart: "displaydate".
-fn known_words(name: &str) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
+/// The words of a name, those written as one apart: "displaydate". An umlaut
+/// may be spelt out: "kuenstler".
+fn known_words(name: &str) -> Vec<String> {
+    let known = |w: &str| DICTIONARY.knows(w) || NEUTRAL.contains(&w);
+    let mut out = Vec::new();
     for word in words(name) {
-        let known = |w: &str| DICTIONARY.knows(w) || NEUTRAL.contains(&w);
-        let mut cuts = word.char_indices().skip(3).map(|(i, _)| word.split_at(i));
-        let halves = cuts
-            .find_map(|(a, b)| {
-                let (a, b) = (single(a), single(b));
-                (known(&a) && known(&b)).then_some([a, b])
-            })
-            .filter(|_| !known(&word));
+        if known(&word) {
+            out.push(word);
+            continue;
+        }
+        let plain = word
+            .replace("ue", "u")
+            .replace("oe", "o")
+            .replace("ae", "a");
+        let mut cuts = plain.char_indices().skip(3).map(|(i, _)| plain.split_at(i));
+        let halves = cuts.find_map(|(a, b)| {
+            let (a, b) = (single(a), single(b));
+            (known(&a) && known(&b)).then_some([a, b])
+        });
         match halves {
+            _ if known(&plain) => out.push(plain),
             Some(halves) => out.extend(halves),
-            None => {
-                out.insert(word);
-            }
+            None => out.push(word),
         }
     }
     out
@@ -233,12 +358,16 @@ struct Match {
     target: Target,
     sure: bool,
     size: usize,
+    /// Where it stands in the name.
+    at: usize,
 }
 
 /// The reading of one name, sensitive ones first unless another is exact and
 /// longer ("conditions d'utilisation" are not a condition report).
 fn by_name(name: &str) -> Option<Match> {
-    let own = known_words(name);
+    let order = known_words(name);
+    let own: BTreeSet<String> = order.iter().cloned().collect();
+    let head = head(name);
     let mut seen = HashSet::new();
     let mut plain: Option<Match> = None;
     let mut sensitive: Option<Match> = None;
@@ -250,21 +379,50 @@ fn by_name(name: &str) -> Option<Match> {
                 continue;
             }
             let mut more = own.difference(&entry.words);
-            let exact = more.clone().all(|w| NEUTRAL.contains(&w.as_str()));
+            // A text on the artist does not name him.
+            let told = |w: &&String| w.starts_with("text") && entry.target == Target::Creator;
+            let neutral = |w: &String| NEUTRAL.contains(&w.as_str());
+            let exact = more.clone().all(|w| neutral(w) && !told(&w));
             let is_sensitive = entry.target.is_sensitive();
-            if !is_sensitive && more.any(|w| FEATURES.contains(&w.as_str())) {
+            let is_place = matches!(
+                entry.target,
+                Target::Coordinates | Target::Latitude | Target::Longitude
+            );
+            // Whatever stands beside it, it is asked about.
+            let is_asked = entry.target == Target::Visibility;
+            let is_plain = !is_sensitive && !is_asked;
+            let feature = |w: &String| match is_asked {
+                true => matches!(w.as_str(), "id" | "uri" | "url"),
+                false => FEATURES.contains(&w.as_str()),
+            };
+            if (!is_sensitive || is_place) && more.clone().any(feature) {
+                continue;
+            }
+            // The scale of the plan is not the plan.
+            let beside = |head: &Vec<String>| !head.iter().any(|w| entry.words.contains(w));
+            if is_plain && head.as_ref().is_some_and(beside) {
+                continue;
+            }
+            // A date with another word is the date of something else.
+            let same = |w: &String| neutral(w) || SAME_DATE.contains(&w.as_str());
+            if entry.target.is_date() && entry.words.len() == 1 && !more.all(same) {
                 continue;
             }
             let found = Match {
                 target: entry.target,
-                sure: is_sensitive || (exact && !entry.doubtful),
+                sure: exact && !entry.doubtful,
                 size: entry.words.len() * 2 + usize::from(entry.words == own),
+                at: order
+                    .iter()
+                    .position(|w| entry.words.contains(w))
+                    .unwrap_or(0),
             };
             let best = match is_sensitive {
                 true => &mut sensitive,
                 false => &mut plain,
             };
-            let rank = |m: &Match| (m.size, m.sure);
+            let asked = |m: &Match| m.target == Target::Visibility;
+            let rank = |m: &Match| (m.size, asked(m), m.sure, Reverse(m.at));
             if best.as_ref().is_none_or(|b| rank(&found) > rank(b)) {
                 *best = Some(found);
             }
@@ -347,6 +505,14 @@ fn unit_of(name: &str) -> Option<String> {
 struct Values<'a>(Vec<&'a str>);
 
 impl Values<'_> {
+    /// How many in a hundred of them stand only once.
+    fn distinct(&self) -> usize {
+        let distinct: HashSet<&&str> = self.0.iter().collect();
+        (distinct.len() * 100)
+            .checked_div(self.0.len())
+            .unwrap_or(0)
+    }
+
     /// How many in a hundred of them pass.
     fn share(&self, passes: impl Fn(&str) -> bool) -> usize {
         let good = self.0.iter().filter(|v| passes(v)).count();
@@ -373,7 +539,7 @@ fn is_sized(value: &str) -> bool {
 /// for one.
 fn conform(target: Target, values: &Values) -> Option<usize> {
     Some(match target {
-        Target::Isbn => values.share(|v| ids::isbn(v).is_some()),
+        Target::Isbn => values.share(is_isbn),
         Target::Issn => values.share(|v| ids::issn(v).is_some()),
         Target::Ark => values.share(|v| ids::ark(v).is_some()),
         Target::Doi => values.share(|v| ids::doi(v).is_some()),
@@ -386,6 +552,8 @@ fn conform(target: Target, values: &Values) -> Option<usize> {
             parts.all(|p| lang::bcp47(p).is_some())
         }),
         Target::Modified => values.share(|v| v.get(..10).and_then(Point::parse_iso).is_some()),
+        // "Format : in-folio" is one; "sheet music" is none.
+        Target::Dimensions => values.share(|v| v.bytes().any(|b| b.is_ascii_digit())),
         t if t.is_measure() => values.share(|v| self::values::measure(v).is_some()),
         t if t.is_date() => {
             values.share(|v| DateSpan::parse(self::values::bare_date(v)).has_bounds())
@@ -394,11 +562,59 @@ fn conform(target: Target, values: &Values) -> Option<usize> {
     })
 }
 
-/// What the values alone tell of a column whose name says nothing.
-fn by_values(values: &Values) -> Option<Target> {
+fn is_isbn(value: &str) -> bool {
+    let mut parts = value.split([';', '|', ',']);
+    parts.any(|p| ids::isbn(p.split('(').next().unwrap_or(p)).is_some())
+}
+
+/// "48.8566, 2.3522"
+fn is_position(value: &str) -> bool {
+    let mut parts = value.split([',', ';', ' ']).filter(|p| !p.is_empty());
+    let mut degrees = |most: f64| {
+        let part = parts.next().filter(|p| p.contains('.'));
+        part.and_then(|p| p.parse::<f64>().ok())
+            .is_some_and(|d| d.abs() <= most)
+    };
+    degrees(90.) && degrees(180.) && parts.next().is_none()
+}
+
+/// "386 p. : ill.", "2 vol."
+fn is_extent(value: &str) -> bool {
+    let folded = fold(value);
+    let mut words = folded.split_whitespace();
+    let mut counted = false;
+    words.any(|w| {
+        let unit = matches!(
+            w.trim_end_matches([',', ':', ';', '.', ')']),
+            "p" | "pp"
+                | "page"
+                | "pages"
+                | "f"
+                | "ff"
+                | "leaves"
+                | "v"
+                | "vol"
+                | "volumes"
+                | "bl"
+                | "blatt"
+                | "bd"
+                | "seiten"
+                | "pag"
+                | "ml"
+        );
+        let found = unit && counted;
+        let count = w.trim_matches(['[', ']', ',', '(', ')']);
+        counted = !count.is_empty() && count.bytes().all(|b| b.is_ascii_digit());
+        found
+    })
+}
+
+/// What the values alone tell of a column whose name says nothing. `nameless`:
+/// it has none ("column 3").
+fn by_values(values: &Values, nameless: bool) -> Option<Target> {
     type Test = fn(&str) -> bool;
-    let tests: [(Target, Test); 8] = [
-        (Target::Isbn, |v| ids::isbn(v).is_some()),
+    let tests: [(Target, Test); 11] = [
+        (Target::Isbn, is_isbn),
         (Target::Issn, |v| ids::issn(v).is_some()),
         (Target::Doi, |v| ids::doi(v).is_some()),
         (Target::Ark, |v| ids::ark(v).is_some()),
@@ -409,10 +625,58 @@ fn by_values(values: &Values) -> Option<Target> {
             ids::is_web(v) && values::is_picture_name(v)
         }),
         (Target::Page, ids::is_web),
+        (Target::Coordinates, is_position),
         (Target::Dimensions, is_sized),
+        (Target::Extent, is_extent),
+        (Target::CreationDate, |v| {
+            v.len() > 3 && DateSpan::parse(self::values::bare_date(v)).has_bounds()
+        }),
     ];
-    let found = tests.into_iter().find(|(_, test)| values.share(test) >= 90);
-    found.map(|(target, _)| target)
+    let mut tests = tests.into_iter();
+    let found = tests.find(|(target, test)| {
+        (nameless || !target.is_date()) && values.share(test) >= if nameless { 80 } else { 90 }
+    });
+    let kind = || {
+        let begins = |v: &str, kinds: &[Vec<String>]| {
+            let folded = fold(v);
+            let own = folded.split(|c: char| !c.is_alphanumeric());
+            let own: Vec<String> = own.filter(|w| !w.is_empty()).map(single).collect();
+            kinds.iter().any(|k| own.starts_with(k))
+        };
+        let mut kinds = KINDS.iter();
+        let found = kinds.find(|(_, kinds)| values.share(|v| begins(v, kinds)) >= 80);
+        found.map(|(target, _)| *target)
+    };
+    found.map(|(target, _)| target).or_else(kind)
+}
+
+/// "column 3", as the reader of tables names one without a name, and as
+/// spreadsheets do.
+fn is_nameless(path: &str) -> bool {
+    let nothing = [
+        "column", "colonne", "columna", "colonna", "kolom", "spalte", "unnamed",
+    ];
+    matches!(&words(path)[..], [word] if nothing.contains(&word.as_str()))
+}
+
+/// "Longitud" is also a length.
+fn is_longitude(path: &str) -> bool {
+    words(path).iter().any(|w| w == "longitud")
+}
+
+/// Whether the name tells a number of something unknown: "Database ID".
+fn is_number(path: &str) -> bool {
+    let numbers = [
+        "number",
+        "id",
+        "identifier",
+        "identifiant",
+        "identificativo",
+    ];
+    let number = |w: &String| numbers.contains(&w.as_str());
+    let plain = |w: &String| number(w) || !DICTIONARY.knows(w);
+    let of_nothing = |own: Vec<String>| own.iter().any(number) && own.iter().all(plain);
+    of_nothing(words(path)) || of_nothing(known_words(path))
 }
 
 /// What stands between the values of one cell.
@@ -444,17 +708,20 @@ pub fn suggest(rows: &[Row], hint: Option<Domain>) -> Proposal {
             order.push(path);
             Vec::new()
         });
-        held.extend(values.iter().map(|v| v.trim()).filter(|v| !v.is_empty()));
+        let told = values.iter().map(|v| v.trim());
+        held.extend(told.filter(|v| !NOTHING.contains(v)));
     }
     let mut columns: Vec<Suggestion> = order
         .into_iter()
-        .map(|path| column(path, &Values(cells.remove(path).unwrap_or_default())))
+        .map(|path| column(path, &Values(cells.get(path).cloned().unwrap_or_default())))
         .collect();
     let domain = hint.unwrap_or_else(|| domain_of(&columns));
+    let ground = Ground::of(&columns, domain);
     for suggestion in &mut columns {
-        adapt(suggestion, domain);
+        adapt(suggestion, domain, &ground);
     }
     settle(&mut columns);
+    entitle(&mut columns, &cells);
     Proposal { domain, columns }
 }
 
@@ -565,6 +832,13 @@ fn column(path: &str, values: &Values) -> Suggestion {
     if shown.is_some() && target.is_none_or(|t| !t.is_sensitive()) {
         (target, sure, reason) = (shown, true, Reason::Values);
     }
+    // A name read by half that no value agrees with was misread: "Datum: WGS84".
+    let misread = |t: Target| {
+        let half = !sure && t.is_date() || t == Target::Dimensions || t.is_measure();
+        let half = half && !is_longitude(path);
+        half && values.0.len() > 2 && conform(t, values) == Some(0)
+    };
+    target = target.filter(|t| !misread(*t));
     if let Some(t) = target {
         match conform(t, values) {
             Some(share) if share >= 70 => reason = Reason::NameAndValues,
@@ -575,7 +849,7 @@ fn column(path: &str, values: &Values) -> Suggestion {
         if matches!(t, Target::Id | Target::Inventory) && values.0.len() > 1 {
             if values.all_differ() {
                 reason = Reason::NameAndValues;
-            } else if t == Target::Id {
+            } else if t == Target::Id || values.distinct() < 80 {
                 sure = false;
             }
         }
@@ -587,7 +861,15 @@ fn column(path: &str, values: &Values) -> Suggestion {
             sure = false;
         }
     } else {
-        target = by_values(values);
+        target = by_values(values, is_nameless(path));
+        if target.is_none()
+            && is_number(path)
+            && values.0.len() > 1
+            && values.distinct() >= 90
+            && !values.0.iter().any(|v| v.contains('|'))
+        {
+            target = Some(Target::OtherIdentifier);
+        }
         reason = match target {
             Some(_) => Reason::Values,
             None => Reason::Unknown,
@@ -687,10 +969,51 @@ fn domain_of(columns: &[Suggestion]) -> Domain {
     }
 }
 
-/// Some names mean another thing in another trade.
-fn adapt(s: &mut Suggestion, domain: Domain) {
+/// What the other columns tell of a place, and of a length.
+struct Ground {
+    /// What "lieu" or "pays" alone is the place of.
+    place: Target,
+    /// "Longitud" is a length, but beside a latitude.
+    latitude: bool,
+}
+
+impl Ground {
+    fn of(columns: &[Suggestion], domain: Domain) -> Self {
+        let has = |targets: &[Target]| columns.iter().any(|s| targets.contains(&s.target));
+        let latitude = has(&[Target::Latitude]);
+        let place = if has(&[Target::FindDate, Target::Finder]) {
+            Target::FindPlace
+        } else if domain == Domain::Museum && !latitude && !has(&[Target::Coordinates]) {
+            Target::CreationPlace
+        } else {
+            Target::PlaceShown
+        };
+        Self { place, latitude }
+    }
+}
+
+/// Some names mean another thing in another trade, or beside other columns.
+fn adapt(s: &mut Suggestion, domain: Domain, ground: &Ground) {
+    if ground.latitude && s.target == Target::Length && is_longitude(&s.path) {
+        s.target = Target::Longitude;
+        s.examples.clear();
+    }
+    let hint = s.confidence == Confidence::Doubtful && s.reason == Reason::Name;
+    let found = ground.place == Target::FindPlace && s.target == Target::PlaceShown;
+    if hint && (found || s.target == Target::CreationPlace) {
+        s.target = ground.place;
+    }
     let own = known_words(&s.path);
-    let is = |names: &[&str]| own.len() == 1 && names.iter().any(|n| own.contains(*n));
+    let is = |names: &[&str]| own.len() == 1 && names.contains(&own[0].as_str());
+    // In German, a shelfmark or a signature.
+    if domain == Domain::Museum && is(&["signatur"]) {
+        (s.target, s.confidence) = (Target::Inscription, Confidence::Doubtful);
+    }
+    // The year of a plant is that of its gathering.
+    let year = is(&["year", "annee", "jahr", "ano", "anno", "jaar"]);
+    if ground.place == Target::FindPlace && s.target == Target::CreationDate && year {
+        (s.target, s.confidence) = (Target::FindDate, Confidence::Doubtful);
+    }
     s.target = match (domain, s.target) {
         (Domain::Library, Target::Collection) if is(&["collection"]) => Target::Series,
         (Domain::Library, Target::CreationDate) if is(&["date", "annee", "year", "jahr"]) => {
@@ -704,15 +1027,62 @@ fn adapt(s: &mut Suggestion, domain: Domain) {
     };
 }
 
+/// A record is called something: when no name says which column does, the first
+/// that differs from row to row and is made of words may.
+fn entitle(columns: &mut [Suggestion], cells: &HashMap<&str, Vec<&str>>) {
+    let titled = |s: &Suggestion| {
+        let named = [Target::Title, Target::AlternativeTitle, Target::Description];
+        named.contains(&s.target)
+    };
+    if columns.iter().any(titled) {
+        return;
+    }
+    // Names of people have no common word: they are not proposed.
+    let common = |w: &str| w.len() > 3 && w.chars().all(char::is_lowercase);
+    let is_title = |v: &str| {
+        let words = v
+            .split_whitespace()
+            .filter(|w| w.chars().any(char::is_alphabetic));
+        let reaches = values::is_email(v) || values::is_phone(v);
+        !ids::is_web(v)
+            && !reaches
+            && v.len() < 200
+            && words.count() > 2
+            && v.split_whitespace().any(common)
+    };
+    let found = columns.iter_mut().find(|s| {
+        let values = Values(cells.get(s.path.as_str()).cloned().unwrap_or_default());
+        s.confidence == Confidence::None
+            && !s.asked
+            && values.0.len() > 2
+            && values.distinct() >= 70
+            && values.share(is_title) >= 60
+    });
+    if let Some(s) = found {
+        (s.target, s.confidence, s.reason) = (Target::Title, Confidence::Doubtful, Reason::Values);
+    }
+}
+
 /// One column at most for what a record has once: the best named, then the
 /// first.
 fn settle(columns: &mut [Suggestion]) {
     let whole = |s: &Suggestion| {
-        let own = known_words(&s.path);
+        let own: BTreeSet<String> = known_words(&s.path).into_iter().collect();
         let mut entries = DICTIONARY.entries.iter();
         let named = entries.any(|e| e.target == s.target && e.words == own);
         (named, s.reason == Reason::NameAndValues)
     };
+    // A number named as that of something is one of the others.
+    let keyed = |s: &Suggestion| s.target == Target::Id && s.confidence == Confidence::Sure;
+    let mut keyed = columns.iter().any(keyed);
+    for s in columns.iter_mut() {
+        if s.target == Target::Id && s.confidence == Confidence::Doubtful {
+            if keyed || s.reason != Reason::NameAndValues {
+                s.target = Target::OtherIdentifier;
+            }
+            keyed = true;
+        }
+    }
     let mut held: HashMap<Target, usize> = HashMap::new();
     for i in 0..columns.len() {
         let target = columns[i].target;
