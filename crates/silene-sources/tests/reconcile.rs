@@ -235,7 +235,11 @@ fn a_disputed_birth_is_to_be_checked() {
     let server = authorities();
     let bench = empty();
     // The painter died in 1840; this catalogue has him born in 1770.
-    let friedrich = person("Dr. Caspar David Friedrich", Some("1770"), Some("1840"));
+    let friedrich = person(
+        "Dr. \"Caspar\" David * Friedrich",
+        Some("1770"),
+        Some("1840"),
+    );
     fill(&bench, &[work("1", friedrich)]);
     let topic = first(&bench, Slot::Agent, Authority::Gnd);
     let found = ask(&bench, &server.url("/"), &topic, Authority::Gnd).unwrap();
