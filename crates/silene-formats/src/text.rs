@@ -8,7 +8,7 @@ pub(crate) fn number(text: &str) -> Option<f64> {
     let text = text.trim();
     if let Some((whole, rest)) = text.split_once(',')
         && rest.len() == 3
-        && whole.trim_start_matches(['-', '+', '0']) != ""
+        && !whole.trim_start_matches(['-', '+', '0']).is_empty()
     {
         return None;
     }
