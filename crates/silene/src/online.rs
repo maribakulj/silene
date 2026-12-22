@@ -395,8 +395,8 @@ impl Front {
                 "not_kept",
                 true,
                 say!(
-                    "Le certificat n'a pas pu être gardé : {error:#}",
-                    "The certificate could not be kept: {error:#}"
+                    "Le certificat n'a pas pu être gardé : {error:#}.",
+                    "The certificate could not be kept: {error:#}."
                 ),
                 say!(
                     "Faites de la place sur le disque, puis recommencez.",
@@ -514,8 +514,8 @@ fn not_usable(error: &anyhow::Error) -> Finding {
         "certificate_not_usable",
         true,
         say!(
-            "Ce certificat ne peut pas servir : {error:#}",
-            "This certificate cannot be used: {error:#}"
+            "Ce certificat ne peut pas servir : {error:#}.",
+            "This certificate cannot be used: {error:#}."
         ),
         say!(
             "Il faut, au format PEM, le certificat suivi de ceux de son autorité, et la clé sans mot de passe.",

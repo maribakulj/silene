@@ -55,6 +55,10 @@ impl Access {
 
     /// Spends a code and returns the cookie that opens the private pages. With
     /// `secure`, the browser never sends it without encryption.
+    ///
+    /// `Lax` and not `Strict`: the way in at the public address starts from a
+    /// page at another one, and the browser would hold the cookie back on the
+    /// redirect. No GET changes anything, and no other site can send a POST.
     pub fn exchange(&self, code: &str, secure: bool) -> Option<String> {
         let wanted = fingerprint(&normalise(code));
         let now = Instant::now();
@@ -68,7 +72,7 @@ impl Access {
         remember(&self.sessions, &session, SESSION_LIFE);
         let secure = if secure { "; Secure" } else { "" };
         Some(format!(
-            "{}={session}; Path=/; HttpOnly; SameSite=Strict{secure}",
+            "{}={session}; Path=/; HttpOnly; SameSite=Lax{secure}",
             self.cookie
         ))
     }
@@ -168,7 +172,7 @@ mod tests {
         assert!(!access.is_unspent(&code));
         assert!(access.is_open(&with_cookie(&cookie)));
         assert!(access.exchange(&code, false).is_none());
-        assert!(cookie.contains("HttpOnly; SameSite=Strict"));
+        assert!(cookie.contains("HttpOnly; SameSite=Lax"));
         assert!(!cookie.contains("Secure"));
     }
 

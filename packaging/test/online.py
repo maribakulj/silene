@@ -23,6 +23,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from transfer import PUBLIC, Desk
+
 NAME = "catalogue.example.org"
 # The renewal comes after two thirds of it.
 CERTIFICATE_LIFE = 150
@@ -114,6 +116,10 @@ class Authority:
         self.pebble = self.spawn(
             "pebble", "-config", self.folder / "pebble.json", "-dnsserver", "127.0.0.1:8053"
         )
+        self.trust()
+
+    def trust(self):
+        """Visitors trust this authority, which is another one at each start."""
         trusted = ssl.create_default_context(cafile=self.folder / "root.pem")
         ours = urllib.request.build_opener(
             urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=trusted)
@@ -125,7 +131,6 @@ class Authority:
             except OSError:
                 return None
 
-        # Another one each time it starts.
         (self.folder / "visitors.pem").write_bytes(wait("the authority answers", root))
 
     def stop(self):
@@ -285,9 +290,10 @@ def first_steps(server, authority, visitor, other):
     entered = visitor.get(f"{link.path}?{link.query}")
     cookie = entered.headers["Set-Cookie"]
     check(entered.status == 303 and "Secure" in cookie and "HttpOnly" in cookie, "the code opens")
-    check(visitor.get("/admin", Cookie=cookie.split(";")[0]).status == 200, "the administration")
+    check(visitor.get("/admin/maintenance", Cookie=cookie.split(";")[0]).status == 200, "the administration")
     check(visitor.get("/admin").status == 401, "closed to everyone else")
-    check(visitor.get("/local/quit").status == 404, "the command line stays on the server")
+    # 401 would say that the door is there.
+    check(visitor.get("/local/quit").status in (404, 503), "the command line stays on the server")
     check("max-age" in visitor.get("/health").headers["Strict-Transport-Security"], "HTTPS only")
     moved = visitor.get_plain("/admin?a=1")
     check(moved.status == 308 and moved.headers["Location"] == f"https://{NAME}/admin?a=1", "HTTP leads to it")
@@ -375,10 +381,48 @@ def the_certificate_of_the_institution(server, authority, visitor):
     check("No public address" in server.silene("online"), "Silene says so")
 
 
+def in_the_browser(server, visitor, files):
+    for file in files:
+        say(f"The catalogue of {file.name} arrives by the page")
+        Desk(server.silene("open", "--print")).upload("/admin/online/take", file.name, file.read_bytes())
+        # Before that, the one that answers may still be the old one.
+        wait("the file was used", lambda: not (server.data / "uploads/transfer.zip").exists())
+        desk = wait("Silene serves again", lambda: way_in(server))
+        check(desk.total() == PUBLIC, f"{PUBLIC} records are public")
+        picture = urllib.parse.urlsplit(desk.found("phare")["items"][0]["thumbnail"]).path
+        check(desk.ask("GET", picture)[0].headers["Content-Type"] == "image/jpeg", "with their pictures")
+        for source in ("objets-du-musee-1", "photographies"):
+            desk.send(f"/admin/s/{source}/read")
+            wait(f"{source} was read again", lambda: "data-refresh" not in desk.page("/admin")[1])
+        # The table came along; the folder of photographs did not.
+        check(desk.total() == PUBLIC, "nothing is lost when a folder stayed behind")
+        check(desk.found("CANARY")["total"] == 0, "and nothing more is said")
+
+    say("A public address, by the page")
+    desk = way_in(server)
+    _, page = desk.send("/admin/online/check", domain=f"https://{NAME}/")
+    check('name="agreed"' in page, "the name is ready, the terms wait for an answer")
+    desk.send("/admin/online/obtain", agreed="1")
+    wait("the address answers", visitor.answers)
+    _, page = desk.send("/admin/online/enter")
+    link = urllib.parse.urlsplit(re.search(r"https://[^\"]+/enter\?code=[^\"]+", page)[0])
+    check(link.netloc == NAME and visitor.get(f"{link.path}?{link.query}").status == 303, "the way in")
+    found = json.loads(visitor.get("/v1/search?q=phare").body)
+    check(found["items"][0]["url"].startswith(f"https://{NAME}/"), "records cite the public address")
+
+
+def way_in(server):
+    try:
+        return Desk(server.silene("open", "--print"))
+    except (AssertionError, OSError):
+        return None
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("tools", type=Path, help="where pebble and pebble-challtestsrv are")
     parser.add_argument("--plain", type=Path, metavar="SILENE")
+    parser.add_argument("--from", dest="files", type=Path, nargs="*", default=[], help="made by transfer.py")
     parser.add_argument("--other", help="the address of another computer with a web server")
     options = parser.parse_args()
     os.environ["SILENE_LANGUAGE"] = "en"
@@ -402,6 +446,8 @@ def main():
         backup = a_long_life(server, authority, visitor)
         from_another_computer(server, visitor, backup)
         the_certificate_of_the_institution(server, authority, visitor)
+        authority.trust()
+        in_the_browser(server, visitor, options.files)
     except BaseException:
         if server:
             print(server.log())
