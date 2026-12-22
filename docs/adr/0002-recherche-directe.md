@@ -1,6 +1,6 @@
 # ADR 0002 : interroger un moteur de recherche sans le copier
 
-Statut : **proposé** le 22 décembre 2026.
+Statut : **accepté** le 22 décembre 2026.
 
 ## Contexte
 

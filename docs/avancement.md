@@ -14,7 +14,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | R5 Assistant | écrit et joué par un navigateur piloté dans cinq situations, en français et en anglais ; aucune personne ne l'a encore essayé |
 | R6 Connexion générique | fait ; sur 189 catalogues réels, 18 lus sans démarche et 32 avec une marche à suivre ([rapport](essais/r6-reconnaissance-2026-12-22.md)) |
 | R7 à R9 Profils par métier | écrits ; plusieurs essayés localement sur le vrai logiciel ; aucun certifié tant que ces essais ne sont pas verts en CI (`qualification.yml`) |
-| R10 Moteurs de recherche | lecture des index et recherche directe écrites ; à qualifier en CI |
+| R10 Moteurs de recherche | lecture des index et recherche directe écrites, essayées localement sur six versions d'Elasticsearch, OpenSearch et Solr ; l'écran qui active la recherche directe manque ; à qualifier en CI |
 | R11 Mode expert, rapprochements | en cours |
 | R12, R13 | à faire |
 
@@ -36,6 +36,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | La vérification des schémas LIDO passe par un dossier temporaire privé, exception à la règle « formats sans disque » | La bibliothèque XSD ne lit ses imports que sur disque |
 | 2026-12-22 | Pour chaque logiciel reconnu, l'assistant donne les étapes pour ouvrir son interface ou exporter un fichier, tirées de sa documentation ; à défaut, seulement une lettre | Neuf catalogues sur dix ne se lisent pas par leur seule adresse |
 | 2026-12-22 | Silene s'arrête devant une protection contre les robots et ne la contourne pas | L'institution doit ouvrir elle-même son catalogue |
+| 2026-12-22 | Interroger un moteur de recherche sans le copier est une option d'expert, éteinte par défaut, refusée si les règles de publication ne tiennent pas dans la question ([ADR 0002](adr/0002-recherche-directe.md)) | Filtrer après coup laisserait les décomptes parler des notices cachées |
 
 ## Ce qui dépend d'une personne
 
