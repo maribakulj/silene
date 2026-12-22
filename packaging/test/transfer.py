@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import urllib.parse
+import zipfile
 from pathlib import Path
 
 ROWS = 20
@@ -146,6 +147,7 @@ def publish(desk):
 
 def main():
     program, out = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
+    out.parent.mkdir(exist_ok=True)
     data = Path(tempfile.mkdtemp(prefix="silene-elsewhere-"))
     os.environ |= {"SILENE_DATA": str(data), "SILENE_LANGUAGE": "en"}
 
@@ -163,6 +165,9 @@ def main():
             assert time.monotonic() < end, total
             time.sleep(1)
         silene("backup", str(out), "--pictures")
+        with zipfile.ZipFile(out) as archive:
+            told = [name for name in archive.namelist() if b"CANARY" in archive.read(name)]
+        assert not told, f"insurance values left with {told}"
         print(f"{total} records in {out}, {out.stat().st_size} bytes")
     except BaseException:
         for log in (data / "logs").iterdir():

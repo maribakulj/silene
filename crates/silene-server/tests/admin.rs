@@ -16,8 +16,8 @@ use silene_policy::{Field, Policy};
 use silene_server::{
     AppState, Language, Settings,
     admin::{
-        self, About, AdminState, Authority, DomainReport, Finding, News, Online, OnlineState,
-        Program, Reach, Said,
+        self, About, AdminState, Authority, DomainReport, Extras, Finding, News, Online,
+        OnlineState, Program, Reach, Said,
     },
     public_router,
 };
@@ -68,7 +68,7 @@ impl Program for Desk {
     fn set_update_daily(&self, _: bool) -> Said<()> {
         Ok(())
     }
-    fn backup(&self, _: bool) -> Said<(String, File)> {
+    fn backup(&self, _: Extras) -> Said<(String, File)> {
         Err("no backup here".to_owned())
     }
     fn restore(&self, _: &Path) -> Said<()> {

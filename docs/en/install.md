@@ -54,6 +54,8 @@ Some desktops, GNOME among them, show no icon near the clock. This does no harm:
 
 **The page is protected.** It only opens from Silene itself. A bookmark, or the address copied into another browser, shows "This page is protected": open Silene as a program.
 
+**The page did not open?** Silene then shows a message with the address and a code. Copy the address into your browser, then give the code.
+
 **Closing the page does not stop Silene.** To stop it, choose **Quit Silene** in the icon's menu or on the page.
 
 **Starting with the computer.** Click **Start by itself** on the page, or tick the box in the icon's menu. Silene then starts without opening the browser.
@@ -83,5 +85,7 @@ The **Make a backup** button gives a single `.zip` file, with your settings and 
 | Linux | the software centre, or deleting the AppImage file | before that, on the page: **Maintenance**, **Erase everything** |
 
 If you keep the data, Silene finds them again the day you reinstall it. Your collection software is never touched.
+
+To run Silene on a Linux server: [Putting a server online](going-online.md).
 
 The section for IT departments (folders, settings, commands, Linux service, container) is in [the French version](../installer.md#pour-un-service-informatique); the [commented settings file](../../packaging/config.example.toml) and `silene --help` are in both languages.
