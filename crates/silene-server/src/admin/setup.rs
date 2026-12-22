@@ -239,7 +239,7 @@ impl Drop for Incoming {
 
 /// The last part of a name, without what a file system or a page could take
 /// for something else.
-fn safe_name(called: &str) -> String {
+pub(super) fn safe_name(called: &str) -> String {
     let last = called.rsplit(['/', '\\']).next().unwrap_or_default();
     let clean: String = last
         .chars()

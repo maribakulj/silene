@@ -8,6 +8,7 @@ use super::{
     program::Program,
     readings::{Hold, Readings},
     secrets::{self, SecretFile},
+    setup::safe_name,
 };
 use crate::{Access, ApiKey, AppState, Language, Settings, default_formats};
 use serde::{Deserialize, Serialize};
@@ -97,6 +98,15 @@ pub struct Kept {
     pub file: Option<String>,
 }
 
+impl Kept {
+    /// The name of the file, if it can only be in the folder of the source: a
+    /// configuration or a backup may come from anyone.
+    pub(super) fn own_file(&self) -> Option<&str> {
+        let name = self.file.as_deref()?;
+        (safe_name(name) == name).then_some(name)
+    }
+}
+
 /// How a reading ended.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -160,7 +170,9 @@ impl AdminState {
     /// prepared on another computer, where it had another name.
     fn settle_files(&self) -> silene_store::Result<()> {
         for (key, mut kept) in self.sources()? {
-            let Some(name) = &kept.file else { continue };
+            let Some(name) = kept.own_file() else {
+                continue;
+            };
             let place = self.uploads(&key).join(name);
             let place = place.to_string_lossy();
             if kept.source.connection.address != place {

@@ -295,7 +295,7 @@ async fn send_again(page: Page, Path(key): Path<String>, form: Multipart) -> Res
     page.run(move |page| {
         let mut kept = page.admin.source(&key)?.ok_or_else(Trouble::missing)?;
         // Only a file Silene keeps is replaced: never one of the person's own.
-        let name = kept.file.clone().ok_or_else(Trouble::missing)?;
+        let name = kept.own_file().ok_or_else(Trouble::missing)?;
         let Some(file) = file else {
             return page.show(
                 "replace.html",

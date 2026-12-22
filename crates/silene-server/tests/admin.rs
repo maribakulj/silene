@@ -873,3 +873,31 @@ async fn private_pages_are_not_kept_nor_run_anything_foreign() {
         StatusCode::NOT_FOUND
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_configuration_names_no_file_outside_the_data() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    let outside = desk.data.path().join("mine.txt");
+    std::fs::write(&outside, "mine").unwrap();
+    let (_, text) = desk.page("/admin/expert/configuration.toml").await;
+    for name in ["../../mine.txt", &outside.to_string_lossy()] {
+        let changed = text.replace("file = \"objects.csv\"", &format!("file = \"{name}\""));
+        assert_ne!(changed, text, "{text}");
+        let body = format!("text={}", form_urlencoded(&changed));
+        desk.send("/admin/expert/configuration", &body).await;
+        desk.send("/admin/s/objects/publish", "").await;
+        let proof = desk.proof().await;
+        let body = format!(
+            "--cut\r\nContent-Disposition: form-data; name=\"proof\"\r\n\r\n{proof}\r\n\
+             --cut\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.csv\"\r\n\r\n\
+             theirs\r\n--cut--\r\n"
+        );
+        let request = Request::post("/admin/s/objects/replace")
+            .header(header::CONTENT_TYPE, "multipart/form-data; boundary=cut")
+            .body(Body::from(body))
+            .unwrap();
+        ask(&desk.private, request).await;
+        assert_eq!(std::fs::read_to_string(&outside).unwrap(), "mine", "{name}");
+    }
+}
