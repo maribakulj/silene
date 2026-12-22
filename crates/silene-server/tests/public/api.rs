@@ -210,7 +210,10 @@ async fn answers_only_what_changed() {
     let same = app.with(path, &[("if-none-match", &several)]).await;
     assert_eq!(same.status, StatusCode::NOT_MODIFIED);
     // The same record under another name of the catalogue is another answer.
-    app.set(|s| s.site.base_url = "https://elsewhere.example.org".into());
+    app.set(|s| {
+        s.site.base_url = "https://elsewhere.example.org".into();
+        s.hosts = vec!["catalogue.example.org".into()];
+    });
     for condition in [("if-none-match", tag), ("if-modified-since", date)] {
         let moved = app.with(path, &[condition]).await;
         assert_eq!(moved.status, StatusCode::OK, "{condition:?}");

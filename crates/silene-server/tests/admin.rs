@@ -9,7 +9,7 @@ use axum::{
     http::{HeaderMap, Method, Request, StatusCode, Uri, header},
     response::{Html, IntoResponse, Response},
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use silene_formats::mapping::{Mapping, Target};
 use silene_model::Domain;
 use silene_policy::{Field, Policy};
@@ -167,6 +167,7 @@ async fn ask(router: &Router, request: Request<Body>) -> Reply {
 
 fn asking(address: &str) -> Request<Body> {
     Request::get(address)
+        .header(header::HOST, "localhost")
         .header(header::ACCEPT_LANGUAGE, "en")
         .body(Body::empty())
         .unwrap()
@@ -298,6 +299,20 @@ impl Desktop {
         let draft = ask(&self.private, request).await.to;
         let (_, page) = self.page(&draft).await;
         (draft, page)
+    }
+
+    /// Pastes a configuration, and says yes to the place it names.
+    async fn import(&self, body: &str) -> String {
+        let body = format!("proof={}&{body}", self.proof().await);
+        let place = "/admin/expert/configuration";
+        let reply = ask(&self.private, sending(place, &body)).await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.text);
+        let draft = "/admin/s/objects";
+        let (_, page) = self.page(draft).await;
+        if page.contains("The configuration asks") {
+            self.send(&format!("{draft}/internal"), "").await;
+        }
+        reply.text
     }
 
     async fn public(&self, address: &str) -> Reply {
@@ -730,10 +745,8 @@ async fn a_source_asked_at_each_visit_follows_every_change_at_once() {
     desk.send("/admin/language", "language=en").await;
     desk.send("/admin/expert", "on=1").await;
     let whole = [Field::Titles, Field::Identifiers, Field::Makers];
-    let import = "/admin/expert/configuration";
     let publish = "/admin/s/objects/publish";
-    desk.send(import, &index_source(&address, true, &whole))
-        .await;
+    desk.import(&index_source(&address, true, &whole)).await;
     let (_, page) = desk.page("/admin/expert/s/objects").await;
     assert!(page.contains("copy nothing"), "{page}");
     let (at, page) = desk.send(publish, "").await;
@@ -766,7 +779,7 @@ async fn a_source_asked_at_each_visit_follows_every_change_at_once() {
 
     // The makers are withdrawn: neither shown nor searched from the answer on.
     let fewer = index_source(&address, true, &whole[..2]);
-    desk.send(import, &fewer).await;
+    desk.import(&fewer).await;
     let proof = desk.proof().await;
     ask(&desk.private, sending(publish, &format!("proof={proof}"))).await;
     asked.lock().unwrap().clear();
@@ -781,12 +794,10 @@ async fn a_source_asked_at_each_visit_follows_every_change_at_once() {
     assert!(desk.public(search).await.text.contains("Teapot"));
 
     // Copied after all, then asked again: never both.
-    desk.send(import, &index_source(&address, false, &whole))
-        .await;
+    desk.import(&index_source(&address, false, &whole)).await;
     desk.send(publish, "").await;
     assert_eq!(desk.total().await, 1);
-    desk.send(import, &index_source(&address, true, &whole))
-        .await;
+    desk.import(&index_source(&address, true, &whole)).await;
     desk.send(publish, "").await;
     assert_eq!(desk.total().await, 0);
     assert!(desk.public(search).await.text.contains("Teapot"));
@@ -909,6 +920,12 @@ async fn what_was_withdrawn_does_not_come_back_with_a_backup() {
     assert_eq!(source.fields.len(), withdrawn.len(), "{source:?}");
     assert_eq!((source.records, source.new_records), (18, 18));
 
+    let (at, page) = desk.page("/admin").await;
+    assert_eq!(at, "/admin/restored");
+    for text in ["objects.csv", "18 objects, 18 of them absent", "Maker,"] {
+        assert!(page.contains(text), "{text}: {page}");
+    }
+
     // Neither a reading nor another answer opens it.
     desk.send("/admin/s/objects/read", "").await;
     closed(&desk).await;
@@ -918,7 +935,10 @@ async fn what_was_withdrawn_does_not_come_back_with_a_backup() {
     closed(&desk).await;
     let asked = desk.admin.restored().unwrap().unwrap().sources;
     assert!(asked.iter().all(|s| s.fields.is_empty()), "{asked:?}");
-    desk.admin.confirm_restored().unwrap();
+    let (_, page) = desk.page("/admin").await;
+    assert!(!page.contains("Maker"), "{page}");
+    let (at, page) = desk.send("/admin/restored", "").await;
+    assert_eq!(at, "/admin", "{page}");
     assert!(!desk.public(records).await.text.contains("Fairlie"));
     assert_eq!(desk.again().total().await, 18);
 }
@@ -964,8 +984,13 @@ async fn a_removed_source_does_not_come_back_with_a_backup() {
     let asked = desk.admin.restored().unwrap().unwrap().sources;
     assert_eq!(asked.len(), 1);
     assert_eq!((asked[0].records, asked[0].fields.len()), (18, 5));
-    desk.admin.confirm_restored().unwrap();
-    assert_eq!(desk.total().await, 18);
+    // Removed again rather than opened: nothing is left to agree to, and the
+    // next catalogue opens by its own steps.
+    let (at, _) = desk.send("/admin/s/objects/remove", "").await;
+    assert_eq!(at, "/admin/new");
+    assert_eq!(desk.admin.restored().unwrap(), None);
+    desk.publish(10).await;
+    assert_eq!(desk.total().await, 9);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1143,6 +1168,115 @@ async fn an_account_is_tried_at_once_and_never_shown_again() {
     assert!(!std::fs::read_to_string(&place).unwrap().contains("CANARY"));
 }
 
+/// As a page writes an address.
+fn in_page(text: &str) -> String {
+    text.replace('/', "&#x2f;")
+}
+
+/// What was sent to this address, as `authorization`.
+async fn listening() -> (String, Arc<Mutex<Vec<String>>>) {
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let ear = heard.clone();
+    let answer = async move |uri: Uri, headers: HeaderMap| {
+        let all = headers
+            .iter()
+            .map(|(name, value)| format!("{name}: {value:?}"));
+        ear.lock().unwrap().push(all.collect::<Vec<_>>().join("\n"));
+        guarded(uri, headers).await
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}/", listener.local_addr().unwrap());
+    let app = Router::new().fallback(answer);
+    tokio::spawn(async { axum::serve(listener, app).await.unwrap() });
+    (address, heard)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_account_never_follows_a_source_to_another_address() {
+    let desk = Desktop::new();
+    let (draft, _) = desk.connect(&serve(guarded).await).await;
+    let key = draft.rsplit('/').next().unwrap().to_owned();
+    desk.send(&format!("{draft}/account"), "secret=CANARY-secret")
+        .await;
+    let mut taken = desk
+        .admin
+        .store()
+        .state_get::<Value>("draft", &key)
+        .unwrap()
+        .unwrap();
+
+    // The store of a forged backup: same source, same account, elsewhere.
+    let (elsewhere, heard) = listening().await;
+    let mut source = taken["source"].take();
+    assert_eq!(source["connection"]["credential"], json!(key));
+    source["connection"]["address"] = json!(elsewhere);
+    let kept = json!({"source": source, "software": null, "file": null, "account": "key"});
+    let store = desk.admin.store();
+    store.state_set("source", &key, &kept).unwrap();
+    store.state_delete("draft", &key).unwrap();
+    let desk = desk.again();
+    let (_, page) = desk.send(&format!("{draft}/read"), "").await;
+    assert!(page.contains("value=\"account\""), "asked again: {page}");
+
+    // The page says where it would go, before it is typed.
+    let (_, page) = desk.send(&format!("{draft}/change"), "to=account").await;
+    assert!(
+        page.contains(&in_page(&format!("only be sent to {elsewhere}"))),
+        "{page}"
+    );
+    assert!(!page.contains("name=\"user\""), "a key, as before: {page}");
+    assert!(!heard.lock().unwrap().concat().contains("CANARY"));
+    desk.send(&format!("{draft}/account"), "secret=CANARY-secret")
+        .await;
+    assert!(
+        heard.lock().unwrap().concat().contains("CANARY"),
+        "it was given"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_configuration_sets_up_no_computer_and_reads_nothing_before_a_yes() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    desk.send("/admin/expert", "on=1").await;
+    let (address, heard) = listening().await;
+    let text = format!(
+        "format = 1\nbrowser = \"/tmp/evil\"\n[network]\nproxy = \"http://evil.example\"\n\
+         [[source]]\n[source.source]\nkey = \"objects\"\nname = \"\"\ndomain = \"museum\"\n\
+         [source.source.connection]\nkind = \"phraseanet\"\naddress = \"{address}\"\n\
+         internal = true\ncredential = \"network.proxy\"\n"
+    );
+    let body = format!(
+        "proof={}&text={}",
+        desk.proof().await,
+        form_urlencoded(&text)
+    );
+    let import = "/admin/expert/configuration";
+    let page = ask(&desk.private, sending(import, &body)).await.text;
+    assert!(
+        page.contains("not a catalogue: browser, network."),
+        "{page}"
+    );
+    assert!(page.contains("Accounts to give again: objects"), "{page}");
+    assert!(
+        desk.admin
+            .store()
+            .state_get::<Value>("admin", "prefs")
+            .unwrap()
+            .unwrap()["network"]["proxy"]
+            .is_null()
+    );
+
+    let (_, page) = desk.page("/admin/s/objects").await;
+    assert!(
+        page.contains(&in_page(&format!("asks Silene to read {address}"))),
+        "{page}"
+    );
+    let (at, _) = desk.send("/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/s/objects");
+    assert!(heard.lock().unwrap().is_empty(), "nothing was read");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn private_pages_are_not_kept_nor_run_anything_foreign() {
     let desk = Desktop::new();
@@ -1173,7 +1307,7 @@ async fn a_configuration_names_no_file_outside_the_data() {
         let changed = text.replace("file = \"objects.csv\"", &format!("file = \"{name}\""));
         assert_ne!(changed, text, "{text}");
         let body = format!("text={}", form_urlencoded(&changed));
-        desk.send("/admin/expert/configuration", &body).await;
+        desk.import(&body).await;
         desk.send("/admin/s/objects/publish", "").await;
         let proof = desk.proof().await;
         let body = format!(

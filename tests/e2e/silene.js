@@ -8,6 +8,20 @@ const path = require("node:path");
 const ROOT = path.join(__dirname, "../..");
 const PROGRAM = process.env.SILENE_PROGRAM || path.join(ROOT, "target/debug/silene");
 
+/** Silene starts again with a catalogue it was given, and asks before it opens. */
+exports.broughtBack = async (page, server) => {
+  for (let i = 0; ; i++) {
+    try {
+      await page.goto(server.link());
+      if (new URL(page.url()).pathname === "/admin/restored") return;
+    } catch {
+      // Not ready yet.
+    }
+    if (i > 100) throw new Error(`the catalogue never came: ${page.url()}`);
+    await page.waitForTimeout(200);
+  }
+};
+
 exports.start = async ({ server = false, settings = {} } = {}) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "silene-e2e-"));
   const data = path.join(home, ".silene");

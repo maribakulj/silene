@@ -8,7 +8,7 @@
 {% include "proof.html" %}
 {% if kind != "key" %}<p class="field"><label for="user">{{ t("account.user") }}</label><input id="user" name="user" required autocomplete="off" autocapitalize="off" spellcheck="false"></p>{% endif %}
 <p class="field"><label for="secret">{% if kind == "password" %}{{ t("account.password") }}{% else %}{{ t("account.key") }}{% endif %}</label><input id="secret" name="secret" type="password" required autocomplete="new-password"></p>
-<p class="aside">{{ t("account.kept") }}</p>
+<p class="aside">{% if address %}{{ t("account.goes_to", address=address) }} {% endif %}{{ t("account.kept") }}</p>
 <div class="actions"><button data-busy="{{ t('busy.account') }}">{{ t("account.try") }}</button></div>
 </form>
 {% if letter %}<details><summary>{{ t("account.none") }}</summary><p>{{ t("letter.text") }}</p><textarea class="letter" readonly rows="12" aria-label="{{ t('letter.title') }}">{{ letter }}</textarea><p><a class="button second" href="/admin/s/{{ key }}/letter">{{ t("letter.save") }}</a></p></details>{% endif %}

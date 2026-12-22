@@ -21,9 +21,18 @@ enum Entry {
     Key { user: Option<String>, key: String },
 }
 
+#[derive(Clone, Serialize, Deserialize)]
+struct Held {
+    /// The only place it goes to.
+    #[serde(default)]
+    address: Option<String>,
+    #[serde(flatten)]
+    entry: Entry,
+}
+
 pub struct SecretFile {
     path: PathBuf,
-    entries: Mutex<BTreeMap<String, Entry>>,
+    entries: Mutex<BTreeMap<String, Held>>,
 }
 
 impl SecretFile {
@@ -39,13 +48,15 @@ impl SecretFile {
         })
     }
 
-    pub fn set(&self, name: &str, secret: Credential) -> io::Result<()> {
+    /// Keeps it for this address and no other.
+    pub fn set(&self, name: &str, address: &str, secret: Credential) -> io::Result<()> {
         let entry = match secret {
             Credential::Password { user, password } => Entry::Password { user, password },
             Credential::Key { user, key } => Entry::Key { user, key },
         };
         self.change(|entries| {
-            entries.insert(name.to_owned(), entry);
+            let address = Some(address.to_owned());
+            entries.insert(name.to_owned(), Held { address, entry });
         })
     }
 
@@ -55,11 +66,11 @@ impl SecretFile {
         })
     }
 
-    fn lock(&self) -> MutexGuard<'_, BTreeMap<String, Entry>> {
+    fn lock(&self) -> MutexGuard<'_, BTreeMap<String, Held>> {
         self.entries.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn change(&self, change: impl FnOnce(&mut BTreeMap<String, Entry>)) -> io::Result<()> {
+    fn change(&self, change: impl FnOnce(&mut BTreeMap<String, Held>)) -> io::Result<()> {
         let mut entries = self.lock();
         let mut next = entries.clone();
         change(&mut next);
@@ -80,8 +91,12 @@ impl SecretFile {
 }
 
 impl Secrets for SecretFile {
-    fn get(&self, name: &str) -> Option<Credential> {
-        Some(match self.lock().get(name)?.clone() {
+    fn get(&self, name: &str, address: &str) -> Option<Credential> {
+        let held = self.lock().get(name)?.clone();
+        if held.address.as_deref() != Some(address) {
+            return None;
+        }
+        Some(match held.entry {
             Entry::Password { user, password } => Credential::Password { user, password },
             Entry::Key { user, key } => Credential::Key { user, key },
         })
@@ -101,16 +116,27 @@ mod tests {
             user: None,
             key: "k".into(),
         };
-        secrets.set("a", key.clone()).expect("written");
-        secrets.set("b", key.clone()).expect("written");
+        let here = "https://here.example/";
+        secrets.set("a", here, key.clone()).expect("written");
+        secrets.set("b", here, key.clone()).expect("written");
         secrets.forget("b").expect("written");
         let again = SecretFile::open(path.clone()).expect("read back");
-        assert!(again.get("a") == Some(key) && again.get("b").is_none());
+        assert!(again.get("a", here) == Some(key) && again.get("b", here).is_none());
+        assert!(again.get("a", "https://here.example/other").is_none());
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             let mode = fs::metadata(path).expect("there").permissions().mode();
             assert_eq!(mode & 0o777, 0o600);
         }
+    }
+
+    #[test]
+    fn a_secret_of_an_unknown_address_goes_nowhere() {
+        let folder = tempfile::tempdir().expect("folder");
+        let path = folder.path().join(FILE);
+        fs::write(&path, r#"{"a":{"key":{"user":null,"key":"k"}}}"#).expect("written");
+        let secrets = SecretFile::open(path).expect("read");
+        assert!(secrets.get("a", "").is_none());
     }
 }
