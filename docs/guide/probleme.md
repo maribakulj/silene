@@ -14,6 +14,6 @@
 
 **« Cette page est protégée »** : la page de réglage ne s'ouvre qu'à partir de Silene. Ouvrez-le comme un programme, sans passer par un marque-page.
 
-**Les collègues ne voient pas le catalogue** : dans **Entretien**, choisissez **Le réseau de l'établissement**. Windows peut demander une autorisation que seul un administrateur donne.
+**Les collègues ne voient pas le catalogue** : dans **Entretien**, choisissez **Le réseau de l'établissement**, puis **Enregistrer**. Windows peut demander une autorisation que seul un administrateur donne.
 
 **Pour demander de l'aide** : affichez les réglages avancés en bas de la page d'accueil, puis **Journal**. Il ne contient ni mot de passe, ni contenu de notice : vous pouvez le transmettre tel quel.

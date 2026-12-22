@@ -1,7 +1,13 @@
 # Builds the packages, then uses them like a person would on computers that
 # have never had Silene. Publishes nothing: see docs/dev/publier.md.
+#
+# At once when what makes a package changes; once a day for the pages, the
+# store and the sources it holds, since computers for macOS are scarce. The
+# schedule only counts on the default branch.
 name: Packages
 on:
+  schedule:
+    - cron: "23 1 * * *"
   push:
     branches: ["**"]
     paths:
@@ -31,8 +37,26 @@ defaults:
     shell: bash
 
 jobs:
+  look:
+    name: Look for something new
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      new: ${{ github.event_name != 'schedule' || steps.today.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: A day without a commit needs no run
+        id: today
+        run: echo "new=$([ -n "$(git log -1 --since='25 hours ago' --format=%h)" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
   linux:
     name: Build for Linux
+    needs: look
+    if: needs.look.outputs.new == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -80,6 +104,8 @@ jobs:
 
   windows:
     name: Build for Windows
+    needs: look
+    if: needs.look.outputs.new == 'true'
     runs-on: windows-2025
     timeout-minutes: 60
     permissions:
@@ -137,6 +163,8 @@ jobs:
 
   macos:
     name: Build for macOS
+    needs: look
+    if: needs.look.outputs.new == 'true'
     # Either kind of Mac builds for both; GitHub has more of these.
     runs-on: macos-15-intel
     timeout-minutes: 60

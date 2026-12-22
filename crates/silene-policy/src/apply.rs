@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 pub enum Refusal {
     /// The source hides it.
     Hidden,
+    /// A person hid this very record in Silene.
+    HiddenHere,
     /// The source does not say, and nobody answered for it.
     VisibilityUnknown,
     /// Outside the collections chosen, or excluded by a rule.
@@ -80,6 +82,9 @@ impl Policy {
     /// Decides what of `source` the public may see. Whatever is not approved
     /// is left out here, before anything is stored.
     pub fn apply(&self, source: SourceRecord, context: &Context) -> Decision {
+        if self.hidden.contains(&source.record.id) {
+            return Decision::Refuse(Refusal::HiddenHere);
+        }
         let SourceRecord {
             record,
             visibility,

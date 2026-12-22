@@ -129,9 +129,12 @@ pub async fn check(front: &Front, name: &str) -> DomainReport {
         }
     };
     let ports = &front.settings;
+    // Told after what the name lacks: that is what takes days to change.
+    let mut taken = Vec::new();
     if let Err(error) = front.open_plain() {
-        report.findings.push(cannot_listen(ports.http_port, &error));
+        taken.push(cannot_listen(ports.http_port, &error));
     }
+    let port_80_is_ours = taken.is_empty();
     // Free, or already ours.
     let secure = lock(&front.doors)
         .secure
@@ -139,9 +142,7 @@ pub async fn check(front: &Front, name: &str) -> DomainReport {
         .then(|| listen(ports.https_port));
     let secure = match secure {
         Some(Err(error)) => {
-            report
-                .findings
-                .push(cannot_listen(ports.https_port, &error));
+            taken.push(cannot_listen(ports.https_port, &error));
             None
         }
         Some(Ok(listener)) => Some(listener),
@@ -168,6 +169,7 @@ pub async fn check(front: &Front, name: &str) -> DomainReport {
                 "Check the spelling. If it is new, wait an hour. Otherwise, send the request prepared by Silene to your IT department."
             ),
         ));
+        report.findings.extend(taken);
         return report;
     }
     if ports.is_public_authority() && report.addresses.iter().all(|ip| is_inside(*ip)) {
@@ -182,10 +184,12 @@ pub async fn check(front: &Front, name: &str) -> DomainReport {
             ask_it(),
         ));
     }
-    if report.findings.is_empty() {
+    // Whoever else holds port 80 would answer in our place.
+    if report.findings.is_empty() && port_80_is_ours {
         let found = try_ports(front, &report, secure).await;
         report.findings.extend(found);
     }
+    report.findings.extend(taken);
     report
 }
 

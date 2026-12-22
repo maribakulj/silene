@@ -19,7 +19,7 @@ const WAIT = 60_000;
 
 /** What each person has in hand, and what they expect to find online. */
 const SCENARIOS = {
-  csv: { file: "objets du musée.csv", trade: "museum", records: 24, search: "Vase", institution: "Musée de Saint-Aubert", link: "material" },
+  csv: { file: "objets du musée.csv", trade: "museum", records: 24, search: "Vase", institution: "Musée de Saint-Aubert", link: "material", hide: true },
   xlsx: { file: "museum objects.xlsx", trade: "museum", records: 27, search: "Teapot", institution: "Fairlie Museum" },
   ead: { file: "fonds-12Fi.xml", trade: "archive", records: 16, search: "Écoles", institution: "Archives de Saint-Aubert" },
   photos: { folder: "Photographies", trade: "photo", records: 6, search: "phare", institution: "Agence Tanguy", tick: [/^(Photographies|Photographs)/], withdraw: /^(Photographies|Photographs)/, named: /^(Images|Photographies|Photographs|Pictures)$/ },
@@ -40,8 +40,8 @@ const guideFor = (name, lang) => ({
 });
 
 const T = {
-  fr: { go: "Continuer", right: "C’est juste, continuer", publish: "Publier", language: "Français", see: "Voir le catalogue" },
-  en: { go: "Continue", right: "That is right, continue", publish: "Publish", language: "English", see: "See the catalogue" },
+  fr: { go: "Continuer", right: "C’est juste, continuer", publish: "Publier", language: "Français", see: "Voir le catalogue", find: "Chercher cette notice", hide: "Cacher maintenant", show: "Montrer cette notice" },
+  en: { go: "Continue", right: "That is right, continue", publish: "Publish", language: "English", see: "See the catalogue", find: "Find this record", hide: "Hide now", show: "Show this record" },
 };
 
 /** Answers the question on the screen as this person would. */
@@ -148,6 +148,7 @@ async function publish(browser, name, { lang, js, phone, guide }) {
     if (name === "csv") await checkBackups(page, folder);
     if (name === "csv") await withoutFile(person, server);
     if (scenario.file) await sendAgain(person, new URL(page.url()).origin, scenario);
+    if (scenario.hide) await hideOne(person, new URL(page.url()).origin, scenario, T[lang]);
     if (scenario.link) await linkTerms(person, new URL(page.url()).origin, scenario);
     if (scenario.withdraw) await withdraw(person, new URL(page.url()).origin, scenario, T[lang], server);
     assert.deepEqual(person.errors, []);
@@ -268,6 +269,57 @@ async function sendAgain(person, origin, scenario) {
   await person.look("replaced");
   const answer = await page.request.get(`${origin}/v1/search`);
   assert.equal((await answer.json()).total, scenario.records);
+}
+
+/** A family asks: gone at the click, still gone after the next file, and back
+ * when a person says so. */
+async function hideOne(person, origin, scenario, t) {
+  const { page } = person;
+  const ask = async (address) => {
+    const answer = await page.request.get(origin + address);
+    return [answer.status(), await answer.text()];
+  };
+  const list = "/v1/search?include=record&page_size=100";
+  const { id, title } = JSON.parse((await ask(list))[1]).items[0];
+  const record = `/records/${encodeURIComponent(id)}`;
+  const isGone = async () => {
+    for (const address of [record, `/v1${record}`, `/v1${record}.jsonld`]) {
+      assert([404, 410].includes((await ask(address))[0]), `${address} still answers`);
+    }
+    for (const address of [list, "/v1/export/jsonl", "/v1/export/nt", "/oai?verb=ListRecords&metadataPrefix=lido"]) {
+      const [, text] = await ask(address);
+      // Harvesters are told that it was deleted, by its identifier.
+      const told = text.replaceAll(/<header status="deleted">.*?<\/header>/gs, "");
+      assert(!told.includes(id), `${address} still holds it`);
+    }
+    assert.equal(JSON.parse((await ask(list))[1]).total, scenario.records - 1);
+  };
+
+  await page.goto(`${origin}/admin`);
+  await person.click(page.locator("a[href='/admin/hidden']"));
+  await person.look("hidden");
+  await person.type(/Adresse publique|Public address/, origin + record);
+  await person.click(person.button(t.find));
+  assert((await page.locator("main h2").first().innerText()).includes(title), "the person sees which one");
+  await person.look("hide");
+  await person.type(/Motif|Reason/, "Demande de la famille");
+  await person.click(person.button(t.hide));
+  await isGone();
+  await person.look("hidden-list");
+
+  await sendAgain(person, origin, { ...scenario, records: scenario.records - 1 });
+  await isGone();
+
+  await page.goto(`${origin}/admin/hidden`);
+  await person.click(page.locator("main details summary"));
+  await person.look("show-again");
+  await person.click(person.button(t.show));
+  const end = Date.now() + WAIT;
+  while (JSON.parse((await ask(list))[1]).total !== scenario.records) {
+    assert(Date.now() < end, "it never comes back");
+    await page.waitForTimeout(200);
+  }
+  assert.equal((await ask(record))[0], 200);
 }
 
 /** Links one material to the thesaurus Silene carries: no one is asked. */

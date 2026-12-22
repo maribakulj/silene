@@ -43,6 +43,7 @@ fn clause(clause: &Clause) -> String {
         Clause::Any(on, values) => format!("{}:({})", on.name, any(values)),
         Clause::None(on, values) => format!("(*:* -{}:({}))", on.name, any(values)),
         Clause::Empty(name) => format!("(*:* -{name}:[* TO *])"),
+        Clause::Filled(name) => format!("{name}:[* TO *]"),
         Clause::Either(all) => {
             let all: Vec<_> = all.iter().map(self::clause).collect();
             format!("({})", all.join(" OR "))
@@ -278,6 +279,10 @@ impl Engine for Solr {
             found.counts.insert(*facet, counts(&body, facet.name())?);
         }
         Ok(found)
+    }
+
+    fn own_key(&self) -> Exact {
+        self.key.clone()
     }
 
     fn keyed(&self, key: &str, scope: &[Clause]) -> Result<Found, Failure> {

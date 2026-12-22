@@ -192,8 +192,11 @@ impl Front {
             }
         }
         let doors = std::mem::take(&mut *lock(&self.doors));
-        for mut door in [doors.plain, doors.secure].into_iter().flatten() {
+        let mut doors: Vec<Door> = [doors.plain, doors.secure].into_iter().flatten().collect();
+        for door in &doors {
             door.close.cancel();
+        }
+        for door in &mut doors {
             (&mut door.ended).await.ok();
         }
         // It holds the store, which must close before the program ends.

@@ -28,6 +28,7 @@ fn clause(clause: &Clause) -> Value {
             json!({"bool": {"must_not": [{"terms": {&on.name: values}}]}})
         }
         Clause::Empty(name) => json!({"bool": {"must_not": [{"exists": {"field": name}}]}}),
+        Clause::Filled(name) => json!({"exists": {"field": name}}),
         Clause::Either(any) => {
             let any: Vec<_> = any.iter().map(self::clause).collect();
             json!({"bool": {"should": any, "minimum_should_match": 1}})
@@ -228,6 +229,14 @@ impl Engine for Elastic {
             found.counts.insert(*facet, values);
         }
         Ok(found)
+    }
+
+    fn own_key(&self) -> Exact {
+        Exact {
+            name: "_id".to_owned(),
+            form: Form::Text,
+            single: true,
+        }
     }
 
     fn keyed(&self, key: &str, scope: &[Clause]) -> Result<Found, Failure> {

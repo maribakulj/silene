@@ -55,8 +55,9 @@ The letter says what to open, to which machine and why.
 | Another program uses port 80 or 443 | there is already a web server: see below |
 | The port is closed, seen from outside | open the port in the firewall, or forward it to this machine |
 | The machine could not reach itself | this is only a doubt: some networks forbid it. You can go on |
-| The authority gives no certificate for this name | look at the CAA record of the domain, or use the institution's certificate |
-| Too many requests | wait as long as it says; nothing else helps |
+| The owner of this name does not let this authority give it a certificate | add the authority to the CAA record of the domain, or use the institution's certificate |
+| The authority gives no certificate for this name | check the name; if it is right, use the institution's certificate |
+| Too many certificates were requested for this name | wait a few hours; nothing else helps |
 
 Silene asks for the certificate directly. A machine that can only reach the Internet through a mandatory proxy cannot get one this way: use a certificate of the institution.
 

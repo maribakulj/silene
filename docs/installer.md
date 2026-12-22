@@ -56,9 +56,9 @@ Certains bureaux, dont GNOME, n'affichent pas d'icône près de l'horloge. Ce n'
 
 **La page ne s'est pas ouverte ?** Silene montre alors un message avec l'adresse et un code. Copiez l'adresse dans votre navigateur, puis donnez le code.
 
-**Fermer la page n'arrête pas Silene.** Pour l'arrêter, choisissez **Quitter Silene** dans le menu de l'icône ou dans la page.
+**Fermer la page n'arrête pas Silene.** Pour l'arrêter, choisissez **Quitter Silene** dans le menu de l'icône, ou **Arrêter Silene** dans **Entretien**.
 
-**Démarrer avec l'ordinateur.** Cliquez sur **Démarrer tout seul** dans la page, ou cochez la case dans le menu de l'icône. Silene démarre alors sans ouvrir le navigateur.
+**Démarrer tout seul.** Cliquez sur **Démarrer tout seul** dans la page, ou cochez la case dans le menu de l'icône. Silene démarre alors à l'ouverture de votre session, sans ouvrir le navigateur.
 
 ## Mettre à jour
 
@@ -70,7 +70,7 @@ Silene vérifie alors que le fichier vient bien du projet, sauvegarde vos donné
 
 Avec un `.deb`, un `.rpm` ou le Microsoft Store, Silene ne se remplace pas lui-même. Les deux premiers se mettent à jour en installant le nouveau fichier par-dessus l'ancien ; le Store s'en charge seul.
 
-**Si la nouvelle version ne s'ouvre plus du tout** : réinstallez l'ancienne avec son fichier, puis demandez à votre service informatique de remettre la dernière sauvegarde (voir plus bas).
+**Si la nouvelle version ne s'ouvre plus du tout** : réinstallez l'ancienne avec son fichier, puis demandez à votre service informatique de remettre la dernière sauvegarde (voir plus bas). Silene en fait une avant chaque mise à jour.
 
 ## Sauvegarder
 
@@ -131,7 +131,7 @@ sudo silene online catalogue.votre-etablissement.fr
 
 [Mettre un serveur en ligne](mettre-en-ligne.md) dit le reste : serveur mandataire existant, certificat de l'établissement, sauvegardes, restauration. `apt remove` garde les données, `apt purge` les efface.
 
-Les visiteurs du réseau interne sans adresse publique passent par son adresse IP, `localhost` ou le nom de la machine, avec ou sans `.local`. Pour tout autre nom, `http://catalogue.musee.lan:7453` par exemple, donnez-le dans `public_url` : Silene ne répond pas sous un nom qu'il ne connaît pas.
+Sans adresse publique, le service ne répond qu'à la machine elle-même. Pour le réseau interne, mettez `address = "0.0.0.0"` dans `/etc/silene/config.toml` et redémarrez-le. Les visiteurs passent alors par son adresse IP, `localhost` ou le nom de la machine, avec ou sans `.local`. Pour tout autre nom, `http://catalogue.musee.lan:7453` par exemple, donnez-le dans `public_url` : Silene ne répond pas sous un nom qu'il ne connaît pas.
 
 ### En conteneur
 

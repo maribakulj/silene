@@ -37,7 +37,8 @@ métier d'informaticien, accessibilité (axe-core, WCAG 2.2 AA). À la fin : la 
 publique montre les notices ; ce qui est retenu (`CANARI`) n'est ni dans les
 adresses publiques, ni dans le journal, ni dans la base ; la fermeture et le
 retrait d'un champ prennent effet au premier clic ; le fichier du mois suivant se
-remplace en un geste. `out/figures.json` compte les clics, les mots et les secondes
+remplace en un geste ; une notice cachée à la main (`csv`) quitte le public au clic,
+n'y revient pas avec ce fichier, et y revient quand la personne le demande. `out/figures.json` compte les clics, les mots et les secondes
 (le temps des captures et des contrôles est retranché).
 
 `make-fixtures.py` refait les fichiers de `fixtures/` ; tout y est inventé.

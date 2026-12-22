@@ -327,6 +327,7 @@ fn phraseanet_gives_its_captions() {
                 "thumbnail": {"permalink": {"is_activated": true, "url": "https://ph.example.org/t.jpg"}},
                 "caption": [
                     {"name": "Title", "value": "Atelier"},
+                    {"name": "Identifier", "value": "Q.1"},
                     {"name": "Keywords", "value": "tissage"},
                     {"name": "Keywords", "value": "laine"},
                 ],
@@ -341,7 +342,9 @@ fn phraseanet_gives_its_captions() {
     let secrets = key(None);
     let mapping = proposed(&connection, &secrets);
     let (records, _) = read(&connection, Some(&mapping), &secrets).unwrap();
+    // Its own number, and the one its people typed.
     assert_eq!(records[0].record.id, "1_42");
+    assert_eq!(records[0].record.identifiers[0].value, "Q.1");
     assert_eq!(
         records[0].record.media[0].url,
         "https://ph.example.org/t.jpg"

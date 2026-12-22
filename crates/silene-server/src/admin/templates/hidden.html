@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ t("hidden.title") }}{% endblock %}
+{% block content %}
+<p class="where"><a href="/admin">{{ t("back") }}</a></p>
+<h1>{{ t("hidden.title") }}</h1>
+<p class="lead">{{ t("hidden.lead") }}</p>
+<form method="post" action="/admin/hidden/find">{% include "proof.html" %}
+<p class="field"><label for="record">{{ t("hidden.which") }}</label><input id="record" name="record" required maxlength="1000" autocomplete="off" spellcheck="false" aria-describedby="record-help"><span class="help" id="record-help">{{ t("hidden.which_help") }}</span></p>
+<div class="actions"><button>{{ t("hidden.find") }}</button></div></form>
+<h2>{{ t("hidden.beyond") }}</h2>
+<ul><li>{{ t("hidden.copies") }}</li><li>{{ t("hidden.software") }}</li></ul>
+<h2>{{ t("hidden.list") }}</h2>
+{% if not hidden %}<p>{{ t("hidden.none") }}</p>{% endif %}
+{% for h in hidden %}
+<section class="card" aria-labelledby="h-{{ loop.index }}">
+<h3 id="h-{{ loop.index }}">{{ h.record }}</h3>
+<p class="kind">{{ h.source }} · {{ t("hidden.since", when=h.since) }}</p>
+{% if h.reason %}<p>{{ h.reason }}</p>{% endif %}
+<details><summary>{{ t("hidden.show") }}</summary>
+<p>{{ t("hidden.back." ~ h.comes_back) }}</p>
+<form class="actions" method="post" action="/admin/hidden/show">{% include "proof.html" %}<input type="hidden" name="id" value="{{ h.id }}"><button class="second">{{ t("hidden.show_yes") }}</button></form></details>
+</section>
+{% endfor %}
+{% endblock %}

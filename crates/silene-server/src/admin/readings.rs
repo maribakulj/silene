@@ -16,7 +16,7 @@ use silene_sources::{
 };
 use silene_store::{Among, Change, Error, Mode, Set};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{
         Arc, Condvar, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
@@ -69,7 +69,16 @@ fn is_same(a: &Source, b: &Source) -> bool {
     a.domain == b.domain
         && a.connection == b.connection
         && a.mapping == b.mapping
-        && a.policy == b.policy
+        && rules(&a.policy) == rules(&b.policy)
+}
+
+/// Without the records hidden one by one: the store keeps to those by itself,
+/// and hiding one more must not have everything read again.
+fn rules(policy: &Policy) -> Policy {
+    Policy {
+        hidden: BTreeSet::new(),
+        ..policy.clone()
+    }
 }
 
 /// Whether `new` may show what `old` withholds.
@@ -367,6 +376,11 @@ impl AdminState {
             let kept = sources.get(key);
             kept.is_some_and(|kept| is_same(&kept.source, opened))
         });
+        for (key, (_, direct)) in direct.iter() {
+            if let Some(kept) = sources.get(key) {
+                direct.hide(kept.source.policy.hidden.clone());
+            }
+        }
         direct.values().map(|(_, direct)| direct.clone()).collect()
     }
 
@@ -494,6 +508,15 @@ impl AdminState {
     pub(super) fn replace_in_force(&self, mut kept: Kept) -> Result<(), Error> {
         let key = kept.source.key.clone();
         let old = self.source(&key)?;
+        // Those of a configuration from elsewhere.
+        for id in std::mem::take(&mut kept.source.policy.hidden) {
+            if !old
+                .as_ref()
+                .is_some_and(|o| o.source.policy.hidden.contains(&id))
+            {
+                self.store().hide(&key, &id, None)?;
+            }
+        }
         if let Some(old) = &old {
             kept.source.policy.revision = old.source.policy.revision;
             if is_same(&kept.source, &old.source) {
@@ -512,8 +535,13 @@ impl AdminState {
         // That reading may have ended well, and lifted what holds it.
         self.hold(&key, hold)?;
         // Due at once, should the reading asked for now find no room.
-        lock(&self.0.readings.scheduler).remember(&key, None);
+        self.read_soon(&key);
         self.refresh()
+    }
+
+    /// Due at once.
+    pub(super) fn read_soon(&self, key: &str) {
+        lock(&self.0.readings.scheduler).remember(key, None);
     }
 
     /// Takes a source away, and at once everything it published.
@@ -552,7 +580,7 @@ impl Drop for Ending<'_> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::program::{
         About, Authority, DomainReport, Extras, News, Online, Program, Reach, Said,
     };
@@ -657,12 +685,16 @@ mod tests {
         }
     }
 
+    pub fn admin(data: &std::path::Path) -> AdminState {
+        let store = silene_store::Store::open(data.join("s.db")).expect("store");
+        let public = AppState::new(store, Settings::default()).expect("state");
+        AdminState::new(public, Arc::new(Nothing), data).expect("admin")
+    }
+
     #[test]
     fn a_reading_under_the_old_rules_lifts_no_hold() {
         let data = tempfile::tempdir().expect("folder");
-        let store = silene_store::Store::open(data.path().join("s.db")).expect("store");
-        let public = AppState::new(store, Settings::default()).expect("state");
-        let admin = AdminState::new(public, Arc::new(Nothing), data.path()).expect("admin");
+        let admin = admin(data.path());
         let old = kept(&[Field::Titles, Field::Makers]);
         admin.put_in_force(old.clone()).expect("in force");
         assert!(admin.0.public.published());

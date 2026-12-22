@@ -49,6 +49,8 @@ templates!(
     "folder.html",
     "former.html",
     "found.html",
+    "hidden.html",
+    "hide.html",
     "history.html",
     "internal.html",
     "language.html",

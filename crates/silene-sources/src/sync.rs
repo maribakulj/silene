@@ -78,6 +78,7 @@ pub struct Report {
 pub fn refusal_name(refusal: &Refusal) -> &'static str {
     match refusal {
         Refusal::Hidden => "hidden",
+        Refusal::HiddenHere => "hidden_here",
         Refusal::VisibilityUnknown => "visibility_unknown",
         Refusal::OutOfScope => "out_of_scope",
         Refusal::Unsafe => "unsafe",

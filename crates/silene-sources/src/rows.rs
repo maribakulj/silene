@@ -1,9 +1,10 @@
 //! Records whose fields are the institution's own: a table, an unknown
 //! interface, an index. A mapping a person confirmed makes them ours.
 
+use silene_formats::ids::identify;
 use silene_formats::mapping::{Mapping, apply};
 use silene_formats::table::Row;
-use silene_model::SourceRecord;
+use silene_model::{IdentifierKind, SourceRecord};
 use std::cell::RefCell;
 
 /// Enough to propose a mapping from.
@@ -40,6 +41,18 @@ impl Mapper {
         let mut out = self.record(row);
         if out.record.id.is_empty() {
             key.clone_into(&mut out.record.id);
+        }
+        out
+    }
+
+    /// With the number the software itself gives, which never changes nor
+    /// stands twice; the one a person typed in a field is shown as one.
+    pub fn numbered(&self, row: Row, number: &str) -> SourceRecord {
+        let mut out = self.record(row);
+        let typed = std::mem::replace(&mut out.record.id, number.to_owned());
+        let numbers = &mut out.record.identifiers;
+        if !typed.is_empty() && !numbers.iter().any(|i| i.value == typed) {
+            numbers.push(identify(&typed, IdentifierKind::Other));
         }
         out
     }

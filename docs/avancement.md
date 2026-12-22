@@ -7,7 +7,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | Lot | État |
 |---|---|
 | R0 Preuves | fait ([rapport](essais/r0-2026-12-22.md)) |
-| R1 Produit vide installable | installation réussie sur six distributions Linux serveur, le bureau Ubuntu, Windows Server 2022 et 2025, Windows 11 ARM, macOS 15 (Apple et Intel) et macOS 26 sur Intel ; message sans navigateur vu sur les trois systèmes. macOS 26 sur puce Apple non prouvé, faute de machine. Retour en arrière et effacement sous Windows à rejouer après correction |
+| R1 Produit vide installable | installation, retour en arrière et effacement réussis sur GitHub (passages 51077114233 et 51085351428) : six distributions Linux serveur, le bureau Ubuntu (.deb et AppImage), Windows Server 2022 et 2025, Windows 11 ARM, macOS 15 et 26 sur Intel. macOS 15 sur puce Apple : tout passe sauf l'arrêt quand aucun navigateur ne s'ouvre, corrigé, à rejouer. macOS 26 sur puce Apple non prouvé, faute de machine |
 | R2 Modèle, dates, politique | fait : sur des dates jamais vues, 155 justes, 1 fausse, 12,4 % d'abstentions ([rapport](essais/r2-dates-2026-12-22.md)) |
 | R3 LIDO, CRM, Linked Art, vocabulaires | fait : aucune perte non signalée, aucune fausse attribution, 489 auteurs sur 499 et toutes les matières face à Yale ([rapport](essais/r3-2026-12-22.md)). LIDO-MC n'a été relu par aucune équipe du ministère |
 | R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) : tous les formats servis ; à 250 000 notices, recherche simple en moins de 304 ms et avec filtres en moins de 486 ms (95 % des cas) |
@@ -16,7 +16,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | R7 à R9 Profils par métier | treize logiciels certifiés en dix-neuf versions ([liste](certification.md)). Notices changées, cachées et supprimées dans le vrai logiciel, et aucune demande capable d'y écrire : dix-neuf versions et un serveur SRU verts sur GitHub (passage 51093719505). Phraseanet en cours d'essai, CollectionSpace en cours d'installation ; museum-digital non essayé sur un logiciel installé |
 | R10 Moteurs de recherche | lecture des index et recherche directe certifiées sur six versions d'Elasticsearch, OpenSearch et Solr |
 | R11 Mode expert, rapprochements | fait, mesuré sur 1 824 notices réelles ([rapport](essais/r11-rapprochements-2026-12-22.md)) ; IdRef mesuré depuis GitHub sur 385 notices françaises ; data.bnf.fr non éprouvé |
-| R12 Mise en ligne | écrans joués dans un navigateur ; sous le vrai service Linux (Ubuntu 22.04 et 24.04), ports 80 et 443, certificat d'une autorité d'essai (Pebble) et HTTPS prouvés sur GitHub ; la suite du même essai est corrigée et à rejouer. Jamais essayé avec un vrai nom et Let's Encrypt |
+| R12 Mise en ligne | écrans joués dans un navigateur ; sous le vrai service Linux, ports 80 et 443, certificat d'une autorité d'essai (Pebble), HTTPS, renouvellement et charge prouvés jusqu'au bout sur Ubuntu 24.04 ; une étape à rejouer sur 22.04. Jamais essayé avec un vrai nom et Let's Encrypt |
 | R13 Recette | mesure d'adresses faite ; relecture de sécurité faite, 14 défauts corrigés par elle et les points ouverts corrigés ensuite, à confirmer sur GitHub ([rapport](essais/r13-securite-2026-12-22.md)) ; comparaison avec l'ancien Silene faite, 71 exigences tenues sur 114, 10 autrement, 24 en partie, 6 non ([rapport](essais/r13-exigences-2026-12-22.md)) ; ses manques sont répartis |
 
 ## Arbitrages
@@ -58,6 +58,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Les licences des bibliothèques sont dans le programme ; leur liste, leurs failles connues et leur origine sont contrôlées à chaque changement, et chaque nuit une fois le travail dans `main` (GitHub ne lance les tâches planifiées que de là) | Elles doivent accompagner chaque copie distribuée |
 | 2026-12-22 | Un acheteur qui n'est pas l'établissement compte comme ancien propriétaire, même dans une acquisition | C'est souvent une personne privée : « mode d'acquisition » ne doit pas suffire à le nommer |
 | 2026-12-22 | Silene ne propose pas de liens vers les autorités de la BnF elles-mêmes ; il garde les numéros BnF qu'une source donne | IdRef et VIAF couvrent les mêmes personnes, et VIAF mène à la BnF. Une huitième source demanderait sa propre mesure |
+| 2026-12-22 | Les images ne sont cochées d'avance dans aucun métier | Les montrer est une question de droits, que seul l'établissement peut trancher ; le guide le promettait déjà |
 | 2026-12-22 | Quand il ne reste rien à montrer faute de lecture, la porte publique se ferme au lieu d'afficher un catalogue vide | « 0 notice » serait faux, et un moissonneur viderait sa copie |
 | 2026-12-22 | Les vingt derniers réglages sont gardés, sans mot de passe, sans clé ni réseau. Revenir à l'un d'eux montre d'abord ce qui redeviendrait public, et garde les catalogues ajoutés depuis | Une clé retirée ne doit pas revivre ; retirer un catalogue effacerait le fichier envoyé |
 | 2026-12-22 | Rien n'est lu quand il reste moins de 300 Mo ; l'accueil prévient sous 1 Go | Un disque plein arrête tout l'ordinateur, pas seulement Silene |

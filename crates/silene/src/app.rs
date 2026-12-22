@@ -4,8 +4,8 @@ use std::io::ErrorKind;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::process::Command;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -43,7 +43,12 @@ pub struct App {
     pub front: Arc<Front>,
     pub running: Running,
     status: watch::Sender<Status>,
+    /// What the end waits for; empty once it is over.
+    step: Mutex<&'static str>,
 }
+
+/// How long the end may take: more than the sum of what it waits for.
+pub const END: Duration = Duration::from_secs(35);
 
 /// What changes while Silene runs.
 #[derive(Debug, Clone, Default)]
@@ -97,6 +102,7 @@ impl App {
             at_login,
             running,
             status: watch::Sender::new(Status::default()),
+            step: Mutex::new("the icon"),
         }))
     }
 
@@ -181,6 +187,25 @@ impl App {
     pub fn stop(&self, exit: Exit) {
         self.change(|status| {
             status.exit.get_or_insert(exit);
+        });
+    }
+
+    pub fn waits_for(&self, step: &'static str) {
+        *self.step.lock().unwrap_or_else(PoisonError::into_inner) = step;
+    }
+
+    /// Asked to stop, the process ends whatever happens: as long as it lives,
+    /// Silene can neither be opened again nor updated.
+    pub async fn bound_the_end(self: Arc<Self>) {
+        self.stopped().await;
+        tracing::info!("stopping");
+        std::thread::spawn(move || {
+            std::thread::sleep(END);
+            let step = *self.step.lock().unwrap_or_else(PoisonError::into_inner);
+            if !step.is_empty() {
+                tracing::error!(step, "the end took too long");
+                std::process::exit(1);
+            }
         });
     }
 

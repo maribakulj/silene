@@ -30,6 +30,7 @@ link=$(silene open --print)
 sudo systemctl restart silene
 answers
 [ "$(codes)" = 1 ]
+sudo grep "open files" "/proc/$(systemctl show -p MainPID --value silene)/limits" | grep 4096
 # Not root, and no way to read a home folder.
 [ "$(ps -o user= -p "$(systemctl show -p MainPID --value silene)")" != root ]
 systemd-analyze security silene --no-pager | tail -1

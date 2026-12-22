@@ -5,8 +5,8 @@
 **Il vous faut** : un export de votre inventaire. Un tableau Excel ou CSV convient, un fichier LIDO aussi. Pour CollectionSpace, CollectiveAccess ou museum-digital, l'adresse du site suffit parfois.
 
 1. Donnez le fichier dans **Un fichier** : choisissez-le, ou glissez-le sur la page.
-2. **Que contiennent ces colonnes ?** Silene propose un sens pour chacune, avec deux ou trois de vos valeurs. Vérifiez d'un coup d'œil. Pour une colonne mal comprise, ouvrez-la et corrigez. Celles qu'il ne comprend pas restent chez vous.
-3. Cochez les informations à publier.
+2. **Que contiennent ces colonnes ?** Silene propose un sens pour chacune, avec deux ou trois de vos valeurs. Vérifiez d'un coup d'œil. Pour une colonne mal comprise, ouvrez-la et corrigez. Celles qu'il ne comprend pas restent chez vous. Une colonne doit donner à chaque ligne un numéro qui n'est qu'à elle, le numéro d'inventaire par exemple.
+3. **Que décrit ce catalogue ?** Répondez, puis regardez les informations à publier. Les plus courantes sont déjà cochées ; les images ne le sont pas, car c'est une question de droits.
 4. Confirmez que tout peut être vu, donnez le nom de votre établissement, regardez l'aperçu.
 5. **Publier**.
 

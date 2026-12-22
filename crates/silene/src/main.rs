@@ -439,7 +439,7 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
 
 /// Stops the Silene that runs, if any, and holds its folder.
 fn quit_running(data: &Path) -> Result<Lock> {
-    let end = Instant::now() + Duration::from_secs(30);
+    let end = Instant::now() + app::END + Duration::from_secs(5);
     loop {
         if let Some(lock) = instance::lock(data)? {
             return Ok(lock);
@@ -481,6 +481,8 @@ fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()
         return Ok(());
     };
     logs::start(&settings.data, settings.log)?;
+    #[cfg(unix)]
+    open_many_files();
     let install = Install::detect()?;
     update::tidy(&settings.data, &install);
     let listener = app::listen(&settings, true)?;
@@ -504,12 +506,7 @@ fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()
         app.open_browser();
     }
     let exit = tray::run(runtime.handle(), &app);
-    let ended = runtime.block_on(server);
-    admin.stop();
-    runtime.shutdown_timeout(Duration::from_secs(5));
-    close(admin, &settings.data);
-    ended??;
-    tracing::info!("stopped");
+    end(runtime, &app, server, admin)?;
 
     match exit {
         Exit::Quit => Ok(()),
@@ -545,9 +542,41 @@ fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()
     }
 }
 
+/// Each visitor is an open file. A program opened from the Finder may have 256
+/// of them, and the store needs some too.
+#[cfg(unix)]
+fn open_many_files() {
+    use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
+    const WANTED: u64 = 4096;
+    /// As many visitors as the server takes, and what Silene opens for itself.
+    const ENOUGH: u64 = 1300;
+    let limit = getrlimit(Resource::Nofile);
+    let now = limit.current.unwrap_or(u64::MAX);
+    let mut obtained = now;
+    if now < WANTED {
+        let wanted = limit.maximum.map_or(WANTED, |most| most.min(WANTED));
+        let raised = Rlimit {
+            current: Some(wanted),
+            maximum: limit.maximum,
+        };
+        match setrlimit(Resource::Nofile, raised) {
+            Ok(()) => obtained = wanted,
+            Err(error) => tracing::warn!(%error, "the limit of open files stays"),
+        }
+    }
+    if obtained < ENOUGH {
+        tracing::warn!(
+            obtained,
+            "few files may be open: many visitors at once would be refused"
+        );
+    }
+}
+
 fn serve(options: &Options) -> Result<()> {
     let settings = Settings::load(options)?;
     logs::start(&settings.data, settings.log)?;
+    #[cfg(unix)]
+    open_many_files();
     // The same process goes on: a container ends with it.
     while let Exit::Restore(from, origin) = serve_once(Settings::load(options)?)? {
         let lock = instance::lock_alone(&settings.data)?;
@@ -589,23 +618,36 @@ fn serve_once(settings: Settings) -> Result<Exit> {
             )
         );
     }
+    end(runtime, &app, server, admin)?;
+    drop(lock);
+    Ok(app.status().exit.unwrap_or(Exit::Quit))
+}
+
+/// Lets what is under way end, and closes the store. Each step has its limit.
+fn end(runtime: Runtime, app: &App, server: Server, admin: AdminState) -> Result<()> {
+    app.waits_for("the last answers");
     let ended = runtime.block_on(server);
-    let exit = runtime.block_on(app.stopped());
+    // It also ends by itself, on an error.
+    app.stop(Exit::Quit);
+    app.waits_for("the readings");
     admin.stop();
     runtime.shutdown_timeout(Duration::from_secs(5));
+    app.waits_for("the store");
     close(admin, &app.settings.data);
+    app.waits_for("");
     ended??;
     tracing::info!("stopped");
-    drop(lock);
-    Ok(exit)
+    Ok(())
 }
+
+type Server = tokio::task::JoinHandle<Result<()>>;
 
 /// Starts serving, and listening to the signals that stop.
 fn start(
     runtime: &Runtime,
     app: &Arc<App>,
     listener: std::net::TcpListener,
-) -> Result<(tokio::task::JoinHandle<Result<()>>, AdminState)> {
+) -> Result<(Server, AdminState)> {
     let listener = {
         let _inside = runtime.enter();
         TcpListener::from_std(listener)?
@@ -627,6 +669,7 @@ fn start(
     admin.start()?;
     let private = silene_server::admin::router(admin.clone());
     let server = runtime.spawn(app.clone().serve(listener, private, public));
+    runtime.spawn(app.clone().bound_the_end());
     runtime.spawn(app.clone().look_for_updates_daily());
     runtime.spawn(app.clone().tend_data());
     // The public pages cite their own address.

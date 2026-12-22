@@ -328,6 +328,7 @@ software! {
     atom: "atom", Atom, Archive, Yes, ALL, Day, Day;
     archivesspace: "archivesspace", Archivesspace, Archive, Yes, ALL, Next, Next;
     collectiveaccess: "collectiveaccess", Collectiveaccess, Museum, Yes, ALL, Next, Next;
+    collectionspace: "collectionspace", Collectionspace, Museum, Yes, ALL, Day, Day;
     phraseanet: "phraseanet", Phraseanet, Photo, Ask, ALL, Next, Next;
     zebra: "sru", Sru, Library, Ask, ALL, Next, Next;
     omeka_s: "omeka_s", OmekaS, Museum, Yes, ALL, Day, Day;
