@@ -3,6 +3,7 @@
 use crate::{
     Format, default_formats,
     guard::{Buckets, Who},
+    usage::Usage,
 };
 use sha2::{Digest, Sha256};
 use silene_formats::Site;
@@ -123,18 +124,23 @@ pub struct Settings {
     pub contact: Option<String>,
     /// How each source is named to the public, by key.
     pub sources: BTreeMap<String, String>,
-    /// The host names answered to; empty for any. To be set as soon as Silene
-    /// listens on a personal computer: it stops hostile pages that point a
-    /// name of theirs at it.
+    /// The names of this computer, answered to as they are and with `.local`.
+    /// So are its addresses, `localhost` and the name in `site.base_url`;
+    /// under any other, which a hostile page may have led here, nothing is
+    /// said.
     pub hosts: Vec<String>,
+    /// Whether the pages of other sites may read the API: once the catalogue
+    /// is on the Internet, not on a computer or a network of the institution.
+    pub open_to_sites: bool,
     /// The proxies whose `X-Forwarded-For` is believed.
     pub trusted_proxies: Vec<Network>,
     pub access: Access,
     pub keys: Vec<ApiKey>,
     /// Requests a minute for one address without a key; 0 for no limit.
     pub per_minute: u32,
-    /// Digest of the token that opens `/metrics` from another machine.
-    pub metrics_token: Option<String>,
+    /// Digest ([`hash_key`]) of the key [`crate::metrics_router`] asks for;
+    /// without one, it gives nothing.
+    pub metrics_key: Option<String>,
     pub formats: Vec<Format>,
     /// The sources asked at each visit, which the store does not hold.
     pub direct: Vec<Arc<Direct>>,
@@ -151,11 +157,12 @@ impl Default for Settings {
             contact: None,
             sources: BTreeMap::new(),
             hosts: Vec::new(),
+            open_to_sites: false,
             trusted_proxies: Vec::new(),
             access: Access::default(),
             keys: Vec::new(),
             per_minute: 300,
-            metrics_token: None,
+            metrics_key: None,
             formats: default_formats(),
             direct: Vec::new(),
         }
@@ -212,15 +219,21 @@ pub(crate) struct Inner {
     pub buckets: Mutex<Buckets>,
     /// Who takes each download under way.
     pub downloads: Mutex<Vec<Who>>,
-    pub counters: Mutex<BTreeMap<(&'static str, u16), u64>>,
-    /// Milliseconds spent answering.
-    pub spent: AtomicU64,
+    pub usage: Mutex<Usage>,
+}
+
+impl Drop for Inner {
+    fn drop(&mut self) {
+        let usage = self.usage.get_mut().unwrap_or_else(PoisonError::into_inner);
+        usage.keep(&self.store);
+    }
 }
 
 impl AppState {
     /// The publication is open or closed as the store remembers it.
     pub fn new(store: Store, settings: Settings) -> silene_store::Result<Self> {
         let published = store.serving()?;
+        let usage = Mutex::new(Usage::load(&store)?);
         let state = Self(Arc::new(Inner {
             store,
             settings: RwLock::default(),
@@ -229,8 +242,7 @@ impl AppState {
             workers: Arc::new(Semaphore::new(WORKERS)),
             buckets: Mutex::default(),
             downloads: Mutex::default(),
-            counters: Mutex::default(),
-            spent: AtomicU64::new(0),
+            usage,
         }));
         state.set_settings(settings);
         Ok(state)
@@ -271,7 +283,8 @@ impl AppState {
     }
 
     pub(crate) fn withdrawals(&self) -> u64 {
-        self.0.withdrawals.load(std::sync::atomic::Ordering::SeqCst)
+        let own = self.0.withdrawals.load(std::sync::atomic::Ordering::SeqCst);
+        own + self.0.store.withdrawals()
     }
 
     /// Opens or closes the publication. Closed, every public route answers 503.

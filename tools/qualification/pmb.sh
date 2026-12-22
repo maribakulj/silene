@@ -14,5 +14,12 @@ wait_for "$URL/pmb/tables/install.php"
 curl -fsS -o "$WORK/install.html" "$URL/pmb/tables/install_rep.php" -d Submit=OK -d install_lang=fr_FR \
     -d "dbhost=$SILENE_Q_DB_HOST" -d usermysql=silene -d "passwdmysql=$SILENE_Q_DB_PASSWORD" -d dbnamedbhost=pmb \
     -d secretpass=silene-q-secret -d charset=utf-8 -d essential=1 -d thesaurus=aucun -d indexint=aucun
-OAI="$(CANARY="$CANARY" python3 -I "$HERE/pmb.py" "$URL/pmb/" pmb "$WORK/www/pmb/admin/import")"
+export CANARY ONE TWO THREE
+OAI="$(python3 -I "$HERE/pmb.py" "$URL/pmb/" pmb "$WORK/www/pmb/admin/import")"
+later CHANGED HERE URL OAI say shows <<'SH'
+export CHANGED
+python3 -I "$HERE/pmb.py" "$URL/pmb/" pmb later
+# It gives each record from a copy, kept for one second as set up here.
+shows "$OAI&verb=ListRecords&metadataPrefix=pmb_xml_unimarc" "$CHANGED"
+SH
 tell "SILENE_Q_URL=$OAI"

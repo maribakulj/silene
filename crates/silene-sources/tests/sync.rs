@@ -3,15 +3,16 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
-use common::{Reply, Request as Asked, Server, ok, quick, status};
+use common::{Reply, Request as Asked, Server, ok, quick, quietly, status};
 use silene_model::Domain;
 use silene_policy::Policy;
 use silene_sources::config::{Connection, Kind, NoSecrets, Source};
+use silene_sources::connector::Start;
 use silene_sources::failure::{Code, Failure};
 use silene_sources::http::Cancel;
-use silene_sources::profiles::Access;
+use silene_sources::profiles::{Access, open};
 use silene_sources::schedule::Schedule;
-use silene_sources::sync::{Report, Request, preview, sync};
+use silene_sources::sync::{Estimate, Report, Request, preview, sync};
 use silene_store::Store;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -188,9 +189,10 @@ fn changes_deletions_and_hidden_records_follow() {
     let second = bench.sync();
     assert!(!second.full);
     assert_eq!((second.read, second.gone, second.records), (1, 1, 11));
-    bench.later(20);
+    // At 18 h, the reading after this one could come later than 24 h.
+    bench.later(12);
     let third = bench.sync();
-    assert!(third.full, "a day has passed");
+    assert!(third.full, "the last reading of the day");
     assert_eq!(third.records, 10);
 
     // Another set of rules: everything is read again.
@@ -308,6 +310,39 @@ fn a_preview_stores_nothing() {
 }
 
 #[test]
+fn what_a_reading_takes_is_estimated_or_unknown() {
+    let bench = Bench::new(12);
+    let estimate = |n: usize| {
+        let network = quick();
+        let access = Access {
+            network: &network,
+            secrets: &NoSecrets,
+            cancel: &Cancel::default(),
+            today: None,
+        };
+        let connector = open(&bench.source.connection, None, &access).unwrap();
+        let looked = connector.look(n).unwrap();
+        let now = bench.clock.load(Ordering::SeqCst);
+        (looked.read, Estimate::of(&looked, &bench.source, now))
+    };
+    // The page is read to its end, and no other is asked for. Nothing says
+    // how many there are.
+    assert_eq!(estimate(3), (5, Estimate::default()));
+
+    // Said by the source.
+    bench.shelf.lock().unwrap().size = Some(12_000);
+    let (read, large) = estimate(3);
+    assert_eq!((read, large.records), (5, Some(12_000)));
+    let (seconds, bytes) = (large.seconds.unwrap(), large.bytes.unwrap());
+    assert!((1..600).contains(&seconds), "{seconds}");
+    assert!((1_000_000..100_000_000).contains(&bytes), "{bytes}");
+
+    // Seen to the end, whatever the source says.
+    let (read, whole) = estimate(50);
+    assert_eq!((read, whole.records), (12, Some(12)));
+}
+
+#[test]
 fn a_folder_is_read_when_it_changes_and_never_left() {
     let mut bench = Bench::new(0);
     let folder = Folder::new();
@@ -396,4 +431,25 @@ fn a_collection_no_longer_published_is_not_named_by_what_is_deleted() {
     let left = named(&bench);
     assert!(left.contains("deleted"), "{left}");
     assert!(!left.contains("bequest"), "{left}");
+}
+
+/// PMB may give for a day the copy it made of a record that has changed since.
+#[test]
+fn pmb_is_asked_again_for_the_changes_of_a_day() {
+    let server = Server::start(|r| Shelf::default().answer(r));
+    let address = format!("{}/ws/connector_out.php?source_id=1", server.address);
+    let from = |kind: Kind| {
+        let connection = Connection::new(kind, address.clone());
+        let start = Start {
+            since: Some("2026-12-20T10:00:00Z".to_owned()),
+            resume: None,
+        };
+        quietly(&NoSecrets, |access| {
+            let source = open(&connection, None, access).unwrap();
+            source.read(&start, &mut |_| Ok(())).unwrap();
+        });
+        server.requests().last().unwrap().param("from")
+    };
+    assert_eq!(from(Kind::OaiPmh).as_deref(), Some("2026-12-20T09:55:00Z"));
+    assert_eq!(from(Kind::Pmb).as_deref(), Some("2026-12-19T09:55:00Z"));
 }

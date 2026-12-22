@@ -14,9 +14,8 @@ use axum::{
 };
 use std::{
     collections::HashMap,
-    fmt::Write as _,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
-    sync::{PoisonError, atomic::Ordering},
+    sync::PoisonError,
     time::{Duration, Instant},
 };
 
@@ -43,7 +42,7 @@ const HEADERS: [(header::HeaderName, &str); 5] = [
 
 /// A closed list: figures and logs never hold what a visitor looked for.
 fn route_name(path: &str) -> &'static str {
-    const NAMES: [&str; 17] = [
+    const NAMES: [&str; 16] = [
         "/v1/records",
         "/v1/search",
         "/v1/facets",
@@ -60,7 +59,6 @@ fn route_name(path: &str) -> &'static str {
         "/assets",
         "/media",
         "/healthz",
-        "/metrics",
     ];
     if path == "/" {
         return "/";
@@ -101,23 +99,22 @@ async fn watched(
         .uri()
         .path_and_query()
         .is_some_and(|p| p.as_str().len() > MAX_ADDRESS);
-    let refused = if long {
-        Some(Problem::new(
+    let named = host(request.uri(), request.headers()).is_some_and(|h| known_host(&settings, h));
+    let refused = if !named && !probe {
+        // Not a word: a hostile page may have its name lead here to read us.
+        Some(StatusCode::MISDIRECTED_REQUEST.into_response())
+    } else if long {
+        let problem = Problem::new(
             StatusCode::URI_TOO_LONG,
             "Address too long",
             "The address holds too many parameters.",
-        ))
-    } else if !probe && !known_host(&settings, request.uri(), request.headers()) {
-        Some(Problem::new(
-            StatusCode::MISDIRECTED_REQUEST,
-            "Unknown host",
-            "Silene does not answer under this name.",
-        ))
+        );
+        Some(problem.into_response())
     } else {
         None
     };
     let mut response = match refused {
-        Some(problem) => problem.into_response(),
+        Some(refusal) => refusal,
         None => match tokio::time::timeout(MAX_TIME, next.run(request)).await {
             Ok(response) => response,
             Err(_) => head.refuse(&state, Problem::busy()),
@@ -131,22 +128,27 @@ async fn watched(
     }
     let status = response.status().as_u16();
     let spent = started.elapsed().as_millis() as u64;
-    *state
-        .0
-        .counters
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .entry((route, status))
-        .or_default() += 1;
-    state.0.spent.fetch_add(spent, Ordering::Relaxed);
+    state.answered(route, status, started.elapsed());
     tracing::info!(target: "silene::access", %method, route, status, milliseconds = spent, request = id);
     response
 }
 
-fn known_host(settings: &Settings, uri: &Uri, headers: &HeaderMap) -> bool {
-    settings.hosts.is_empty()
-        || host(uri, headers)
-            .is_some_and(|asked| settings.hosts.iter().any(|h| h.eq_ignore_ascii_case(asked)))
+/// A number cannot be made to lead elsewhere; a name can, unless it is ours.
+fn known_host(settings: &Settings, asked: &str) -> bool {
+    let asked = asked.strip_suffix('.').unwrap_or(asked);
+    let bare = asked.trim_start_matches('[').trim_end_matches(']');
+    if bare.parse::<IpAddr>().is_ok() {
+        return true;
+    }
+    let same = |name: &str| name.eq_ignore_ascii_case(asked);
+    let public = settings.site.base_url.parse::<Uri>().ok();
+    let public = public.as_ref().and_then(Uri::host);
+    same("localhost")
+        || public.is_some_and(same)
+        || settings
+            .hosts
+            .iter()
+            .any(|h| same(h) || same(&format!("{h}.local")))
 }
 
 /// The host name asked for, without its port.
@@ -221,7 +223,8 @@ pub(crate) async fn gate(
     let since = state.withdrawals();
     let settings = state.settings();
     let head = Head::of(&request);
-    let open = is_open(&head.path);
+    // On a network of the institution, any site its staff visits could read us.
+    let open = settings.open_to_sites && is_open(&head.path);
     let mut response = if open && request.method() == Method::OPTIONS {
         preflight()
     } else {
@@ -247,6 +250,12 @@ pub(crate) async fn gate(
         response.headers_mut().insert(
             header::ACCESS_CONTROL_EXPOSE_HEADERS,
             HeaderValue::from_static("etag, last-modified, link, retry-after, x-request-id"),
+        );
+    }
+    if !settings.open_to_sites {
+        response.headers_mut().insert(
+            header::HeaderName::from_static("cross-origin-resource-policy"),
+            HeaderValue::from_static("same-origin"),
         );
     }
     if settings.access == Access::KeysOnly {
@@ -444,6 +453,16 @@ impl Who {
             IpAddr::V6(v6) => IpAddr::V6(Ipv6Addr::from_bits(v6.to_bits() >> 64 << 64)),
         })
     }
+
+    /// The /24 in IPv4, where one hand holds many addresses.
+    pub fn network(self) -> Self {
+        match self {
+            Self::Address(IpAddr::V4(v4)) => {
+                Self::Address(Ipv4Addr::from_bits(v4.to_bits() & 0xffff_ff00).into())
+            }
+            other => other,
+        }
+    }
 }
 
 /// What each client may still ask: refilled with time, half a minute's worth
@@ -488,54 +507,24 @@ pub(crate) async fn healthz() -> &'static str {
 /// operator has to reach it to open it.
 pub(crate) async fn readyz(State(state): State<AppState>) -> Response {
     match ask(&state, |s| Ok(s.serving()?)).await {
-        Ok(_) => "ready\n".into_response(),
+        Ok(true) => "ready\n".into_response(),
+        Ok(false) => (StatusCode::SERVICE_UNAVAILABLE, "closed\n").into_response(),
         Err(_) => (StatusCode::SERVICE_UNAVAILABLE, "not ready\n").into_response(),
     }
 }
 
 pub(crate) async fn metrics(State(state): State<AppState>, request: Request) -> Response {
     let settings = state.settings();
-    let token = given_key(request.headers()).map(|t| hash_key(&t));
-    let by_token = token.is_some() && token == settings.metrics_token;
-    // A proxy on this machine also connects from it: its visitors must not
-    // pass for the operator.
-    let local = peer(&request).is_some_and(|ip| ip.is_loopback())
-        && ["x-forwarded-for", "forwarded", "x-real-ip", "via"]
-            .iter()
-            .all(|h| !request.headers().contains_key(*h))
-        && host(request.uri(), request.headers())
-            .is_some_and(|h| matches!(h, "localhost" | "127.0.0.1" | "[::1]"));
-    if !by_token && !local {
+    let key = given_key(request.headers()).map(|k| hash_key(&k));
+    let by_key = key.is_some() && key == settings.metrics_key;
+    if !by_key {
         return Problem::not_found().into_response();
     }
-    let sources = match ask(&state, |s| Ok(s.sources()?)).await {
-        Ok(sources) => sources,
-        Err(problem) => return problem.into_response(),
-    };
-    let mut out = String::from("# TYPE silene_requests_total counter\n");
-    let counters = state
-        .0
-        .counters
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .clone();
-    for ((route, status), n) in counters {
-        let _ = writeln!(
-            out,
-            "silene_requests_total{{route=\"{route}\",status=\"{status}\"}} {n}"
-        );
+    let given = state.clone();
+    match ask(&state, move |_| Ok(given.figures()?)).await {
+        Ok(text) => ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], text).into_response(),
+        Err(problem) => problem.into_response(),
     }
-    let _ = write!(
-        out,
-        "# TYPE silene_answer_seconds_total counter\nsilene_answer_seconds_total {}\n\
-         # TYPE silene_published gauge\nsilene_published {}\n# TYPE silene_records gauge\n",
-        state.0.spent.load(Ordering::Relaxed) as f64 / 1e3,
-        u8::from(state.published()),
-    );
-    for (source, records) in sources {
-        let _ = writeln!(out, "silene_records{{source=\"{source}\"}} {records}");
-    }
-    ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], out).into_response()
 }
 
 #[cfg(test)]

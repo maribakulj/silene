@@ -27,6 +27,7 @@ silene-model.workspace = true
 silene-policy.workspace = true
 silene-sources.workspace = true
 silene-store.workspace = true
+socket2 = "0.6"
 tokio = { workspace = true, features = ["fs"] }
 tokio-util = { version = "0.7", features = ["io"] }
 toml = "1"
@@ -35,6 +36,6 @@ tracing = "0.1"
 
 [dev-dependencies]
 tempfile = "3"
-tokio = { workspace = true, features = ["io-util"] }
+tokio = { workspace = true, features = ["io-util", "test-util"] }
 tower = { version = "0.5", features = ["util"] }
 uppsala = "0.12"

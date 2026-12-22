@@ -6,11 +6,11 @@ URL="http://127.0.0.1:$PORT"
 JSON="content-type: application/json"
 export ES_JAVA_OPTS="-Xms512m -Xmx512m" OPENSEARCH_JAVA_OPTS="-Xms512m -Xmx512m" JAVA_TOOL_OPTIONS=""
 
+doc() { # NUMBER TITLE PUBLISHED
+    echo "{\"id\":\"b$1\",\"title\":\"$2\",\"author\":\"Martin$1, Anne\",\"year\":\"190$1\",\"inventory\":\"Q.$1\",\"rights\":\"Droits Q.$1\",\"published\":\"$3\"}"
+}
 docs() {
-    for n in 1 2 3; do
-        echo "{\"id\":\"b$n\",\"title\":\"Silene visible $n\",\"author\":\"Anonyme\",\"year\":\"190$n\",\"published\":\"yes\"}"
-    done
-    echo "{\"id\":\"b4\",\"title\":\"$CANARY\",\"author\":\"Anonyme\",\"year\":\"1904\",\"published\":\"no\"}"
+    doc 1 "$ONE" yes; doc 2 "$TWO" yes; doc 3 "$THREE" yes; doc 4 "$CANARY" no
 }
 
 unpack() {
@@ -42,6 +42,12 @@ elasticsearch | opensearch)
         echo "{\"index\":{\"_id\":\"$id\"}}"
         echo "$doc"
     done | curl -fsS -H "$JSON" --data-binary @- "$URL/books/_bulk?refresh=true" >/dev/null
+    later URL JSON CHANGED TWO doc <<'SH'
+put() { curl -fsS -X PUT -H "$JSON" -d "$2" "$URL/books/_doc/$1?refresh=true"; }
+put b1 "$(doc 1 "$CHANGED" yes)"
+put b2 "$(doc 2 "$TWO" no)"
+curl -fsS -X DELETE "$URL/books/_doc/b3?refresh=true"
+SH
     tell "SILENE_Q_URL=$URL"
     ;;
 solr)
@@ -58,6 +64,11 @@ solr)
     curl -fsS "$URL/solr/admin/cores?action=CREATE&name=books&instanceDir=books" >>"$WORK/server.log"
     docs | paste -sd, | sed 's/^/[/; s/$/]/' |
         curl -fsS -H "$JSON" --data-binary @- "$URL/solr/books/update?commit=true" >/dev/null
+    later URL JSON CHANGED TWO doc <<'SH'
+send() { curl -fsS -H "$JSON" -d "$1" "$URL/solr/books/update?commit=true"; }
+send "[$(doc 1 "$CHANGED" yes),$(doc 2 "$TWO" no)]"
+send '{"delete":["b3"]}'
+SH
     tell "SILENE_Q_URL=$URL/solr/"
     ;;
 esac

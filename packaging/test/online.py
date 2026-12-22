@@ -220,10 +220,12 @@ class Plain(Service):
 class Visitor:
     def __init__(self, authority, address):
         self.authority, self.address = authority, address
+        # Where they come from: the system chooses.
+        self.source = None
 
     def connect(self):
         trusted = ssl.create_default_context(cafile=self.authority.folder / "visitors.pem")
-        raw = socket.create_connection((self.address, 443), timeout=10)
+        raw = socket.create_connection((self.address, 443), 10, self.source)
         return trusted.wrap_socket(raw, server_hostname=NAME)
 
     def serial(self):
@@ -318,7 +320,10 @@ def a_long_life(server, authority, visitor):
 
     say("Visitors who say nothing")
     idle = [socket.create_connection((visitor.address, 443), timeout=30) for _ in range(300)]
+    # A limit holds for each address: the others come from another one.
+    visitor.source = ("127.0.0.1", 0)
     check(visitor.answers(), "300 of them do not stop the others")
+    visitor.source = None
     check(idle[0].recv(1) == b"", "and they are shown out")
     for link in idle:
         link.close()
@@ -406,6 +411,8 @@ def in_the_browser(server, visitor, files):
         # Before that, the one that answers may still be the old one.
         wait("the file was used", lambda: not (server.data / "uploads/transfer.zip").exists())
         desk = wait("Silene serves again", lambda: way_in(server))
+        check(desk.total() == 0, "nothing is public before a person has seen the list")
+        desk.send("/admin/restored")
         check(desk.total() == PUBLIC, f"{PUBLIC} records are public")
         picture = urllib.parse.urlsplit(desk.found("phare")["items"][0]["thumbnail"]).path
         check(desk.ask("GET", picture)[0].headers["Content-Type"] == "image/jpeg", "with their pictures")

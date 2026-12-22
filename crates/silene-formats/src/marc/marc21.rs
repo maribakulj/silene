@@ -441,7 +441,7 @@ fn agent(f: &Field, kind: AgentKind, codes: &str, draft: &mut Draft) {
                 }
                 None => draft
                     .out
-                    .not_read(format!("{}$4", f.tag), "unknown role code"),
+                    .not_read(code_place(&f.tag, code), "unknown role code"),
             },
         }
     }

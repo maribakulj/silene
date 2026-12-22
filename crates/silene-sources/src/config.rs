@@ -84,6 +84,11 @@ pub struct Options {
     /// software only gives what is asked for.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub fields: Vec<String>,
+    /// What the institution's own words for the part of a person mean, as it
+    /// said. A person tied by a word that is not here is never published:
+    /// see [`silene_model::Tie`].
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub parts: BTreeMap<String, Part>,
     /// Koha: for a version whose server also gives the records its catalogue
     /// hides, look at the public page of each before publishing it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -102,6 +107,17 @@ pub struct Options {
     /// An unknown JSON API, as [`crate::json::propose_api`] found it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub api: Option<crate::json::Api>,
+}
+
+/// The part of a person in a thing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Part {
+    Author,
+    Contributor,
+    Publisher,
+    /// Not for the public: asked, and answered.
+    Hidden,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -158,12 +174,14 @@ impl std::fmt::Debug for Credential {
 
 /// Where the accounts are kept: the system's keyring, a private file.
 pub trait Secrets {
-    fn get(&self, name: &str) -> Option<Credential>;
+    /// The account of this name, if it was given for this very address: a
+    /// backup or a configuration may keep the name and lead elsewhere.
+    fn get(&self, name: &str, address: &str) -> Option<Credential>;
 }
 
 /// For tests and for sources without an account.
 impl Secrets for BTreeMap<String, Credential> {
-    fn get(&self, name: &str) -> Option<Credential> {
+    fn get(&self, name: &str, _: &str) -> Option<Credential> {
         BTreeMap::get(self, name).cloned()
     }
 }
@@ -171,7 +189,7 @@ impl Secrets for BTreeMap<String, Credential> {
 pub struct NoSecrets;
 
 impl Secrets for NoSecrets {
-    fn get(&self, _: &str) -> Option<Credential> {
+    fn get(&self, _: &str, _: &str) -> Option<Credential> {
         None
     }
 }
@@ -205,7 +223,7 @@ impl Connection {
         match &self.credential {
             None => Ok(None),
             Some(name) => secrets
-                .get(name)
+                .get(name, &self.address)
                 .map(Some)
                 .ok_or_else(|| Failure::new(Code::MissingSecret, name)),
         }

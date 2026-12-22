@@ -37,6 +37,10 @@
 # "error", "warn", "info" ou/or "debug".
 #: log = "info"
 
+# Combien de jours de journal garder. Se choisit aussi dans Silene.
+# How many days of log to keep. Also chosen within Silene.
+#: log_days = 14
+
 # Programme qui ouvre la page, au lieu du navigateur par défaut.
 # Program that opens the page, instead of the default browser.
 #: browser = "/usr/bin/firefox"

@@ -39,4 +39,6 @@ time docker stop --time 20 silene
 docker rm silene
 start
 docker logs silene | grep "Silene sert"
+# Someone has come in: the logs give no more codes.
+if docker logs silene | grep -E '[0-9A-Z]{5}(-[0-9A-Z]{5}){3}'; then exit 1; fi
 docker rm --force silene

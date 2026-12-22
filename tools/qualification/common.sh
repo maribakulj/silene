@@ -1,12 +1,19 @@
 # Shared by the scripts beside it. Each installs one version of one software
 # in $WORK, puts three public records and one hidden record in it, and leaves
-# in $WORK/env what tests/qualification.rs needs.
+# in $WORK/env what tests/qualification.rs needs: with it, a script for later
+# that changes the first of the three, hides the second and deletes the third.
 set -euo pipefail
 
 WORK="${SILENE_Q_WORK:?an empty directory outside the repository}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Never in what the public sees.
 CANARY="CANARY-7731"
+# The three, by words found nowhere else, and what the first one becomes.
+ONE="Silene visible violon" TWO="Silene visible hautbois" THREE="Silene visible clavecin"
+CHANGED="Silene visible basson"
+# Record N, from 1 to 4 with the hidden one, is by "MartinN, Anne", of the year
+# 190N, under the number "Q.N", with the rights "Droits Q.N", for what the
+# software has a place for. qualification.rs compares each of them.
 mkdir -p "$WORK"
 
 say() { printf '[%s] %s\n' "$(basename "$0")" "$*" >&2; }
@@ -41,6 +48,28 @@ keep() {
 
 # tell NAME=VALUE…: for the tests.
 tell() { printf '%s\n' "$@" >>"$WORK/env"; }
+
+# later NAME… <<'SH': the script of the changes, with these variables and
+# functions of now. It ends once the software shows them.
+later() {
+    {
+        echo 'set -euo pipefail'
+        for name in "$@"; do declare -p "$name" 2>/dev/null || declare -f "$name"; done
+        cat
+    } >"$WORK/later.sh"
+    tell "SILENE_Q_LATER=$WORK/later.sh"
+}
+
+# shows URL TEXT [SECONDS]: waits until the page has it.
+shows() {
+    for _ in $(seq 1 "${3:-120}"); do
+        # Kept first: grep would close the pipe on a page still coming.
+        ! grep -qF "$2" <<<"$(curl -fsS --max-time 20 "$1")" || return 0
+        sleep 1
+    done
+    say "$1 does not show $2"
+    return 1
+}
 
 : "${SILENE_Q_DB_HOST:=127.0.0.1}" "${SILENE_Q_DB_PASSWORD:=silene-q}"
 

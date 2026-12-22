@@ -22,11 +22,14 @@ pub const FILE: &str = "restored.json";
 
 /// What was public when the backup was put in place.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub(super) struct Before {
     sources: BTreeMap<String, Source>,
     counts: BTreeMap<String, Count>,
     /// That of this computer: it does not come with a catalogue.
     network: Option<Network>,
+    /// The person who restored it agreed beforehand.
+    agreed: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
@@ -61,10 +64,13 @@ pub struct Becomes {
 /// Compares two stores that nothing uses, before `incoming` takes the place of
 /// `current`, and leaves the question in the folder `data`. Opening a store may
 /// change it: give a copy of `incoming` if an older Silene has to read it.
-pub fn compare(data: &Path, current: &Path, incoming: &Path) -> Result<()> {
+/// `agreed`: nothing is asked, the catalogue is as public as where it was.
+pub fn compare(data: &Path, current: &Path, incoming: &Path, agreed: bool) -> Result<()> {
     let current = match current.exists() {
-        // One that cannot be read shows nothing.
-        true => Store::open(current).ok(),
+        // One that cannot be read shows nothing: everything is asked about.
+        true => Store::open(current)
+            .inspect_err(|error| tracing::error!(%error, "what was public cannot be read"))
+            .ok(),
         false => None,
     };
     let ours: Prefs = match &current {
@@ -83,6 +89,7 @@ pub fn compare(data: &Path, current: &Path, incoming: &Path) -> Result<()> {
 
     let mut before = Before {
         network: Some(ours.network),
+        agreed,
         ..Before::default()
     };
     if let Some(store) = &shown {
@@ -105,7 +112,7 @@ pub fn compare(data: &Path, current: &Path, incoming: &Path) -> Result<()> {
 }
 
 /// The answer was given.
-pub fn forget(data: &Path) -> io::Result<()> {
+fn forget(data: &Path) -> io::Result<()> {
     match fs::remove_file(data.join(FILE)) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),
@@ -197,9 +204,10 @@ impl AdminState {
             let proxy = prefs.network.proxy.take();
             prefs.network = Network { proxy, ..network };
         })?;
-        if self
-            .restored()?
-            .is_some_and(|asked| asked.sources.is_empty())
+        if before.agreed
+            || self
+                .restored()?
+                .is_some_and(|asked| asked.sources.is_empty())
         {
             return self.confirm_restored();
         }

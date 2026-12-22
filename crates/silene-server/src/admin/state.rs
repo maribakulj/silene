@@ -2,10 +2,11 @@
 //! prepared, and what the last readings gave. No value of a record is here.
 
 use super::{
+    draft::Account,
     links::Linking,
     looks::Looks,
     online::Checked,
-    program::Program,
+    program::{Program, Reach},
     readings::{Hold, Readings},
     restored::{self, Before},
     secrets::{self, SecretFile},
@@ -97,6 +98,9 @@ pub struct Kept {
     /// The file the person sent, by its own name.
     #[serde(default)]
     pub file: Option<String>,
+    /// The account its software asks for: the account itself is elsewhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<Account>,
 }
 
 impl Kept {
@@ -148,7 +152,7 @@ impl AdminState {
         let store = public.store();
         let mut prefs: Prefs = store.state_get(ADMIN, PREFS)?.unwrap_or_default();
         let secrets = SecretFile::open(data.join(secrets::FILE))?;
-        if let Some(Credential::Key { key, .. }) = secrets.get(PROXY) {
+        if let Some(Credential::Key { key, .. }) = secrets.get(PROXY, PROXY) {
             prefs.network.proxy = Some(key);
         }
         let admin = Self(Arc::new(Inner {
@@ -235,6 +239,7 @@ impl AdminState {
         match &network.proxy {
             Some(proxy) => self.0.secrets.set(
                 PROXY,
+                PROXY,
                 Credential::Key {
                     user: None,
                     key: proxy.clone(),
@@ -278,6 +283,8 @@ impl AdminState {
                 .filter(|(_, name)| !name.is_empty())
                 .collect(),
             hosts: kept.hosts.clone(),
+            open_to_sites: about.reach == Reach::Internet,
+            metrics_key: kept.metrics_key.clone(),
             trusted_proxies: kept.trusted_proxies.clone(),
             access: if site.keys_only {
                 Access::KeysOnly
@@ -296,7 +303,6 @@ impl AdminState {
             per_minute: site.per_minute,
             formats,
             direct,
-            ..Settings::default()
         });
         self.settle()
     }

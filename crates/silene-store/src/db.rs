@@ -8,9 +8,12 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, Transactio
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
     collections::{HashSet, VecDeque},
-    fs::File,
+    fs::{File, TryLockError},
     path::{Path, PathBuf},
-    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
+    sync::{
+        Arc, Condvar, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicU64, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -20,7 +23,7 @@ const READERS: usize = 8;
 const READ_TIME: Duration = Duration::from_secs(10);
 
 /// Applied in order, each in one transaction; the position is the version.
-const MIGRATIONS: &[&str] = &[include_str!("schema.sql")];
+const MIGRATIONS: &[&str] = &[include_str!("schema.sql"), include_str!("closed.sql")];
 
 /// Silene's store. Cheap to clone: every clone is the same store.
 #[derive(Clone)]
@@ -37,6 +40,8 @@ pub(crate) struct Inner {
     pub ranked: Mutex<VecDeque<Arc<Ranked>>>,
     /// The sources being read now.
     pub busy: Mutex<HashSet<String>>,
+    /// Rises when a record leaves the public.
+    pub withdrawals: AtomicU64,
     /// Held as long as the store is open: one Silene at a time.
     _lock: Lock,
 }
@@ -72,6 +77,13 @@ impl Store {
         Self::open_with_clock(path, system_clock())
     }
 
+    /// Whether a store of this computer, in this program or another, still
+    /// holds the file. It can be neither moved nor erased until then.
+    pub fn is_open(path: impl AsRef<Path>) -> bool {
+        let lock_file = File::open(beside(path.as_ref(), ".lock"));
+        lock_file.is_ok_and(|file| matches!(file.try_lock(), Err(TryLockError::WouldBlock)))
+    }
+
     pub fn open_with_clock(path: impl AsRef<Path>, clock: Clock) -> Result<Self> {
         let path = std::path::absolute(path)?;
         if let Some(folder) = path.parent() {
@@ -79,8 +91,8 @@ impl Store {
         }
         let lock_file = private_file(&beside(&path, ".lock"))?;
         lock_file.try_lock().map_err(|e| match e {
-            std::fs::TryLockError::WouldBlock => Error::InUse,
-            std::fs::TryLockError::Error(e) => Error::Io(e),
+            TryLockError::WouldBlock => Error::InUse,
+            TryLockError::Error(e) => Error::Io(e),
         })?;
         drop(private_file(&path)?);
         staging::clean(&path, clock())?;
@@ -102,6 +114,7 @@ impl Store {
             ranked: Mutex::default(),
             returned: Condvar::new(),
             busy: Mutex::default(),
+            withdrawals: AtomicU64::new(0),
             _lock: Lock(lock_file),
         }));
         store.clean_media()?;
@@ -287,6 +300,20 @@ impl Store {
         self.read(|tx| source_state(tx, key))
     }
 
+    /// Every source ever read and not forgotten, closed ones included.
+    pub fn source_states(&self) -> Result<Vec<(String, SourceState)>> {
+        self.read(|tx| {
+            let keys: Vec<String> = tx
+                .prepare_cached("SELECT key FROM sources ORDER BY key")?
+                .query_map([], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            let state = |key: String| Ok(source_state(tx, &key)?.map(|state| (key, state)));
+            keys.into_iter()
+                .filter_map(|key| state(key).transpose())
+                .collect()
+        })
+    }
+
     /// Whether the public can reach what is stored. While it cannot, nothing
     /// is "served", and what is removed leaves no trace.
     pub fn set_serving(&self, serving: bool) -> Result<()> {
@@ -301,6 +328,16 @@ impl Store {
             }
             Ok(())
         })
+    }
+
+    /// Rises each time a record is withdrawn: what was read before then may
+    /// still hold it.
+    pub fn withdrawals(&self) -> u64 {
+        self.0.withdrawals.load(Ordering::SeqCst)
+    }
+
+    pub(crate) fn withdrawn(&self) {
+        self.0.withdrawals.fetch_add(1, Ordering::SeqCst);
     }
 
     /// How many records of a source name others that are not published: those
@@ -329,7 +366,8 @@ pub(crate) fn meta(tx: &Transaction, key: &str) -> Result<Option<i64>> {
 pub(crate) fn source_state(tx: &Transaction, key: &str) -> Result<Option<SourceState>> {
     Ok(tx
         .query_row(
-            "SELECT records, last_success, cursor, policy_revision FROM sources WHERE key = ?1",
+            "SELECT records, last_success, cursor, policy_revision, closed
+             FROM sources WHERE key = ?1",
             [key],
             |r| {
                 Ok(SourceState {
@@ -337,6 +375,7 @@ pub(crate) fn source_state(tx: &Transaction, key: &str) -> Result<Option<SourceS
                     last_success: r.get::<_, Option<i64>>(1)?.map(rfc3339),
                     cursor: r.get(2)?,
                     policy_revision: r.get(3)?,
+                    closed: r.get(4)?,
                 })
             },
         )

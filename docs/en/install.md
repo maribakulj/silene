@@ -74,7 +74,7 @@ With a `.deb`, an `.rpm` or the Microsoft Store, Silene does not replace itself.
 
 ## Backing up
 
-The **Make a backup** button gives a single `.zip` file, with your settings and your data. Keep it somewhere other than this computer. It is not encrypted: store it as an internal document.
+The **Make a backup** button gives a single `.zip` file, with your catalogue and your answers. The settings of this computer (language, network, updates) are not in it. Keep it somewhere other than this computer. It is not encrypted: store it as an internal document.
 
 ## Removing Silene
 

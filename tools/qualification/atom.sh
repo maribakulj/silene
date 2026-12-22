@@ -8,13 +8,14 @@ git clone -q --depth 1 --branch "v$VERSION" https://github.com/artefactual/atom.
 grep -q "const VERSION = '$VERSION';" "$WORK/atom/apps/qubit/config/qubitConfiguration.class.php"
 mkdir -p "$WORK/seed"
 cat >"$WORK/seed/records.csv" <<CSV
-legacyId,parentId,identifier,title,levelOfDescription,scopeAndContent,publicationStatus,culture
-1,,Q1,Silene visible 1,Fonds,Lettres,Published,en
-2,,Q2,Silene visible 2,Fonds,Lettres,Published,en
-3,,Q3,Silene visible 3,Fonds,Lettres,Published,en
-4,,Q4,$CANARY draft,Fonds,$CANARY,Draft,en
-5,,Q5,$CANARY closed,Fonds,$CANARY,Published,en
+legacyId,parentId,identifier,title,levelOfDescription,scopeAndContent,publicationStatus,culture,accessConditions,eventActors,eventTypes,eventDates,eventStartDates,eventEndDates
+1,,Q.1,$ONE,Fonds,Lettres,Published,en,Droits Q.1,"Martin1, Anne",Creation,1901,1901,1901
+2,,Q.2,$TWO,Fonds,Lettres,Published,en,Droits Q.2,"Martin2, Anne",Creation,1902,1902,1902
+3,,Q.3,$THREE,Fonds,Lettres,Published,en,Droits Q.3,"Martin3, Anne",Creation,1903,1903,1903
+4,,Q.4,$CANARY draft,Fonds,$CANARY,Draft,en,Droits Q.4,"Martin4, Anne",Creation,1904,1904,1904
+5,,Q.5,$CANARY closed,Fonds,$CANARY,Published,en,Droits Q.4,"Martin4, Anne",Creation,1904,1904,1904
 CSV
+printf '%s\n' legacyId,identifier,title,culture "1,Q.1,$CHANGED,en" >"$WORK/seed/changed.csv"
 cat >"$WORK/seed/seed.sql" <<'SQL'
 UPDATE setting_i18n si JOIN setting s ON s.id = si.id SET si.value = '0' WHERE s.name = 'oai_authentication_enabled';
 UPDATE setting_i18n si JOIN setting s ON s.id = si.id SET si.value = 'q' WHERE s.name = 'oai_repository_code';
@@ -35,6 +36,10 @@ if [ "$1" = install ]; then
         --admin-email=q@example.org --admin-username=silene-q --admin-password="$(head -c 12 /dev/urandom | base64)"
     symfony tools:atom-plugins add arOaiPlugin
     symfony csv:import /silene/records.csv --source-name=q --no-confirmation
+elif [ "$1" = later ]; then
+    symfony csv:import /silene/changed.csv --source-name=q --update=match-and-update --skip-unmatched --no-confirmation
+    symfony tools:update-publication-status --no-confirm draft silene-visible-hautbois
+    symfony tools:delete-description --no-confirmation silene-visible-clavecin
 else
     symfony search:populate
     symfony cc
@@ -64,4 +69,8 @@ db <"$WORK/seed/seed.sql"
 compose exec -T -e "URL=$URL" atom bash /silene/seed.sh index >&2
 compose restart atom
 wait_for "$URL/;oai?verb=Identify" 120
+later WORK URL CHANGED compose say shows <<'SH'
+compose exec -T atom bash /silene/seed.sh later >&2
+shows "$URL/;oai?verb=ListRecords&metadataPrefix=oai_dc" "$CHANGED"
+SH
 tell "SILENE_Q_URL=$URL/"

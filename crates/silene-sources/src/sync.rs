@@ -7,7 +7,7 @@
 //! source waits for the operator's word.
 
 use crate::config::Source;
-use crate::connector::{Connector, Item, Plan, Start};
+use crate::connector::{Connector, Item, Looked, Plan, Start};
 use crate::failure::{Code, Failure};
 use crate::pictures;
 use crate::profiles::{Access, open};
@@ -17,7 +17,7 @@ use silene_formats::mapping::suggest;
 use silene_model::{Domain, Media, MediaKind, Point, SourceRecord};
 use silene_policy::{Context, Decision, Field, Refusal};
 use silene_store::{Error, Mode, Reading, Scope, Store, rfc3339};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::time::{Duration, Instant};
 
 const DAY: i64 = 86_400;
@@ -60,6 +60,10 @@ pub struct Report {
     pub withheld: BTreeMap<String, u64>,
     /// The places of a record no field of Silene holds, and how often.
     pub unread: BTreeMap<String, u64>,
+    /// The institution's own words for the part of a person that nobody has
+    /// explained yet, and in how many records: these people are held back.
+    /// See [`crate::config::Options::parts`].
+    pub unknown_parts: BTreeMap<String, u64>,
     /// The photographs of a folder that no copy could be made of: their
     /// records are published without them.
     pub pictures_failed: u64,
@@ -167,10 +171,12 @@ pub fn sync(
         .filter(|s| s.policy_revision == revision)
         .and_then(|s| serde_json::from_str(&s.cursor?).ok())
         .filter(|s: &Saved| s.source == itself);
+    // Everything is read again when the next reading would be too late for it.
     let every = i64::from(source.schedule.full_every_hours) * 3600;
+    let next = now + source.schedule.longest_wait();
     let since = saved
         .as_ref()
-        .filter(|s| !request.full && now - s.full_at < every)
+        .filter(|s| !request.full && next - s.full_at <= every)
         .and_then(|s| s.since.clone());
     let plan = match &since {
         Some(since) => connector.plan(Some(since))?,
@@ -371,10 +377,17 @@ impl Ear<'_> {
         self.note(&id);
         let report = &mut self.at.report;
         report.read += 1;
-        for unread in &record.unread {
-            if report.unread.len() < MAX_PATHS || report.unread.contains_key(&unread.path) {
-                *report.unread.entry(unread.path.clone()).or_default() += 1;
+        let count = |all: &mut BTreeMap<String, u64>, name: &str| {
+            if all.len() < MAX_PATHS || all.contains_key(name) {
+                *all.entry(name.to_owned()).or_default() += 1;
             }
+        };
+        for unread in &record.unread {
+            count(&mut report.unread, &unread.path);
+        }
+        let words: BTreeSet<&str> = record.ties.iter().map(|t| t.word.as_str()).collect();
+        for word in words {
+            count(&mut report.unknown_parts, word);
         }
         let key = &self.source.key;
         let (staged, missing) =
@@ -410,6 +423,66 @@ impl Ear<'_> {
     }
 }
 
+/// What a first reading will take, judged on its first records: an order of
+/// magnitude. `None` where the source does not let Silene know.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct Estimate {
+    /// All those of the source, whatever the policy lets out.
+    pub records: Option<u64>,
+    pub seconds: Option<u64>,
+    /// On the disk of Silene, at the most.
+    pub bytes: Option<u64>,
+}
+
+/// What the store takes for a byte of a published record in JSON, its indexes
+/// and the copy it makes while it applies a reading included: 3.6 for 25 801
+/// records of a DSpace.
+const ROOM: u64 = 4;
+/// What the store takes to apply one record, in microseconds: 58 s for
+/// 250 000 of them, on the machine of docs/essais/r4.
+const APPLIED: u64 = 230;
+
+impl Estimate {
+    #[must_use]
+    pub fn of(looked: &Looked, source: &Source, now: i64) -> Self {
+        let records = if looked.whole {
+            Some(looked.read)
+        } else {
+            looked.announced
+        };
+        let pictures = |r: &SourceRecord| {
+            let mut media = r.record.media.iter();
+            media.any(|m| m.kind == MediaKind::LocalFile)
+        };
+        // Copies of photographs take more than the records, and nobody knows.
+        if looked.read == 0 || looked.records.iter().any(pictures) {
+            return Self {
+                records,
+                ..Self::default()
+            };
+        }
+        let context = today(now).map(|today| Context { today });
+        let size = |r: &SourceRecord| {
+            let found = placed(r.clone(), source);
+            let public = source.policy.apply(found, context.as_ref()?).published()?;
+            serde_json::to_vec(&public)
+                .ok()
+                .map(|text| text.len() as u64)
+        };
+        let published: u64 = looked.records.iter().filter_map(size).sum();
+        let seen = looked.records.len() as u64;
+        let micros = u64::try_from(looked.took.as_micros()).unwrap_or(u64::MAX);
+        let scaled = |part: u64, of: u64| records.map(|all| part.saturating_mul(all) / of.max(1));
+        Self {
+            records,
+            seconds: scaled(micros + looked.read * APPLIED, looked.read)
+                .map(|t| t.div_ceil(1_000_000)),
+            // Nothing of what was looked at is public: that says nothing.
+            bytes: scaled(published * ROOM, seen).filter(|_| published > 0),
+        }
+    }
+}
+
 /// One record of a source, and what the public would see of it.
 #[derive(Debug, Clone)]
 pub struct Shown {
@@ -438,12 +511,14 @@ pub fn preview(
             .ok_or_else(|| Failure::new(Code::BadConfiguration, "clock"))?,
     };
     let connector = open(&source.connection, source.mapping.as_ref(), access)?;
-    let mut records = connector.sample(n)?;
+    let mut records = connector.look(n)?.records;
     let rows = connector.unmapped();
     if !rows.is_empty() {
         // As the mapping Silene would propose shows them.
         let mapping = suggest(&rows, Some(source.domain)).mapping();
-        records = open(&source.connection, Some(&mapping), access)?.sample(n)?;
+        records = open(&source.connection, Some(&mapping), access)?
+            .look(n)?
+            .records;
     }
     Ok(records
         .into_iter()

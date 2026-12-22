@@ -354,11 +354,7 @@ async fn ask(domain: &str, address: IpAddr, port: u16, token: &str, word: &str) 
 /// To send to whoever runs the network.
 pub fn letter(domain: &str, authority: &str) -> String {
     let domain = normal(domain).unwrap_or_else(|_| domain.trim().to_owned());
-    let machine = std::fs::read_to_string("/proc/sys/kernel/hostname")
-        .ok()
-        .or_else(|| std::env::var("COMPUTERNAME").ok())
-        .map(|name| name.trim().to_owned())
-        .unwrap_or_else(|| "?".to_owned());
+    let machine = crate::host::name_of_computer().unwrap_or_else(|| "?".to_owned());
     let address = crate::host::address_on_network()
         .map_or_else(|| "?".to_owned(), |address| address.to_string());
     let authority = reqwest::Url::parse(authority)

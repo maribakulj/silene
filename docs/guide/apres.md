@@ -17,6 +17,7 @@ Ouvrez Silene : sa page d'accueil dit si le catalogue est visible, de qui, combi
 | montrer le catalogue hors de cet ordinateur | **Changer qui peut le voir** ; pour Internet, [Mettre en ligne](en-ligne.md) |
 | relier vos auteurs et vos termes à IdRef, VIAF ou l'AAT | [Relier les noms et les termes](referentiels.md) |
 | garder une copie de sûreté | **Entretien**, **Faire une sauvegarde** |
+| revenir à cette copie | **Entretien**, **Remettre une sauvegarde**. Ce que vous aviez retiré depuis ne redevient pas public sans votre accord |
 
 **Le public ne voit rien changer tant que vous n'avez pas cliqué sur Appliquer.** Une information retirée disparaît de toutes les notices au moment de votre clic.
 

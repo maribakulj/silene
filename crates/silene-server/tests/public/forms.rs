@@ -38,6 +38,7 @@ fn named(value: &Value, out: &mut BTreeSet<String>) {
 #[tokio::test]
 async fn linked_art_documents_lead_to_each_other() {
     let app = App::full();
+    app.set(|s| s.open_to_sites = true);
     let mut waiting: BTreeSet<String> = all(&app)
         .iter()
         .map(|id| format!("/records/{id}"))
@@ -296,7 +297,7 @@ async fn downloads_are_bounded_and_cut_when_the_catalogue_closes() {
         let request = Request::get("/v1/export/jsonl")
             .body(Body::empty())
             .unwrap();
-        app.router.clone().oneshot(request).await.unwrap()
+        app.ask(request).await
     };
     let read =
         |answer: axum::response::Response| axum::body::to_bytes(answer.into_body(), usize::MAX);
@@ -322,5 +323,36 @@ async fn downloads_are_bounded_and_cut_when_the_catalogue_closes() {
     assert!(
         read(second).await.is_err(),
         "a cut file must not look whole"
+    );
+}
+
+/// Two hundred addresses of one hand, which start and do not read.
+#[tokio::test]
+async fn one_network_does_not_take_every_download() {
+    let app = App::empty();
+    let long = "x".repeat(20_000);
+    let many = (0..150).map(|n| catalogue::simple(&n.to_string(), &long));
+    catalogue::full(&app.store, "a", many);
+    let start = |peer: String| {
+        let peer: std::net::SocketAddr = format!("{peer}:4000").parse().unwrap();
+        let request = Request::get("/v1/export/jsonl").extension(axum::extract::ConnectInfo(peer));
+        app.ask(request.body(Body::empty()).unwrap())
+    };
+    let mut held = Vec::new();
+    for n in 1..=200 {
+        let answer = start(format!("203.0.113.{n}")).await;
+        if answer.status() == StatusCode::OK {
+            held.push(answer.into_body());
+        } else {
+            assert_eq!(answer.status(), StatusCode::SERVICE_UNAVAILABLE);
+        }
+    }
+    assert_eq!(held.len(), 4);
+    let other = start("198.51.100.7".to_owned()).await;
+    assert_eq!(other.status(), StatusCode::OK, "there is room for others");
+    let whole = axum::body::to_bytes(other.into_body(), usize::MAX);
+    assert_eq!(
+        whole.await.unwrap().iter().filter(|b| **b == b'\n').count(),
+        150
     );
 }

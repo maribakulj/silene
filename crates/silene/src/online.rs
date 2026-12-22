@@ -196,6 +196,8 @@ impl Front {
             door.close.cancel();
             (&mut door.ended).await.ok();
         }
+        // It holds the store, which must close before the program ends.
+        *lock(&self.router) = None;
     }
 
     fn about(&self) -> Option<About> {

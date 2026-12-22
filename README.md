@@ -16,4 +16,6 @@ cargo test --workspace
 cargo run -p silene
 ```
 
-Licence Apache-2.0. Les données et tables de tiers sont listées dans [NOTICE](NOTICE).
+Ce que Silene ne fait pas ou n'a pas prouvé est réuni dans [docs/limites.md](docs/limites.md). Pour signaler une faille : [SECURITY.md](SECURITY.md).
+
+Licence Apache-2.0. Les données et tables de tiers sont listées dans [NOTICE](NOTICE), les bibliothèques et leurs licences dans [licences.txt](crates/silene/licences.txt).

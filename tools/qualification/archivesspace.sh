@@ -46,6 +46,12 @@ wait_for "http://127.0.0.1:$((PORT + 1))/" 400
 wait_for "http://127.0.0.1:$((PORT + 2))/" 200
 # Both under one address, as its manual says to do.
 keep front python3 -I "$HERE/front.py" "$PORT" "/oai=$((PORT + 3))" "/=$((PORT + 2))"
-CANARY="$CANARY" python3 -I "$HERE/archivesspace.py" "http://127.0.0.1:$((PORT + 1))"
+export CANARY ONE TWO THREE
+python3 -I "$HERE/archivesspace.py" "http://127.0.0.1:$((PORT + 1))"
 wait_for "$URL/"
+later CHANGED HERE URL PORT say shows <<'SH'
+export CHANGED CANARY=
+python3 -I "$HERE/archivesspace.py" "http://127.0.0.1:$((PORT + 1))" later
+shows "$URL/oai?verb=ListRecords&metadataPrefix=oai_ead" "$CHANGED"
+SH
 tell "SILENE_Q_URL=$URL/"

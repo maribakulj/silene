@@ -293,3 +293,18 @@ fn damaged_input_never_panics() {
         });
     }
 }
+
+/// Constructed: a role code that only its institution knows.
+#[test]
+fn an_unknown_role_is_told_with_its_code() {
+    let person: &[u8] = b"1 \x1faLeroy, Luc\x1f4zz9";
+    let fields: [(&str, &[u8]); 3] = [("001", b"1"), ("245", b"00\x1faT"), ("700", person)];
+    let bytes = iso2709("nam a22 a 4500", &fields);
+    let options = marc::Options::default();
+    let got = all(|sink| marc::read(&bytes[..], &options, sink))
+        .unwrap()
+        .0;
+    assert!(got[0].unread.iter().any(|u| u.path == "700$4 zz9"));
+    let made = agents(&got[0].record, EventKind::Production);
+    assert_eq!(made, [("Leroy, Luc", Role::Contributor)]);
+}
