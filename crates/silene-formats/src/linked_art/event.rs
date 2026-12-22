@@ -150,16 +150,21 @@ impl Writer<'_> {
         push(event, "referred_to_by", text);
     }
 
+    /// A participation told, not modelled: its role is still a concept.
+    fn in_words(&mut self, event: &mut Map<String, Value>, p: &Participation, mut text: Value) {
+        let role = p.role_label.as_ref();
+        if let Some(role) = role.and_then(|r| self.entities.kind(r)) {
+            text["classified_as"] = json!([text["classified_as"][0], role]);
+        }
+        push(event, "referred_to_by", text);
+    }
+
     fn participation(&mut self, event: &mut Map<String, Value>, class: &str, p: &Participation) {
         // Only a making has parts, each with its own actor and role.
         let making = matches!(class, "Production" | "Creation");
         let Some(agent) = self.entities.agent(&p.agent) else {
-            let mut text = self.entities.agent_text(CREATOR, &sentence(p), &p.agent);
-            let role = p.role_label.as_ref();
-            if let Some(role) = role.and_then(|r| self.entities.kind(r)) {
-                text["classified_as"] = json!([text["classified_as"][0], role]);
-            }
-            return push(event, "referred_to_by", text);
+            let text = self.entities.agent_text(CREATOR, &sentence(p), &p.agent);
+            return self.in_words(event, p, text);
         };
         if stance(p) == Stance::Did {
             let direct = match (class, p.role) {
@@ -181,11 +186,10 @@ impl Writer<'_> {
                     return;
                 }
             }
-            if !making || p.role == Role::PreviousOwner {
-                return self.told(event, REMARKS, &sentence(p));
-            }
-        } else if !making {
-            return self.told(event, REMARKS, &sentence(p));
+        }
+        if !making || p.role == Role::PreviousOwner {
+            let text = self.entities.statement(REMARKS, &sentence(p));
+            return self.in_words(event, p, text);
         }
 
         let mut part = Map::new();

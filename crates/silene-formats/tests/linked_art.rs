@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{publish, published, published_by_yale, samples, site, split, words, words_by_part};
+use common::{publish, published, published_by_yale, samples, site, words, words_by_part};
 use jsonschema::{Resource, Validator};
 use serde_json::{Value, json};
 use silene_formats::{
@@ -210,7 +210,7 @@ fn makers(v: &Value, inside: bool, out: &mut BTreeSet<String>) {
             for (k, v) in o {
                 if k == "carried_out_by" && inside {
                     let names = v.as_array().unwrap().iter();
-                    out.extend(names.flat_map(|a| split(a["_label"].as_str().unwrap())));
+                    out.extend(names.map(|a| a["_label"].as_str().unwrap().to_owned()));
                 }
                 makers(v, inside || k == "produced_by" || k == "created_by", out);
             }
@@ -233,15 +233,18 @@ fn check_makers(records: Vec<Published>) {
             let known =
                 agent_id(&q.agent).is_some() && (q.agent.kind != AgentKind::Unknown || lived);
             if q.is_maker() && known {
-                wanted.extend(split(q.agent.first_name().unwrap()));
+                wanted.insert(q.agent.first_name().unwrap().to_owned());
                 count += 1;
             }
         }
         assert!(wanted.is_subset(&found), "{wanted:?} {found:?}");
-        let qualified = p.record.events.iter().flat_map(|e| &e.participations);
-        for q in qualified.filter(|q| q.attribution != Attribution::Direct) {
-            let name: BTreeSet<_> = split(q.agent.first_name().unwrap()).collect();
-            assert!(!name.is_subset(&found), "{name:?}");
+        // Someone may be sure of one part and supposed of another.
+        let (sure, supposed): (Vec<_>, Vec<_>) = (p.record.events.iter())
+            .flat_map(|e| &e.participations)
+            .partition(|q| q.attribution == Attribution::Direct && q.certainty.is_stated());
+        let sure: BTreeSet<_> = sure.iter().filter_map(|q| q.agent.first_name()).collect();
+        for name in supposed.iter().filter_map(|q| q.agent.first_name()) {
+            assert!(sure.contains(name) || !found.contains(name), "{name}");
         }
     }
     println!("{count} makers");
