@@ -206,3 +206,80 @@ pub(crate) fn stream(
     ];
     Ok((headers, body).into_response())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Settings;
+    use silene_store::Store;
+
+    const TICK: Duration = Duration::from_secs(14);
+
+    async fn pass(time: Duration) {
+        tokio::time::advance(time).await;
+        // The writers are real threads: they have to see it.
+        std::thread::sleep(Duration::from_millis(5));
+        tokio::task::yield_now().await;
+    }
+
+    /// Never lets the runtime rest: it would move the clock by itself, to the
+    /// end of the patience of a writer that is only late.
+    async fn next(body: &mut Body) -> Option<Result<Frame<Bytes>, axum::Error>> {
+        let mut quiet = Context::from_waker(std::task::Waker::noop());
+        loop {
+            if let Poll::Ready(piece) = Pin::new(&mut *body).poll_frame(&mut quiet) {
+                return piece;
+            }
+            pass(Duration::ZERO).await;
+        }
+    }
+
+    /// Without the cut, this never ends: what is written has no end.
+    #[tokio::test(start_paused = true)]
+    async fn reading_drop_by_drop_keeps_no_place() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let store = Store::open(folder.path().join("silene.db")).expect("a store");
+        store.set_serving(true).expect("open");
+        let state = AppState::new(store, Settings::default()).expect("a state");
+        let start = |last: u8| {
+            let who = Who::of([203, 0, 113, last].into());
+            let endless = |out: &mut dyn io::Write| loop {
+                out.write_all(&[b'x'; 1000])?;
+            };
+            let answer = stream(&state, who, "text/plain", endless);
+            answer.map(|a| a.into_body()).ok()
+        };
+        let places = || state.0.downloads.lock().expect("no panic").len();
+
+        // One takes a piece from time to time.
+        let mut slow = start(1).expect("a place");
+        let mut pieces = 0;
+        while next(&mut slow).await.expect("an end that is said").is_ok() {
+            pieces += 1;
+            pass(TICK).await;
+        }
+        assert!(pieces > 1, "it was given some time");
+        assert!(next(&mut slow).await.is_none());
+
+        // The others take nothing.
+        let mut idle: Vec<Body> = (2..6).map(|n| start(n).expect("a place")).collect();
+        assert!(start(6).is_none());
+        while places() > 0 {
+            pass(TICK).await;
+        }
+        for body in &mut idle {
+            while next(body)
+                .await
+                .expect("a cut file must not look whole")
+                .is_ok()
+            {}
+        }
+
+        // One that keeps up is left alone.
+        let mut quick = start(7).expect("a place");
+        for _ in 0..200 {
+            assert!(next(&mut quick).await.is_some_and(|piece| piece.is_ok()));
+            pass(Duration::from_secs(1)).await;
+        }
+    }
+}
