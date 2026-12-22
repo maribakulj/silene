@@ -41,7 +41,7 @@ silene-server.workspace = true
 silene-store.workspace = true
 socket2 = "0.6"
 sys-locale = "0.3"
-time = "0.3"
+time = { version = "0.3", features = ["parsing"] }
 tokio = { workspace = true, features = ["fs"] }
 tokio-rustls = { version = "0.26", default-features = false }
 tokio-util = { version = "0.7", features = ["io"] }

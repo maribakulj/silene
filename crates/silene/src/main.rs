@@ -384,6 +384,15 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
                     "Backup put back. What it replaces is kept for thirty days in {before}"
                 )
             );
+            if !publish {
+                println!(
+                    "{}",
+                    say!(
+                        "Si elle rendait public ce qui ne l'est plus, le catalogue attend votre accord dans la page privée.",
+                        "If it would make public what no longer is, the catalogue waits for your agreement on the private page."
+                    )
+                );
+            }
         }
         Action::Update { install, undo } => update_from_terminal(&settings, install, undo)?,
         Action::UninstallData { yes } => {
@@ -607,7 +616,7 @@ fn start(
     let private = silene_server::admin::router(admin.clone());
     let server = runtime.spawn(app.clone().serve(listener, private, public));
     runtime.spawn(app.clone().look_for_updates_daily());
-    runtime.spawn(app.clone().tend_backups());
+    runtime.spawn(app.clone().tend_data());
     // The public pages cite their own address.
     let (mut address, told) = (app.front.watch(), admin.clone());
     runtime.spawn(async move {

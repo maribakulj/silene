@@ -27,13 +27,14 @@ const UPDATE_URL: &str =
 const UPDATE_KEY: &str = include_str!("../../../packaging/update.pub");
 
 /// Every key of `config.toml`; documented in `packaging/config.example.toml`.
-const KEYS: [&str; 18] = [
+const KEYS: [&str; 19] = [
     "address",
     "port",
     "public_url",
     "network",
     "language",
     "log",
+    "log_days",
     "browser",
     "proxies",
     "online.authority",
@@ -64,6 +65,8 @@ pub struct Layer {
     pub language: Option<Lang>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub log: Option<LogLevel>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub log_days: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub browser: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -122,6 +125,7 @@ impl Layer {
             network: self.network.or(below.network),
             language: self.language.or(below.language),
             log: self.log.or(below.log),
+            log_days: self.log_days.or(below.log_days),
             browser: self.browser.or(below.browser),
             proxies: self.proxies.or(below.proxies),
             online: OnlineLayer {
@@ -213,6 +217,7 @@ pub struct Settings {
     pub network: bool,
     pub language: Lang,
     pub log: LogLevel,
+    pub log_days: u32,
     pub browser: Option<PathBuf>,
     /// Those whose word is taken for the address of a visitor.
     pub proxies: Vec<Network>,
@@ -309,6 +314,7 @@ impl Settings {
             network: all.network.unwrap_or(false),
             language: all.language.unwrap_or_else(Lang::of_system),
             log: all.log.unwrap_or(LogLevel::Info),
+            log_days: all.log_days.unwrap_or(14).max(1),
             browser: all.browser,
             proxies: networks(all.proxies.as_deref().unwrap_or("127.0.0.0/8, ::1"))
                 .context("proxies")?,
@@ -334,9 +340,8 @@ pub fn preferences_path(data: &Path) -> PathBuf {
     data.join("preferences.toml")
 }
 
-/// What was chosen on the page, and nothing else: this file comes with the
-/// backups, and must not name a program to run or a key to trust. Lenient,
-/// because the version before this one may have to read what this one wrote.
+/// What was chosen on the page, and nothing else: a program to run or a key to
+/// trust only comes from the file that a person wrote. Lenient, because the version before this one may have to read what this one wrote.
 fn preferences(data: &Path) -> Layer {
     let written: Layer = fs::read_to_string(preferences_path(data))
         .ok()
@@ -345,6 +350,7 @@ fn preferences(data: &Path) -> Layer {
     let mut chosen = Layer {
         language: written.language,
         network: written.network,
+        log_days: written.log_days,
         ..Layer::default()
     };
     chosen.update.daily = written.update.daily;

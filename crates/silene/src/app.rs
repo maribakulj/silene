@@ -5,7 +5,7 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -27,7 +27,7 @@ use crate::instance::Running;
 use crate::login::AtLogin;
 use crate::online::{Ask, Front};
 use crate::update::{self, Ready, Release};
-use crate::{notice, page, say};
+use crate::{logs, notice, page, say};
 
 /// Longer, and the person wonders whether anything happened.
 const BROWSER_OPENS_IN: Duration = Duration::from_secs(30);
@@ -39,6 +39,7 @@ pub struct App {
     /// `None` for a server.
     pub at_login: Option<AtLogin>,
     pub update_daily: AtomicBool,
+    pub log_days: AtomicU32,
     pub front: Arc<Front>,
     pub running: Running,
     status: watch::Sender<Status>,
@@ -89,6 +90,7 @@ impl App {
         Ok(Arc::new(Self {
             access: Access::new(address.port(), &settings.data),
             update_daily: settings.update_daily.into(),
+            log_days: settings.log_days.into(),
             front: Front::new(&settings.data, &settings.online),
             settings,
             install,
@@ -239,7 +241,8 @@ impl App {
         }
     }
 
-    pub async fn tend_backups(self: Arc<Self>) {
+    /// Makes the backup of the day, and erases what was kept long enough.
+    pub async fn tend_data(self: Arc<Self>) {
         // A personal computer does not always have room for one a day.
         let daily = self.settings.backup_daily;
         let daily = daily.unwrap_or(self.at_login.is_none());
@@ -250,6 +253,11 @@ impl App {
                 let settings = &app.settings;
                 if daily && let Err(error) = backup::make_daily(settings) {
                     tracing::error!("no backup today: {error:#}");
+                }
+                if let Err(error) =
+                    logs::forget(&settings.data, app.log_days.load(Ordering::Relaxed))
+                {
+                    tracing::error!("old logs are still there: {error:#}");
                 }
                 let forgotten = backup::forget_replaced(&settings.data, backup::REPLACED_KEPT);
                 if let Err(error) = forgotten {
