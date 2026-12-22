@@ -7,9 +7,15 @@
 
 Sickle and metha take everything by OAI-PMH, iiif-prezi3 reads the
 manifests, openapi-spec-validator the description of the API and the answers.
+cromulent, the library of the Linked Art community, reads each Linked Art
+document and writes it again; PyLD and rdflib turn it, and the CIDOC CRM, into
+statements, held against the table of the CIDOC CRM that cromulent carries.
 """
 
+import collections
+import csv
 import json
+import pathlib
 import re
 import subprocess
 import sys
@@ -17,9 +23,15 @@ import tempfile
 import time
 import urllib.request
 
+import cromulent
 import iiif_prezi3
+import rdflib
+import rdflib.compare
+from cromulent.model import DataError, factory
+from cromulent.reader import Reader
 from openapi_schema_validator import OAS31Validator
 from openapi_spec_validator import validate
+from pyld import jsonld
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 from sickle import Sickle
@@ -133,6 +145,123 @@ def openapi(base, records):
     print(f"openapi-spec-validator: the description, and {tried} answers")
 
 
+CARRIED = pathlib.Path(cromulent.__file__).parent / "data"
+CRM = "http://www.cidoc-crm.org/cidoc-crm/"
+
+
+def crm_table():
+    """The classes and properties of the CIDOC CRM: parents, domain, range."""
+    with open(CARRIED / "crm_vocab.tsv", encoding="utf-8", newline="") as file:
+        rows = csv.DictReader(file, delimiter="\t", quoting=csv.QUOTE_NONE)
+        return {r["term"]: r for r in rows}
+
+
+def ancestors(table, name):
+    found, waiting = set(), [name]
+    while waiting:
+        name = waiting.pop()
+        if name in table and name not in found:
+            found.add(name)
+            waiting += (table[name]["subPropertyOf"] or "").split("|")
+    return found
+
+
+def faults(table, graph):
+    """What the statements say against the CIDOC CRM. Only its own terms are
+    looked at: Linked Art adds a few, which are in no table."""
+
+    def kinds(node):
+        return [str(k) for k in graph.objects(node, rdflib.RDF.type)]
+
+    found = set()
+    for subject, link, value in graph:
+        if link == rdflib.RDF.type:
+            if value.startswith(CRM) and value.removeprefix(CRM) not in table:
+                found.add(f"no class {value}")
+        if not link.startswith(CRM):
+            continue
+        row = table.get(link.removeprefix(CRM))
+        if row is None:
+            found.add(f"no property {link}")
+            continue
+        for node, side in ((subject, "domain"), (value, "range")):
+            # The others are plain values, such as a date or a text.
+            if row[side] not in table:
+                continue
+            of = kinds(node)
+            if of and not all(k.startswith(CRM) for k in of):
+                continue
+            if not any(row[side] in ancestors(table, k.removeprefix(CRM)) for k in of):
+                found.add(f"{link}: {side} {of}, not {row[side]}")
+    return found
+
+
+def said(value, path=()):
+    """Everything a Linked Art document says, but its types: cromulent gives
+    those of the Getty its own names."""
+    if isinstance(value, dict):
+        for key, inside in value.items():
+            if key not in ("@context", "classified_as"):
+                yield from said(inside, (*path, key))
+    elif isinstance(value, list):
+        for inside in value:
+            yield from said(inside, path)
+    else:
+        yield path, value
+
+
+def linked_data(base, records):
+    table = crm_table()
+    context = json.loads((CARRIED / "linked-art.json").read_text(encoding="utf-8"))
+    answer = {"contentType": "application/ld+json", "contextUrl": None, "document": context}
+    jsonld.set_document_loader(lambda url, _: {**answer, "documentUrl": url})
+    read, cited = collections.Counter(), set()
+
+    def reads(address):
+        document = json.loads(get(address, "application/ld+json"))
+        # Of the interface of Linked Art, not of its model.
+        document.pop("_links", None)
+        again = json.loads(factory.toString(Reader().read(json.dumps(document)), compact=False))
+        assert collections.Counter(said(again)) == collections.Counter(said(document)), address
+        return document
+
+    def statements(document):
+        lines = jsonld.to_rdf(document, {"format": "application/n-quads"})
+        return rdflib.Graph().parse(data=lines, format="nt")
+
+    for name in records:
+        formats = json.loads(get(f"{base}/v1/records/{name}"))["links"]["formats"]
+        if "jsonld" not in formats:
+            continue
+        document = reads(formats["jsonld"])
+        cited.update(re.findall(f"{base}/entities/[^\"]+", json.dumps(document)))
+        turtle = rdflib.Graph().parse(data=get(formats["ttl"]), format="turtle")
+        lines = rdflib.Graph().parse(data=get(formats["nt"]), format="nt")
+        assert rdflib.compare.isomorphic(turtle, lines), name
+        art = statements(document)
+        for graph in (art, turtle):
+            assert not faults(table, graph), (name, faults(table, graph))
+        read.update(documents=1, art=len(art), crm=len(turtle))
+    for address in cited:
+        assert not faults(table, statements(reads(address))), address
+    assert read["documents"] and cited, "no document was tried"
+
+    # They do refuse what is wrong.
+    try:
+        Reader().read(json.dumps({**document, "made_by": "someone"}))
+        raise AssertionError("an unknown property passes")
+    except DataError:
+        pass
+    thing = next(turtle.subjects(rdflib.RDF.type))
+    for link in ("P999_is_like", "P4_has_time-span"):
+        turtle.set((thing, rdflib.URIRef(CRM + link), thing))
+        assert faults(table, turtle), link
+        turtle.remove((thing, rdflib.URIRef(CRM + link), None))
+    print(f"cromulent: {read['documents']} Linked Art documents, {read['art']} statements")
+    print(f"cromulent: {len(cited)} people, places and terms they cite")
+    print(f"rdflib: {read['documents']} CIDOC CRM documents, {read['crm']} statements")
+
+
 def main(demo):
     server = subprocess.Popen([demo, "0", str(MORE)], stdout=subprocess.PIPE, text=True)
     try:
@@ -142,7 +271,7 @@ def main(demo):
         # No two changes of the catalogue share a second: the demonstration,
         # which makes several at once, dates the last ones a little ahead.
         time.sleep(15)
-        for trial in (sickle, metha, manifests, openapi):
+        for trial in (sickle, metha, manifests, openapi, linked_data):
             trial(base, records)
     finally:
         server.kill()
