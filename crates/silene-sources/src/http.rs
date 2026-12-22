@@ -441,16 +441,23 @@ impl Client {
                 _ => {
                     let limit = self.network.max_answer_bytes;
                     let body = self.read_body(&mut response, limit)?;
+                    let mut headers = HashMap::<String, String>::new();
+                    for (name, value) in response.headers() {
+                        let value = String::from_utf8_lossy(value.as_bytes()).into_owned();
+                        match headers.get_mut(name.as_str()) {
+                            // These two say something else each time.
+                            Some(told) if ["set-cookie", "link"].contains(&name.as_str()) => {
+                                told.push_str(", ");
+                                told.push_str(&value);
+                            }
+                            _ => {
+                                headers.insert(name.as_str().to_owned(), value);
+                            }
+                        }
+                    }
                     return Ok(Answer {
                         status: response.status().as_u16(),
-                        headers: response
-                            .headers()
-                            .iter()
-                            .map(|(k, v)| {
-                                let v = String::from_utf8_lossy(v.as_bytes()).into_owned();
-                                (k.as_str().to_owned(), v)
-                            })
-                            .collect(),
+                        headers,
                         url,
                         body,
                     });
