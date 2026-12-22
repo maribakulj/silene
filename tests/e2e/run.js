@@ -23,8 +23,8 @@ const SCENARIOS = {
 };
 
 const T = {
-  fr: { go: "Continuer", publish: "Publier", language: "Français", see: "Voir le catalogue" },
-  en: { go: "Continue", publish: "Publish", language: "English", see: "See the catalogue" },
+  fr: { go: "Continuer", right: "C’est juste, continuer", publish: "Publier", language: "Français", see: "Voir le catalogue" },
+  en: { go: "Continue", right: "That is right, continue", publish: "Publish", language: "English", see: "See the catalogue" },
 };
 
 /** Answers the question on the screen as this person would. */
@@ -62,8 +62,16 @@ async function answer(person, scenario, t) {
     case "reach":
       await person.type(/nom de votre|name of your/, scenario.institution);
       return person.click(person.button(t.go));
+    case "columns": {
+      for (const select of await page.locator("select[required]").all()) {
+        person.clicks += 2;
+        await select.selectOption("visibility");
+      }
+      const yes = page.locator("input[name=public_value][value=yes]");
+      if ((await yes.count()) && !(await yes.isChecked())) await person.click(yes);
+      return person.click(person.button(t.right));
+    }
     case "collections":
-    case "columns":
       return person.click(person.button(t.go));
     case "preview": {
       const text = await page.locator("main").innerText();
@@ -152,9 +160,9 @@ async function checkNothingLeaks(server, origin, request) {
     const answer = await request.get(origin + address, { headers: { cookie: "" } });
     return [answer.status(), await answer.text()];
   };
-  const [status, list] = await read("/v1/search?limit=100");
+  const [status, list] = await read("/v1/search?page_size=100");
   assert.equal(status, 200, list);
-  const ids = JSON.parse(list).results.map((r) => r.id);
+  const ids = JSON.parse(list).items.map((r) => r.id);
   assert(ids.length > 0);
   const addresses = ["/", "/?q=CANARI", "/v1/search?q=CANARI", "/v1/facets", "/v1/collections", "/v1/suggest?q=CANA"];
   const [, formats] = await read("/oai?verb=ListMetadataFormats");

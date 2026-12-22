@@ -77,7 +77,12 @@ legend { padding: 0; margin-bottom: .5rem; font: 600 1.3rem/1.25 var(--serif); }
 .pair { display: grid; gap: 0 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); align-items: end; }
 .rule { align-items: start; border-top: 1px solid var(--rule); padding-top: .75rem; }
 .column-row { display: grid; gap: 0 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); padding-block: 1rem; border-top: 1px solid var(--rule); }
-.column-row .field { margin: 0; }
+.column-row p { margin: 0; }
+.columns { padding: 0; list-style: none; }
+.columns li { display: grid; gap: 0 1.5rem; grid-template-columns: minmax(0, 1fr); padding-block: .6rem; border-top: 1px solid var(--rule); }
+.columns details { margin: 0; font-size: 1rem; }
+.columns summary { padding: 0; overflow-wrap: anywhere; }
+.columns select { width: 100%; margin-block: .25rem .5rem; }
 .column-row label { font-weight: 600; }
 
 details { margin-block: 1rem; }
@@ -109,6 +114,9 @@ progress { width: 100%; height: .75rem; margin-block: 1rem; accent-color: var(--
 .held summary { padding: 0; }
 .examples-nav { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 1.5rem; }
 
+@media (min-width: 40rem) {
+  .columns li { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
 @media (min-width: 60rem) {
   .sides { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }

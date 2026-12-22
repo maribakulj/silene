@@ -45,7 +45,8 @@ class Person {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert(wide <= 0, `${name}: ${wide} pixels too wide`);
     if (this.simple) {
-      const seen = text.replace(/https?:\/\/\S+/g, "");
+      // Neither addresses nor the names of their own files.
+      const seen = text.replace(/https?:\/\/\S+|\S+\.(xml|xlsx|csv)/g, "");
       const found = seen.match(JARGON);
       assert(!found, `${name}: "${found && found[0]}" is not a word of this person`);
     }

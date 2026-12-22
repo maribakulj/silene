@@ -195,7 +195,8 @@ impl Draft {
             .filter(|step| match step {
                 Step::Trade => !self.trade_known,
                 Step::Collections => self.shelves(sample).len() > 1,
-                Step::Columns => self.doubts_columns(),
+                // Even what looks sure is seen before it is published.
+                Step::Columns => self.proposal.is_some(),
                 Step::Sensitive => sample.fields.iter().any(|f| {
                     source.policy.allows(&f.field)
                         && f.field.risk(source.domain) == silene_policy::Risk::Sensitive

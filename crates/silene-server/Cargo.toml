@@ -17,7 +17,7 @@ getrandom = "0.4"
 httpdate = "1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["http1", "server", "server-graceful", "service", "tokio"] }
-minijinja = "3.1"
+minijinja = { version = "3.1", features = ["urlencode"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

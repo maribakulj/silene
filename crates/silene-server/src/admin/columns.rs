@@ -59,26 +59,15 @@ fn numbers_the_rows(target: Target) -> bool {
     matches!(target, Target::Id | Target::Inventory | Target::CallNumber)
 }
 
-impl Draft {
-    /// A person has to look at the columns.
-    pub fn doubts_columns(&self) -> bool {
-        let Some(proposal) = &self.proposal else {
-            return false;
-        };
-        let sure = |c: &&_| {
-            let c: &silene_formats::mapping::Suggestion = c;
-            c.confidence == Confidence::Sure
-        };
-        proposal
-            .columns
-            .iter()
-            .any(|c| c.confidence == Confidence::Doubtful)
-            || !proposal
-                .columns
-                .iter()
-                .filter(sure)
-                .any(|c| numbers_the_rows(c.target))
-    }
+/// Whether a column nobody recognised answers yes or no: it may be the one
+/// that says what the public may see.
+fn says_yes_or_no(values: &[String]) -> bool {
+    const ANSWERS: &[&str] = &[
+        "yes", "no", "y", "n", "oui", "non", "o", "x", "0", "1", "true", "false", "vrai", "faux",
+        "public", "private", "privé", "interne", "internal", "ja", "nein", "si", "sí",
+    ];
+    let known = |v: &String| ANSWERS.contains(&v.to_lowercase().as_str());
+    !values.is_empty() && values.iter().all(known)
 }
 
 /// The different values of a column, in the rows looked at.
@@ -134,22 +123,33 @@ impl Page {
             _ => {}
         }
         for (path, guessed, confidence) in paths {
+            let held = values(rows, path);
             let chosen = mapping.and_then(|m| m.columns.get(path)).map(|c| c.target);
             let target = match confidence {
                 Confidence::Doubtful if !answered => guessed,
                 _ => chosen,
             };
+            let yes_or_no = confidence == Confidence::None && says_yes_or_no(&held);
+            // Nothing is chosen for the person: a wrong guess would publish
+            // what their file holds back.
+            let open = yes_or_no && !answered;
             let target = target.unwrap_or(Target::Ignore);
             let hide = target.is_sensitive() || guessed.is_some_and(Target::is_sensitive);
-            let examples: Vec<String> = values(rows, path)
-                .into_iter()
+            let examples: Vec<String> = held
+                .iter()
                 .take(if hide { 0 } else { EXAMPLES })
-                .map(|v| super::setup::short(&v, 100))
+                .map(|v| super::setup::short(v, 100))
                 .collect();
-            let row =
-                context!(column => path, target => target.name(), sensitive => hide, examples);
+            let row = context! {
+                column => path,
+                target => if open { "" } else { target.name() },
+                reads => self.say(&format!("target.{}", target.name())),
+                sensitive => hide,
+                examples,
+            };
             match confidence {
                 Confidence::Doubtful => doubtful.push(row),
+                Confidence::None if yes_or_no => doubtful.push(row),
                 Confidence::None => unknown.push(row),
                 Confidence::Sure => known.push(row),
             }
@@ -190,12 +190,22 @@ pub fn take(draft: &mut Draft, fields: &Fields) -> Option<&'static str> {
     let source = draft.source.as_mut()?;
     let mapping = source.mapping.get_or_insert_default();
     let said = |prefix: &str, path: &str| fields.some(&format!("{prefix}{path}"));
+    if fields.under("column:").iter().any(|(_, target)| target.is_empty()) {
+        return Some("columns.unanswered");
+    }
     for (path, target) in fields.under("column:") {
         let Some(target) = Target::from_name(target) else {
             continue;
         };
         let suggested = draft.proposal.as_ref();
         let suggested = suggested.and_then(|p| p.columns.iter().find(|c| c.path == path));
+        if target == Target::Ignore
+            && !mapping.columns.contains_key(path)
+            && suggested.is_some_and(|s| s.confidence == Confidence::None)
+        {
+            // Left out by nobody's choice: the reports go on naming it.
+            continue;
+        }
         let column = mapping
             .columns
             .entry(path.to_owned())

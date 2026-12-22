@@ -3,16 +3,24 @@
 {% block question %}
 {% include "found.html" %}
 <h1>{{ t("columns.title") }}</h1>
-<p class="lead">{% if doubtful %}{{ t("columns.text") }}{% elif not numbered %}{{ t("columns.number") }}{% else %}{{ t("columns.all") }}{% endif %}</p>
+{% if not numbered %}<p class="lead">{{ t("columns.number") }}</p>{% endif %}
 <form method="post">
 {% include "proof.html" %}
-{% if doubtful %}{% set columns = doubtful %}{% set at = "d" %}{% include "column_table.html" %}{% endif %}
+{% if doubtful %}<fieldset class="careful"><legend>{{ t("columns.doubtful") }}</legend>
+<p>{{ t("columns.doubtful_text") }}</p>
+{% for c in doubtful %}{% set at = "d" ~ loop.index %}<div class="column-row"><p class="field"><label for="{{ at }}">{{ c.column }}</label>{% include "column_value.html" %}</p>
+<p>{% include "column_choice.html" %}</p></div>
+{% endfor %}</fieldset>{% endif %}
 {% if public %}<fieldset class="boxes careful"><legend>{{ t("columns.public", column=public.column) }}</legend>
 <p>{{ t("columns.public_text") }}</p>
 <input type="hidden" name="public_of" value="{{ public.column }}">
 {% for v in public.all %}<label class="box"><input type="checkbox" name="public_value" value="{{ v.value }}"{% if v.on %} checked{% endif %}><span>{{ v.value }}</span></label>{% endfor %}</fieldset>{% endif %}
-{% if unknown %}<details{% if not doubtful and not numbered %} open{% endif %}><summary>{{ t("columns.unknown", n=unknown|length) }}</summary>{% set columns = unknown %}{% set at = "u" %}{% include "column_table.html" %}</details>{% endif %}
-{% if known %}<details{% if not doubtful and numbered %} open{% endif %}><summary>{{ t("columns.known", n=known|length) }}</summary>{% set columns = known %}{% set at = "k" %}{% include "column_table.html" %}</details>{% endif %}
-<div class="actions"><button data-busy="{{ t('busy.look') }}">{{ t("continue") }}</button></div>
+{% if known %}<h2>{{ t("columns.known") }}</h2>
+<p>{{ t("columns.known_text") }}</p>
+{% set columns = known %}{% set group = "k" %}{% include "column_list.html" %}{% endif %}
+{% if unknown %}<h2>{{ t("columns.unknown") }}</h2>
+<p>{{ t("columns.unknown_text") }}</p>
+{% set columns = unknown %}{% set group = "u" %}{% include "column_list.html" %}{% endif %}
+<div class="actions"><button data-busy="{{ t('busy.look') }}">{{ t("columns.right") }}</button></div>
 </form>
 {% endblock %}
