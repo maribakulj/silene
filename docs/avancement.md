@@ -62,6 +62,8 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Quand il ne reste rien à montrer faute de lecture, la porte publique se ferme au lieu d'afficher un catalogue vide | « 0 notice » serait faux, et un moissonneur viderait sa copie |
 | 2026-12-22 | Les vingt derniers réglages sont gardés, sans mot de passe, sans clé ni réseau. Revenir à l'un d'eux montre d'abord ce qui redeviendrait public, et garde les catalogues ajoutés depuis | Une clé retirée ne doit pas revivre ; retirer un catalogue effacerait le fichier envoyé |
 | 2026-12-22 | Rien n'est lu quand il reste moins de 300 Mo ; l'accueil prévient sous 1 Go | Un disque plein arrête tout l'ordinateur, pas seulement Silene |
+| 2026-12-22 | Une notice cachée une à une le reste après un retour à d'anciens réglages, une sauvegarde remise sur cet ordinateur ou une nouvelle configuration ; seule une personne la montre à nouveau, une par une | Une famille, un ayant droit ou un juge l'a demandé : aucun automatisme ne doit défaire ce geste |
+| 2026-12-22 | Une colonne qui peut dire qui voit une fiche (« Web », « Statut », « Confidentiel ») est proposée comme telle d'après ses valeurs, et ne s'écarte que par une réponse claire (en cours) | Écartée par défaut, ses lignes « non » étaient publiées |
 
 ## Ce qui dépend d'une personne
 
