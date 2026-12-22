@@ -29,7 +29,8 @@ function Find-Button($window, $button) {
     foreach ($candidate in $element::RootElement.FindAll($scope::Children, $any)) {
         if ($candidate.Current.Name -notmatch $window) { continue }
         foreach ($inside in $candidate.FindAll($scope::Descendants, $any)) {
-            if ($inside.Current.Name.Replace('&', '') -eq $button -and $inside.Current.IsEnabled -and
+            # A window that closes meanwhile has buttons without a name.
+            if ("$($inside.Current.Name)".Replace('&', '') -eq $button -and $inside.Current.IsEnabled -and
                 -not $inside.Current.BoundingRectangle.IsEmpty) { return $inside }
         }
     }
