@@ -1,6 +1,7 @@
 use crate::{Context, Field, Policy, PublicRecord, Selector};
 use silene_model::*;
 use std::collections::BTreeSet;
+use unicode_normalization::UnicodeNormalization;
 
 /// Why a record is not published at all.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -221,7 +222,11 @@ impl Policy {
     }
 
     fn in_scope(&self, record: &Record) -> bool {
-        let folded = |s: &str| s.trim().to_lowercase();
+        // One source writes "é" in one character, the other in two.
+        let folded = |s: &str| {
+            let words: Vec<&str> = s.split_whitespace().collect();
+            words.join(" ").to_lowercase().nfc().collect::<String>()
+        };
         let labels = |concepts: &[Concept]| -> Vec<String> {
             concepts
                 .iter()
