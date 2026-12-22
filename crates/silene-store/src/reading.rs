@@ -1,0 +1,528 @@
+//! Reading a source: prepared beside the store, applied in one transaction.
+
+use crate::{
+    Error, Facet, Mode, Result, SourceState, Store,
+    db::{lock, meta, source_state, staging_path},
+    index::{self, ENTITIES, facet_code, index, pack},
+    names::{is_source_key, public_id},
+    text::fold,
+};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use silene_policy::PublicRecord;
+use std::{
+    collections::{BTreeSet, HashMap},
+    path::PathBuf,
+};
+
+/// From this many removals, the word index is cleaned at the end, at once,
+/// instead of record by record.
+const BULK: u64 = 2_000;
+
+/// Below this, a source that loses most of its records is only small.
+const SHRINK_FROM: u64 = 10;
+
+const SAME: i64 = 0;
+const PUT: i64 = 1;
+const GONE: i64 = 2;
+
+/// One reading of one source. Dropped without [`Reading::commit`], it leaves
+/// what is published untouched.
+pub struct Reading {
+    store: Store,
+    source: String,
+    mode: Mode,
+    policy_revision: u32,
+    path: PathBuf,
+    /// Gone once the reading is ready to be applied.
+    staged: Option<Connection>,
+    done: bool,
+}
+
+impl Store {
+    /// Starts reading `source`. One reading at a time for each source.
+    pub fn begin(&self, source: &str, mode: Mode, policy_revision: u32) -> Result<Reading> {
+        if !is_source_key(source) {
+            return Err(Error::BadRequest(format!("source key {source:?}")));
+        }
+        self.reserve(source)?;
+        // From here, dropping `reading` frees the source.
+        let mut reading = Reading {
+            store: self.clone(),
+            source: source.to_owned(),
+            mode,
+            policy_revision,
+            path: staging_path(&self.0.path, source),
+            staged: None,
+            done: false,
+        };
+        if mode == Mode::Incremental
+            && self
+                .source_state(source)?
+                .is_some_and(|s| s.policy_revision != policy_revision)
+        {
+            return Err(Error::FullNeeded);
+        }
+        reading.remove_file();
+        let staged = Connection::open(&reading.path)?;
+        staged.execute_batch(
+            "PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA cache_size = -16384;
+             BEGIN;
+             CREATE TABLE items (
+                 seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state INTEGER NOT NULL, json TEXT
+             );",
+        )?;
+        reading.staged = Some(staged);
+        Ok(reading)
+    }
+
+    fn reserve(&self, source: &str) -> Result<()> {
+        if lock(&self.0.busy).insert(source.to_owned()) {
+            Ok(())
+        } else {
+            Err(Error::Busy)
+        }
+    }
+
+    fn release(&self, source: &str) {
+        lock(&self.0.busy).remove(source);
+    }
+
+    /// Withdraws a source and everything it published. What the public had
+    /// seen leaves a tombstone.
+    pub fn forget_source(&self, source: &str) -> Result<()> {
+        self.reserve(source)?;
+        let out = self.write(|tx| {
+            let docs = numbers(tx, "SELECT doc FROM docs WHERE source = ?1", source)?;
+            let mut writer = Writer::new(tx, source, docs.len() as u64)?;
+            for doc in docs {
+                writer.remove(doc, true)?;
+            }
+            tx.execute("DELETE FROM sources WHERE key = ?1", [source])?;
+            writer.finish(self.now())
+        });
+        self.release(source);
+        out
+    }
+}
+
+fn configure_words(tx: &Transaction, option: &str) -> Result<()> {
+    for table in ["words", "term_words"] {
+        tx.execute_batch(&format!(
+            "INSERT INTO {table} ({table}, rank) VALUES ({option})"
+        ))?;
+    }
+    Ok(())
+}
+
+fn numbers(tx: &Transaction, sql: &str, source: &str) -> Result<Vec<i64>> {
+    Ok(tx
+        .prepare(sql)?
+        .query_map([source], |r| r.get(0))?
+        .collect::<Result<_, _>>()?)
+}
+
+impl Reading {
+    /// Adds a record, or replaces it. The last one given for an identifier wins.
+    pub fn put(&mut self, record: &PublicRecord) -> Result<()> {
+        let id = public_id(&self.source, &record.id);
+        let json = serde_json::to_string(record)?;
+        let same = self.store.read(|tx| {
+            Ok(tx
+                .prepare_cached(
+                    "SELECT b.json = ?2 FROM docs d JOIN bodies b USING (doc) WHERE d.id = ?1",
+                )?
+                .query_row([&id, &json], |r| r.get(0))
+                .optional()?
+                .unwrap_or(false))
+        })?;
+        if same {
+            self.stage(&id, SAME, None)
+        } else {
+            self.stage(&id, PUT, Some(&json))
+        }
+    }
+
+    /// Takes a record out, by the source's own identifier.
+    pub fn delete(&mut self, record_id: &str) -> Result<()> {
+        self.stage(&public_id(&self.source, record_id), GONE, None)
+    }
+
+    fn stage(&mut self, id: &str, state: i64, json: Option<&str>) -> Result<()> {
+        let staged = self.staged.as_ref().ok_or_else(closed)?;
+        staged
+            .prepare_cached("INSERT OR REPLACE INTO items (id, state, json) VALUES (?1, ?2, ?3)")?
+            .execute(params![id, state, json])?;
+        Ok(())
+    }
+
+    /// Replaces what the public sees, all at once. After [`Error::Shrunk`] the
+    /// reading is still there: it can be applied with `allow_shrink`, or
+    /// dropped. `cursor` is kept as given, for the next incremental reading.
+    pub fn commit(&mut self, cursor: Option<String>, allow_shrink: bool) -> Result<SourceState> {
+        if self.done {
+            return Err(closed());
+        }
+        if let Some(staged) = self.staged.take() {
+            staged.execute_batch("COMMIT")?;
+        }
+        let path = self
+            .path
+            .to_str()
+            .ok_or_else(|| Error::BadRequest("the data folder's name is not Unicode".to_owned()))?;
+        let mut db = self.store.writer();
+        db.execute("ATTACH DATABASE ?1 AS staged", [path])?;
+        let applied = (|| {
+            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let state = self.apply(&tx, cursor, allow_shrink)?;
+            tx.commit()?;
+            Ok(state)
+        })();
+        db.execute_batch("DETACH DATABASE staged")?;
+        // Empties the journal, which still holds what was replaced. A reader in
+        // the way only delays it to the next time.
+        let _ = db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+        drop(db);
+        if applied.is_ok() {
+            self.done = true;
+            self.remove_file();
+        }
+        applied
+    }
+
+    fn apply(
+        &self,
+        tx: &Transaction,
+        cursor: Option<String>,
+        allow_shrink: bool,
+    ) -> Result<SourceState> {
+        let source = self.source.as_str();
+        let count = |sql: &str| -> Result<u64> { Ok(tx.query_row(sql, [], |r| r.get(0))?) };
+        let old = source_state(tx, source)?.map_or(0, |s| s.records);
+        let gone = numbers(
+            tx,
+            match self.mode {
+                Mode::Full => {
+                    "SELECT doc FROM docs d WHERE source = ?1 AND NOT EXISTS
+                     (SELECT 1 FROM staged.items i WHERE i.id = d.id AND i.state <> 2)"
+                }
+                Mode::Incremental => {
+                    "SELECT d.doc FROM staged.items i JOIN docs d ON d.id = i.id
+                     WHERE i.state = 2 AND d.source = ?1"
+                }
+            },
+            source,
+        )?;
+        let added = count(
+            "SELECT count(*) FROM staged.items i WHERE state = 1
+             AND NOT EXISTS (SELECT 1 FROM main.docs d WHERE d.id = i.id)",
+        )?;
+        let new = old + added - gone.len() as u64;
+        let lost_most = old >= SHRINK_FROM && new * 2 < old;
+        if (lost_most || (new == 0 && old > 0)) && !allow_shrink {
+            return Err(Error::Shrunk { old, new });
+        }
+
+        let replaced = count("SELECT count(*) FROM staged.items WHERE state = 1")? - added;
+        let mut writer = Writer::new(tx, source, replaced + gone.len() as u64)?;
+        for doc in gone {
+            writer.remove(doc, true)?;
+        }
+        let mut items =
+            tx.prepare("SELECT id, json FROM staged.items WHERE state = 1 ORDER BY seq")?;
+        let mut items = items.query([])?;
+        while let Some(item) = items.next()? {
+            let id: String = item.get(0)?;
+            let json: String = item.get(1)?;
+            writer.put(&id, &json)?;
+        }
+        let now = self.store.now();
+        writer.finish(now)?;
+        tx.execute(
+            "INSERT OR REPLACE INTO sources (key, records, last_success, cursor, policy_revision)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![source, new, now, cursor, self.policy_revision],
+        )?;
+        source_state(tx, source)?.ok_or_else(closed)
+    }
+
+    fn remove_file(&self) {
+        // Absent most of the time; if it stays, the next opening removes it.
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+impl Drop for Reading {
+    fn drop(&mut self) {
+        self.staged = None;
+        self.remove_file();
+        self.store.release(&self.source);
+    }
+}
+
+fn closed() -> Error {
+    Error::BadRequest("this reading is over".to_owned())
+}
+
+/// Keeps every table in step inside one transaction.
+struct Writer<'a> {
+    tx: &'a Transaction<'a>,
+    source: &'a str,
+    /// The change being made, numbered at the first difference.
+    commit: Option<i64>,
+    serving: bool,
+    bulk: bool,
+    terms: HashMap<(u8, String), Term>,
+    /// New (term, record) pairs, written in order: much faster than as they come.
+    pairs: Vec<(u32, i64)>,
+}
+
+#[derive(Default)]
+struct Term {
+    number: u32,
+    count: i64,
+    /// Whether it is an address, the text, and how many more records use it.
+    spellings: HashMap<(bool, String), i64>,
+}
+
+/// Pairs held in memory before they are written.
+const PAIRS: usize = 1_000_000;
+
+impl<'a> Writer<'a> {
+    fn new(tx: &'a Transaction<'a>, source: &'a str, removals: u64) -> Result<Self> {
+        let bulk = removals > BULK;
+        if bulk {
+            configure_words(tx, "'secure-delete', 0")?;
+        }
+        Ok(Self {
+            bulk,
+            tx,
+            source,
+            commit: None,
+            serving: meta(tx, "serving")? == Some(1),
+            terms: HashMap::new(),
+            pairs: Vec::new(),
+        })
+    }
+
+    fn commit(&mut self) -> Result<i64> {
+        if let Some(no) = self.commit {
+            return Ok(no);
+        }
+        self.tx.execute("INSERT INTO commits (at) VALUES (0)", [])?;
+        Ok(*self.commit.insert(self.tx.last_insert_rowid()))
+    }
+
+    fn put(&mut self, id: &str, json: &str) -> Result<()> {
+        let changed = self.commit()?;
+        let record = PublicRecord::from_store(json)?;
+        let of = index(self.source, &record);
+        let before: Option<(i64, bool)> = self
+            .tx
+            .prepare_cached("SELECT doc, served FROM docs WHERE id = ?1")?
+            .query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        if let Some((doc, _)) = before {
+            self.remove(doc, false)?;
+        }
+        // A record keeps its number: the parts of an archive keep their order.
+        self.tx
+            .prepare_cached(
+                "INSERT INTO docs (doc, id, source, changed, served, title_key, first_year,
+                 last_year, parent) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            )?
+            .execute(params![
+                before.map(|b| b.0),
+                id,
+                self.source,
+                changed,
+                self.serving || before.is_some_and(|b| b.1),
+                of.title_key,
+                of.years.map(|y| y.0),
+                of.years.map(|y| y.1),
+                of.parent,
+            ])?;
+        let doc = self.tx.last_insert_rowid();
+        self.tx
+            .prepare_cached("INSERT INTO bodies (doc, json) VALUES (?1, ?2)")?
+            .execute(params![doc, json])?;
+        self.tx
+            .prepare_cached("INSERT INTO words (rowid, title, body) VALUES (?1, ?2, ?3)")?
+            .execute(params![doc, of.title, of.text])?;
+        self.tx
+            .prepare_cached("DELETE FROM tombstones WHERE id = ?1")?
+            .execute([id])?;
+        let numbers = self.count(of.terms, 1)?;
+        self.pairs.extend(numbers.iter().map(|(_, n)| (*n, doc)));
+        let facets = pack(numbers.into_iter().filter(|(k, _)| *k < ENTITIES).collect());
+        self.tx
+            .prepare_cached("INSERT INTO doc_facets (doc, terms) VALUES (?1, ?2)")?
+            .execute(params![doc, facets])?;
+        if self.pairs.len() >= PAIRS {
+            self.flush()?;
+        }
+        Ok(())
+    }
+
+    /// Takes a record out of every table; `gone` leaves a tombstone if the
+    /// public had seen it.
+    fn remove(&mut self, doc: i64, gone: bool) -> Result<()> {
+        let changed = self.commit()?;
+        let (id, served, json): (String, bool, String) = self
+            .tx
+            .prepare_cached(
+                "SELECT d.id, d.served, b.json FROM docs d JOIN bodies b USING (doc)
+                 WHERE d.doc = ?1",
+            )?
+            .query_row([doc], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        let record = PublicRecord::from_store(&json)?;
+        let of = index(self.source, &record);
+        if gone && served {
+            let collection = facet_code(Facet::Collection);
+            let collections: Vec<&str> = of
+                .terms
+                .iter()
+                .filter(|t| t.kind == collection)
+                .map(|t| t.key.as_str())
+                .collect();
+            self.tx
+                .prepare_cached(
+                    "INSERT OR REPLACE INTO tombstones (id, source, collections, changed)
+                     VALUES (?1, ?2, ?3, ?4)",
+                )?
+                .execute(params![
+                    id,
+                    self.source,
+                    serde_json::to_string(&collections)?,
+                    changed
+                ])?;
+        }
+        for (_, term) in self.count(of.terms, -1)? {
+            self.tx
+                .prepare_cached("DELETE FROM doc_terms WHERE term = ?1 AND doc = ?2")?
+                .execute(params![term, doc])?;
+        }
+        for table in ["docs", "bodies", "doc_facets"] {
+            self.tx
+                .prepare_cached(&format!("DELETE FROM {table} WHERE doc = ?1"))?
+                .execute([doc])?;
+        }
+        self.tx
+            .prepare_cached(
+                "INSERT INTO words (words, rowid, title, body) VALUES ('delete', ?1, ?2, ?3)",
+            )?
+            .execute(params![doc, of.title, of.text])?;
+        Ok(())
+    }
+
+    /// Adds `by` to each term of a record, and gives their numbers.
+    fn count(&mut self, terms: BTreeSet<index::Term>, by: i64) -> Result<Vec<(u8, u32)>> {
+        let mut numbers: Vec<(u8, u32)> = Vec::with_capacity(terms.len());
+        for t in terms {
+            let key = (t.kind, t.key);
+            if !self.terms.contains_key(&key) {
+                let number = self.number(key.0, &key.1, &t.label)?;
+                let term = Term {
+                    number,
+                    ..Term::default()
+                };
+                self.terms.insert(key.clone(), term);
+            }
+            let Some(term) = self.terms.get_mut(&key) else {
+                continue;
+            };
+            // Two spellings of one term in a record count for one record.
+            if !numbers.contains(&(t.kind, term.number)) {
+                numbers.push((t.kind, term.number));
+                term.count += by;
+            }
+            *term.spellings.entry((false, t.label)).or_default() += by;
+            for iri in t.iris {
+                *term.spellings.entry((true, iri)).or_default() += by;
+            }
+        }
+        Ok(numbers)
+    }
+
+    fn number(&self, kind: u8, key: &str, label: &str) -> Result<u32> {
+        let found = self
+            .tx
+            .prepare_cached("SELECT term FROM terms WHERE kind = ?1 AND key = ?2")?
+            .query_row(params![kind, key], |r| r.get(0))
+            .optional()?;
+        if let Some(number) = found {
+            return Ok(number);
+        }
+        self.tx
+            .prepare_cached("INSERT INTO terms (kind, key, label, count) VALUES (?1, ?2, ?3, 0)")?
+            .execute(params![kind, key, label])?;
+        let number = self.tx.last_insert_rowid();
+        if kind < ENTITIES {
+            self.tx
+                .prepare_cached("INSERT INTO term_words (rowid, label) VALUES (?1, ?2)")?
+                .execute(params![number, fold(label)])?;
+        }
+        u32::try_from(number).map_err(|_| Error::BadRequest("too many distinct values".to_owned()))
+    }
+
+    /// Writes the pairs and counts held in memory.
+    fn flush(&mut self) -> Result<()> {
+        let tx = self.tx;
+        self.pairs.sort_unstable();
+        for (term, doc) in self.pairs.drain(..) {
+            tx.prepare_cached("INSERT INTO doc_terms (term, doc) VALUES (?1, ?2)")?
+                .execute(params![term, doc])?;
+        }
+        for ((kind, _), term) in self.terms.drain() {
+            for ((iri, text), by) in term.spellings {
+                if by != 0 {
+                    tx.prepare_cached(
+                        "INSERT INTO spellings (term, iri, text, count) VALUES (?1, ?2, ?3, ?4)
+                         ON CONFLICT DO UPDATE SET count = count + excluded.count",
+                    )?
+                    .execute(params![term.number, iri, text, by])?;
+                }
+            }
+            tx.prepare_cached("DELETE FROM spellings WHERE term = ?1 AND count <= 0")?
+                .execute([term.number])?;
+            tx.prepare_cached(
+                "UPDATE terms SET count = count + ?2, label = coalesce(
+                     (SELECT text FROM spellings WHERE term = ?1 AND iri = 0
+                      ORDER BY count DESC, text LIMIT 1), label)
+                 WHERE term = ?1",
+            )?
+            .execute(params![term.number, term.count])?;
+            let unused: Option<String> = tx
+                .prepare_cached("DELETE FROM terms WHERE term = ?1 AND count <= 0 RETURNING label")?
+                .query_row([term.number], |r| r.get(0))
+                .optional()?;
+            // Every spelling of a term folds to the same words.
+            if let Some(label) = unused.filter(|_| kind < ENTITIES) {
+                tx.prepare_cached(
+                    "INSERT INTO term_words (term_words, rowid, label) VALUES ('delete', ?1, ?2)",
+                )?
+                .execute(params![term.number, fold(&label)])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Dates the change. The date is the second that follows: whoever listed
+    /// the changes before this one, up to their own present, has not passed it.
+    fn finish(&mut self, now: i64) -> Result<()> {
+        self.flush()?;
+        if self.bulk {
+            for table in ["words", "term_words"] {
+                let sql = format!("INSERT INTO {table} ({table}) VALUES ('optimize')");
+                self.tx.execute(&sql, [])?;
+            }
+            configure_words(self.tx, "'secure-delete', 1")?;
+        }
+        if let Some(no) = self.commit {
+            self.tx.execute(
+                "UPDATE commits SET at = max(?2, (SELECT max(at) FROM commits)) WHERE no = ?1",
+                [no, now + 1],
+            )?;
+        }
+        Ok(())
+    }
+}

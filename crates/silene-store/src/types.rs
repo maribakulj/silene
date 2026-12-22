@@ -1,3 +1,4 @@
+use crate::EntityKind;
 use silene_policy::Published;
 use std::collections::BTreeMap;
 
@@ -9,8 +10,20 @@ pub enum Error {
     Corrupt(#[from] serde_json::Error),
     #[error("this data was written by a newer Silene (format {found}, this one reads {known})")]
     TooNew { found: i64, known: i64 },
+    /// Only one Silene at a time works on a store.
+    #[error("another Silene is using this data")]
+    InUse,
+    #[error("the data folder cannot be used: {0}")]
+    Io(#[from] std::io::Error),
     #[error("another reading of this source is running")]
     Busy,
+    /// What an older policy let through can only be corrected by reading
+    /// everything again.
+    #[error("the publication rules changed since the last reading: a full one is needed")]
+    FullNeeded,
+    /// Past the time one question may take.
+    #[error("the search took too long")]
+    TooSlow,
     /// A reading that would remove most of what is published is not applied
     /// without the operator's word.
     #[error("the reading holds {new} records where {old} are published")]
@@ -109,7 +122,7 @@ pub struct Query {
     pub to_year: Option<i32>,
     pub sort: Sort,
     pub offset: u32,
-    /// At most 100.
+    /// At most 100; `offset + limit` at most [`crate::MAX_DEPTH`].
     pub limit: u32,
     pub facets: Vec<Facet>,
     pub facet_size: u32,
@@ -125,9 +138,20 @@ pub struct Hit {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FacetValue {
-    /// As most records write it.
+    /// What to filter on: the value itself, or the slug of a collection.
     pub value: String,
+    /// As most records write it.
+    pub label: String,
+    /// How many records of the search have it. For a facet the search filters
+    /// on, its own filter is set aside: how many each other value would give.
     pub count: u64,
+}
+
+/// A value visitors can search, starting with what they typed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Suggestion {
+    pub facet: Facet,
+    pub value: FacetValue,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -145,6 +169,8 @@ pub enum Change {
     Deleted {
         id: String,
         source: String,
+        /// The collections it was in, by slug.
+        collections: Vec<String>,
         at: String,
     },
 }
@@ -164,11 +190,32 @@ pub struct Collection {
     pub count: u64,
 }
 
+/// A part of the change list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Set {
+    Source(String),
+    /// By slug.
+    Collection(String),
+}
+
+/// An agent, a place or a concept, as the published records cite it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entity {
+    pub id: String,
+    pub kind: EntityKind,
+    /// The most frequent first.
+    pub labels: Vec<String>,
+    /// The authority addresses the records give, the most frequent first.
+    pub iris: Vec<String>,
+    /// How many published records cite it.
+    pub count: u64,
+}
+
 /// What the store knows of one source.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SourceState {
     pub records: u64,
-    /// When the last reading that succeeded ended (RFC 3339).
+    /// When the last reading that succeeded ended (RFC 3339, UTC).
     pub last_success: Option<String>,
     /// Where an incremental reading resumes: opaque, the connector's own.
     pub cursor: Option<String>,
