@@ -97,6 +97,21 @@ compose() {
 inside() { compose exec -T phraseanet runuser app -c "$1" >&2; }
 # Whole, in place of the one before: its own workers follow later.
 index() { inside "bin/console searchengine:index --populate --temporary"; }
+search() { curl -fsS -H "Authorization: OAuth $TOKEN" "$URL/api/v1/records/search/?query="; }
+# finds NUMBER TITLE: its index only shows what it took a moment later.
+finds() {
+    for _ in $(seq 1 60); do
+        ! search | jq -e --argjson n "$1" '.response.total_results == $n' >/dev/null ||
+            ! search | grep -qF "$2" || return 0
+        sleep 1
+    done
+    search | head -c 2000 >&2
+    compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "
+        SELECT record_id, coll_id, type FROM db_databox1.record;
+        SELECT * FROM ab_master.bas; SELECT base_id, usr_id, actif FROM ab_master.basusr"' >&2
+    compose exec -T phraseanet curl -s "http://elasticsearch:9200/_search?size=2" | head -c 3000 >&2
+    return 1
+}
 
 compose up -d >&2
 installed() {
@@ -108,10 +123,10 @@ wait_for "$URL/login/"
 inside "php /silene/seed.php '$ONE' '$TWO' '$THREE' '$CANARY'"
 index
 TOKEN="$(cat "$WORK/seed/token")"
-search() { curl -fsS -H "Authorization: OAuth $TOKEN" "$URL/api/v1/records/search/?query="; }
-search | jq -e '.response.total_results == 3' >/dev/null || { search | head -c 2000 >&2; exit 1; }
-later WORK SITE CHANGED PROFILES compose inside index <<'SH'
+finds 3 "$ONE"
+later WORK SITE URL TOKEN CHANGED PROFILES compose inside index search finds <<'SH'
 inside "php /silene/later.php '$CHANGED'"
 index
+finds 1 "$CHANGED"
 SH
 tell "SILENE_Q_URL=$URL/" "SILENE_Q_KEY=$TOKEN"

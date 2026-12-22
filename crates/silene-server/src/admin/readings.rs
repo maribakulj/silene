@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use silene_model::{SourceRecord, Visibility};
 use silene_policy::{Context, Decision, Field, Policy, Selector};
 use silene_sources::{
-    config::Source,
+    config::{Part, Source},
     direct::Direct,
     failure::{Code, Failure},
     http::Cancel,
@@ -92,6 +92,11 @@ pub fn hold(old: &Source, new: &Source) -> Option<Hold> {
         let (a, b) = (&old.connection, &new.connection);
         let mut options = b.options.clone();
         options.check_pages = a.options.check_pages;
+        let mut said = a.options.parts.iter();
+        if said.all(|(word, part)| *part == Part::Hidden || options.parts.get(word) == Some(part)) {
+            // More people are shown, none less.
+            options.parts.clone_from(&a.options.parts);
+        }
         (a.kind, &a.address, &a.options) != (b.kind, &b.address, &options)
             || old.mapping != new.mapping
     };
@@ -134,6 +139,8 @@ impl AdminState {
     /// Finishes what a stopped program left, then reads on schedule until
     /// [`AdminState::stop`].
     pub fn start(&self) -> silene_store::Result<()> {
+        // Silene may have been stopped for a long time.
+        self.close_silent()?;
         for (key, kept) in &self.sources()? {
             let ended = self.outcome(key)?.map(|o| o.ended);
             // One asked at each visit has to be opened first.
@@ -146,7 +153,8 @@ impl AdminState {
         let admin = self.clone();
         std::thread::spawn(move || {
             while !admin.0.readings.stopping.load(Ordering::Relaxed) {
-                if let Err(error) = admin.read_what_is_due() {
+                let due = admin.close_silent().and_then(|()| admin.read_what_is_due());
+                if let Err(error) = due {
                     tracing::error!(%error, "schedule");
                 }
                 let live = lock(&admin.0.readings.live);
@@ -262,6 +270,7 @@ impl AdminState {
             let outcome = admin.read_now(&key, request, &cancel);
             let stopped = admin.0.readings.stopping.load(Ordering::Relaxed);
             let succeeded = outcome.is_ok();
+            admin.0.public.reading_ended(&key, succeeded);
             // Silene closing is not a failure to tell anyone about.
             if succeeded || !stopped {
                 admin.conclude(&key, outcome);
@@ -280,6 +289,7 @@ impl AdminState {
             self.filter_again(&kept.source)?;
             self.release(&kept.source)?;
         }
+        self.has_room()?;
         let prefs = self.prefs();
         let access = self.access(&prefs.network, cancel);
         let report = sync(
@@ -294,6 +304,8 @@ impl AdminState {
             },
         )?;
         self.release(&kept.source)?;
+        // It may have been closed for want of a reading.
+        self.settle()?;
         if kept.source.connection.options.direct {
             self.open_direct(&kept.source, cancel)?;
         }
@@ -351,6 +363,11 @@ impl AdminState {
     /// they withdraw is gone in a moment, even if the source does not answer.
     fn filter_again(&self, source: &Source) -> silene_store::Result<()> {
         let store = self.store();
+        let state = store.source_state(&source.key)?;
+        if state.is_some_and(|state| state.closed.is_some()) {
+            // Nothing of it is stored, and this is not a reading of it.
+            return Ok(());
+        }
         let set = Set::Source(source.key.clone());
         let among = Among {
             set: Some(&set),
@@ -389,8 +406,10 @@ impl AdminState {
         let outcome = match result {
             Ok(report) => {
                 tracing::info!(source = key, records = report.records, "read");
+                let now = self.store().now();
                 Outcome {
-                    ended: self.store().now(),
+                    ended: now,
+                    succeeded: Some(now),
                     report: Some(report),
                     ..Outcome::default()
                 }
@@ -405,6 +424,7 @@ impl AdminState {
                     failure: Some((failure.code.name().to_owned(), failure.detail)),
                     settled: false,
                     report: before.report,
+                    succeeded: before.succeeded,
                 }
             }
         };
@@ -424,9 +444,16 @@ impl AdminState {
         })
     }
 
+    /// Publishes a source the person has just prepared.
+    pub(super) fn put_in_force(&self, kept: Kept) -> Result<(), Error> {
+        let is_new = self.source(&kept.source.key)?.is_none();
+        self.replace_in_force(kept)?;
+        self.change(|p| p.open |= is_new)
+    }
+
     /// Puts a source in force. What it withdraws is out of reach before this
     /// returns.
-    pub(super) fn put_in_force(&self, mut kept: Kept) -> Result<(), Error> {
+    pub(super) fn replace_in_force(&self, mut kept: Kept) -> Result<(), Error> {
         let key = kept.source.key.clone();
         let old = self.source(&key)?;
         if let Some(old) = &old {
@@ -448,7 +475,7 @@ impl AdminState {
         self.hold(&key, hold)?;
         // Due at once, should the reading asked for now find no room.
         lock(&self.0.readings.scheduler).remember(&key, None);
-        self.change(|p| p.open = p.open || old.is_none())
+        self.refresh()
     }
 
     /// Takes a source away, and at once everything it published.

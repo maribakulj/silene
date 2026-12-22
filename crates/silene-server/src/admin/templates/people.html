@@ -1,0 +1,16 @@
+{% extends "step.html" %}
+{% block title %}{{ t("people.title") }}{% endblock %}
+{% block question %}
+<h1>{{ t("people.title") }}</h1>
+<p class="lead">{{ t("people.text") }}</p>
+<form method="post">
+{% include "proof.html" %}
+{% for w in words %}<div class="column-row"><p class="big">{{ t("people.word", word=w.word) }}</p>
+{% if w.records or w.names %}<p class="example">{% if w.records %}{{ t("things." ~ trade, n=w.records) }}{% endif %}{% if w.names %}{% if w.records %} · {% endif %}{{ w.names }}{% endif %}</p>{% endif %}
+<input type="hidden" name="word" value="{{ w.word }}">
+<p class="field"><label for="p{{ loop.index }}">{{ t("people.part") }}</label><select id="p{{ loop.index }}" name="part">
+{% for part, label in [("hidden", t("people.hidden")), ("author", makers), ("contributor", t("people.contributor")), ("publisher", publishers)] %}<option value="{{ part }}"{% if part == w.part %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></p></div>
+{% endfor %}
+<div class="actions"><button data-busy="{{ t('busy.short') }}">{{ t("continue") }}</button></div>
+</form>
+{% endblock %}

@@ -29,7 +29,10 @@ use silene_store::Store;
 use std::{
     fs::File,
     path::Path,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicI64, Ordering},
+    },
     time::Duration,
 };
 use tempfile::TempDir;
@@ -41,6 +44,7 @@ struct Desk {
     server: bool,
     online: Mutex<Online>,
     replaced: Mutex<Option<i64>>,
+    free: Arc<Mutex<Option<u64>>>,
 }
 
 impl Program for Desk {
@@ -140,6 +144,9 @@ impl Program for Desk {
     fn log(&self) -> String {
         String::new()
     }
+    fn free_space(&self) -> Option<u64> {
+        *self.free.lock().unwrap()
+    }
 }
 
 struct Desktop {
@@ -147,6 +154,8 @@ struct Desktop {
     public: Router,
     private: Router,
     admin: AdminState,
+    /// How far ahead its clock is, in seconds.
+    ahead: Arc<AtomicI64>,
 }
 
 struct Reply {
@@ -187,7 +196,13 @@ impl Desktop {
     }
 
     fn with(data: TempDir, desk: Desk) -> Self {
-        let store = Store::open(data.path().join("silene.sqlite")).unwrap();
+        Self::at(Arc::default(), data, desk)
+    }
+
+    fn at(ahead: Arc<AtomicI64>, data: TempDir, desk: Desk) -> Self {
+        let (real, more) = (silene_store::system_clock(), ahead.clone());
+        let clock = Arc::new(move || real() + more.load(Ordering::Relaxed));
+        let store = Store::open_with_clock(data.path().join("silene.sqlite"), clock).unwrap();
         let state = AppState::new(store, Settings::default()).unwrap();
         let admin = AdminState::new(state.clone(), Arc::new(desk), data.path()).unwrap();
         admin.start().unwrap();
@@ -196,7 +211,12 @@ impl Desktop {
             public: public_router(state),
             private: admin::router(admin.clone()),
             admin,
+            ahead,
         }
+    }
+
+    fn wait(&self, hours: i64) {
+        self.ahead.fetch_add(hours * 3600, Ordering::Relaxed);
     }
 
     fn new() -> Self {
@@ -205,16 +225,21 @@ impl Desktop {
 
     /// Stops, and starts again on the same data.
     fn again(self) -> Self {
+        self.again_on(Desk::default())
+    }
+
+    fn again_on(self, desk: Desk) -> Self {
         let Self {
             data,
             public,
             private,
             admin,
+            ahead,
         } = self;
         drop((public, private));
         admin.stop();
         admin.close();
-        Self::open(data)
+        Self::at(ahead, data, desk)
     }
 
     /// A page, once whatever Silene does behind it has ended.
@@ -477,6 +502,7 @@ async fn a_personal_computer_makes_the_file_that_moves_the_catalogue() {
         admin,
         public,
         private,
+        ..
     } = desk;
     drop((public, private));
     admin.stop();
@@ -665,9 +691,20 @@ type Asked = Arc<Mutex<Vec<String>>>;
 /// An index of two records, one of them not public. It gives both whatever is
 /// asked, as an engine that ignored the rules would.
 async fn index() -> (String, Asked) {
+    let (address, asked, _) = index_that_stops().await;
+    (address, asked)
+}
+
+/// It answers nothing while the flag is up.
+async fn index_that_stops() -> (String, Asked, Arc<AtomicBool>) {
     let asked = Asked::default();
     let log = asked.clone();
+    let stopped = Arc::new(AtomicBool::default());
+    let is_stopped = stopped.clone();
     let answer = move |uri: Uri, body: Bytes| async move {
+        if is_stopped.load(Ordering::Relaxed) {
+            return StatusCode::NOT_FOUND.into_response();
+        }
         let question = String::from_utf8_lossy(&body).into_owned();
         let query = serde_json::from_slice::<serde_json::Value>(&body);
         let query = query.unwrap_or_default()["query"].to_string();
@@ -692,13 +729,13 @@ async fn index() -> (String, Asked) {
             let values = json!([{"key": "yes", "doc_count": 1}, {"key": "no", "doc_count": 1}]);
             out["aggregations"] = json!({"v": {"sum_other_doc_count": 0, "buckets": values}});
         }
-        Json(out)
+        Json(out).into_response()
     };
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = format!("http://{}", listener.local_addr().unwrap());
     let router = Router::new().fallback(answer);
     tokio::spawn(async { axum::serve(listener, router).await.unwrap() });
-    (address, asked)
+    (address, asked, stopped)
 }
 
 fn index_source(address: &str, direct: bool, fields: &[Field]) -> String {
@@ -727,7 +764,12 @@ fn index_source(address: &str, direct: bool, fields: &[Field]) -> String {
         policy,
         schedule: Schedule::default(),
     };
-    let source = toml::Value::try_from(&source).unwrap();
+    configuration(&source)
+}
+
+/// As the form of the expert pages takes it.
+fn configuration(source: &Source) -> String {
+    let source = toml::Value::try_from(source).unwrap();
     let sources = vec![toml::Table::from_iter([("source".to_owned(), source)])];
     let text = toml::Table::from_iter([
         ("format".to_owned(), 1.into()),
@@ -925,7 +967,11 @@ async fn what_was_withdrawn_does_not_come_back_with_a_backup() {
 
     let (at, page) = desk.page("/admin").await;
     assert_eq!(at, "/admin/restored");
-    for text in ["objects.csv", "18 objects, 18 of them absent", "Maker,"] {
+    for text in [
+        "objects.csv",
+        "18 objects, 18 of them not shown this way",
+        "Maker,",
+    ] {
         assert!(page.contains(text), "{text}: {page}");
     }
 
@@ -1011,6 +1057,7 @@ fn posts() -> Vec<String> {
     let code = [
         include_str!("../src/admin/dashboard.rs"),
         include_str!("../src/admin/expert.rs"),
+        include_str!("../src/admin/history.rs"),
         include_str!("../src/admin/links.rs"),
         include_str!("../src/admin/online.rs"),
         include_str!("../src/admin/preview.rs"),
@@ -1029,6 +1076,7 @@ fn posts() -> Vec<String> {
             path.replace("{key}", "objects")
                 .replace("{step}", "fields")
                 .replace("{slot}", "material")
+                .replace("{number}", "00000001")
         })
         .collect()
 }
@@ -1325,4 +1373,282 @@ async fn a_configuration_names_no_file_outside_the_data() {
         ask(&desk.private, request).await;
         assert_eq!(std::fs::read_to_string(&outside).unwrap(), "mine", "{name}");
     }
+}
+
+/// The catalogue of two records, one of them not public, read from an index.
+async fn from_index(address: &str) -> Desktop {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    desk.send("/admin/expert", "on=1").await;
+    let whole = [Field::Titles, Field::Identifiers, Field::Makers];
+    desk.import(&index_source(address, false, &whole)).await;
+    let (at, page) = desk.send("/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/s/objects/done", "{page}");
+    desk
+}
+
+/// By every public way, the record is there or it is not. The canary never is.
+async fn shows(desk: &Desktop, record: &str, is_there: bool) {
+    for address in [
+        record,
+        "/?q=teapot",
+        "/v1/search?q=teapot",
+        "/v1/search?source=objects",
+        "/v1/export/jsonl",
+        "/oai?verb=ListRecords&metadataPrefix=oai_dc",
+    ] {
+        let text = desk.public(address).await.text;
+        assert!(!text.contains("CANARY"), "{address}: {text}");
+        // A harvester must not believe that they were all removed.
+        assert!(!text.contains("deleted"), "{address}: {text}");
+        assert_eq!(text.contains("Teapot"), is_there, "{address}: {text}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_source_that_stays_silent_is_told_then_no_longer_shown_until_it_answers() {
+    let (address, _, stopped) = index_that_stops().await;
+    let desk = from_index(&address).await;
+    let read = "/admin/s/objects/read";
+    let since = "has not been able to read this catalogue since";
+    stopped.store(true, Ordering::Relaxed);
+
+    desk.wait(47);
+    let (_, page) = desk.send(read, "").await;
+    assert!(
+        page.contains("role=\"alert\"") && !page.contains(since),
+        "{page}"
+    );
+    desk.wait(2);
+    let (_, page) = desk.send(read, "").await;
+    assert!(page.contains(since), "{page}");
+    assert!(page.contains("no longer be shown from"), "{page}");
+    let found = desk.public("/v1/search?q=teapot").await.text;
+    let found: Value = serde_json::from_str(&found).unwrap();
+    let record = format!("/records/{}", found["items"][0]["id"].as_str().unwrap());
+    shows(&desk, &record, true).await;
+
+    // Silene was stopped as well: closed before the first page.
+    desk.wait(29 * 24);
+    let desk = desk.again();
+    shows(&desk, &record, false).await;
+    let (_, page) = desk.page("/admin").await;
+    assert!(page.contains("Your catalogue is no longer shown"), "{page}");
+    let desk = desk.again();
+    shows(&desk, &record, false).await;
+
+    stopped.store(false, Ordering::Relaxed);
+    let (_, page) = desk.send(read, "").await;
+    assert!(!page.contains(since), "{page}");
+    // A harvester is given the seconds that are over.
+    desk.wait(1);
+    shows(&desk, &record, true).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_sent_and_a_source_shown_for_ever_do_not_grow_old() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    desk.wait(100 * 24);
+    let desk = desk.again();
+    assert_eq!(desk.total().await, 18);
+
+    let (address, _, stopped) = index_that_stops().await;
+    let desk = from_index(&address).await;
+    let setting = |days: u8| form_urlencoded(&format!("shown_for_days = {days}\n"));
+    let source = index_source(&address, false, &[Field::Titles]);
+    assert!(source.contains(&setting(30)));
+    desk.import(&source.replace(&setting(30), &setting(0)))
+        .await;
+    desk.send("/admin/s/objects/publish", "").await;
+    stopped.store(true, Ordering::Relaxed);
+    desk.wait(100 * 24);
+    let desk = desk.again();
+    assert_eq!(desk.total().await, 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn going_back_asks_before_it_shows_more_and_revives_no_key() {
+    let (address, ..) = index_that_stops().await;
+    let desk = from_index(&address).await;
+    let key = format!("proof={}&name=reader&per_minute=60", desk.proof().await);
+    let added = ask(&desk.private, sending("/admin/expert/key", &key)).await;
+    assert_eq!(added.status, StatusCode::OK, "{}", added.text);
+    let search = "/v1/search?q=teapot";
+    assert!(desk.public(search).await.text.contains("Fairlie"));
+
+    desk.import(&index_source(&address, false, &[Field::Titles]))
+        .await;
+    desk.send("/admin/s/objects/publish", "").await;
+    assert!(!desk.public(search).await.text.contains("Fairlie"));
+    let (_, page) = desk.page("/admin/history").await;
+    assert!(page.contains("no longer published: "), "{page}");
+
+    let first = "/admin/history/00000001";
+    let (_, page) = desk.page(first).await;
+    assert!(page.contains("This would become public again"), "{page}");
+    assert!(page.contains("Inventory number, Maker"), "{page}");
+    assert!(!desk.public(search).await.text.contains("Fairlie"));
+    // Drawn before another change: the person sees the page again.
+    let (at, _) = desk.send(first, "seen=00000001").await;
+    assert_eq!(at, first);
+    let seen = page.split("name=\"seen\" value=\"").nth(1).unwrap();
+    let seen = format!("seen={}", seen.split('"').next().unwrap());
+    let (at, _) = desk.send(first, &seen).await;
+    assert_eq!(at, "/admin");
+    let text = desk.public(search).await.text;
+    assert!(
+        text.contains("Fairlie") && !text.contains("CANARY"),
+        "{text}"
+    );
+
+    // Removed, it comes back; closed, it stays closed.
+    desk.send("/admin/s/objects/remove", "").await;
+    let (_, page) = desk.page("/admin/history").await;
+    assert!(page.contains("catalogue removed"), "{page}");
+    let kept = desk.admin.store().state_list::<Value>("history").unwrap();
+    let last = format!("seen={}", kept.last().unwrap().0);
+    desk.send(first, &last).await;
+    assert!(desk.public(search).await.text.contains("Fairlie"));
+    assert!(kept.iter().all(|v| v.1["site"]["keys"] == json!([])));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_removed_file_does_not_come_back_and_twenty_changes_are_kept() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    desk.send("/admin/s/objects/remove", "").await;
+    let (_, page) = desk.page("/admin/history/00000001").await;
+    assert!(page.contains("its file was erased: objects.csv"), "{page}");
+    assert!(page.contains("Nothing would change"), "{page}");
+
+    desk.publish(20).await;
+    for n in 0..30 {
+        let contact = format!("contact=a{n}@museum.example");
+        desk.send("/admin/contact", &contact).await;
+    }
+    let (_, page) = desk.page("/admin/history").await;
+    assert_eq!(page.matches("Contact address").count(), 20, "{page}");
+    assert!(!page.contains("catalogue added"), "{page}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_read_without_room() {
+    let (address, ..) = index_that_stops().await;
+    let free = Arc::new(Mutex::new(Some(100_000_000)));
+    let desk = from_index(&address).await;
+    let ahead = desk.ahead.clone();
+    let desk = desk.again_on(Desk {
+        free: free.clone(),
+        ..Desk::default()
+    });
+    let (_, page) = desk.send("/admin/s/objects/read", "").await;
+    assert!(page.contains("almost no room left"), "{page}");
+    assert!(page.contains("Only 100 MB are free"), "{page}");
+    assert_eq!(desk.total().await, 1);
+    *free.lock().unwrap() = Some(50_000_000_000);
+    ahead.fetch_add(3600, Ordering::Relaxed);
+    let (_, page) = desk.send("/admin/s/objects/read", "").await;
+    assert!(
+        !page.contains("room left") && !page.contains("are free"),
+        "{page}"
+    );
+    let (_, page) = desk.page("/admin/maintenance").await;
+    assert!(page.contains("50 GB"), "{page}");
+}
+
+/// Whether the museum has just tied a person with a new word.
+static TIED_ANEW: AtomicBool = AtomicBool::new(false);
+
+/// A museum on CollectiveAccess, with its own words for people.
+async fn collective(uri: Uri, _: HeaderMap) -> Response {
+    if uri.path().ends_with("/Auth") {
+        return Json(json!({"ok": true, "data": {"login": {"jwt": "token"}}})).into_response();
+    }
+    let ties = match TIED_ANEW.load(Ordering::Relaxed) {
+        true => ["potter", "giver", "lender"],
+        false => ["potter", "giver", "giver"],
+    };
+    let bundle = |(code, values): (&str, &[&str])| {
+        let values: Vec<_> = values.iter().map(|v| json!({"value": v})).collect();
+        json!({"code": code, "values": values})
+    };
+    let bundles: [(&str, &[&str]); 9] = [
+        ("ca_objects.object_id", &["1"]),
+        ("ca_objects.idno", &["INV-1"]),
+        ("ca_objects.preferred_labels.name", &["Teapot"]),
+        ("ca_objects.access%convertCodesToIdno=0&delimiter=|", &["1"]),
+        ("ca_entities.entity_id", &["5", "6", "7"]),
+        (
+            "ca_entities.preferred_labels.displayname",
+            &["Fairlie, Ada", "CANARY giver", "CANARY other"],
+        ),
+        ("ca_entities.access", &["1", "1", "1"]),
+        ("ca_objects_x_entities.entity_id", &["5", "6", "7"]),
+        ("ca_objects_x_entities.type_id", &ties),
+    ];
+    let row = json!({"id": 1, "bundles": bundles.map(bundle)});
+    let found = json!({"search": {"count": 1, "result": [row]}});
+    Json(json!({"ok": true, "data": found})).into_response()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn people_tied_by_a_word_of_the_institution_wait_for_its_meaning() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    desk.send("/admin/expert", "on=1").await;
+    let mut connection = Connection::new(Kind::Collectiveaccess, serve(collective).await);
+    connection.credential = Some("objects".to_owned());
+    let source = Source {
+        key: "objects".to_owned(),
+        name: "Objects".to_owned(),
+        domain: Domain::Museum,
+        connection,
+        mapping: None,
+        policy: Policy::proposed(Domain::Museum),
+        schedule: Schedule::default(),
+    };
+    desk.import(&configuration(&source)).await;
+    let (_, page) = desk.page("/admin/s/objects").await;
+    assert!(page.contains("name=\"secret\""), "{page}");
+    desk.send("/admin/s/objects/account", "user=silene&secret=secret")
+        .await;
+    let (_, page) = desk.page("/admin/s/objects/preview").await;
+    assert!(page.contains("What part do these people have?"), "{page}");
+    assert!(
+        page.contains("“potter”") && page.contains("“giver”"),
+        "{page}"
+    );
+    // Neither the button nor the address goes round the question.
+    let (at, _) = desk.send("/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/s/objects/people");
+
+    let answer = "word=giver&part=hidden&word=potter&part=author";
+    let (at, page) = desk.send("/admin/s/objects/people", answer).await;
+    assert_eq!(at, "/admin/s/objects/preview", "{page}");
+    desk.send("/admin/s/objects/publish", "").await;
+    let public = "/v1/search?q=teapot";
+    let shown = async |desk: &Desktop| {
+        let text = desk.public(public).await.text;
+        assert!(text.contains("Fairlie"), "{text}");
+        for word in ["CANARY", "giver", "potter", "lender"] {
+            assert!(!text.contains(word), "{text}");
+        }
+    };
+    shown(&desk).await;
+
+    // A word nobody has seen yet, at a later reading.
+    TIED_ANEW.store(true, Ordering::Relaxed);
+    let (_, page) = desk.send("/admin/s/objects/read", "").await;
+    assert!(
+        page.contains("“lender”") && !page.contains("“giver”"),
+        "{page}"
+    );
+    shown(&desk).await;
+    let (at, page) = desk.send("/admin/s/objects/change", "to=people").await;
+    assert_eq!(at, "/admin/s/objects/people");
+    assert!(
+        page.contains("“lender”") && page.contains("“giver”"),
+        "{page}"
+    );
 }

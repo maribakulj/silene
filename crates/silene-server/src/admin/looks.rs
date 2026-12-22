@@ -19,7 +19,7 @@ use silene_sources::{
     sync,
 };
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
 };
@@ -52,6 +52,8 @@ pub struct Sample {
     pub shelves: Vec<Shelf>,
     /// How many records do not say whether the public may see them.
     pub unknown: usize,
+    /// The people held back, by the word that ties them.
+    pub ties: BTreeMap<String, Tied>,
     /// For a table: its first rows.
     pub rows: Vec<Row>,
     /// Photographs of the first records, small, by their identifier. They are
@@ -59,12 +61,37 @@ pub struct Sample {
     pub pictures: BTreeMap<String, Vec<u8>>,
 }
 
+/// People held back until someone says what the word that ties them means.
+#[derive(Debug, Clone, Default)]
+pub struct Tied {
+    pub records: u64,
+    /// Some of them, for the person who has to say.
+    pub names: Vec<String>,
+}
+
+fn ties(records: &[SourceRecord]) -> BTreeMap<String, Tied> {
+    let mut out: BTreeMap<String, Tied> = BTreeMap::new();
+    for record in records {
+        let words: BTreeSet<&String> = record.ties.iter().map(|t| &t.word).collect();
+        for word in words {
+            out.entry(word.clone()).or_default().records += 1;
+        }
+        for tie in &record.ties {
+            let names = &mut out.entry(tie.word.clone()).or_default().names;
+            let name = tie.agent.names.first().map(|n| &n.value);
+            if let Some(name) = name.filter(|n| names.len() < EXAMPLES && !names.contains(n)) {
+                names.push(name.clone());
+            }
+        }
+    }
+    out
+}
+
 impl Sample {
     fn new(records: Vec<SourceRecord>, whole: bool, rows: Vec<Row>, today: Point) -> Self {
         let context = Context { today };
         let mut names = Field::all();
-        let own: std::collections::BTreeSet<&String> =
-            records.iter().flat_map(|r| r.record.extra.keys()).collect();
+        let own: BTreeSet<&String> = records.iter().flat_map(|r| r.record.extra.keys()).collect();
         names.extend(own.into_iter().cloned().map(Field::Extra));
         let mut fields = Vec::new();
         for field in names {
@@ -109,6 +136,7 @@ impl Sample {
                 .filter(|r| r.visibility == Visibility::Unknown)
                 .count(),
             shelves: shelves.collect(),
+            ties: ties(&records),
             whole,
             fields,
             rows,
