@@ -199,6 +199,7 @@ impl AdminState {
         let mut formats = default_formats();
         formats.retain(|f| !site.without.contains(f.name));
         let sources = self.sources()?;
+        let direct = self.direct(&sources);
         let hosts = self.0.public.settings().hosts.clone();
         self.0.public.set_settings(Settings {
             site: Site {
@@ -238,6 +239,7 @@ impl AdminState {
                 .collect(),
             per_minute: site.per_minute,
             formats,
+            direct,
             ..Settings::default()
         });
         self.settle()

@@ -5,18 +5,30 @@
 
 use axum::{
     Json, Router,
-    body::{Body, to_bytes},
+    body::{Body, Bytes, to_bytes},
     http::{HeaderMap, Method, Request, StatusCode, Uri, header},
     response::{Html, IntoResponse, Response},
 };
 use serde_json::json;
+use silene_formats::mapping::{Mapping, Target};
+use silene_model::Domain;
+use silene_policy::{Field, Policy};
 use silene_server::{
     AppState, Language, Settings,
     admin::{self, About, AdminState, News, Program, Reach, Said},
     public_router,
 };
+use silene_sources::{
+    config::{Connection, Kind, Source},
+    schedule::Schedule,
+};
 use silene_store::Store;
-use std::{fs::File, path::Path, sync::Arc, time::Duration};
+use std::{
+    fs::File,
+    path::Path,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 use tempfile::TempDir;
 use tower::ServiceExt;
 
@@ -352,6 +364,160 @@ async fn no_name_leaves_before_the_person_has_seen_it_and_agreed() {
     let body = format!("proof={}&with=viaf", desk.proof().await);
     let refused = ask(&desk.private, sending(&format!("{address}/ask"), &body)).await;
     assert!(!refused.status.is_success() && !refused.status.is_redirection());
+}
+
+/// The conditions of each question asked.
+type Asked = Arc<Mutex<Vec<String>>>;
+
+/// An index of two records, one of them not public. It gives both whatever is
+/// asked, as an engine that ignored the rules would.
+async fn index() -> (String, Asked) {
+    let asked = Asked::default();
+    let log = asked.clone();
+    let answer = move |uri: Uri, body: Bytes| async move {
+        let question = String::from_utf8_lossy(&body).into_owned();
+        let query = serde_json::from_slice::<serde_json::Value>(&body);
+        let query = query.unwrap_or_default()["query"].to_string();
+        log.lock().unwrap().push(query);
+        let doc = |id: &str, title: &str, public: &str| {
+            json!({"_id": id, "_source": {"id": id, "title": title, "maker": "Ada Fairlie",
+                "public": public, "note": "CANARY"}})
+        };
+        let hits = json!([doc("1", "Teapot", "yes"), doc("2", "CANARY", "no")]);
+        let hits = if uri.path().contains("scroll") {
+            json!([])
+        } else {
+            hits
+        };
+        let mut out = json!({"_scroll_id": "s", "_shards": {"failed": 0},
+            "hits": {"total": {"value": 1}, "hits": hits}});
+        if uri.path().contains("_field_caps") {
+            let exact = json!({"keyword": {"searchable": true, "aggregatable": true}});
+            out = json!({"fields": {"id": exact, "title": exact, "maker": exact,
+                "public": exact, "note": exact}});
+        } else if question.contains("\"aggs\"") {
+            let values = json!([{"key": "yes", "doc_count": 1}, {"key": "no", "doc_count": 1}]);
+            out["aggregations"] = json!({"v": {"sum_other_doc_count": 0, "buckets": values}});
+        }
+        Json(out)
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let router = Router::new().fallback(answer);
+    tokio::spawn(async { axum::serve(listener, router).await.unwrap() });
+    (address, asked)
+}
+
+fn index_source(address: &str, direct: bool, fields: &[Field]) -> String {
+    let columns = [
+        ("id", Target::Id),
+        ("title", Target::Title),
+        ("maker", Target::Creator),
+        ("public", Target::Visibility),
+        ("note", Target::InternalNote),
+    ];
+    let mut connection = Connection::new(Kind::Elasticsearch, address);
+    connection.options.direct = direct;
+    connection.options.sets = vec!["objects".to_owned()];
+    let mut policy = Policy::proposed(Domain::Museum);
+    policy.fields = fields.iter().cloned().collect();
+    let source = Source {
+        key: "objects".to_owned(),
+        name: "Objects".to_owned(),
+        domain: Domain::Museum,
+        connection,
+        mapping: Some(Mapping {
+            domain: Domain::Museum,
+            public_values: vec!["yes".to_owned()],
+            columns: columns.map(|(n, t)| (n.to_owned(), t.into())).into(),
+        }),
+        policy,
+        schedule: Schedule::default(),
+    };
+    let source = toml::Value::try_from(&source).unwrap();
+    let sources = vec![toml::Table::from_iter([("source".to_owned(), source)])];
+    let text = toml::Table::from_iter([
+        ("format".to_owned(), 1.into()),
+        ("source".to_owned(), sources.into()),
+    ]);
+    let text = toml::to_string(&text).unwrap();
+    format!("text={}", form_urlencoded(&text))
+}
+
+fn form_urlencoded(text: &str) -> String {
+    text.bytes().map(|b| format!("%{b:02X}")).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_source_asked_at_each_visit_follows_every_change_at_once() {
+    let (address, asked) = index().await;
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    desk.send("/admin/expert", "on=1").await;
+    let whole = [Field::Titles, Field::Identifiers, Field::Makers];
+    let import = "/admin/expert/configuration";
+    let publish = "/admin/s/objects/publish";
+    desk.send(import, &index_source(&address, true, &whole))
+        .await;
+    let (_, page) = desk.page("/admin/expert/s/objects").await;
+    assert!(page.contains("copy nothing"), "{page}");
+    let (at, page) = desk.send(publish, "").await;
+    assert_eq!(at, "/admin/s/objects/done", "{page}");
+    assert!(page.contains("Looked up at the source"), "{page}");
+
+    let search = "/v1/search?source=objects&q=teapot";
+    let found = desk.public(search).await;
+    assert!(found.text.contains("Teapot") && found.text.contains("Fairlie"));
+    assert!(!found.text.contains("CANARY"), "{}", found.text);
+    let question = asked.lock().unwrap().last().unwrap().clone();
+    assert!(
+        question.contains("maker") && !question.contains("note"),
+        "{question}"
+    );
+
+    // Closed, then open, then started again.
+    desk.send("/admin/pause", "").await;
+    let closed = desk.public(search).await;
+    assert_eq!(closed.status, StatusCode::SERVICE_UNAVAILABLE);
+    desk.send("/admin/open", "").await;
+    let desk = desk.again();
+    desk.page("/admin").await;
+    for _ in 0..100 {
+        if desk.public(search).await.text.contains("Teapot") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    // The makers are withdrawn: neither shown nor searched from the answer on.
+    let fewer = index_source(&address, true, &whole[..2]);
+    desk.send(import, &fewer).await;
+    let proof = desk.proof().await;
+    ask(&desk.private, sending(publish, &format!("proof={proof}"))).await;
+    asked.lock().unwrap().clear();
+    let text = desk.public(search).await.text;
+    assert!(
+        !text.contains("Fairlie") && !text.contains("CANARY"),
+        "{text}"
+    );
+    assert!(!asked.lock().unwrap().concat().contains("maker"));
+    let (_, page) = desk.page("/admin").await;
+    assert!(page.contains("Looked up at the source"), "{page}");
+    assert!(desk.public(search).await.text.contains("Teapot"));
+
+    // Copied after all, then asked again: never both.
+    desk.send(import, &index_source(&address, false, &whole))
+        .await;
+    desk.send(publish, "").await;
+    assert_eq!(desk.total().await, 1);
+    desk.send(import, &index_source(&address, true, &whole))
+        .await;
+    desk.send(publish, "").await;
+    assert_eq!(desk.total().await, 0);
+    assert!(desk.public(search).await.text.contains("Teapot"));
+
+    desk.send("/admin/s/objects/remove", "").await;
+    assert!(!desk.public(search).await.text.contains("Teapot"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

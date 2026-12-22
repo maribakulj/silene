@@ -8,6 +8,7 @@ use silene_model::{SourceRecord, Visibility};
 use silene_policy::{Context, Decision, Field, Policy, Selector};
 use silene_sources::{
     config::Source,
+    direct::Direct,
     failure::{Code, Failure},
     http::Cancel,
     schedule::Scheduler,
@@ -17,7 +18,7 @@ use silene_store::{Among, Change, Error, Mode, Set};
 use std::{
     collections::BTreeMap,
     sync::{
-        Condvar, Mutex, MutexGuard, PoisonError,
+        Arc, Condvar, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
@@ -43,6 +44,8 @@ pub struct Readings {
     live: Mutex<BTreeMap<String, Live>>,
     scheduler: Mutex<Scheduler>,
     changed: Condvar,
+    /// The sources asked at each visit, and the settings each was opened with.
+    direct: Mutex<BTreeMap<String, (Source, Arc<Direct>)>>,
     stopping: AtomicBool,
 }
 
@@ -61,9 +64,21 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Whether both publish the same records in the same way.
+fn is_same(a: &Source, b: &Source) -> bool {
+    a.domain == b.domain
+        && a.connection == b.connection
+        && a.mapping == b.mapping
+        && a.policy == b.policy
+}
+
 /// What stands between the old rules and the new ones for what is already
 /// stored. `None`: the public may go on seeing it until the next reading.
 pub fn hold(old: &Source, new: &Source) -> Option<Hold> {
+    if old.connection.options.direct {
+        // Nothing of it is stored.
+        return None;
+    }
     let moved = {
         // Another place, or other columns: what is stored is not of it.
         let (a, b) = (&old.connection, &new.connection);
@@ -111,8 +126,10 @@ impl AdminState {
     /// Finishes what a stopped program left, then reads on schedule until
     /// [`AdminState::stop`].
     pub fn start(&self) -> silene_store::Result<()> {
-        for key in self.sources()?.keys() {
+        for (key, kept) in &self.sources()? {
             let ended = self.outcome(key)?.map(|o| o.ended);
+            // One asked at each visit has to be opened first.
+            let ended = ended.filter(|_| !kept.source.connection.options.direct);
             lock(&self.0.readings.scheduler).remember(key, ended);
         }
         for key in self.prefs().held.keys() {
@@ -266,7 +283,42 @@ impl AdminState {
             },
         )?;
         self.release(key)?;
+        if kept.source.connection.options.direct {
+            self.open_direct(&kept.source, cancel)?;
+        }
         Ok(report)
+    }
+
+    /// Lets visitors ask the source itself, or no longer if it cannot be.
+    fn open_direct(&self, source: &Source, cancel: &Cancel) -> Result<(), Failure> {
+        let prefs = self.prefs();
+        let opened = Direct::open(source, &self.access(&prefs.network, cancel));
+        let mut direct = lock(&self.0.readings.direct);
+        let result = match opened {
+            Ok(opened) => {
+                let opened = (source.clone(), Arc::new(opened));
+                direct.insert(source.key.clone(), opened);
+                Ok(())
+            }
+            Err(failure) => {
+                direct.remove(&source.key);
+                Err(failure)
+            }
+        };
+        drop(direct);
+        self.refresh()?;
+        result
+    }
+
+    /// Those opened with the settings in force: a change takes a source out
+    /// until it is opened again.
+    pub(super) fn direct(&self, sources: &BTreeMap<String, Kept>) -> Vec<Arc<Direct>> {
+        let mut direct = lock(&self.0.readings.direct);
+        direct.retain(|key, (opened, _)| {
+            let kept = sources.get(key);
+            kept.is_some_and(|kept| is_same(&kept.source, opened))
+        });
+        direct.values().map(|(_, direct)| direct.clone()).collect()
     }
 
     fn release(&self, key: &str) -> silene_store::Result<()> {
@@ -348,15 +400,7 @@ impl AdminState {
         let old = self.source(&key)?;
         if let Some(old) = &old {
             kept.source.policy.revision = old.source.policy.revision;
-            let what = |s: &Source| {
-                (
-                    s.connection.clone(),
-                    s.mapping.clone(),
-                    s.policy.clone(),
-                    s.domain,
-                )
-            };
-            if what(&kept.source) == what(&old.source) {
+            if is_same(&kept.source, &old.source) {
                 // Another name, another schedule: the records do not change.
                 self.set_source(&kept)?;
                 return self.refresh();

@@ -248,6 +248,8 @@ async function linkTerms(person, origin, scenario) {
   const yes = page.locator("main button[name=say]").first();
   const iri = await yes.getAttribute("value");
   await person.click(yes);
+  // The next one to decide, or the list when it was the last.
+  if (await page.locator("form[action$='/decide'] button[value=later]").count()) await person.click(page.locator(".where a"));
   await person.click(page.locator("form[action$='/links/publish'] button"));
   const end = Date.now() + WAIT;
   while (!(await (await page.request.get(`${origin}/v1/search?include=record&page_size=100`)).text()).includes(iri)) {
