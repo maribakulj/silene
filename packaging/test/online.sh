@@ -18,7 +18,12 @@ chmod +x "$tools"/pebble*
 sudo apt-get install -y "./$package"
 if systemctl is-active silene; then exit 1; fi
 # Another computer of the network, with a web server of its own.
-docker run --detach --rm --name other public.ecr.aws/docker/library/nginx:alpine
+for image in {public.ecr.aws/docker,mirror.gcr.io}/library/nginx:alpine nginx:alpine; do
+    # Each of them refuses those who ask too often.
+    if docker pull --quiet "$image"; then break; fi
+done
+docker tag "$image" nginx-here
+docker run --detach --rm --name other nginx-here
 other=$(docker inspect --format '{{.NetworkSettings.Networks.bridge.IPAddress}}' other)
 sudo python3 packaging/test/online.py "$tools" --other "$other" --from "$@"
 # Not --threshold: Ubuntu 22.04 does not know it.

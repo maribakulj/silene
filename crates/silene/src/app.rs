@@ -164,8 +164,13 @@ impl App {
                 Some(browser) => Command::new(browser).arg(link).spawn().map(drop),
                 None => open::that_detached(link),
             };
-            if opened.is_ok() {
-                std::thread::sleep(BROWSER_OPENS_IN);
+            match opened {
+                Ok(()) => std::thread::sleep(BROWSER_OPENS_IN),
+                // Not its words, which may hold the address and its code.
+                Err(error) => {
+                    let (kind, system) = (error.kind(), error.raw_os_error());
+                    tracing::warn!(%kind, system, "no browser could be started");
+                }
             }
             if app.access.is_unspent(&code) && app.status().exit.is_none() {
                 tracing::warn!("the browser did not open the page");

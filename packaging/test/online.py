@@ -457,7 +457,7 @@ def behind_a_web_server(server, visitor):
     run("docker", "run", "--detach", "--rm", "--name", "silene-web", "--network", "host",
         "--volume", f"{folder}:/these:ro",
         "--volume", f"{folder}/nginx.conf:/etc/nginx/conf.d/default.conf:ro",
-        "public.ecr.aws/docker/library/nginx:alpine")  # fmt: skip
+        "nginx-here")  # fmt: skip
     atexit.register(subprocess.run, ["docker", "kill", "silene-web"], capture_output=True)
     shutil.copy(folder / "root.pem", folder / "visitors.pem")
     wait("the address answers", visitor.answers)

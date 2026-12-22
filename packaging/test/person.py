@@ -92,6 +92,9 @@ class System:
     # Elsewhere the entry stays, and the system ignores it.
     uninstall_forgets_login = False
 
+    def explain(self):
+        """What the picture of a failure does not show."""
+
     def quit_before_upgrade(self):
         """Whether the person has to quit Silene before installing over it."""
         return False
@@ -172,6 +175,27 @@ class Windows(System):
                 user.PostMessageW(box, 0x10, 0, 0)  # WM_CLOSE
                 return text.value
         return None
+
+    def explain(self):
+        import ctypes
+        from ctypes import wintypes
+
+        user = ctypes.windll.user32
+        user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user.IsWindowVisible.argtypes = [wintypes.HWND]
+
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def one(window, _):
+            name, kind = (ctypes.create_unicode_buffer(200) for _ in range(2))
+            user.GetWindowTextW(window, name, 200)
+            user.GetClassNameW(window, kind, 200)
+            if name.value or kind.value == "#32770":
+                shown = "" if user.IsWindowVisible(window) else "hidden"
+                print("  ", kind.value, repr(name.value), shown)
+            return True
+
+        user.EnumWindows(one, 0)
 
     def login_command(self):
         import winreg
@@ -293,6 +317,7 @@ class Mac(System):
 class Linux(System):
     data = HOME / ".local/share/silene"
     autostart = HOME / ".config/autostart/silene.desktop"
+    told = 0
 
     def processes(self):
         return len(run("pgrep", "-x", "silene", ok=False).split())
@@ -310,9 +335,11 @@ class Linux(System):
 
     def notice(self):
         """What went to the desktop to be shown; the picture has the rest."""
-        said = Path(os.environ["SILENE_TEST_NOTICES"]).read_text(errors="replace")
+        everything = Path(os.environ["SILENE_TEST_NOTICES"]).read_text(errors="replace")
+        said = everything[self.told :]
         if "http://" not in said:
             return None
+        self.told = len(everything)
         time.sleep(3)  # to be drawn
         self.shot("notice")
         return said
@@ -509,6 +536,18 @@ def no_browser(person):
     if words == "a window":
         # It belongs to the system, which may leave it until it is read.
         print(f"   its message is {'still there' if system.notice() else 'gone too'}")
+    else:
+        # One that cannot even be started: said as soon as Silene opens.
+        program = subprocess.Popen(
+            [system.program],
+            env=os.environ | {"SILENE_BROWSER": str(folder / "nowhere")},
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        wait("without any browser too", system.notice, 25)
+        person.silene("quit")
+        program.wait(30)
+        wait("the program has ended", lambda: system.processes() == 0)
     shutil.rmtree(folder)
 
 
@@ -717,6 +756,7 @@ def main():
         last_day(person, following)
     except BaseException:
         person.shot("failed")
+        person.system.explain()
         if person.system.data.exists():
             print(person.log())
             print(json.dumps([str(path) for path in person.system.data.rglob("*")], indent=1))

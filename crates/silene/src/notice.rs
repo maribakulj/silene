@@ -22,7 +22,14 @@ pub fn show(text: &str) {
         .set_description(text)
         .show();
     match tokio::runtime::Builder::new_current_thread().build() {
-        Ok(runtime) => drop(runtime.block_on(dialog)),
+        Ok(runtime) => {
+            let answer = runtime.block_on(dialog);
+            // The only button says "OK", and so does closing the box: the rest
+            // is Windows unable to show it.
+            if cfg!(windows) && answer != rfd::MessageDialogResult::Ok {
+                tracing::error!("Windows did not show a message");
+            }
+        }
         Err(error) => tracing::error!(%error, "no message"),
     }
 }
