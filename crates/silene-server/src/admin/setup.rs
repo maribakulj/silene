@@ -23,7 +23,7 @@ use serde::Deserialize;
 use silene_model::Domain;
 use silene_policy::{Field, Policy, Risk};
 use silene_sources::{
-    config::{Credential, Part},
+    config::{Credential, Part, Source},
     failure::Code,
     guidance,
 };
@@ -63,7 +63,7 @@ pub fn router() -> Router<AdminState> {
         .route("/admin/s/{key}", get(resume))
         .route("/admin/s/{key}/again", post(again))
         .route("/admin/s/{key}/drop", post(give_up))
-        .route("/admin/s/{key}/account", post(account))
+        .route("/admin/s/{key}/account", get(ask_for_account).post(account))
         .route("/admin/s/{key}/internal", post(confirm_internal))
         .route("/admin/s/{key}/choose", post(choose))
         .route("/admin/s/{key}/letter", get(letter))
@@ -101,14 +101,15 @@ async fn choose_language(Posted { page, fields }: Posted) -> Response {
 
 // Where the catalogue is.
 
-async fn ask_where(page: Page) -> Response {
-    page.run(|page| {
-        page.show(
-            "where.html",
-            context!(first => page.admin.sources()?.is_empty()),
-        )
-    })
-    .await
+/// The catalogue is that of a source in force, which has moved.
+#[derive(Deserialize)]
+struct Moving {
+    #[serde(default)]
+    instead: Option<String>,
+}
+
+async fn ask_where(page: Page, Query(Moving { instead }): Query<Moving>) -> Response {
+    page.run(|page| page.where_is(instead, false)).await
 }
 
 /// What a form with a file in it gave.
@@ -162,9 +163,17 @@ async fn send(page: Page, form: Multipart) -> Response {
         Err(response) => return response,
     };
     page.run(move |page| {
-        if let Some(file) = file {
-            let key = page.admin.new_key(&file.name)?;
-            let (place, name) = file.keep(&page.admin.uploads(&key))?;
+        let instead = fields.some("instead");
+        if let Some(mut file) = file {
+            let key = page.key_for(instead, &file.name)?;
+            let folder = page.admin.uploads(&key);
+            let kept = page.admin.source(&key)?;
+            if kept.is_some_and(|kept| kept.own_file() == Some(&file.name)) {
+                // The one in force is read until this one is published.
+                let (stem, end) = file.name.rsplit_once('.').unwrap_or((&file.name, ""));
+                file.name = safe_name(&format!("{stem} 2.{end}"));
+            }
+            let (place, name) = file.keep(&folder)?;
             let draft = Draft {
                 typed: place.to_string_lossy().into_owned(),
                 file: Some(name),
@@ -173,10 +182,9 @@ async fn send(page: Page, form: Multipart) -> Response {
             return page.begin(&key, draft);
         }
         if let Some(typed) = fields.some("typed") {
-            return page.begin_with(&typed);
+            return page.begin_with(&typed, instead);
         }
-        let first = page.admin.sources()?.is_empty();
-        page.show("where.html", context!(first, missing => true))
+        page.where_is(instead, true)
     })
     .await
 }
@@ -315,9 +323,11 @@ impl AdminState {
 struct At {
     #[serde(default)]
     at: String,
+    #[serde(default)]
+    instead: String,
 }
 
-async fn folders(page: Page, Query(At { at }): Query<At>) -> Response {
+async fn folders(page: Page, Query(At { at, instead }): Query<At>) -> Response {
     page.run(move |page| {
         if !page.admin.0.program.about().desktop {
             return Err(Trouble::missing());
@@ -358,7 +368,7 @@ async fn folders(page: Page, Query(At { at }): Query<At>) -> Response {
                 name => at.file_name().map(|n| n.to_string_lossy().into_owned()),
                 above => at.parent().map(|p| p.to_string_lossy().into_owned()),
                 home => home.to_string_lossy(),
-                inside, files, closed,
+                inside, files, closed, instead,
             },
         )
     })
@@ -366,15 +376,30 @@ async fn folders(page: Page, Query(At { at }): Query<At>) -> Response {
 }
 
 async fn choose_folder(Posted { page, fields }: Posted) -> Response {
-    page.run(move |page| page.begin_with(fields.get("at")))
+    page.run(move |page| page.begin_with(fields.get("at"), fields.some("instead")))
         .await
 }
 
 impl Page {
-    fn begin_with(&self, typed: &str) -> Result<Response, Trouble> {
+    fn where_is(&self, instead: Option<String>, missing: bool) -> Result<Response, Trouble> {
+        let first = self.admin.sources()?.is_empty();
+        self.show("where.html", context!(first, instead, missing))
+    }
+
+    /// Records keep their public addresses under the key of their source.
+    fn key_for(&self, instead: Option<String>, given: &str) -> Result<String, Trouble> {
+        let Some(key) = instead else {
+            return Ok(self.admin.new_key(given)?);
+        };
+        self.admin.source(&key)?.ok_or_else(Trouble::missing)?;
+        self.admin.0.looks.forget(&key);
+        Ok(key)
+    }
+
+    fn begin_with(&self, typed: &str, instead: Option<String>) -> Result<Response, Trouble> {
         // A path copied from the file manager may come with its quotes.
         let typed = typed.trim_matches(['"', '\'', ' ']);
-        let key = self.admin.new_key(typed)?;
+        let key = self.key_for(instead, typed)?;
         let draft = Draft {
             typed: typed.to_owned(),
             ..Draft::default()
@@ -383,7 +408,7 @@ impl Page {
     }
 
     fn begin(&self, key: &str, mut draft: Draft) -> Result<Response, Trouble> {
-        draft.asks_reach = !self.admin.prefs().reach_chosen;
+        draft.asks_reach = !self.admin.prefs().reach_chosen && self.admin.source(key)?.is_none();
         self.admin.set_draft(key, &draft)?;
         self.admin.look_a_while(key, PATIENCE)?;
         go(format!("/admin/s/{key}"))
@@ -530,9 +555,18 @@ impl Page {
                 address => draft.source.as_ref().map(|s| &s.connection.address),
                 refused => refused.map(|code| self.code(code)),
                 letter => finder::guidance(draft, self.language).ask,
+                changing => self.admin.source(key)?.is_some(),
             },
         )
     }
+}
+
+async fn ask_for_account(page: Page, Path(key): Path<String>) -> Response {
+    page.run(move |page| {
+        let draft = page.admin.drafted(&key)?;
+        page.ask_account(&key, &draft, None)
+    })
+    .await
 }
 
 async fn resume(page: Page, Path(key): Path<String>) -> Response {
@@ -571,6 +605,8 @@ async fn give_up(Path(key): Path<String>, Posted { page, .. }: Posted) -> Respon
         page.admin.0.looks.forget(&key);
         let draft = page.admin.draft(&key)?;
         page.admin.drop_draft(&key)?;
+        page.admin.0.secrets.forget(&awaited(&key))?;
+        page.admin.drop_other_files(&key)?;
         let is_new = page.admin.source(&key)?.is_none();
         if is_new {
             std::fs::remove_dir_all(page.admin.uploads(&key)).ok();
@@ -584,9 +620,44 @@ async fn give_up(Path(key): Path<String>, Posted { page, .. }: Posted) -> Respon
     .await
 }
 
+/// The name of an account that is tried while another is in force.
+fn awaited(key: &str) -> String {
+    format!("{key}.new")
+}
+
+impl AdminState {
+    /// The account that was tried is now that of the source.
+    pub(super) fn settle_account(&self, source: &mut Source) -> std::io::Result<()> {
+        let (key, secrets) = (&source.key, &self.0.secrets);
+        let named = &mut source.connection.credential;
+        if named.as_ref() == Some(&awaited(key)) {
+            secrets.rename(&awaited(key), key)?;
+            *named = Some(key.clone());
+        } else if named.is_none() {
+            secrets.forget(key)?;
+        }
+        Ok(())
+    }
+
+    /// Only the file of the source in force stays.
+    pub(super) fn drop_other_files(&self, key: &str) -> silene_store::Result<()> {
+        let Some(kept) = self.source(key)? else {
+            return Ok(());
+        };
+        let sent = std::fs::read_dir(self.uploads(key));
+        for file in sent.into_iter().flatten().flatten() {
+            if file.path().is_file() && file.file_name().to_str() != kept.own_file() {
+                std::fs::remove_file(file.path()).ok();
+            }
+        }
+        Ok(())
+    }
+}
+
 async fn account(Path(key): Path<String>, Posted { page, fields }: Posted) -> Response {
     page.run(move |page| {
-        let mut draft = page.admin.draft(&key)?.ok_or_else(Trouble::missing)?;
+        let mut draft = page.admin.drafted(&key)?;
+        let old = page.admin.source(&key)?.map(|kept| kept.source);
         let (user, secret) = (fields.some("user"), fields.get("secret").to_owned());
         if let Some(Found::NeedsAccount(kind)) = draft.found {
             draft.account = Some(kind);
@@ -602,13 +673,25 @@ async fn account(Path(key): Path<String>, Posted { page, fields }: Posted) -> Re
             },
         };
         let address = &source.connection.address;
-        page.admin.0.secrets.set(&key, address, secret)?;
-        source.connection.credential = Some(key.clone());
+        // The one in force is used until this one is accepted.
+        let name = old.as_ref().map_or_else(|| key.clone(), |_| awaited(&key));
+        page.admin.0.secrets.set(&name, address, secret)?;
+        source.connection.credential = Some(name);
+        let nothing_else = old.is_some_and(|old| {
+            let mut same = source.clone();
+            same.connection
+                .credential
+                .clone_from(&old.connection.credential);
+            same == old
+        });
         draft.found = Some(Found::Ready);
-        draft.examined = false;
         page.admin.set_draft(&key, &draft)?;
         page.admin.0.looks.forget(&key);
-        page.admin.look_a_while(&key, PATIENCE)?;
+        let seen = page.admin.look_a_while(&key, PATIENCE)?;
+        if nothing_else && matches!(seen, Some((_, Look::Ready(_)))) {
+            page.put(&key, draft)?;
+            return go("/admin");
+        }
         go(format!("/admin/s/{key}"))
     })
     .await

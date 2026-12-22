@@ -88,7 +88,7 @@ fn whole<T: std::str::FromStr>(fields: &Fields, name: &str) -> Result<T, Trouble
 
 impl AdminState {
     /// The draft of a source, or its settings in force as a draft.
-    fn drafted(&self, key: &str) -> Result<Draft, Trouble> {
+    pub(super) fn drafted(&self, key: &str) -> Result<Draft, Trouble> {
         if let Some(draft) = self.draft(key)? {
             return Ok(draft);
         }

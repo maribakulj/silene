@@ -11,4 +11,11 @@
 <form class="actions" method="post" action="/admin/s/{{ key }}/read">{% include "proof.html" %}<button class="second" data-busy="{{ t('busy.read') }}">{{ t("dashboard.read") }}</button></form>
 {% if not direct %}<p>{{ t("origin.all_text") }}{% if daily %} {{ t("origin.daily") }}{% endif %}</p>
 <form class="actions" method="post" action="/admin/s/{{ key }}/read_all">{% include "proof.html" %}<button class="second" data-busy="{{ t('busy.read') }}">{{ t("origin.all") }}</button></form>{% endif %}{% endif %}</section>
+{% if account %}<section><h2>{{ t("origin.account") }}</h2>
+<p>{{ t("origin.account_text") }}</p>
+<div class="actions"><a class="button second" href="/admin/s/{{ key }}/account">{{ t("dashboard.account") }}</a></div></section>{% endif %}
+<section><h2>{{ t("origin.moved") }}</h2>
+<p>{{ t("origin.moved_text") }}</p>
+<p>{{ t("origin.moved_links") }}</p>
+<div class="actions"><a class="button second" href="/admin/new?instead={{ key }}">{{ t("origin.move") }}</a></div></section>
 {% endblock %}

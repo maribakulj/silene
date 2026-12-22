@@ -301,6 +301,7 @@ impl AdminState {
         let new = draft.found.is_none();
         if new {
             rows = finder::find(key, &mut draft, &access);
+            self.keep_rules(key, &mut draft, &rows)?;
             cancel.check()?;
             self.set_draft(key, &draft)?;
         }
@@ -312,6 +313,7 @@ impl AdminState {
             let examined = draft.examined;
             rows = finder::examine(&mut draft, &access)?;
             if !examined {
+                self.keep_rules(key, &mut draft, &rows)?;
                 cancel.check()?;
                 self.set_draft(key, &draft)?;
             }
@@ -337,6 +339,16 @@ impl AdminState {
         let mut sample = Sample::new(records, whole, rows, self.today());
         sample.pictures = self.pictures(source, &sample.records, &access)?;
         Ok(Some(sample))
+    }
+
+    /// The catalogue of a source in force has moved: what was chosen stays.
+    fn keep_rules(&self, key: &str, draft: &mut Draft, rows: &[Row]) -> Result<(), Failure> {
+        if draft.is_ready()
+            && let Some(kept) = self.source(key)?
+        {
+            draft.keep_rules(&kept.source, rows);
+        }
+        Ok(())
     }
 
     fn pictures(

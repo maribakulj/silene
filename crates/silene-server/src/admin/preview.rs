@@ -29,6 +29,8 @@ use std::{collections::BTreeMap, time::Duration};
 const SHOWN: usize = 5;
 /// Records the figures are made from; for a file, nearly always all of them.
 const COUNTED: usize = 5000;
+/// Records whose public address is looked up when the catalogue has moved.
+const COMPARED: usize = 200;
 const MOST_PATHS: usize = 200;
 const PATIENCE: Duration = Duration::from_secs(5);
 const QUICK: Duration = Duration::from_millis(1500);
@@ -117,12 +119,21 @@ impl Page {
         let record = telling.get(n).and_then(|i| sample.records.get(*i));
         let record = record.ok_or_else(Trouble::missing)?;
         let old = self.admin.source(key)?;
+        let moved = match &old {
+            Some(old) => self.moved(&old.source, source, sample, &context)?,
+            None => None,
+        };
         let changes = old.as_ref().map(|old| {
+            let restricted = |s: &Source| {
+                s.policy.collections.is_some() || !s.connection.options.sets.is_empty()
+            };
             let (a, b) = (&old.source.policy.fields, &source.policy.fields);
             let names = |f: &Field| self.field_label(f, source.domain);
             context! {
                 added => b.difference(a).map(names).collect::<Vec<_>>(),
                 removed => a.difference(b).map(names).collect::<Vec<_>>(),
+                widened => restricted(&old.source) && !restricted(source),
+                moved,
                 closes => super::readings::hold(&old.source, source).is_some(),
             }
         });
@@ -176,6 +187,43 @@ impl Page {
                 .collect::<Vec<_>>(),
             changes,
         })
+    }
+
+    /// Whether the public addresses still lead to the same records once the
+    /// catalogue is read elsewhere. The numbers of another software may stand
+    /// for other things.
+    fn moved(
+        &self,
+        old: &Source,
+        new: &Source,
+        sample: &Sample,
+        context: &Context,
+    ) -> Result<Option<Value>, Trouble> {
+        let place = |s: &Source| (s.connection.kind, s.connection.address.clone());
+        if place(old) == place(new) || old.connection.options.direct {
+            return Ok(None);
+        }
+        let (mut looked, mut same, mut others) = (0u64, 0u64, 0u64);
+        for record in sample.records.iter().take(COMPARED) {
+            let Decision::Publish { record, .. } = new.policy.apply(record.clone(), context) else {
+                continue;
+            };
+            looked += 1;
+            let id = silene_store::public_id(&old.key, &record.id);
+            let Some(shown) = self.admin.store().get(&id)? else {
+                continue;
+            };
+            let is_same = shown.record.titles.first() == record.titles.first();
+            *(if is_same { &mut same } else { &mut others }) += 1;
+        }
+        let how = match (same, others) {
+            _ if looked == 0 => return Ok(None),
+            (same, others) if others > same => "others",
+            (0, _) => "none",
+            (same, _) if same == looked => "all",
+            _ => "some",
+        };
+        Ok(Some(context!(how, same, of => looked)))
     }
 
     /// Everything Silene read of a record, with what the public will not see.
@@ -275,9 +323,29 @@ async fn review(page: Page, Path(key): Path<String>) -> Response {
     .await
 }
 
+impl Page {
+    /// The draft is now what the public sees, once it is read.
+    pub(super) fn put(&self, key: &str, mut draft: Draft) -> Result<(), Trouble> {
+        let mut source = draft.source.take().ok_or_else(Trouble::missing)?;
+        self.admin.settle_account(&mut source)?;
+        self.admin.put_in_force(Kept {
+            source,
+            software: draft.software,
+            file: draft.file,
+            account: draft.account,
+        })?;
+        self.admin.drop_draft(key)?;
+        self.admin.drop_other_files(key)?;
+        self.admin.0.looks.forget(key);
+        self.admin.read(key, Request::default());
+        self.admin.wait_for_reading(key, PATIENCE);
+        Ok(())
+    }
+}
+
 async fn publish(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response {
     page.run(move |page| {
-        let mut draft = page.admin.draft(&key)?.ok_or_else(Trouble::missing)?;
+        let draft = page.admin.draft(&key)?.ok_or_else(Trouble::missing)?;
         if draft.found != Some(Found::Ready) {
             return go(format!("/admin/s/{key}"));
         }
@@ -293,17 +361,7 @@ async fn publish(Path(key): Path<String>, Posted { page, .. }: Posted) -> Respon
         if next != Step::Preview {
             return go(format!("/admin/s/{key}/{}", next.name()));
         }
-        let source = draft.source.take().ok_or_else(Trouble::missing)?;
-        page.admin.put_in_force(Kept {
-            source,
-            software: draft.software.clone(),
-            file: draft.file.clone(),
-            account: draft.account,
-        })?;
-        page.admin.drop_draft(&key)?;
-        page.admin.0.looks.forget(&key);
-        page.admin.read(&key, Request::default());
-        page.admin.wait_for_reading(&key, PATIENCE);
+        page.put(&key, draft)?;
         after_reading(page, &key)
     })
     .await
