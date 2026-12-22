@@ -48,7 +48,8 @@ Pour les moteurs de recherche, s'y ajoute l'interrogation directe de 240 fiches 
 
 ## Pas encore certifiés
 
-- **CollectionSpace, museum-digital, Phraseanet** : aucun essai sur un logiciel installé. Leur lecture est vérifiée sur des réponses enregistrées ou construites.
+- **CollectionSpace** : un CollectionSpace 9.0.1 construit depuis ses sources, avec Elasticsearch 7.17.29 et sa passerelle publique, a été lu le 22 décembre 2026 sur une machine de développement, sur tous les points ci-dessus. Il sera certifié quand le même essai aura réussi chez GitHub.
+- **museum-digital, Phraseanet** : aucun essai sur un logiciel installé. Leur lecture est vérifiée sur des réponses enregistrées ou construites.
 
 ## SRU
 

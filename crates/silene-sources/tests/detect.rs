@@ -51,6 +51,24 @@ fn an_unknown_site_with_oai_pmh() {
     assert_eq!(found.public, Public::Ask);
 }
 
+/// Constructed: as a gateway 8f41773 answered, which has no page of its own.
+#[test]
+fn a_gateway_without_a_page_is_known_by_its_address() {
+    let server = Server::start(|r| match r.path() {
+        "/gateway/core/es/doc/_search" => json(serde_json::json!({"timed_out": false,
+            "_shards": {"failed": 0}, "hits": {"total": 1, "hits": [
+                {"_id": "x", "sort": [1], "_source": {"ecm:name": "abc-1",
+                    "collectionobjects_common:titleGroupList": [{"title": "Basket"}]}}]}})),
+        _ => status(404),
+    });
+    for typed in ["/gateway/core", "/cspace/core/login"] {
+        let found = look(&server, typed);
+        assert_eq!(found.software.unwrap().id, "collectionspace");
+        let address = format!("{}/gateway/core", server.address);
+        assert_eq!(found.connection.unwrap().address, address);
+    }
+}
+
 #[test]
 fn nothing_costs_a_bounded_number_of_requests() {
     let server = Server::start(|r| match r.path() {
