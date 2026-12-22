@@ -213,6 +213,17 @@ fn changes_deletions_and_hidden_records_follow() {
 }
 
 #[test]
+fn a_source_no_longer_copied_leaves_the_store() {
+    let mut bench = Bench::new(3);
+    assert_eq!(bench.sync().records, 3);
+    bench.source.connection.options.direct = true;
+    for _ in 0..2 {
+        assert_eq!(bench.sync().records, 0);
+        assert!(bench.store.sources().unwrap().is_empty());
+    }
+}
+
+#[test]
 fn a_partial_or_broken_list_changes_nothing() {
     let bench = Bench::new(12);
     bench.sync();
