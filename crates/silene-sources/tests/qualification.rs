@@ -4,6 +4,8 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
+#[path = "common/tap.rs"]
+mod tap;
 #[path = "common/works.rs"]
 mod works;
 use common::{CANARY, quietly};
@@ -20,6 +22,7 @@ use silene_store::{Change, Query, Store, system_clock};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
+use tap::Tap;
 
 fn env(name: &str) -> Option<String> {
     let value = std::env::var(format!("SILENE_Q_{name}")).ok();
@@ -144,8 +147,9 @@ fn qualify(
     says: &[Says],
     hidden: Learns,
     deleted: Learns,
-) {
-    let url = env("URL").expect("SILENE_Q_URL");
+) -> Tap {
+    let tap = Tap::on(&env("URL").expect("SILENE_Q_URL"));
+    let url = &tap.url;
     let secrets = secrets();
     let (mut connection, mapping) = quietly(&secrets, |access| {
         let network = Network {
@@ -157,9 +161,11 @@ fn qualify(
             network: &network,
             ..*access
         };
-        let found = detect(&url, false, access);
+        let found = detect(url, false, access);
         println!("{} {:?}: {:?}", software, found.version, found.state);
-        assert_eq!(found.software.map(|s| s.id), Some(software), "{found:?}");
+        // SRU is a protocol: no software is named.
+        let named = found.software.map_or("sru", |s| s.id);
+        assert_eq!(named, software, "{found:?}");
         let mut connection = found.connection.expect("a connection");
         assert_eq!(connection.kind, kind);
         let mapping = match found.state {
@@ -265,6 +271,7 @@ fn qualify(
             }
         }
     });
+    tap.only_read(kind);
     // Whatever the store holds, what is hidden left no trace in it. Words are
     // kept without their beginning when the one before has the same.
     drop(store);
@@ -282,6 +289,7 @@ fn qualify(
     }
     assert!(titles > 0);
     std::fs::remove_dir_all(&folder).unwrap();
+    tap
 }
 
 macro_rules! software {
@@ -300,8 +308,9 @@ macro_rules! asked_directly {
         #[test]
         #[ignore = "needs the software: see .github/workflows/qualification.yml"]
         fn $name() {
-            qualify($id, Kind::$kind, Domain::Library, Public::Ask, ALL, Next, Next);
-            works::ask_directly(Kind::$kind, &env("URL").expect("SILENE_Q_URL"));
+            let tap = qualify($id, Kind::$kind, Domain::Library, Public::Ask, ALL, Next, Next);
+            works::ask_directly(Kind::$kind, &env("URL").unwrap(), &tap.url);
+            tap.only_read(Kind::$kind);
         }
     )*};
 }
@@ -319,6 +328,7 @@ software! {
     atom: "atom", Atom, Archive, Yes, ALL, Day, Day;
     archivesspace: "archivesspace", Archivesspace, Archive, Yes, ALL, Next, Next;
     collectiveaccess: "collectiveaccess", Collectiveaccess, Museum, Yes, ALL, Next, Next;
+    zebra: "sru", Sru, Library, Ask, ALL, Next, Next;
     omeka_s: "omeka_s", OmekaS, Museum, Yes, ALL, Day, Day;
     omeka_classic: "omeka_classic", OmekaClassic, Museum, Yes, ALL, Day, Day;
     dspace: "dspace", Dspace, Library, Yes, ALL, Day, Day;

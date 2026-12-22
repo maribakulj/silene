@@ -196,10 +196,11 @@ fn all(direct: &Direct, query: &Query) -> (Page, Vec<String>) {
     }
 }
 
-pub fn ask_directly(kind: Kind, url: &str) {
+/// Fills the engine at `url`, then asks it at `asked`.
+pub fn ask_directly(kind: Kind, url: &str, asked: &str) {
     let works = works();
     fill(kind, url, &works);
-    let source = source(kind, url);
+    let source = source(kind, asked);
     let direct = open(&source);
 
     let check = |what: &str, query: Query, expected: &dyn Fn(&Work) -> bool| {
