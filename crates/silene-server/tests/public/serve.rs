@@ -38,9 +38,9 @@ async fn serves_and_stops() {
             .await
             .starts_with("HTTP/1.1 200")
     );
-    // The same connection again; the router knows who is at the other end.
+    // The same connection again.
     assert!(
-        say(&mut stream, &ask("/metrics"))
+        say(&mut stream, &ask("/robots.txt"))
             .await
             .starts_with("HTTP/1.1 200")
     );

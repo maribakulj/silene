@@ -12,13 +12,16 @@ use std::{
     future::Future,
     io,
     net::{IpAddr, SocketAddr},
+    pin::Pin,
     sync::{Arc, Mutex, PoisonError},
+    task::{Context, Poll},
     time::Duration,
 };
 use tokio::{
-    io::{AsyncRead, AsyncWrite},
+    io::{AsyncRead, AsyncWrite, ReadBuf},
     net::{TcpListener, TcpStream},
     sync::Semaphore,
+    time::Sleep,
 };
 
 const CONNECTIONS: usize = 1024;
@@ -29,6 +32,79 @@ const EACH: usize = 256;
 const HEADERS_IN: Duration = Duration::from_secs(15);
 /// How long what is being answered may take once asked to stop.
 const LAST_ANSWERS: Duration = Duration::from_secs(10);
+
+/// A client that takes nothing of its answer for so long is let go.
+const STALLED: Duration = Duration::from_secs(30);
+
+/// A connection that ends when what is written to it is not taken.
+struct Moving<S> {
+    stream: S,
+    until: Option<Pin<Box<Sleep>>>,
+}
+
+impl<S> Moving<S> {
+    fn watch<T>(
+        &mut self,
+        cx: &mut Context<'_>,
+        tried: Poll<io::Result<T>>,
+    ) -> Poll<io::Result<T>> {
+        if tried.is_ready() {
+            self.until = None;
+            return tried;
+        }
+        let until = self
+            .until
+            .get_or_insert_with(|| Box::pin(tokio::time::sleep(STALLED)));
+        match until.as_mut().poll(cx) {
+            Poll::Ready(()) => Poll::Ready(Err(io::ErrorKind::TimedOut.into())),
+            Poll::Pending => Poll::Pending,
+        }
+    }
+}
+
+impl<S: AsyncRead + Unpin> AsyncRead for Moving<S> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        into: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.stream).poll_read(cx, into)
+    }
+}
+
+impl<S: AsyncWrite + Unpin> AsyncWrite for Moving<S> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        let tried = Pin::new(&mut self.stream).poll_write(cx, bytes);
+        self.watch(cx, tried)
+    }
+
+    fn poll_write_vectored(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        parts: &[io::IoSlice<'_>],
+    ) -> Poll<io::Result<usize>> {
+        let tried = Pin::new(&mut self.stream).poll_write_vectored(cx, parts);
+        self.watch(cx, tried)
+    }
+
+    fn is_write_vectored(&self) -> bool {
+        self.stream.is_write_vectored()
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let tried = Pin::new(&mut self.stream).poll_flush(cx);
+        self.watch(cx, tried)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let tried = Pin::new(&mut self.stream).poll_shutdown(cx);
+        self.watch(cx, tried)
+    }
+}
 
 /// How many connections each visitor holds.
 #[derive(Clone, Default)]
@@ -123,6 +199,10 @@ where
         tokio::spawn(async move {
             // An error here is the client's: it left, or spoke badly.
             if let Ok(Ok(stream)) = tokio::time::timeout(HEADERS_IN, opening).await {
+                let stream = Moving {
+                    stream,
+                    until: None,
+                };
                 let connection = hyper::server::conn::http1::Builder::new()
                     .timer(TokioTimer::new())
                     .header_read_timeout(HEADERS_IN)
@@ -140,6 +220,26 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_client_that_takes_nothing_is_let_go() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (ours, mut theirs) = tokio::io::duplex(1024);
+        let mut ours = Moving {
+            stream: ours,
+            until: None,
+        };
+        // Slow, it still takes something: the time starts again.
+        let writing = tokio::spawn(async move { ours.write_all(&[1; 3000]).await });
+        for _ in 0..2 {
+            tokio::time::sleep(STALLED - Duration::from_secs(1)).await;
+            theirs.read_exact(&mut [0; 512]).await.expect("open");
+            assert!(!writing.is_finished());
+        }
+        tokio::time::sleep(STALLED + Duration::from_secs(1)).await;
+        let ended = writing.await.expect("no panic");
+        assert_eq!(ended.expect_err("cut").kind(), io::ErrorKind::TimedOut);
+    }
 
     #[test]
     fn one_visitor_does_not_take_every_place() {

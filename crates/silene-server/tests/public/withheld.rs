@@ -3,7 +3,7 @@
 
 use super::*;
 use silene_model::{
-    Archival, Domain, Link, Point, Relation, SourceRecord, Subject, SubjectKind, Text,
+    Archival, Domain, Link, Point, Record, Relation, SourceRecord, Subject, SubjectKind, Text,
 };
 use silene_policy::{Context, Field, Policy};
 use silene_store::{Mode, rfc3339};
@@ -303,12 +303,26 @@ fn hidden_title(word: &str) -> bool {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_download_under_way_ends_when_something_is_withdrawn() {
-    use axum::body::HttpBody;
-    async fn next(body: &mut Body) -> Option<Result<Vec<u8>, axum::Error>> {
-        let frame = std::future::poll_fn(|cx| std::pin::Pin::new(&mut *body).poll_frame(cx));
-        let data = |f: hyper::body::Frame<axum::body::Bytes>| f.into_data().unwrap().to_vec();
-        frame.await.map(|frame| frame.map(data))
-    }
+    // A rule changes: the publication closes, what is stored is filtered, and
+    // it opens again.
+    cut_by(|app, records| {
+        app.state.set_published(false).unwrap();
+        catalogue::full(&app.store, "musee", records("zqnewqz"));
+        app.state.set_published(true).unwrap();
+    })
+    .await;
+    // The source itself hides one, or no longer gives it.
+    cut_by(|app, _| catalogue::incremental(&app.store, "musee", &[], &["7"], 1)).await;
+    cut_by(|app, records| {
+        let mut fewer = records("zqoldqz");
+        fewer.pop();
+        catalogue::full(&app.store, "musee", fewer);
+    })
+    .await;
+    cut_by(|app, _| app.store.forget_source("musee").unwrap()).await;
+}
+
+async fn cut_by(change: impl Fn(&App, &dyn Fn(&str) -> Vec<Record>)) {
     let app = App::empty();
     let long = "x".repeat(20_000);
     let records = |word: &str| {
@@ -321,22 +335,12 @@ async fn a_download_under_way_ends_when_something_is_withdrawn() {
     let request = Request::get("/v1/export/jsonl")
         .body(Body::empty())
         .unwrap();
-    let mut body = app
-        .router
-        .clone()
-        .oneshot(request)
-        .await
-        .unwrap()
-        .into_body();
+    let mut body = app.ask(request).await.into_body();
     let first = next(&mut body).await.unwrap().unwrap();
     assert!(holds(&first, "zqoldqz"));
-    // The reader is slow, and all that may wait for it is made. Meanwhile a
-    // rule changes: the publication closes,
-    // what is stored is filtered, and it opens again.
+    // The reader is slow, and all that may wait for it is made.
     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-    app.state.set_published(false).unwrap();
-    catalogue::full(&app.store, "musee", records("zqnewqz"));
-    app.state.set_published(true).unwrap();
+    change(&app, &records);
     let mut whole = true;
     while let Some(piece) = next(&mut body).await {
         match piece {

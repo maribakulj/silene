@@ -5,7 +5,7 @@ use super::{
     links::Linking,
     looks::Looks,
     online::Checked,
-    program::Program,
+    program::{Program, Reach},
     readings::{Hold, Readings},
     secrets::{self, SecretFile},
     setup::safe_name,
@@ -274,6 +274,8 @@ impl AdminState {
                 .filter(|(_, name)| !name.is_empty())
                 .collect(),
             hosts: kept.hosts.clone(),
+            open_to_sites: about.reach == Reach::Internet,
+            metrics_key: kept.metrics_key.clone(),
             trusted_proxies: kept.trusted_proxies.clone(),
             access: if site.keys_only {
                 Access::KeysOnly
@@ -292,7 +294,6 @@ impl AdminState {
             per_minute: site.per_minute,
             formats,
             direct,
-            ..Settings::default()
         });
         self.settle()
     }
