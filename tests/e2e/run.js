@@ -123,7 +123,7 @@ async function publish(browser, name, { lang, js, phone, guide }) {
   });
   try {
     const page = await context.newPage();
-    const person = new Person(page, { folder, js, guide: guide && guideFor(name, lang) });
+    const person = new Person(page, { folder, js, guide: guide ? guideFor(name, lang) : null });
     await page.goto(server.link());
     const started = Date.now();
     let looking = 0;
@@ -313,7 +313,7 @@ async function lookInCorners(browser, lang, small, guide) {
         colorScheme: small ? "dark" : "light",
       });
     const screens = [];
-    await corners({ server, context, language: lang, person: (page) => Object.assign(new Person(page, { folder, guide: guide && guideFor("corners", lang) }), { screens }) });
+    await corners({ server, context, language: lang, person: (page) => Object.assign(new Person(page, { folder, guide: guide ? guideFor("corners", lang) : null }), { screens }) });
     console.log(`ok ${label}: ${screens.length} screens`);
   } catch (error) {
     error.message = `${label}: ${error.message}`;
