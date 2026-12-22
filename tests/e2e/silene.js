@@ -1,0 +1,61 @@
+// Starts Silene the way a person does, on a folder of its own.
+"use strict";
+const { execFileSync, spawn } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const ROOT = path.join(__dirname, "../..");
+const PROGRAM = process.env.SILENE_PROGRAM || path.join(ROOT, "target/debug/silene");
+
+exports.start = async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "silene-e2e-"));
+  const data = path.join(home, ".silene");
+  fs.cpSync(path.join(__dirname, "fixtures/photographies"), path.join(home, "Photographies"), { recursive: true });
+  const env = {
+    ...process.env,
+    HOME: home,
+    XDG_CONFIG_HOME: home,
+    XDG_DATA_HOME: home,
+    SILENE_DATA: data,
+    // Not the real browser of whoever runs this.
+    SILENE_BROWSER: process.platform === "win32" ? PROGRAM : "/bin/true",
+  };
+  const run = (...words) => execFileSync(PROGRAM, words, { env, encoding: "utf8" }).trim();
+  const child = spawn(PROGRAM, ["--background", "--port", "0"], { env, stdio: "ignore" });
+  for (let i = 0; ; i++) {
+    try {
+      run("status");
+      break;
+    } catch (error) {
+      if (i > 100) throw error;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+  }
+  return {
+    home,
+    data,
+    /** The address that opens the private pages, once. */
+    link: () => run("open", "--print"),
+    /** What Silene wrote, except the files people sent, which stay private. */
+    written: () => {
+      const all = [];
+      const walk = (folder) => {
+        for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+          const at = path.join(folder, entry.name);
+          if (entry.isDirectory()) {
+            if (entry.name !== "uploads") walk(at);
+          } else all.push([path.relative(data, at), fs.readFileSync(at)]);
+        }
+      };
+      walk(data);
+      return all;
+    },
+    stop: async () => {
+      const ended = new Promise((done) => child.once("exit", done));
+      run("quit");
+      await ended;
+      fs.rmSync(home, { recursive: true, force: true });
+    },
+  };
+};

@@ -320,12 +320,20 @@ pub fn roll_back(settings: &Settings, install: &Install) -> Result<Version> {
     Ok(previous.version)
 }
 
-/// Starts the program that has just been put in place.
-pub fn relaunch(install: &Install) -> Result<()> {
+/// Starts the program in place, new or old, on the same data.
+pub fn relaunch(install: &Install, data: &Path) -> Result<()> {
     match install {
-        Install::Mac(bundle) => run(Command::new("/usr/bin/open").arg("-n").arg(bundle)),
+        Install::Mac(bundle) => run(Command::new("/usr/bin/open")
+            .arg("-n")
+            .arg(bundle)
+            .arg("--args")
+            .arg("--data")
+            .arg(data)),
         _ => {
-            Command::new(install.launcher()?).spawn()?;
+            Command::new(install.launcher()?)
+                .arg("--data")
+                .arg(data)
+                .spawn()?;
             Ok(())
         }
     }

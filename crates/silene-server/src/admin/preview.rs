@@ -1,0 +1,391 @@
+//! Before and after: the person's own records beside what the public will see
+//! of them, then the button that publishes, and what follows it.
+
+use super::{
+    draft::{Draft, Found, Step},
+    looks::{Look, Sample, has_photograph},
+    setup::short,
+    state::{AdminState, Kept},
+    values,
+    view::{Page, Posted, Trouble, go, name_of},
+};
+use axum::{
+    Router,
+    extract::Path,
+    response::Response,
+    routing::{get, post},
+};
+use minijinja::{Value, context};
+use silene_model::{SensitiveKind, SourceRecord};
+use silene_policy::{Context, Decision, Field, Published};
+use silene_sources::{
+    config::Source,
+    failure::Code,
+    sync::{Report, Request, refusal_name},
+};
+use std::{collections::BTreeMap, time::Duration};
+
+/// Records shown one after the other.
+const SHOWN: usize = 5;
+/// Records the figures are made from; for a file, nearly always all of them.
+const COUNTED: usize = 5000;
+const MOST_PATHS: usize = 200;
+const PATIENCE: Duration = Duration::from_secs(5);
+const QUICK: Duration = Duration::from_millis(1500);
+
+pub fn router() -> Router<AdminState> {
+    Router::new()
+        .route("/admin/s/{key}/publish", post(publish))
+        .route("/admin/s/{key}/progress", get(progress))
+        .route("/admin/s/{key}/stop", post(stop))
+        .route("/admin/s/{key}/done", get(done))
+        .route("/admin/s/{key}/review", get(review))
+}
+
+fn sensitive_name(kind: SensitiveKind) -> String {
+    format!("never.{}", name_of(kind))
+}
+
+/// The figures of a whole sample.
+#[derive(Default)]
+struct Figures {
+    published: u64,
+    refused: BTreeMap<&'static str, u64>,
+    withheld: BTreeMap<String, u64>,
+    never: BTreeMap<String, u64>,
+    unread: BTreeMap<(String, String), u64>,
+}
+
+impl Figures {
+    fn of(source: &Source, records: &[SourceRecord], context: &Context) -> (Self, Vec<usize>) {
+        let mut out = Self::default();
+        // The records that show the most of what is at stake come first.
+        let mut telling: Vec<(usize, usize)> = Vec::new();
+        for (i, record) in records.iter().take(COUNTED).enumerate() {
+            for s in &record.sensitive {
+                *out.never.entry(sensitive_name(s.kind)).or_default() += 1;
+            }
+            for u in &record.unread {
+                let place = (u.path.clone(), u.reason.clone());
+                *out.unread.entry(place).or_default() += 1;
+            }
+            match source.policy.apply(record.clone(), context) {
+                Decision::Publish { mut withheld, .. } => {
+                    out.published += 1;
+                    if has_photograph(record) && !source.policy.allows(&Field::Images) {
+                        withheld.insert(Field::Images.name());
+                    }
+                    telling.push((withheld.len() + record.record.titles.len().min(1) * 3, i));
+                    for name in withheld {
+                        *out.withheld.entry(name).or_default() += 1;
+                    }
+                }
+                Decision::Refuse(why) => {
+                    *out.refused.entry(refusal_name(&why)).or_default() += 1;
+                    telling.push((0, i));
+                }
+            }
+        }
+        telling.sort_by_key(|(weight, i)| (std::cmp::Reverse(*weight), *i));
+        let shown = telling.into_iter().take(SHOWN).map(|t| t.1).collect();
+        (out, shown)
+    }
+}
+
+impl Page {
+    pub(super) fn preview(
+        &self,
+        key: &str,
+        draft: &Draft,
+        sample: &Sample,
+        n: usize,
+    ) -> Result<Value, Trouble> {
+        let source = draft.source.as_ref().ok_or_else(Trouble::missing)?;
+        let context = Context {
+            today: self.admin.today(),
+        };
+        let (figures, mut telling) = Figures::of(source, &sample.records, &context);
+        if !sample.pictures.is_empty() {
+            // Those whose photograph can be shown.
+            let mut all = sample.records.iter().enumerate();
+            let seen = all
+                .by_ref()
+                .filter(|(_, r)| sample.pictures.contains_key(&r.record.id));
+            telling = seen.map(|(i, _)| i).take(SHOWN).collect();
+        }
+        let n = n.min(telling.len().saturating_sub(1));
+        let record = telling.get(n).and_then(|i| sample.records.get(*i));
+        let record = record.ok_or_else(Trouble::missing)?;
+        let old = self.admin.source(key)?;
+        let changes = old.as_ref().map(|old| {
+            let (a, b) = (&old.source.policy.fields, &source.policy.fields);
+            let names = |f: &Field| self.field_label(f, source.domain);
+            context! {
+                added => b.difference(a).map(names).collect::<Vec<_>>(),
+                removed => a.difference(b).map(names).collect::<Vec<_>>(),
+                closes => super::readings::hold(&old.source, source).is_some(),
+            }
+        });
+        let counted = |list: BTreeMap<String, u64>| -> Vec<Value> {
+            list.into_iter()
+                .map(|(label, count)| context!(label, count))
+                .collect()
+        };
+        let withheld = figures
+            .withheld
+            .into_iter()
+            .filter_map(|(name, count)| {
+                let field = Field::from_name(&name)?;
+                Some((self.field_label(&field, source.domain), count))
+            })
+            .collect();
+        let patrons = figures
+            .never
+            .contains_key(&sensitive_name(SensitiveKind::Patron));
+        let never = figures
+            .never
+            .into_iter()
+            .map(|(name, count)| (self.say(&name), count))
+            .collect();
+        Ok(context! {
+            n => n + 1,
+            of => telling.len(),
+            before => self.before(record, source, &context),
+            picture => sample.pictures.keys().position(|id| *id == record.record.id),
+            pictured => source.policy.allows(&Field::Images),
+            after => self.after(key, record, source, &context)?,
+            looked => sample.records.len(),
+            published => figures.published,
+            refused => figures
+                .refused
+                .iter()
+                .map(|(why, count)| context!(why => *why, count => *count))
+                .collect::<Vec<_>>(),
+            withheld => counted(withheld),
+            never => counted(never),
+            patrons,
+            mapped => source.mapping.is_some(),
+            unread => figures
+                .unread
+                .into_iter()
+                .take(MOST_PATHS)
+                .map(|((path, reason), count)| context!(path, reason, count))
+                .collect::<Vec<_>>(),
+            changes,
+        })
+    }
+
+    /// Everything Silene read of a record, with what the public will not see.
+    fn before(&self, record: &SourceRecord, source: &Source, context: &Context) -> Value {
+        let r = &record.record;
+        let mut fields = Field::all();
+        fields.extend(r.extra.keys().cloned().map(Field::Extra));
+        let rows: Vec<Value> = fields
+            .into_iter()
+            .filter_map(|field| {
+                let held = values::of_field(r, &field, context);
+                let photograph = field == Field::Images && has_photograph(record);
+                (photograph || !held.is_empty()).then(|| {
+                    context! {
+                        photograph,
+                        label => self.field_label(&field, source.domain),
+                        values => held.iter().take(8).map(|v| short(v, 400)).collect::<Vec<_>>(),
+                        more => held.len().saturating_sub(8),
+                        shown => source.policy.allows(&field),
+                    }
+                })
+            })
+            .collect();
+        let mut never: Vec<String> = record
+            .sensitive
+            .iter()
+            .map(|s| self.say(&sensitive_name(s.kind)))
+            .collect();
+        never.dedup();
+        context!(rows, never)
+    }
+
+    fn after(
+        &self,
+        key: &str,
+        record: &SourceRecord,
+        source: &Source,
+        context: &Context,
+    ) -> Result<Value, Trouble> {
+        Ok(match source.policy.apply(record.clone(), context) {
+            Decision::Refuse(why) => context!(refused => refusal_name(&why)),
+            Decision::Publish { record: public, .. } => {
+                let item = Published {
+                    id: silene_store::public_id(key, &public.id),
+                    source: key.to_owned(),
+                    record: *public,
+                    updated: silene_store::rfc3339(self.admin.store().now()),
+                };
+                let settings = self.admin.0.public.settings();
+                let drawn = crate::page::record::fragment(&item, settings, self.language);
+                let html = drawn.map_err(|p| Trouble::Broken(p.detail))?;
+                // Its title is not the title of this page.
+                let html = html.replace("<h1", "<h3").replace("</h1>", "</h3>");
+                let html = html.replace("<h2", "<h4").replace("</h2>", "</h4>");
+                context!(html => Value::from_safe_string(html))
+            }
+        })
+    }
+}
+
+/// The answers given so far, each with its "change".
+async fn review(page: Page, Path(key): Path<String>) -> Response {
+    page.run(move |page| {
+        let Some(draft) = page.admin.draft(&key)? else {
+            return Err(Trouble::missing());
+        };
+        let source = draft.source.as_ref().ok_or_else(Trouble::missing)?;
+        let policy = &source.policy;
+        let label = |f: &Field| page.field_label(f, source.domain);
+        // Those the records hold, when they could be looked at in time.
+        let sample = match page.admin.look_a_while(&key, QUICK)? {
+            Some((_, Look::Ready(sample))) => Some(sample),
+            _ => None,
+        };
+        let held = |f: &&Field| {
+            let fields = sample.as_ref().map(|s| &s.fields);
+            fields.is_none_or(|fields| fields.iter().any(|p| p.field == **f))
+        };
+        page.show(
+            "review.html",
+            context! {
+                key => &key,
+                name => &source.name,
+                software => &draft.software,
+                address => if draft.file.is_some() { &draft.file } else { &None },
+                typed => &source.connection.address,
+                trade => name_of(source.domain),
+                fields => policy.fields.iter().filter(held).map(label).collect::<Vec<_>>(),
+                collections => policy.collections.as_ref().map(|c| c.iter().cloned().collect::<Vec<_>>()),
+                sets => source.connection.options.sets.len(),
+                has_columns => source.mapping.is_some(),
+                changed => page.admin.source(&key)?.is_none_or(|old| old.source != *source),
+            },
+        )
+    })
+    .await
+}
+
+async fn publish(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response {
+    page.run(move |page| {
+        let mut draft = page.admin.draft(&key)?.ok_or_else(Trouble::missing)?;
+        if draft.found != Some(Found::Ready) {
+            return go(format!("/admin/s/{key}"));
+        }
+        // Not before every question has its answer, and the preview was shown.
+        let (_, look) = page
+            .admin
+            .look_a_while(&key, PATIENCE)?
+            .ok_or_else(Trouble::missing)?;
+        let Look::Ready(sample) = look else {
+            return go(format!("/admin/s/{key}"));
+        };
+        let next = draft.next(&sample);
+        if next != Step::Preview {
+            return go(format!("/admin/s/{key}/{}", next.name()));
+        }
+        let source = draft.source.take().ok_or_else(Trouble::missing)?;
+        page.admin.put_in_force(Kept {
+            source,
+            software: draft.software.clone(),
+            file: draft.file.clone(),
+        })?;
+        page.admin.drop_draft(&key)?;
+        page.admin.0.looks.forget(&key);
+        page.admin.read(&key, Request::default());
+        page.admin.wait_for_reading(&key, PATIENCE);
+        after_reading(page, &key)
+    })
+    .await
+}
+
+/// The progress page while it lasts, then how it ended.
+fn after_reading(page: &Page, key: &str) -> Result<Response, Trouble> {
+    let ended = page.admin.progress(key).is_none();
+    let failed = page.admin.outcome(key)?.is_none_or(|o| o.failure.is_some());
+    go(match (ended, failed) {
+        (false, _) => format!("/admin/s/{key}/progress"),
+        (true, false) => format!("/admin/s/{key}/done"),
+        (true, true) => "/admin".to_owned(),
+    })
+}
+
+async fn progress(page: Page, Path(key): Path<String>) -> Response {
+    page.run(move |page| {
+        let kept = page.admin.source(&key)?.ok_or_else(Trouble::missing)?;
+        let Some(progress) = page.admin.progress(&key) else {
+            return after_reading(page, &key);
+        };
+        let Report {
+            read, announced, ..
+        } = progress.report;
+        let total = announced.filter(|t| *t >= read && *t > 0);
+        page.show(
+            "progress.html",
+            context! {
+                key => &key,
+                name => &kept.source.name,
+                trade => name_of(kept.source.domain),
+                read,
+                total,
+                percent => total.map(|t| read * 100 / t),
+                first => page.admin.outcome(&key)?.is_none(),
+            },
+        )
+    })
+    .await
+}
+
+async fn stop(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response {
+    page.run(move |page| {
+        page.admin.cancel_reading(&key);
+        page.admin.wait_for_reading(&key, PATIENCE);
+        go("/admin")
+    })
+    .await
+}
+
+async fn done(page: Page, Path(key): Path<String>) -> Response {
+    page.run(move |page| {
+        let kept = page.admin.source(&key)?.ok_or_else(Trouble::missing)?;
+        let outcome = page.admin.outcome(&key)?.unwrap_or_default();
+        let report = outcome.report.unwrap_or_default();
+        let about = page.admin.0.program.about();
+        let formats: Vec<String> = page
+            .admin
+            .0
+            .public
+            .settings()
+            .formats
+            .iter()
+            .map(|f| f.label.to_owned())
+            .collect();
+        page.show(
+            "done.html",
+            context! {
+                key => &key,
+                name => &kept.source.name,
+                trade => name_of(kept.source.domain),
+                records => report.records,
+                failed => report.failed,
+                url => about.public_url,
+                network => about.reach == super::program::Reach::Network,
+                at_login => about.at_login,
+                formats,
+                open => page.admin.0.public.published(),
+            },
+        )
+    })
+    .await
+}
+
+/// Only to say, on a page, what a stored failure was.
+pub fn code_named(name: &str) -> Code {
+    let found = Code::ALL.iter().copied().find(|c| c.name() == name);
+    found.unwrap_or(Code::ProtocolError)
+}

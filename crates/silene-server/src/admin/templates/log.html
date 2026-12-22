@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ t("x.log") }}{% endblock %}
+{% block content %}
+<p class="where"><a href="/admin/expert">{{ t("back") }}</a></p>
+<h1>{{ t("x.log") }}</h1>
+<p>{{ t("x.log.text") }}</p>
+<pre class="log" tabindex="0" aria-label="{{ t('x.log') }}">{{ text }}</pre>
+{% endblock %}

@@ -59,8 +59,8 @@ codes! {
         "Le certificat de sécurité du site n'est pas valable. Demandez à l'informatique de le corriger, ou d'indiquer à Silene l'autorité interne qui l'a signé.",
         "The site's security certificate is not valid. Ask your IT service to fix it, or to tell Silene which internal authority signed it.";
     InsecureCredentials, "insecure_credentials",
-        "Un mot de passe ne peut pas partir vers une adresse sans HTTPS : n'importe qui pourrait le lire en chemin.",
-        "A password cannot be sent to an address without HTTPS: anyone could read it on the way.";
+        "Un mot de passe ne peut pas partir vers une adresse non protégée : n'importe qui pourrait le lire en chemin.",
+        "A password cannot be sent to an unprotected address: anyone could read it on the way.";
     MissingSecret, "missing_secret",
         "Le mot de passe ou la clé de cette source n'est pas enregistré.",
         "The password or key of this source is not stored.";

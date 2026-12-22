@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ead xmlns="urn:isbn:1-931666-22-9">
+  <eadheader><eadid countrycode="FR">FRAD099_12Fi</eadid><filedesc><titlestmt><titleproper>Fonds de la commune de Saint-Aubert</titleproper></titlestmt></filedesc></eadheader>
+  <archdesc level="fonds">
+    <did><unitid>12 Fi</unitid><unittitle>Commune de Saint-Aubert</unittitle><unitdate normal="1801/1940">1801-1940</unitdate>
+      <origination><corpname>Commune de Saint-Aubert</corpname></origination>
+      <repository><corpname>Archives de Saint-Aubert</corpname></repository></did>
+    <bioghist><p>La commune est créée en 1790.</p></bioghist>
+    <dsc>
+      <c level="series" id="s1">
+        <did><unitid>12 Fi 1</unitid><unittitle>Délibérations</unittitle><unitdate normal="1801/1850">1801-1850</unitdate></did>
+        <c level="file" id="f11">
+          <did><unitid>12 Fi 1/1</unitid><unittitle>Délibérations, dossier 1</unittitle>
+            <unitdate normal="1811">1811</unitdate>
+            <physdesc><extent>3 pièces</extent></physdesc>
+            <physloc audience="internal">CANARI-MAGASIN-11</physloc></did>
+          <scopecontent><p>Plans, lettres et procès-verbaux du dossier 1.</p></scopecontent>
+        </c>
+        <c level="file" id="f12">
+          <did><unitid>12 Fi 1/2</unitid><unittitle>Délibérations, dossier 2</unittitle>
+            <unitdate normal="1812">1812</unitdate>
+            <physdesc><extent>4 pièces</extent></physdesc>
+            <physloc audience="internal">CANARI-MAGASIN-12</physloc></did>
+          <scopecontent><p>Plans, lettres et procès-verbaux du dossier 2.</p></scopecontent>
+        </c>
+        <c level="file" id="f13">
+          <did><unitid>12 Fi 1/3</unitid><unittitle>Délibérations, dossier 3</unittitle>
+            <unitdate normal="1813">1813</unitdate>
+            <physdesc><extent>5 pièces</extent></physdesc>
+            <physloc audience="internal">CANARI-MAGASIN-13</physloc></did>
+          <scopecontent><p>Plans, lettres et procès-verbaux du dossier 3.</p></scopecontent>
+        </c>
+        <c level="file" id="f14" audience="internal">
+          <did><unitid>12 Fi 1/4</unitid><unittitle>Délibérations, dossier 4 CANARI-INTERNE</unittitle>
+            <unitdate normal="1814">1814</unitdate>
+            <physdesc><extent>6 pièces</extent></physdesc>
+            <physloc audience="internal">CANARI-MAGASIN-14</physloc></did>
+          <scopecontent><p>Plans, lettres et procès-verbaux du dossier 4.</p></scopecontent>
+        </c>
+        <c level="file" id="f15">
+          <did><unitid>12 Fi 1/5</unitid><unittitle>Délibérations, dossier 5</unittitle>
+            <unitdate normal="1815">1815</unitdate>
+            <physdesc><extent>7 pièces</extent></physdesc>
+            <physloc audience="internal">CANARI-MAGASIN-15</physloc></did>
+          <scopecontent><p>Plans, lettres et procès-verbaux du dossier 5.</p></scopecontent>
+        </c>
+      </c>
+      <c level="series" id="s2">
+        <did><unitid>12 Fi 2</unitid><unittitle>Travaux publics</unittitle><unitdate normal="1850/1914">1850-1914</unitdate></did>
+        <c level="file" id="f21">
+          <did><unitid>12 Fi 2/1</unitid><unittitle>Travaux publics, dossier 1</unittitle>
+            <unitdate normal="1821">1821</unitdate>
+            <physdesc><extent>3 pièces</extent></physdesc>
+            <physloc audience="internal">CANARI-MAGASIN-21</physloc></did>
+          <scopecontent><p>Plans, lettres et procès-verbaux du dossier 1.</p></scopecontent>
+        </c>
+        <c level="file" id="f22">
+          <did><unitid>12 Fi 2/2</unitid><unittitle>Travaux publics, dossier 2</unittitle>
+            <unitdate normal="1822">1822</unitdate>
+            <physdesc><extent>4 pièces</extent></physdesc>
+            <physloc audience="internal">CANARI-MAGASIN-22</physloc></did>
+          <scopecontent><p>Plans, lettres et procès-verbaux du dossier 2.</p></scopecontent>
+        </c>
+        <c level="file" id="f23">
+          <did><unitid>12 Fi 2/3</unitid><unittitle>Travaux publics, dossier 3</unittitle>
+            <unitdate normal="1823">1823</unitdate>
+            <physdesc><extent>5 pièces</extent></physdesc>
+            <physloc audience="internal">CANARI-MAGASIN-23</physloc></did>
+          <scopecontent><p>Plans, lettres et procès-verbaux du dossier 3.</p></scopecontent>
+        </c>
+        <c level="file" id="f24" audience="internal">
+          <did><unitid>12 Fi 2/4</unitid><unittitle>Travaux publics, dossier 4 CANARI-INTERNE</unittitle>
+            <unitdate normal="1824">1824</unitdate>
+            <physdesc><extent>6 pièces</extent></physdesc>
+            <physloc audience="internal">CANARI-MAGASIN-24</physloc></did>
+          <scopecontent><p>Plans, lettres et procès-verbaux du dossier 4.</p></scopecontent>
+        </c>
+        <c level="file" id="f25">
+          <did><unitid>12 Fi 2/5</unitid><unittitle>Travaux publics, dossier 5</unittitle>
+            <unitdate normal="1825">1825</unitdate>
+            <physdesc><extent>7 pièces</extent></physdesc>
+            <physloc audience="internal">CANARI-MAGASIN-25</physloc></did>
+          <scopecontent><p>Plans, lettres et procès-verbaux du dossier 5.</p></scopecontent>
+        </c>
+      </c>
+      <c level="series" id="s3">
+        <did><unitid>12 Fi 3</unitid><unittitle>Écoles</unittitle><unitdate normal="1833/1940">1833-1940</unitdate></did>
+        <c level="file" id="f31">
+          <did><unitid>12 Fi 3/1</unitid><unittitle>Écoles, dossier 1</unittitle>
+            <unitdate normal="1831">1831</unitdate>
+            <physdesc><extent>3 pièces</extent></physdesc>
+            <physloc audience="internal">CANARI-MAGASIN-31</physloc></did>
+          <scopecontent><p>Plans, lettres et procès-verbaux du dossier 1.</p></scopecontent>
+        </c>
+        <c level="file" id="f32">
+          <did><unitid>12 Fi 3/2</unitid><unittitle>Écoles, dossier 2</unittitle>
+            <unitdate normal="1832">1832</unitdate>
+            <physdesc><extent>4 pièces</extent></physdesc>
+            <physloc audience="internal">CANARI-MAGASIN-32</physloc></did>
+          <scopecontent><p>Plans, lettres et procès-verbaux du dossier 2.</p></scopecontent>
+        </c>
+        <c level="file" id="f33">
+          <did><unitid>12 Fi 3/3</unitid><unittitle>Écoles, dossier 3</unittitle>
+            <unitdate normal="1833">1833</unitdate>
+            <physdesc><extent>5 pièces</extent></physdesc>
+            <physloc audience="internal">CANARI-MAGASIN-33</physloc></did>
+          <scopecontent><p>Plans, lettres et procès-verbaux du dossier 3.</p></scopecontent>
+        </c>
+        <c level="file" id="f34" audience="internal">
+          <did><unitid>12 Fi 3/4</unitid><unittitle>Écoles, dossier 4 CANARI-INTERNE</unittitle>
+            <unitdate normal="1834">1834</unitdate>
+            <physdesc><extent>6 pièces</extent></physdesc>
+            <physloc audience="internal">CANARI-MAGASIN-34</physloc></did>
+          <scopecontent><p>Plans, lettres et procès-verbaux du dossier 4.</p></scopecontent>
+        </c>
+        <c level="file" id="f35">
+          <did><unitid>12 Fi 3/5</unitid><unittitle>Écoles, dossier 5</unittitle>
+            <unitdate normal="1835">1835</unitdate>
+            <physdesc><extent>7 pièces</extent></physdesc>
+            <physloc audience="internal">CANARI-MAGASIN-35</physloc></did>
+          <scopecontent><p>Plans, lettres et procès-verbaux du dossier 5.</p></scopecontent>
+        </c>
+      </c>
+    </dsc>
+  </archdesc>
+</ead>

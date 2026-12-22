@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ t("x.configuration") }}{% endblock %}
+{% block content %}
+<p class="where"><a href="/admin/expert">{{ t("back") }}</a></p>
+<h1>{{ t("x.configuration") }}</h1>
+{% if count is not none %}<p class="notice good" role="status">{{ t("x.imported", n=count) }} <a href="/admin">{{ t("menu.home") }}</a></p>{% endif %}
+<p class="lead">{{ t("x.export.text") }}</p>
+<p><a class="button second" href="/admin/expert/configuration.toml">{{ t("x.export") }}</a></p>
+<form method="post" action="/admin/expert/configuration">
+{% include "proof.html" %}
+<p class="field"><label for="text">{{ t("x.import.text") }}</label><textarea id="text" name="text" rows="14" class="code" spellcheck="false" required></textarea></p>
+<div class="actions"><button>{{ t("x.import") }}</button></div>
+</form>
+{% endblock %}

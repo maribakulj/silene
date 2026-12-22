@@ -1,0 +1,505 @@
+//! The private side as the person who runs it meets it: every test goes
+//! through the router, with a small stand-in for the program.
+
+#![allow(clippy::unwrap_used)]
+
+use axum::{
+    Json, Router,
+    body::{Body, to_bytes},
+    http::{HeaderMap, Method, Request, StatusCode, Uri, header},
+    response::{Html, IntoResponse, Response},
+};
+use serde_json::json;
+use silene_server::{
+    AppState, Language, Settings,
+    admin::{self, About, AdminState, News, Program, Reach, Said},
+    public_router,
+};
+use silene_store::Store;
+use std::{fs::File, path::Path, sync::Arc, time::Duration};
+use tempfile::TempDir;
+use tower::ServiceExt;
+
+/// A desktop where nothing happens.
+struct Desk;
+
+impl Program for Desk {
+    fn about(&self) -> About {
+        About {
+            desktop: true,
+            public_url: "http://127.0.0.1:7453".to_owned(),
+            ..About::default()
+        }
+    }
+    fn set_language(&self, _: Language) -> Said<()> {
+        Ok(())
+    }
+    fn set_reach(&self, _: Reach) -> Said<()> {
+        Ok(())
+    }
+    fn set_at_login(&self, _: bool) -> Said<()> {
+        Ok(())
+    }
+    fn news(&self) -> News {
+        News::default()
+    }
+    fn look_for_update(&self) {}
+    fn install_update(&self) {}
+    fn undo_update(&self) {}
+    fn set_update_daily(&self, _: bool) -> Said<()> {
+        Ok(())
+    }
+    fn backup(&self, _: bool) -> Said<(String, File)> {
+        Err("no backup here".to_owned())
+    }
+    fn restore(&self, _: &Path) -> Said<()> {
+        Ok(())
+    }
+    fn quit(&self) {}
+    fn erase(&self) {}
+    fn log(&self) -> String {
+        String::new()
+    }
+}
+
+struct Desktop {
+    data: TempDir,
+    public: Router,
+    private: Router,
+    admin: AdminState,
+}
+
+struct Reply {
+    status: StatusCode,
+    to: String,
+    text: String,
+}
+
+async fn ask(router: &Router, request: Request<Body>) -> Reply {
+    let answer = router.clone().oneshot(request).await.unwrap();
+    let status = answer.status();
+    let to = answer.headers().get(header::LOCATION);
+    let to = to.map_or("", |v| v.to_str().unwrap()).to_owned();
+    let bytes = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    Reply { status, to, text }
+}
+
+fn asking(address: &str) -> Request<Body> {
+    Request::get(address)
+        .header(header::ACCEPT_LANGUAGE, "en")
+        .body(Body::empty())
+        .unwrap()
+}
+
+fn sending(address: &str, body: &str) -> Request<Body> {
+    Request::post(address)
+        .header(header::ACCEPT_LANGUAGE, "en")
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(Body::from(body.to_owned()))
+        .unwrap()
+}
+
+impl Desktop {
+    fn open(data: TempDir) -> Self {
+        let store = Store::open(data.path().join("silene.sqlite")).unwrap();
+        let state = AppState::new(store, Settings::default()).unwrap();
+        let admin = AdminState::new(state.clone(), Arc::new(Desk), data.path()).unwrap();
+        admin.start().unwrap();
+        Self {
+            data,
+            public: public_router(state),
+            private: admin::router(admin.clone()),
+            admin,
+        }
+    }
+
+    fn new() -> Self {
+        Self::open(tempfile::tempdir().unwrap())
+    }
+
+    /// Stops, and starts again on the same data.
+    fn again(self) -> Self {
+        let Self {
+            data,
+            public,
+            private,
+            admin,
+        } = self;
+        drop((public, private));
+        admin.stop();
+        admin.close();
+        Self::open(data)
+    }
+
+    /// A page, once whatever Silene does behind it has ended.
+    async fn page(&self, address: &str) -> (String, String) {
+        let mut at = address.to_owned();
+        for _ in 0..200 {
+            let reply = ask(&self.private, asking(&at)).await;
+            if reply.status == StatusCode::SEE_OTHER {
+                at = reply.to;
+            } else if reply.text.contains("data-refresh") {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            } else {
+                assert_eq!(reply.status, StatusCode::OK, "{at}: {}", reply.text);
+                return (at, reply.text);
+            }
+        }
+        panic!("{at} never ends");
+    }
+
+    async fn proof(&self) -> String {
+        let text = ask(&self.private, asking("/admin/language")).await.text;
+        let rest = text.split("name=\"proof\" value=\"").nth(1).unwrap();
+        rest.split('"').next().unwrap().to_owned()
+    }
+
+    /// Sends a form, and gives the page it leads to.
+    async fn send(&self, address: &str, body: &str) -> (String, String) {
+        let body = format!("proof={}&{body}", self.proof().await);
+        let reply = ask(&self.private, sending(address, &body)).await;
+        assert_eq!(
+            reply.status,
+            StatusCode::SEE_OTHER,
+            "{address}: {}",
+            reply.text
+        );
+        self.page(&reply.to).await
+    }
+
+    async fn upload(&self, address: &str, name: &str, content: &str) -> (String, String) {
+        let proof = self.proof().await;
+        let body = format!(
+            "--cut\r\nContent-Disposition: form-data; name=\"proof\"\r\n\r\n{proof}\r\n\
+             --cut\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n\r\n\
+             {content}\r\n--cut--\r\n"
+        );
+        let request = Request::post(address)
+            .header(header::CONTENT_TYPE, "multipart/form-data; boundary=cut")
+            .body(Body::from(body))
+            .unwrap();
+        let reply = ask(&self.private, request).await;
+        assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.text);
+        self.page(&reply.to).await
+    }
+
+    async fn public(&self, address: &str) -> Reply {
+        ask(&self.public, asking(address)).await
+    }
+
+    async fn total(&self) -> u64 {
+        let reply = self.public("/v1/search").await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.text);
+        let found: serde_json::Value = serde_json::from_str(&reply.text).unwrap();
+        found["total"].as_u64().unwrap()
+    }
+
+    /// The museum's table, up to the button that publishes.
+    async fn prepare(&self, rows: usize) -> String {
+        self.send("/admin/language", "language=en").await;
+        self.upload("/admin/new", "objects.csv", &table(rows)).await;
+        self.send("/admin/s/objects/trade", "trade=museum").await;
+        let (at, page) = self.send("/admin/s/objects/columns", COLUMNS).await;
+        assert_eq!(at, "/admin/s/objects/fields", "{page}");
+        self.send("/admin/s/objects/fields", FIELDS).await;
+        let (at, page) = self
+            .send("/admin/s/objects/reach", "site=Museum&reach=computer")
+            .await;
+        assert_eq!(at, "/admin/s/objects/preview", "{page}");
+        page
+    }
+
+    async fn publish(&self, rows: usize) {
+        self.prepare(rows).await;
+        let (at, page) = self.send("/admin/s/objects/publish", "").await;
+        assert_eq!(at, "/admin/s/objects/done", "{page}");
+    }
+}
+
+const COLUMNS: &str = "column:Inventory+number=inventory&column:Title=title\
+    &column:Artist=creator&column:Description=description&column:Insurance+value=insurance\
+    &column:Public=visibility&public_of=Public&public_value=yes";
+const FIELDS: &str = "field=titles&field=identifiers&field=makers&field=descriptions";
+
+/// One row in ten is not public.
+fn table(rows: usize) -> String {
+    let mut out = "Inventory number;Title;Artist;Description;Insurance value;Public\n".to_owned();
+    for n in 1..=rows {
+        let public = if n % 10 == 0 { "no" } else { "yes" };
+        out.push_str(&format!(
+            "1990.{n};Teapot {n};Ada Fairlie;In good condition;CANARY-{n};{public}\n"
+        ));
+    }
+    out
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn answers_survive_and_nothing_is_public_before_the_button() {
+    let desk = Desktop::new();
+    let page = desk.prepare(20).await;
+    assert!(page.contains("Teapot"), "{page}");
+    assert!(!page.contains("CANARY"), "{page}");
+    let closed = desk.public("/v1/search").await;
+    assert_eq!(closed.status, StatusCode::SERVICE_UNAVAILABLE);
+
+    // The computer was switched off.
+    let desk = desk.again();
+    let (at, page) = desk.page("/admin").await;
+    assert_eq!(at, "/admin/s/objects/preview", "{page}");
+    let (at, _) = desk.send("/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/s/objects/done");
+    assert_eq!(desk.total().await, 18);
+    for address in ["/", "/v1/search?include=record", "/v1/search?q=CANARY"] {
+        let text = desk.public(address).await.text;
+        assert!(!text.contains("CANARY-"), "{address}: {text}");
+    }
+    let desk = desk.again();
+    assert_eq!(desk.total().await, 18, "published again when it starts");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_draft_changes_nothing_and_what_it_withdraws_goes_at_once() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    let records = "/v1/search?include=record&page_size=100";
+    let before = desk.public(records).await.text;
+    assert!(before.contains("Fairlie"));
+
+    desk.send("/admin/s/objects/change", "").await;
+    let (at, page) = desk
+        .send("/admin/s/objects/fields", "field=titles&field=identifiers")
+        .await;
+    assert_eq!(at, "/admin/s/objects/preview");
+    assert!(page.contains("No longer published"), "{page}");
+    assert_eq!(desk.public(records).await.text, before);
+
+    // The file is gone: what is stored has to be filtered without it.
+    std::fs::remove_file(desk.data.path().join("uploads/objects/objects.csv")).unwrap();
+    let proof = desk.proof().await;
+    let applied = sending("/admin/s/objects/publish", &format!("proof={proof}"));
+    ask(&desk.private, applied).await;
+    let after = desk.public(records).await.text;
+    assert!(!after.contains("Fairlie"), "{after}");
+    desk.page("/admin").await;
+    let after = desk.public(records).await.text;
+    assert!(!after.contains("Fairlie"), "{after}");
+    assert_eq!(desk.total().await, 18);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rule_the_stored_records_cannot_answer_closes_the_catalogue() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    desk.send("/admin/s/objects/change", "").await;
+    // Only the rows marked "no" may be seen after all.
+    let columns = COLUMNS.replace("public_value=yes", "public_value=no");
+    desk.send("/admin/s/objects/columns", &columns).await;
+    desk.send("/admin/s/objects/fields", FIELDS).await;
+    let (at, page) = desk.page("/admin/s/objects/preview").await;
+    assert_eq!(at, "/admin/s/objects/preview", "{page}");
+    std::fs::remove_file(desk.data.path().join("uploads/objects/objects.csv")).unwrap();
+
+    let proof = desk.proof().await;
+    let applied = sending("/admin/s/objects/publish", &format!("proof={proof}"));
+    ask(&desk.private, applied).await;
+    let desk = desk.again();
+    let closed = desk.public("/v1/search").await;
+    assert_eq!(closed.status, StatusCode::SERVICE_UNAVAILABLE);
+    // Reopening by hand does not lift it.
+    desk.page("/admin").await;
+    let (_, page) = desk.send("/admin/open", "").await;
+    assert!(page.contains("/admin/s/objects/replace"), "{page}");
+    let closed = desk.public("/v1/search").await;
+    assert_eq!(closed.status, StatusCode::SERVICE_UNAVAILABLE);
+
+    // Read at last, it leaves two records out of eighteen: is that right?
+    let (_, page) = desk
+        .upload("/admin/s/objects/replace", "new.csv", &table(20))
+        .await;
+    assert!(page.contains("/admin/s/objects/accept"), "{page}");
+    let closed = desk.public("/v1/search").await;
+    assert_eq!(closed.status, StatusCode::SERVICE_UNAVAILABLE);
+    desk.send("/admin/s/objects/accept", "").await;
+    assert_eq!(desk.total().await, 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_catalogue_that_nearly_vanished_waits_for_a_yes() {
+    let desk = Desktop::new();
+    desk.publish(40).await;
+    assert_eq!(desk.total().await, 36);
+    let (_, page) = desk
+        .upload("/admin/s/objects/replace", "new.csv", &table(4))
+        .await;
+    assert!(page.contains("/admin/s/objects/accept"), "{page}");
+    assert_eq!(desk.total().await, 36);
+
+    let (_, page) = desk.send("/admin/s/objects/keep", "").await;
+    assert!(!page.contains("/admin/s/objects/accept"), "{page}");
+    assert_eq!(desk.total().await, 36);
+
+    desk.upload("/admin/s/objects/replace", "new.csv", &table(4))
+        .await;
+    desk.send("/admin/s/objects/accept", "").await;
+    assert_eq!(desk.total().await, 4);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_removed_catalogue_is_gone_from_everywhere() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    desk.send("/admin/s/objects/remove", "").await;
+    let closed = desk.public("/v1/search").await;
+    assert_eq!(closed.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert!(!desk.data.path().join("uploads/objects").exists());
+}
+
+/// Every address of the private side that changes something.
+fn posts() -> Vec<String> {
+    let code = [
+        include_str!("../src/admin/dashboard.rs"),
+        include_str!("../src/admin/expert.rs"),
+        include_str!("../src/admin/preview.rs"),
+        include_str!("../src/admin/setup.rs"),
+        include_str!("../src/admin/upkeep.rs"),
+    ];
+    let routes = code.iter().flat_map(|c| c.split(".route(").skip(1));
+    routes
+        .filter(|r| {
+            let handlers = r.split(".route(").next().unwrap_or_default();
+            let handlers = handlers.split('}').take(4).collect::<String>();
+            handlers.contains("post(") || handlers.contains("merge(")
+        })
+        .map(|r| {
+            let path = r.split('"').nth(1).unwrap();
+            path.replace("{key}", "objects").replace("{step}", "fields")
+        })
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_changes_without_the_proof() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    let posts = posts();
+    assert!(posts.len() > 30, "{posts:?}");
+    for address in posts {
+        for proof in ["", "proof=0000", "word=erase&proof="] {
+            let plain = sending(&address, proof);
+            let mut form = Request::post(&address)
+                .header(header::CONTENT_TYPE, "multipart/form-data; boundary=cut")
+                .body(Body::from(
+                    "--cut\r\nContent-Disposition: form-data; name=\"proof\"\r\n\r\n0\r\n--cut--\r\n",
+                ))
+                .unwrap();
+            form.headers_mut()
+                .insert(header::ACCEPT_LANGUAGE, "en".parse().unwrap());
+            for request in [plain, form] {
+                let reply = ask(&desk.private, request).await;
+                assert!(
+                    reply.status.is_client_error(),
+                    "{address}: {}",
+                    reply.status
+                );
+            }
+        }
+    }
+    assert_eq!(desk.total().await, 18);
+}
+
+/// A photo library that asks for a key, on this computer.
+async fn guarded() -> String {
+    async fn answer(uri: Uri, headers: HeaderMap) -> Response {
+        if !uri.path().starts_with("/api/") {
+            return Html("<html><title>Phraseanet</title><body>phraseanet</body></html>")
+                .into_response();
+        }
+        let known = headers
+            .get(header::AUTHORIZATION)
+            .is_some_and(|v| v == "OAuth CANARY-secret");
+        if !known {
+            return StatusCode::UNAUTHORIZED.into_response();
+        }
+        let first = !uri.query().unwrap_or_default().contains("offset_start=1");
+        let caption = json!([{"name": "Title", "value": "The weaver"}]);
+        let row = json!({"databox_id": 1, "record_id": 42, "caption": caption});
+        let rows = if first { vec![row] } else { Vec::new() };
+        Json(json!({"meta": {"http_code": 200}, "response": {
+            "offset_start": 0, "per_page": 100, "total_results": 1, "results": rows}}))
+        .into_response()
+    }
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}/", listener.local_addr().unwrap());
+    let app = Router::new().fallback(answer);
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    address
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_account_is_tried_at_once_and_never_shown_again() {
+    let desk = Desktop::new();
+    let address = guarded().await;
+    let proof = desk.proof().await;
+    let body = format!(
+        "--cut\r\nContent-Disposition: form-data; name=\"proof\"\r\n\r\n{proof}\r\n\
+         --cut\r\nContent-Disposition: form-data; name=\"typed\"\r\n\r\n{address}\r\n--cut--\r\n"
+    );
+    let request = Request::post("/admin/new")
+        .header(header::CONTENT_TYPE, "multipart/form-data; boundary=cut")
+        .body(Body::from(body))
+        .unwrap();
+    let draft = ask(&desk.private, request).await.to;
+    let (_, page) = desk.page(&draft).await;
+    assert!(page.contains(&format!("{draft}/account")), "{page}");
+
+    let account = format!("{draft}/account");
+    let (_, page) = desk.send(&account, "secret=CANARY-wrong").await;
+    assert!(page.contains(&account), "asked again: {page}");
+    assert!(!page.contains("CANARY"), "{page}");
+    let (at, page) = desk.send(&account, "secret=CANARY-secret").await;
+    assert_eq!(at, format!("{draft}/columns"), "{page}");
+
+    desk.send("/admin/expert", "on=1").await;
+    let key = draft.rsplit('/').next().unwrap();
+    for address in [
+        format!("{draft}/columns"),
+        format!("/admin/expert/s/{key}"),
+        "/admin/expert".to_owned(),
+        "/admin/expert/configuration".to_owned(),
+        "/admin/expert/configuration/file".to_owned(),
+        "/admin/expert/network".to_owned(),
+    ] {
+        let reply = ask(&desk.private, asking(&address)).await;
+        assert!(!reply.text.contains("CANARY"), "{address}");
+    }
+    let place = desk.data.path().join(admin::SECRETS);
+    assert!(std::fs::read_to_string(&place).unwrap().contains("CANARY"));
+    let store = std::fs::read(desk.data.path().join("silene.sqlite")).unwrap();
+    let journal = std::fs::read(desk.data.path().join("silene.sqlite-wal")).unwrap_or_default();
+    for bytes in [store, journal] {
+        assert!(!bytes.windows(6).any(|w| w == b"CANARY"));
+    }
+    // Given up: the password goes with the rest.
+    desk.send(&format!("{draft}/drop"), "").await;
+    assert!(!std::fs::read_to_string(&place).unwrap().contains("CANARY"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn private_pages_are_not_kept_nor_run_anything_foreign() {
+    let desk = Desktop::new();
+    let answer = desk.private.clone().oneshot(asking("/admin/new")).await;
+    let answer = answer.unwrap();
+    let policy = &answer.headers()[header::CONTENT_SECURITY_POLICY];
+    assert!(!policy.to_str().unwrap().contains("unsafe"));
+    assert_eq!(answer.headers()[header::CACHE_CONTROL], "no-store");
+    let missing = Request::builder()
+        .method(Method::GET)
+        .uri("/admin/nowhere")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(
+        ask(&desk.private, missing).await.status,
+        StatusCode::NOT_FOUND
+    );
+}

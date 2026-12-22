@@ -1,0 +1,288 @@
+//! What the administration asks of this program: its updates, its backups, its
+//! start and its end, and the door it opens to the network.
+
+use std::fs::{self, File};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use std::path::Path;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+
+use anyhow::{Context, Result};
+use axum::Router;
+use silene_server::Language;
+use silene_server::admin::{About, News, NewsState, Program, Reach, Said};
+use tokio::runtime::Handle;
+use tokio_util::sync::CancellationToken;
+
+use crate::app::{App, Exit, Update};
+use crate::config::save_preference;
+use crate::install::Install;
+use crate::lang::Lang;
+use crate::{VERSION, backup, say, update};
+
+/// What is read back of the log.
+const LOG_SHOWN: u64 = 200 * 1024;
+
+pub struct Host {
+    app: Arc<App>,
+    public: OnceLock<(Handle, Router)>,
+    door: Mutex<Option<Door>>,
+}
+
+/// The public pages, and nothing else, on the network of this computer.
+struct Door {
+    port: u16,
+    close: CancellationToken,
+}
+
+fn said<T>(result: Result<T>) -> Said<T> {
+    result.map_err(|error| format!("{error:#}"))
+}
+
+impl Host {
+    pub fn new(app: Arc<App>) -> Arc<Self> {
+        Arc::new(Self {
+            app,
+            public: OnceLock::new(),
+            door: Mutex::default(),
+        })
+    }
+
+    /// Gives the public pages, once they exist, and opens them to the network
+    /// if that was chosen.
+    pub fn plug(&self, runtime: Handle, public: Router) {
+        self.public.set((runtime, public)).ok();
+        if self.is_desktop() && self.app.settings.network {
+            // Still visible from this computer.
+            if self.open().is_err() {
+                tracing::error!("the pages could not be opened to the network");
+            }
+        }
+    }
+
+    fn is_desktop(&self) -> bool {
+        self.app.at_login.is_some()
+    }
+
+    fn door(&self) -> MutexGuard<'_, Option<Door>> {
+        self.door.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn open(&self) -> Result<()> {
+        let mut door = self.door();
+        if door.is_some() {
+            return Ok(());
+        }
+        let (runtime, public) = self.public.get().context("not ready")?;
+        let any = Ipv4Addr::UNSPECIFIED;
+        // The same every day when it can: people write it down.
+        let wanted = self.app.port().saturating_add(1);
+        let listener = std::net::TcpListener::bind((any, wanted))
+            .or_else(|_| std::net::TcpListener::bind((any, 0)))?;
+        listener.set_nonblocking(true)?;
+        let port = listener.local_addr()?.port();
+        let listener = {
+            let _inside = runtime.enter();
+            tokio::net::TcpListener::from_std(listener)?
+        };
+        let close = CancellationToken::new();
+        let (app, closed) = (self.app.clone(), close.clone());
+        let public = public.clone();
+        runtime.spawn(async move {
+            let end = async move {
+                tokio::select! {
+                    () = closed.cancelled() => {}
+                    _ = app.stopped() => {}
+                }
+            };
+            if let Err(error) = silene_server::serve(listener, public, end).await {
+                tracing::error!(%error, "network");
+            }
+        });
+        *door = Some(Door { port, close });
+        Ok(())
+    }
+}
+
+/// The address of this computer on its network. Nothing is sent: the system
+/// only says which way it would go.
+fn address_on_network() -> Option<IpAddr> {
+    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+    socket.connect((Ipv4Addr::new(192, 0, 2, 1), 9)).ok()?;
+    let ip = socket.local_addr().ok()?.ip();
+    (!ip.is_unspecified()).then_some(ip)
+}
+
+impl Program for Host {
+    fn about(&self) -> About {
+        let open = self.door().as_ref().map(|door| door.port);
+        let public_url = match (&self.app.settings.public_url, open) {
+            (None, Some(port)) => {
+                let ip = address_on_network().unwrap_or(Ipv4Addr::LOCALHOST.into());
+                format!("http://{}", SocketAddr::new(ip, port))
+            }
+            _ => self.app.url(),
+        };
+        About {
+            version: VERSION.to_owned(),
+            data: self.app.settings.data.clone(),
+            desktop: self.is_desktop(),
+            icon: self.app.status().icon,
+            at_login: self.app.starts_at_login(),
+            reach: if open.is_some() || !self.is_desktop() {
+                Reach::Network
+            } else {
+                Reach::Computer
+            },
+            public_url,
+        }
+    }
+
+    fn set_language(&self, language: Language) -> Said<()> {
+        let language = match language {
+            Language::French => Lang::Fr,
+            Language::English => Lang::En,
+        };
+        said(save_preference(&self.app.settings.data, |layer| {
+            layer.language = Some(language);
+        }))?;
+        language.make_current();
+        self.app.change(|_| ());
+        Ok(())
+    }
+
+    fn set_reach(&self, reach: Reach) -> Said<()> {
+        if !self.is_desktop() {
+            return Ok(());
+        }
+        let network = reach == Reach::Network;
+        if network {
+            said(self.open().with_context(|| {
+                say!(
+                    "Le catalogue n'a pas pu être ouvert au réseau.",
+                    "The catalogue could not be opened to the network."
+                )
+            }))?;
+        } else if let Some(door) = self.door().take() {
+            door.close.cancel();
+        }
+        said(save_preference(&self.app.settings.data, |layer| {
+            layer.network = Some(network);
+        }))
+    }
+
+    fn set_at_login(&self, wanted: bool) -> Said<()> {
+        said(self.app.set_at_login(wanted))
+    }
+
+    fn news(&self) -> News {
+        let mut news = News {
+            host: reqwest::Url::parse(&self.app.settings.update_url)
+                .ok()
+                .and_then(|url| url.host_str().map(ToOwned::to_owned)),
+            daily: self.app.update_daily.load(Ordering::Relaxed),
+            store: self.app.install == Install::Store,
+            previous: update::previous(&self.app.settings.data)
+                .map(|previous| previous.version.to_string()),
+            ..News::default()
+        };
+        news.state = match self.app.status().update {
+            Update::Unknown => NewsState::Unknown,
+            Update::Latest => NewsState::Latest,
+            Update::Downloading(version) => {
+                news.version = Some(version.to_string());
+                NewsState::Downloading
+            }
+            Update::Failed(error) => {
+                news.notes = Some(error);
+                NewsState::Failed
+            }
+            Update::Available(release) => {
+                news.version = Some(release.version.to_string());
+                news.notes = Some(match Lang::current() {
+                    Lang::Fr => release.notes.fr.clone(),
+                    Lang::En => release.notes.en.clone(),
+                });
+                news.page = Some(release.page.clone());
+                if release.installs_on(&self.app.install) {
+                    NewsState::Available
+                } else {
+                    NewsState::Elsewhere
+                }
+            }
+        };
+        news
+    }
+
+    fn look_for_update(&self) {
+        self.app.look_for_update();
+    }
+
+    fn install_update(&self) {
+        let app = self.app.clone();
+        std::thread::spawn(move || app.install_update());
+    }
+
+    fn undo_update(&self) {
+        self.app.stop(Exit::RollBack);
+    }
+
+    fn set_update_daily(&self, daily: bool) -> Said<()> {
+        said(save_preference(&self.app.settings.data, |layer| {
+            layer.update.daily = Some(daily);
+        }))?;
+        self.app.update_daily.store(daily, Ordering::Relaxed);
+        Ok(())
+    }
+
+    fn backup(&self, pictures: bool) -> Said<(String, File)> {
+        let settings = &self.app.settings;
+        let make = || {
+            let folder = backup::folder(&settings.data);
+            crate::instance::create_private_dir(&folder)?;
+            let path = folder.join(format!("{}.zip", crate::access::secret()?));
+            backup::make(&settings.data, settings.config.as_deref(), pictures, &path)?;
+            let file = File::open(&path)?;
+            // Its content stays readable until the file is closed.
+            fs::remove_file(&path)?;
+            Ok((backup::file_name(""), file))
+        };
+        said(make())
+    }
+
+    fn restore(&self, from: &Path) -> Said<()> {
+        said(backup::check(from))?;
+        self.app.stop(Exit::Restore(from.to_owned()));
+        Ok(())
+    }
+
+    fn quit(&self) {
+        self.app.stop(Exit::Quit);
+    }
+
+    fn erase(&self) {
+        self.app.stop(Exit::Erase);
+    }
+
+    fn log(&self) -> String {
+        last_lines(&self.app.settings.data).unwrap_or_default()
+    }
+}
+
+/// The end of the most recent log.
+fn last_lines(data: &Path) -> Result<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let logs = fs::read_dir(data.join("logs"))?;
+    // Their names end with the date.
+    let last = logs.flatten().map(|entry| entry.path()).max();
+    let mut file = File::open(last.context("no log")?)?;
+    let size = file.metadata()?.len();
+    file.seek(SeekFrom::Start(size.saturating_sub(LOG_SHOWN)))?;
+    let mut bytes = Vec::new();
+    file.take(LOG_SHOWN).read_to_end(&mut bytes)?;
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    Ok(match text.split_once('\n') {
+        Some((_, whole)) if size > LOG_SHOWN => whole.to_owned(),
+        _ => text,
+    })
+}

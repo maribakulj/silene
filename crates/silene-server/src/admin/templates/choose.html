@@ -1,0 +1,12 @@
+{% extends "step.html" %}
+{% block title %}{{ t("choose.title") }}{% endblock %}
+{% block question %}
+{% if software %}<p class="notice good" role="status">{{ t("found.software", software=software) }}</p>{% endif %}
+<h1 id="q">{{ t("choose.title") }}</h1>
+<p class="lead">{{ t("choose.text") }}</p>
+<form class="choices" method="post" action="/admin/s/{{ key }}/choose" aria-labelledby="q">
+{% include "proof.html" %}
+{% for s in shelves %}<button class="choice" name="shelf" value="{{ s.key }}"><strong>{{ s.label }}</strong>{% if s.count is not none %} <span>{{ t("things.general", n=s.count) }}</span>{% endif %}</button>
+{% endfor %}
+</form>
+{% endblock %}

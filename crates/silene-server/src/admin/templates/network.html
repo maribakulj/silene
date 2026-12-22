@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ t("x.network") }}{% endblock %}
+{% block content %}
+<p class="where"><a href="/admin/expert">{{ t("back") }}</a></p>
+<h1>{{ t("x.network") }}</h1>
+<form method="post">
+{% include "proof.html" %}
+<p class="field"><label for="proxy">{{ t("x.proxy") }}</label><input id="proxy" name="proxy" autocomplete="off" spellcheck="false" aria-describedby="proxy-help"><span class="help" id="proxy-help">{% if has_proxy %}{{ t("x.proxy.set") }}{% else %}{{ t("x.proxy.unset") }}{% endif %}</span></p>
+{% if has_proxy %}<label class="box"><input type="checkbox" name="no_proxy" value="1"><span>{{ t("x.proxy.remove") }}</span></label>{% endif %}
+<p class="field"><label for="ca_file">{{ t("x.ca") }}</label><input id="ca_file" name="ca_file" value="{{ ca_file or '' }}" spellcheck="false"></p>
+<div class="pair">
+<p class="field"><label for="pace">{{ t("x.pace") }}</label><input id="pace" name="pace" type="number" min="0" value="{{ pace }}" required></p>
+<p class="field"><label for="timeout">{{ t("x.timeout") }}</label><input id="timeout" name="timeout" type="number" min="1" max="600" value="{{ timeout }}" required></p>
+<p class="field"><label for="retries">{{ t("x.retries") }}</label><input id="retries" name="retries" type="number" min="0" max="10" value="{{ retries }}" required></p>
+</div>
+<div class="actions"><button>{{ t("save") }}</button></div>
+</form>
+{% endblock %}

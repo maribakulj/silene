@@ -24,10 +24,13 @@ start
 docker logs silene
 code=$(docker logs silene | grep -oE '[0-9A-Z]{5}(-[0-9A-Z]{5}){3}')
 page() { curl -sS -o /dev/null -w '%{http_code}' "$@"; }
-[ "$(page http://127.0.0.1:8080/)" = 401 ]
+[ "$(page http://127.0.0.1:8080/admin)" = 401 ]
+# Nothing is published yet.
+[ "$(page http://127.0.0.1:8080/)" = 503 ]
 [ "$(page --cookie-jar jar --data "code=$code" http://127.0.0.1:8080/enter)" = 303 ]
-[ "$(page --cookie jar http://127.0.0.1:8080/)" = 200 ]
-[ "$(page --cookie jar --data language=fr http://127.0.0.1:8080/language)" = 303 ]
+[ "$(page --cookie jar --data language=fr http://127.0.0.1:8080/admin/language)" = 403 ]
+proof=$(curl -sS --cookie jar http://127.0.0.1:8080/admin/language | grep -oE 'name="proof" value="[0-9a-f]+' | head -1 | cut -d'"' -f4)
+[ "$(page --cookie jar --data "language=fr&proof=$proof" http://127.0.0.1:8080/admin/language)" = 303 ]
 [ "$(docker top silene -o pid,uid | tail -1 | awk '{print $2}')" = 65532 ]
 
 : "Stops at once when asked, and finds its data again"

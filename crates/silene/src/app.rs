@@ -2,6 +2,7 @@
 
 use std::io::ErrorKind;
 use std::net::{Ipv4Addr, SocketAddr};
+use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -63,6 +64,8 @@ pub enum Exit {
     Erase,
     Update(Ready),
     RollBack,
+    /// The backup to put in place.
+    Restore(PathBuf),
 }
 
 impl App {
@@ -98,6 +101,10 @@ impl App {
             Some(url) => url.trim_end_matches('/').to_owned(),
             None => format!("http://{}", self.running.local()),
         }
+    }
+
+    pub fn port(&self) -> u16 {
+        self.running.address.port()
     }
 
     /// Opens the private pages, once.
@@ -209,18 +216,8 @@ impl App {
         public: Router,
     ) -> Result<()> {
         let router = self.clone().router(private, public);
-        let app = self.clone();
-        let server = axum::serve(listener, router)
-            .with_graceful_shutdown(async move { drop(app.stopped().await) })
-            .into_future();
-        tokio::select! {
-            ended = server => ended?,
-            () = async {
-                self.stopped().await;
-                tokio::time::sleep(Duration::from_secs(10)).await;
-            } => tracing::warn!("a request did not finish in time"),
-        }
-        Ok(())
+        let stop = async move { drop(self.stopped().await) };
+        Ok(silene_server::serve(listener, router, stop).await?)
     }
 
     fn router(self: Arc<Self>, private: Router, public: Router) -> Router {

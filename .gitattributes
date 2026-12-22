@@ -1,5 +1,7 @@
 * text=auto eol=lf
 # Third-party schemas stay byte for byte as published.
 crates/silene-formats/data/schemas/** -text
+# Fixtures are read as the programs of the time wrote them.
+tests/e2e/fixtures/*.csv -text
 crates/silene-formats/tests/fixtures/crm/*.rdf -text
 crates/silene-formats/tests/fixtures/linked-art/*.json -text

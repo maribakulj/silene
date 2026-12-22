@@ -98,6 +98,32 @@ fn donors_need_their_own_approval() {
 }
 
 #[test]
+fn owners_can_be_named_without_the_rest_of_their_story() {
+    let json = published(&with([Field::PreviousOwners]), canary());
+    assert!(json.contains("Provenance-"), "{json}");
+    assert!(!json.contains("Provenance-material"), "{json}");
+    assert!(!json.contains("Provenance-place"), "{json}");
+}
+
+#[test]
+fn a_place_that_was_only_a_point_goes_with_its_point() {
+    let mut record = canary();
+    record.record.event_mut(EventKind::Capture).places = vec![Place {
+        coordinates: Some((48.5, -4.3)),
+        ..Place::default()
+    }];
+    let all = |but: Field| with(Field::all().into_iter().filter(|f| *f != but));
+    let places = |policy: Policy| {
+        let shown = policy.apply(record.clone(), &TODAY).published();
+        let mut events = shown.expect("published").events.clone();
+        events.retain(|e| e.kind == EventKind::Capture);
+        events.pop().map_or(0, |e| e.places.len())
+    };
+    assert_eq!(places(all(Field::Types)), 1);
+    assert_eq!(places(all(Field::Coordinates)), 0);
+}
+
+#[test]
 fn proposal_leaves_risks_out_in_every_trade() {
     for domain in [
         Domain::Library,

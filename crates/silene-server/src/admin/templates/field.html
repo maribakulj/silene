@@ -1,0 +1,2 @@
+<label class="box"><input type="checkbox" name="field" value="{{ f.name }}"{% if f.on %} checked{% endif %}><span><strong>{{ f.label }}</strong>{% if f.why %} <span class="why">{{ f.why }}</span>{% endif %}
+{% if f.examples %}<span class="examples">{% for e in f.examples %}<span>{{ e }}</span>{% endfor %}</span>{% endif %}{% if f.pictures %}<span class="pictures">{% for n in range(f.pictures) %}<img src="/admin/s/{{ key }}/picture/{{ n }}" alt="">{% endfor %}</span>{% endif %}</span></label>

@@ -1,0 +1,302 @@
+//! What the administration remembers: what is published, what is being
+//! prepared, and what the last readings gave. No value of a record is here.
+
+use super::{
+    looks::Looks,
+    program::Program,
+    readings::{Hold, Readings},
+    secrets::{self, SecretFile},
+};
+use crate::{Access, ApiKey, AppState, Language, Settings, default_formats};
+use serde::{Deserialize, Serialize};
+use silene_formats::Site;
+use silene_sources::{
+    config::{Credential, Secrets as _, Source},
+    http::Network,
+    sync::Report,
+};
+use silene_store::Store;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+};
+
+const ADMIN: &str = "admin";
+const PREFS: &str = "prefs";
+const SOURCES: &str = "source";
+const DRAFTS: &str = "draft";
+const OUTCOMES: &str = "reading";
+/// The proxy's address may hold a password: it is kept with the secrets.
+const PROXY: &str = "network.proxy";
+
+/// What was chosen once for everything.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Prefs {
+    pub language: Option<String>,
+    pub expert: bool,
+    /// The operator wants the catalogue open to the public.
+    pub open: bool,
+    /// Sources whose stored records may hold what was just withdrawn: nothing
+    /// is open until each was filtered or read again.
+    pub held: BTreeMap<String, Hold>,
+    /// Who can open the public pages was answered.
+    pub reach_chosen: bool,
+    pub site: SiteInfo,
+    pub network: Network,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SiteInfo {
+    /// The institution, at the top of the public pages.
+    pub name: String,
+    pub contact: Option<String>,
+    pub keys: Vec<Key>,
+    pub keys_only: bool,
+    /// Requests a minute without a key; 0 for no limit.
+    pub per_minute: u32,
+    /// Forms of the records that are not offered, by name.
+    pub without: BTreeSet<String>,
+}
+
+impl Default for SiteInfo {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            contact: None,
+            keys: Vec::new(),
+            keys_only: false,
+            per_minute: 300,
+            without: BTreeSet::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Key {
+    pub name: String,
+    pub hash: String,
+    pub per_minute: u32,
+}
+
+/// A source with what the pages say of it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Kept {
+    pub source: Source,
+    /// "Koha 23.11", "CSV".
+    #[serde(default)]
+    pub software: Option<String>,
+    /// The file the person sent, by its own name.
+    #[serde(default)]
+    pub file: Option<String>,
+}
+
+/// How a reading ended.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Outcome {
+    pub ended: i64,
+    pub report: Option<Report>,
+    /// The name of the failure's code, and its technical detail.
+    pub failure: Option<(String, String)>,
+    /// The operator has answered it.
+    pub settled: bool,
+}
+
+/// Shared by every private page, and by the readings.
+#[derive(Clone)]
+pub struct AdminState(pub(super) Arc<Inner>);
+
+pub(super) struct Inner {
+    pub public: AppState,
+    pub program: Arc<dyn Program>,
+    pub secrets: SecretFile,
+    pub data: PathBuf,
+    /// Proof that a form comes from one of our own pages.
+    pub proof: String,
+    prefs: Mutex<Prefs>,
+    pub looks: Looks,
+    pub readings: Readings,
+}
+
+impl AdminState {
+    pub fn new(
+        public: AppState,
+        program: Arc<dyn Program>,
+        data: &Path,
+    ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        let store = public.store();
+        let mut prefs: Prefs = store.state_get(ADMIN, PREFS)?.unwrap_or_default();
+        let secrets = SecretFile::open(data.join(secrets::FILE))?;
+        if let Some(Credential::Key { key, .. }) = secrets.get(PROXY) {
+            prefs.network.proxy = Some(key);
+        }
+        let admin = Self(Arc::new(Inner {
+            program,
+            secrets,
+            data: data.to_owned(),
+            proof: super::secret()?,
+            prefs: Mutex::new(prefs),
+            looks: Looks::default(),
+            readings: Readings::default(),
+            public,
+        }));
+        admin.refresh()?;
+        Ok(admin)
+    }
+
+    pub fn store(&self) -> &Store {
+        self.0.public.store()
+    }
+
+    pub(super) fn prefs(&self) -> Prefs {
+        self.lock().clone()
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Prefs> {
+        self.0.prefs.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn change(&self, change: impl FnOnce(&mut Prefs)) -> silene_store::Result<()> {
+        {
+            let mut prefs = self.lock();
+            let mut next = prefs.clone();
+            change(&mut next);
+            let mut written = next.clone();
+            written.network.proxy = None;
+            self.store().state_set(ADMIN, PREFS, &written)?;
+            *prefs = next;
+        }
+        self.refresh()
+    }
+
+    pub(super) fn set_network(&self, network: Network) -> Result<(), super::view::Trouble> {
+        match &network.proxy {
+            Some(proxy) => self.0.secrets.set(
+                PROXY,
+                Credential::Key {
+                    user: None,
+                    key: proxy.clone(),
+                },
+            )?,
+            None => self.0.secrets.forget(PROXY)?,
+        }
+        Ok(self.change(|p| p.network = network)?)
+    }
+
+    /// Puts what was chosen in force on the public side.
+    pub(super) fn refresh(&self) -> silene_store::Result<()> {
+        let prefs = self.prefs();
+        let site = &prefs.site;
+        let about = self.0.program.about();
+        let mut formats = default_formats();
+        formats.retain(|f| !site.without.contains(f.name));
+        let sources = self.sources()?;
+        let hosts = self.0.public.settings().hosts.clone();
+        self.0.public.set_settings(Settings {
+            site: Site {
+                base_url: about.public_url,
+                name: if site.name.is_empty() {
+                    "Silene".to_owned()
+                } else {
+                    site.name.clone()
+                },
+            },
+            language: prefs
+                .language
+                .as_deref()
+                .and_then(Language::from_code)
+                .unwrap_or_default(),
+            contact: site.contact.clone(),
+            sources: sources
+                .into_iter()
+                .map(|(key, kept)| (key, kept.source.name))
+                // Nobody was asked to name the only one.
+                .filter(|(_, name)| !name.is_empty())
+                .collect(),
+            hosts,
+            access: if site.keys_only {
+                Access::KeysOnly
+            } else {
+                Access::Everyone
+            },
+            keys: site
+                .keys
+                .iter()
+                .map(|k| ApiKey {
+                    name: k.name.clone(),
+                    hash: k.hash.clone(),
+                    per_minute: k.per_minute,
+                })
+                .collect(),
+            per_minute: site.per_minute,
+            formats,
+            ..Settings::default()
+        });
+        self.settle()
+    }
+
+    /// Opens the public pages if the operator wants them open and nothing that
+    /// was withdrawn could still show; closes them otherwise.
+    pub(super) fn settle(&self) -> silene_store::Result<()> {
+        let prefs = self.lock();
+        let open = prefs.open && prefs.held.is_empty();
+        if self.0.public.published() != open {
+            self.0.public.set_published(open)?;
+        }
+        Ok(())
+    }
+
+    /// What is in force, by key.
+    pub(super) fn sources(&self) -> silene_store::Result<BTreeMap<String, Kept>> {
+        Ok(self.store().state_list(SOURCES)?.into_iter().collect())
+    }
+
+    pub(super) fn source(&self, key: &str) -> silene_store::Result<Option<Kept>> {
+        self.store().state_get(SOURCES, key)
+    }
+
+    pub(super) fn set_source(&self, kept: &Kept) -> silene_store::Result<()> {
+        self.store().state_set(SOURCES, &kept.source.key, kept)
+    }
+
+    pub(super) fn forget_source(&self, key: &str) -> silene_store::Result<()> {
+        self.store().state_delete(SOURCES, key)?;
+        self.store().state_delete(OUTCOMES, key)
+    }
+
+    pub(super) fn draft(&self, key: &str) -> silene_store::Result<Option<super::draft::Draft>> {
+        self.store().state_get(DRAFTS, key)
+    }
+
+    pub(super) fn drafts(&self) -> silene_store::Result<Vec<(String, super::draft::Draft)>> {
+        self.store().state_list(DRAFTS)
+    }
+
+    pub(super) fn set_draft(
+        &self,
+        key: &str,
+        draft: &super::draft::Draft,
+    ) -> silene_store::Result<()> {
+        self.store().state_set(DRAFTS, key, draft)
+    }
+
+    pub(super) fn drop_draft(&self, key: &str) -> silene_store::Result<()> {
+        self.store().state_delete(DRAFTS, key)
+    }
+
+    pub(super) fn outcome(&self, key: &str) -> silene_store::Result<Option<Outcome>> {
+        self.store().state_get(OUTCOMES, key)
+    }
+
+    pub(super) fn set_outcome(&self, key: &str, outcome: &Outcome) -> silene_store::Result<()> {
+        self.store().state_set(OUTCOMES, key, outcome)
+    }
+
+    /// Where the files a person sends are kept.
+    pub(super) fn uploads(&self, key: &str) -> PathBuf {
+        self.0.data.join(super::UPLOADS).join(key)
+    }
+}

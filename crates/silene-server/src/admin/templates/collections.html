@@ -1,0 +1,15 @@
+{% extends "step.html" %}
+{% block title %}{{ t("collections.title") }}{% endblock %}
+{% block question %}
+{% include "found.html" %}
+<h1 id="q">{{ t("collections.title") }}</h1>
+<p class="lead">{{ t("collections.text") }}</p>
+<form method="post">
+{% include "proof.html" %}
+<fieldset class="boxes" aria-labelledby="q">
+{% for s in shelves %}<label class="box"><input type="checkbox" name="shelf" value="{{ s.id }}"{% if s.on %} checked{% endif %}><span><strong>{{ s.label }}</strong>{% if s.count is not none %} <span class="count">{{ t("things." ~ trade, n=s.count) }}</span>{% endif %}</span></label>
+{% endfor %}
+</fieldset>
+<div class="actions"><button data-busy="{{ t('busy.look') }}">{{ t("continue") }}</button></div>
+</form>
+{% endblock %}

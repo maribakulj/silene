@@ -10,6 +10,7 @@
 //! # Ok(()) }
 //! ```
 
+pub mod admin;
 mod answer;
 mod api;
 mod download;
