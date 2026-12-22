@@ -36,8 +36,7 @@ PMB ne redonne pas toujours une fiche dès qu'elle change : son entrepôt OAI se
 
 AtoM fait l'adresse d'une description de son premier titre, et ne la change plus. Un titre corrigé se lit donc encore dans l'adresse que Silene donne vers AtoM.
 
-Les points 5 à 7 sont plus récents que les passages de référence. Le point 6 a réussi le 22 décembre 2026 chez GitHub, ou à défaut sur une machine de développement (PMB, Omeka S 4.1.1) ; il reste à voir pour Koha et AtoM. Le point 5 a réussi le même jour sur une machine de développement, dans une version de chaque logiciel ; il reste à voir pour Koha, AtoM, DSpace, Elasticsearch et OpenSearch.
- Le point 7 a réussi ce jour-là sur une machine de développement, pour tous les logiciels du tableau sauf Koha, AtoM, DSpace et Elasticsearch, qui restent à voir.
+Les points 5 à 7 sont plus récents que les passages de référence. Le point 6 a réussi le 22 décembre 2026 chez GitHub, ou à défaut sur une machine de développement (PMB, Omeka S 4.1.1) ; il reste à voir pour Koha et AtoM. Le point 5 a réussi le même jour sur une machine de développement, dans une version de chaque logiciel ; il reste à voir pour Koha, AtoM, DSpace, Elasticsearch et OpenSearch. Le point 7 a réussi ce jour-là sur une machine de développement, pour tous les logiciels du tableau sauf Koha, AtoM, DSpace et Elasticsearch, qui restent à voir.
 
 Pour les moteurs de recherche, s'y ajoute l'interrogation directe de 240 fiches construites : totaux, filtres, tris, pages et adresse de chaque fiche, comparés à un calcul fait à part ([ADR 0002](adr/0002-recherche-directe.md)).
 
