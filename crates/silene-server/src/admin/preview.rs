@@ -454,7 +454,7 @@ async fn publish(Path(key): Path<String>, Posted { page, fields }: Posted) -> Re
             return go(format!("/admin/s/{key}/preview"));
         }
         let request = Request {
-            allow_lost: looked,
+            allow_lost: lost.into_iter().collect(),
             // The preview counted all of them, and they agreed.
             allow_shrink: sample.whole,
             ..Request::default()

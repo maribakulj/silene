@@ -241,17 +241,20 @@ fn a_partial_or_broken_list_changes_nothing() {
     };
 
     bench.shelf.lock().unwrap().size = Some(40);
-    assert_eq!(bench.run(whole).unwrap_err().code, Code::Incomplete);
+    assert_eq!(bench.run(whole.clone()).unwrap_err().code, Code::Incomplete);
     assert_eq!(
         bench.store.source_state("test").unwrap().unwrap().records,
         12
     );
     bench.shelf.lock().unwrap().size = Some(12);
-    bench.run(whole).unwrap();
+    bench.run(whole.clone()).unwrap();
 
     // Interrupted at the second page, then resumed there.
     bench.shelf.lock().unwrap().breaks_at = Some(1);
-    assert_eq!(bench.run(whole).unwrap_err().code, Code::ServerError);
+    assert_eq!(
+        bench.run(whole.clone()).unwrap_err().code,
+        Code::ServerError
+    );
     assert_eq!(
         bench.store.source_state("test").unwrap().unwrap().records,
         12
@@ -424,9 +427,9 @@ fn a_collection_no_longer_published_is_not_named_by_what_is_deleted() {
         allow_shrink: true,
         ..Request::default()
     };
-    assert_eq!(bench.run(all).unwrap().records, 2);
+    assert_eq!(bench.run(all.clone()).unwrap().records, 2);
     std::fs::write(&file, format!("{head}{}", row(1))).unwrap();
-    assert_eq!(bench.run(all).unwrap().records, 1);
+    assert_eq!(bench.run(all.clone()).unwrap().records, 1);
     let named = |bench: &Bench| {
         let list = bench
             .store
@@ -587,11 +590,14 @@ fn a_hidden_record_does_not_come_back_under_another_number() {
 
     // The person hides it again, and says so.
     table.0.store.hide("test", "12", None).unwrap();
-    let known = Request {
-        allow_lost: true,
+    let known = |id: &str| Request {
+        allow_lost: [id.to_owned()].into(),
         ..Request::default()
     };
-    assert_eq!(table.read(known).0.unwrap().records, 3);
+    // Of another one, they said nothing about this one.
+    let (ended, _) = table.read(known("9"));
+    assert_eq!(ended.unwrap_err().code, Code::HiddenLost);
+    assert_eq!(table.read(known("2")).0.unwrap().records, 3);
     assert_eq!(table.public(), ["test_11", "test_13", "test_4"]);
     // Asked once.
     table.write(&rows(&[
@@ -636,7 +642,7 @@ fn what_was_read_twice_does_not_make_up_for_what_is_missing() {
         full: true,
         ..Request::default()
     };
-    assert_eq!(bench.run(full).unwrap_err().code, Code::ServerError);
+    assert_eq!(bench.run(full.clone()).unwrap_err().code, Code::ServerError);
     {
         // The list starts again, and gives 8 of the 12 records it announces.
         let mut shelf = bench.shelf.lock().unwrap();

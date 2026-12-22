@@ -29,11 +29,11 @@
 <form method="post" action="/admin/s/{{ s.key }}/change">{% include "proof.html" %}<input type="hidden" name="to" value="columns"><button>{{ t("asks.answer") }}</button></form>
 {% if s.newer %}<form method="post" action="/admin/s/{{ s.key }}/keep">{% include "proof.html" %}<button class="second">{{ t("shrunk.keep") }}</button></form>{% endif %}
 {% elif s.problem.action == "lost" %}
-<form method="post" action="/admin/s/{{ s.key }}/accept">{% include "proof.html" %}{% include "looked.html" %}<button data-busy="{{ t('busy.read') }}">{{ t("lost.accept") }}</button></form>
+<form method="post" action="/admin/s/{{ s.key }}/accept">{% include "proof.html" %}<input type="hidden" name="seen" value="{{ s.seen }}">{% include "looked.html" %}<button data-busy="{{ t('busy.read') }}">{{ t("lost.accept") }}</button></form>
 <form method="post" action="/admin/s/{{ s.key }}/keep">{% include "proof.html" %}<button class="second">{{ t("shrunk.keep") }}</button></form>
 {% elif s.problem.action == "shrunk" %}
 <form method="post" action="/admin/s/{{ s.key }}/keep">{% include "proof.html" %}<button>{{ t("shrunk.keep") }}</button></form>
-<form method="post" action="/admin/s/{{ s.key }}/accept">{% include "proof.html" %}<button class="second" data-busy="{{ t('busy.read') }}">{{ t("shrunk.accept") }}</button></form>
+<form method="post" action="/admin/s/{{ s.key }}/accept">{% include "proof.html" %}<input type="hidden" name="seen" value="{{ s.seen }}"><button class="second" data-busy="{{ t('busy.read') }}">{{ t("shrunk.accept") }}</button></form>
 {% elif s.problem.action == "account" %}
 <form method="post" action="/admin/s/{{ s.key }}/change">{% include "proof.html" %}<input type="hidden" name="to" value="account"><button>{{ t("dashboard.account") }}</button></form>
 {% elif s.problem.action == "replace" %}<a class="button" href="/admin/s/{{ s.key }}/replace">{{ t("dashboard.replace") }}</a>

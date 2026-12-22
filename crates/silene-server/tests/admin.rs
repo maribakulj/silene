@@ -283,15 +283,20 @@ impl Desktop {
 
     /// What the page of a form says it shows, for the buttons that agree to it.
     async fn shown(&self, address: &str) -> String {
-        let source = address.strip_suffix("/publish");
-        let Some(source) = source.filter(|s| s.starts_with("/admin/s/")) else {
-            return String::new();
+        let source = address
+            .strip_prefix("/admin/s/")
+            .and_then(|a| a.rsplit_once('/'));
+        let at = match source {
+            Some((key, "publish")) => format!("/admin/s/{key}/preview"),
+            Some((_, "accept")) => "/admin".to_owned(),
+            _ => return String::new(),
         };
-        let (_, page) = self.page(&format!("{source}/preview")).await;
-        let is_there = page.contains(&format!("action=\"{address}\""));
-        is_there
-            .then(|| carried(&page, address))
-            .unwrap_or_default()
+        let (_, page) = self.page(&at).await;
+        if page.contains(&format!("action=\"{address}\"")) {
+            carried(&page, address)
+        } else {
+            String::new()
+        }
     }
 
     /// Presses the button of a page that was opened some time ago.
@@ -2609,4 +2614,33 @@ async fn only_what_the_page_shows_is_published() {
     let (at, _) = desk.press(&page, "/admin/s/objects/publish", "").await;
     assert_eq!(at, "/admin/s/objects/done");
     assert_eq!(desk.total().await, 18);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn agreeing_is_about_the_hidden_records_that_were_shown() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    hide(&desk, "1990.3", "").await;
+    hide(&desk, "1990.4", "").await;
+    let other = |numbers: &[&str]| {
+        let change =
+            |table: String, n: &&str| table.replace(&format!("1990.{n};"), &format!("A-{n};"));
+        numbers.iter().fold(table(20), change)
+    };
+    let upload = "/admin/s/objects/replace";
+    let (_, open) = desk.upload(upload, "new.csv", &other(&["3"])).await;
+    assert!(
+        open.contains("1990.3") && !open.contains("1990.4"),
+        "{open}"
+    );
+    // Someone else sends another file.
+    desk.send("/admin/s/objects/keep", "").await;
+    desk.upload(upload, "new.csv", &other(&["3", "4"])).await;
+    hide(&desk, "A-3", "").await;
+    let (_, page) = desk
+        .press(&open, "/admin/s/objects/accept", "looked=yes")
+        .await;
+    let found = desk.public("/v1/search?q=%22Teapot+4%22").await.text;
+    assert!(!found.contains("A-4"), "{found}");
+    assert!(page.contains("1990.4"), "{page}");
 }
