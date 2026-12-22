@@ -1,7 +1,8 @@
 //! Servers that do harm, on purpose or not.
 
 mod common;
-use common::{Reply, Request as Asked, Server, client, ok, quick, status};
+use common::{Reply, Request as Asked, Server, client, ok, only_reads, quick, status};
+use silene_sources::config::Kind;
 use silene_sources::connector::{Item, Start};
 use silene_sources::failure::{Code, Failure};
 use silene_sources::http::Network;
@@ -339,4 +340,43 @@ fn a_server_that_gives_shorter_pages_than_asked_is_read_to_its_end() {
         .unwrap();
         assert_eq!(read, expected);
     }
+}
+
+/// Every test server refuses these when it stops.
+#[test]
+fn a_request_that_writes_is_told_from_one_that_reads() {
+    let ask = |kind, method: &str, target: &str, body: &str| {
+        let request = Asked {
+            method: method.to_owned(),
+            target: target.to_owned(),
+            headers: Vec::new(),
+            body: body.to_owned(),
+        };
+        only_reads(kind, &request)
+    };
+    for kind in [None, Some(Kind::Elasticsearch), Some(Kind::Solr)] {
+        for method in ["PUT", "DELETE", "PATCH", "MOVE"] {
+            assert!(!ask(kind, method, "/books/_search", ""), "{method}");
+        }
+        assert!(!ask(kind, "POST", "/books/_delete_by_query", "{}"));
+        assert!(!ask(kind, "POST", "/solr/books/update", "<delete/>"));
+        assert!(ask(kind, "GET", "/api/items?page=2", ""));
+    }
+    let of = |kind, target: &str| ask(Some(kind), "GET", target, "");
+    assert!(of(Kind::Piwigo, "/ws.php?method=pwg.images.getInfo"));
+    assert!(!of(Kind::Piwigo, "/ws.php?method=pwg.images.delete"));
+    assert!(of(Kind::Resourcespace, "/api/?function=get_resource_data"));
+    assert!(!of(Kind::Resourcespace, "/api/?function=delete_resource"));
+    let graph = |body| {
+        ask(
+            Some(Kind::Collectiveaccess),
+            "POST",
+            "/service/Search",
+            body,
+        )
+    };
+    assert!(graph(r#"{"query":"query { search }"}"#));
+    assert!(!graph(r#"{"query":"mutation { edit }"}"#));
+    // A search of one software is not one of another.
+    assert!(!ask(Some(Kind::Koha), "POST", "/books/_search", "{}"));
 }
