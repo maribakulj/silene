@@ -12,6 +12,7 @@ mod index;
 mod names;
 mod reading;
 mod search;
+mod staging;
 mod text;
 mod time;
 mod types;

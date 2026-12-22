@@ -639,3 +639,166 @@ fn other_modules_keep_their_state() {
     b.store.state_delete("jobs", "a").unwrap();
     assert_eq!(b.store.state_get::<Vec<i32>>("jobs", "a").unwrap(), None);
 }
+
+fn staged_files(folder: &Path) -> usize {
+    std::fs::read_dir(folder)
+        .unwrap()
+        .filter(|e| {
+            let name = e.as_ref().unwrap().file_name();
+            name.to_string_lossy().contains(".reading-")
+        })
+        .count()
+}
+
+/// Run by the next test in a process of its own, which it kills.
+#[test]
+fn stopped_program() {
+    let Some(folder) = std::env::var_os("SILENE_STOP_IN") else {
+        return;
+    };
+    let time = Arc::new(AtomicI64::new(NOON));
+    let store = open(&Path::new(&folder).join("silene.db"), &time).unwrap();
+    let filler = "remplissage ".repeat(200);
+    let mut r = store.begin("a", Mode::Full, 1).unwrap();
+    r.put(&public(titled("1", "Un"))).unwrap();
+    r.put(&public(titled("2", "Deux bis"))).unwrap();
+    r.checkpoint("page 1").unwrap();
+    r.delete("2").unwrap();
+    // Enough to reach the disk before the next checkpoint.
+    for i in 100..15_000 {
+        r.put(&public(titled(&i.to_string(), &filler))).unwrap();
+    }
+    let mut other = store.begin("b", Mode::Full, 1).unwrap();
+    other.put(&public(titled("1", "Sans repère"))).unwrap();
+    std::process::abort();
+}
+
+#[test]
+fn a_stopped_reading_resumes_at_its_last_checkpoint() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("silene.db");
+    let time = Arc::new(AtomicI64::new(NOON));
+    let store = open(&path, &time).unwrap();
+    let mut r = store.begin("a", Mode::Full, 1).unwrap();
+    for (id, title) in [("1", "Un"), ("2", "Deux")] {
+        r.put(&public(titled(id, title))).unwrap();
+    }
+    r.commit(None, false).unwrap();
+    drop((r, store));
+
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "stopped_program"])
+        .env("SILENE_STOP_IN", folder.path())
+        .stderr(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .status()
+        .unwrap();
+    assert!(!status.success());
+
+    let store = open(&path, &time).unwrap();
+    assert!(store.resume("b", Mode::Full, 1).unwrap().is_none());
+    assert_eq!(
+        store
+            .get("a_2")
+            .unwrap()
+            .unwrap()
+            .record
+            .title()
+            .unwrap()
+            .value,
+        "Deux"
+    );
+    let (mut r, token) = store.resume("a", Mode::Full, 1).unwrap().unwrap();
+    assert_eq!(token, "page 1");
+    assert!(matches!(store.resume("a", Mode::Full, 1), Err(Error::Busy)));
+    r.put(&public(titled("3", "Trois"))).unwrap();
+    assert_eq!(r.commit(None, false).unwrap().records, 3);
+    drop(r);
+    assert_eq!(
+        store
+            .get("a_2")
+            .unwrap()
+            .unwrap()
+            .record
+            .title()
+            .unwrap()
+            .value,
+        "Deux bis"
+    );
+    assert_eq!(
+        store.get("a_1").unwrap().unwrap().updated,
+        rfc3339(NOON + 1)
+    );
+    assert_eq!(staged_files(folder.path()), 0);
+}
+
+#[test]
+fn a_reading_is_kept_only_when_asked_and_while_it_makes_sense() {
+    let b = Bench::new();
+    b.full("a", &[titled("1", "Un")]);
+    let start = |keep: bool, checkpoint: bool| {
+        let mut r = b.store.begin("a", Mode::Full, 1).unwrap();
+        r.put(&public(titled("1", "Un"))).unwrap();
+        if checkpoint {
+            r.checkpoint("p1").unwrap();
+        }
+        r.put(&public(titled("2", "Deux"))).unwrap();
+        if keep { r.keep() } else { drop(r) }
+    };
+    let resumed = |mode, revision| b.store.resume("a", mode, revision).unwrap();
+    for (keep, checkpoint) in [(false, true), (true, false)] {
+        start(keep, checkpoint);
+        assert_eq!(staged_files(b.folder.path()), 0);
+        assert!(resumed(Mode::Full, 1).is_none());
+    }
+    start(true, true);
+    let (r, token) = resumed(Mode::Full, 1).unwrap();
+    assert_eq!(token, "p1");
+    r.keep();
+    assert_eq!(
+        resumed(Mode::Full, 1)
+            .unwrap()
+            .0
+            .commit(None, false)
+            .unwrap()
+            .records,
+        1
+    );
+    for (mode, revision) in [(Mode::Incremental, 1), (Mode::Full, 2)] {
+        start(true, true);
+        assert!(resumed(mode, revision).is_none());
+        assert_eq!(staged_files(b.folder.path()), 0);
+    }
+    start(true, true);
+    b.store.forget_source("a").unwrap();
+    assert!(resumed(Mode::Full, 1).is_none());
+
+    // A reading too small to be applied without a word can wait for it.
+    let many: Vec<Record> = (0..40).map(|i| titled(&i.to_string(), "Vue")).collect();
+    b.full("a", &many);
+    let mut r = b.store.begin("a", Mode::Full, 1).unwrap();
+    r.put(&public(many[0].clone())).unwrap();
+    r.checkpoint("end").unwrap();
+    assert!(matches!(r.commit(None, false), Err(Error::Shrunk { .. })));
+    r.keep();
+    assert_eq!(
+        resumed(Mode::Full, 1)
+            .unwrap()
+            .0
+            .commit(None, true)
+            .unwrap()
+            .records,
+        1
+    );
+
+    start(true, true);
+    b.wait(8 * 86_400);
+    let Bench {
+        folder,
+        store,
+        time,
+    } = b;
+    drop(store);
+    open(&folder.path().join("silene.db"), &time).unwrap();
+    assert_eq!(staged_files(folder.path()), 0);
+}
