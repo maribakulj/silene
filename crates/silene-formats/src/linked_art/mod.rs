@@ -145,6 +145,9 @@ impl Writer<'_> {
             if let Some(kind) = self.entities.kind(c) {
                 push(&mut self.doc, "classified_as", kind);
             }
+            for part in entity::parts(Facet::Type, c) {
+                push(&mut self.doc, "classified_as", part);
+            }
         }
         match self.root {
             Root::Activity => push(&mut self.doc, "classified_as", kind(EXHIBITION)),
@@ -249,6 +252,9 @@ impl Writer<'_> {
                     if let Some(m) = self.entities.concept(Facet::Material, material) {
                         push(&mut self.doc, "made_of", m);
                     }
+                    for part in entity::parts(Facet::Material, material) {
+                        push(&mut self.doc, "made_of", part);
+                    }
                 }
                 _ => self.name_all(note_term(NoteKind::Materials), material),
             }
@@ -264,6 +270,9 @@ impl Writer<'_> {
             };
             if let Some(t) = self.entities.concept(Facet::Technique, technique) {
                 self.made_with(making, t);
+            }
+            for part in entity::parts(Facet::Technique, technique) {
+                self.made_with(making, part);
             }
         }
         for dimension in &r.dimensions {

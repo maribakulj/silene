@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used)]
-use silene_formats::names::entity_id;
+use silene_formats::names::{self, entity_id};
 use silene_model::*;
 use silene_policy::*;
 use silene_store::*;
@@ -1290,4 +1290,47 @@ fn every_record_is_walked_once_while_others_change() {
     assert_eq!(ids, (0..500).map(|i| format!("a_{i}")).collect::<Vec<_>>());
     assert_eq!(b.store.records_in(&collection_slug("Pairs")).count(), 250);
     assert_eq!(b.store.records_in("none").count(), 0);
+}
+
+#[test]
+fn records_are_revised_where_they_stand() {
+    let b = Bench::new();
+    let oil = |id: &str| painting(id, "Sunset", "Ana Lopez", "1890", "Oil on canvas");
+    b.full(
+        "a",
+        &[oil("1"), painting("2", "Dawn", "Bo", "1900", "Bronze")],
+    );
+    b.full("b", &[oil("1")]);
+    let material = TermKind::Facet(Facet::Material);
+    let terms = b.store.terms(material, 0, 10).unwrap();
+    let told: Vec<_> = terms.iter().map(|t| (t.label.as_str(), t.count)).collect();
+    assert_eq!(told, [("Oil on canvas", 2), ("Bronze", 1)]);
+    assert_eq!(b.store.terms(material, 1, 10).unwrap(), terms[1..]);
+    assert_eq!(b.store.records_of(material, "bronze", 9).unwrap().len(), 1);
+    assert_eq!(b.store.term(material, "wood").unwrap(), None);
+
+    let link = |r: PublicRecord| {
+        r.matched(&|cited| match cited {
+            Cited::Material(_) => vec![Match {
+                iri: "http://vocab.getty.edu/aat/300015050".into(),
+                ..Match::default()
+            }],
+            _ => Vec::new(),
+        })
+    };
+    b.wait(60);
+    let scope = [(material, "oil on canvas".to_owned())];
+    assert_eq!(b.store.revise(Scope::Citing(&scope), &link).unwrap(), 2);
+    assert_eq!(b.store.revise(Scope::Citing(&scope), &link).unwrap(), 0);
+    // Found, counted and dated as if they had been read again.
+    assert_eq!(b.found("sunset").len(), 2);
+    assert_eq!(b.store.terms(material, 0, 10).unwrap(), terms);
+    let id = names::concept_id(&Concept::label("Oil on canvas")).unwrap();
+    let entity = b.store.entity(&id).unwrap().unwrap();
+    assert_eq!(entity.validated, ["http://vocab.getty.edu/aat/300015050"]);
+    assert_eq!((entity.iris.len(), entity.count), (0, 2));
+    let revised = b.store.get(&public_id("a", "1")).unwrap().unwrap();
+    let other = b.store.get(&public_id("a", "2")).unwrap().unwrap();
+    assert!(revised.updated > other.updated);
+    assert_eq!(b.store.revise(Scope::Source("a"), &link).unwrap(), 1);
 }

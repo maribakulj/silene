@@ -4,7 +4,7 @@
 
 Silene installs like any other program, without an administrator password on Windows. It then works without an Internet connection, except to read a catalogue kept elsewhere.
 
-**Today, Silene is a trial version.** It installs, opens, updates and uninstalls. It does not publish a catalogue yet.
+**Today, Silene is a trial version.** Once it is installed, follow [the guide](guide/README.md) to publish your catalogue.
 
 ## The warning, the first time
 
@@ -48,7 +48,7 @@ Take the file for your system, then open it: the software centre offers to insta
 
 The AppImage is not installed. Put it where you like, right-click it, **Properties**, allow it to run, then open it.
 
-Some desktops, GNOME among them, show no icon near the clock. This does no harm: to come back to Silene, open it again. The **Quit** button is on the page.
+Some desktops, GNOME among them, show no icon near the clock. This does no harm: to come back to Silene, open it again. The **Stop Silene** button is in **Maintenance**.
 
 ## Every day
 
@@ -56,11 +56,11 @@ Some desktops, GNOME among them, show no icon near the clock. This does no harm:
 
 **Closing the page does not stop Silene.** To stop it, choose **Quit Silene** in the icon's menu or on the page.
 
-**Starting with the computer.** Tick the box on the page or in the icon's menu. Silene then starts without opening the browser.
+**Starting with the computer.** Click **Start by itself** on the page, or tick the box in the icon's menu. Silene then starts without opening the browser.
 
 ## Updating
 
-Silene contacts nobody without your agreement. On the page, **Look for a new version** asks once. The **Look once a day** box asks for you. Nothing is installed until you click **Install this version**.
+Silene contacts nobody without your agreement. In **Maintenance**, **Look for a new version** asks once. **Look every day** asks for you. Nothing is installed until you click **Install**.
 
 Silene then checks that the file really comes from the project, backs up your data, closes, replaces itself and opens again.
 
@@ -72,15 +72,15 @@ With a `.deb`, an `.rpm` or the Microsoft Store, Silene does not replace itself.
 
 ## Backing up
 
-The **Download a backup** button gives a single `.zip` file, with your settings and your data. Keep it somewhere other than this computer. It is not encrypted: store it as an internal document.
+The **Make a backup** button gives a single `.zip` file, with your settings and your data. Keep it somewhere other than this computer. It is not encrypted: store it as an internal document.
 
 ## Removing Silene
 
 | | The program | The data |
 |---|---|---|
 | Windows | Settings, Apps, Silene, **Uninstall** | you are asked while uninstalling |
-| Mac | move Silene to the bin | before that, on the page: **Erase all of Silene's data** |
-| Linux | the software centre, or deleting the AppImage file | before that, on the page: **Erase all of Silene's data** |
+| Mac | move Silene to the bin | before that, on the page: **Maintenance**, **Erase everything** |
+| Linux | the software centre, or deleting the AppImage file | before that, on the page: **Maintenance**, **Erase everything** |
 
 If you keep the data, Silene finds them again the day you reinstall it. Your collection software is never touched.
 

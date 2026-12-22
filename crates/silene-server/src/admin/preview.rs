@@ -372,6 +372,7 @@ async fn done(page: Page, Path(key): Path<String>) -> Response {
                 name => &kept.source.name,
                 trade => name_of(kept.source.domain),
                 records => report.records,
+                direct => kept.source.connection.options.direct,
                 failed => report.failed,
                 url => about.public_url,
                 reach => name_of(about.reach),

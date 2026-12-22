@@ -657,13 +657,14 @@ async fn entity(
         if !others.is_empty() {
             rows.push(context!(label => visit.say("field.other_names"), values => others));
         }
-        let same: Vec<Value> = entity
-            .iris
-            .into_iter()
-            .map(|iri| record::outside(&iri, None))
-            .collect();
-        if !same.is_empty() {
-            rows.push(context!(label => visit.say("field.same_as"), values => same));
+        for (name, iris) in [
+            ("field.same_as", entity.iris),
+            ("field.validated", entity.validated),
+        ] {
+            let links: Vec<Value> = iris.iter().map(|i| record::outside(i, None)).collect();
+            if !links.is_empty() {
+                rows.push(context!(label => visit.say(name), values => links));
+            }
         }
         let text = visit.render(
             "entity.html",

@@ -61,7 +61,7 @@ Ask for the public catalogue's OAI-PMH or SRU server to be opened, or for a regu
 
 ### Primo / Alma
 
-Silene reads it from an exported file, or through an access the vendor opens for you.
+Silene reads it directly, at the address of your public catalogue.
 
 So that Silene can read it:
 
@@ -307,7 +307,7 @@ To export a file:
 
 ### CONTENTdm
 
-Silene reads it from an exported file, or through an access the vendor opens for you.
+Silene reads it directly, at the address of your public catalogue.
 
 So that Silene can read it:
 

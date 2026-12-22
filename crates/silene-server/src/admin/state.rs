@@ -2,6 +2,7 @@
 //! prepared, and what the last readings gave. No value of a record is here.
 
 use super::{
+    links::Linking,
     looks::Looks,
     program::Program,
     readings::{Hold, Readings},
@@ -45,6 +46,8 @@ pub struct Prefs {
     pub reach_chosen: bool,
     pub site: SiteInfo,
     pub network: Network,
+    /// The name of their free account at GeoNames.
+    pub geonames: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -119,6 +122,7 @@ pub(super) struct Inner {
     prefs: Mutex<Prefs>,
     pub looks: Looks,
     pub readings: Readings,
+    pub linking: Linking,
 }
 
 impl AdminState {
@@ -141,6 +145,7 @@ impl AdminState {
             prefs: Mutex::new(prefs),
             looks: Looks::default(),
             readings: Readings::default(),
+            linking: Linking::default(),
             public,
         }));
         admin.refresh()?;
@@ -194,6 +199,7 @@ impl AdminState {
         let mut formats = default_formats();
         formats.retain(|f| !site.without.contains(f.name));
         let sources = self.sources()?;
+        let direct = self.direct(&sources);
         let hosts = self.0.public.settings().hosts.clone();
         self.0.public.set_settings(Settings {
             site: Site {
@@ -233,6 +239,7 @@ impl AdminState {
                 .collect(),
             per_minute: site.per_minute,
             formats,
+            direct,
             ..Settings::default()
         });
         self.settle()

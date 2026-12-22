@@ -91,6 +91,7 @@ pub fn everything() -> Record {
     let term = |v: &str| Concept {
         labels: vec![en(v), Text::with_lang(format!("{v} fr"), Some("fr"))],
         ids: vec![format!("https://example.org/{}", v.replace(' ', "-"))],
+        ..Concept::default()
     };
     let link = |v: &str| Link {
         label: Some(en(v)),
@@ -101,6 +102,7 @@ pub fn everything() -> Record {
         names: vec![en(v)],
         ids: vec![format!("https://example.org/{v}")],
         coordinates: Some((48.25, -2.5)),
+        ..Place::default()
     };
     let point = |y, m, d| Point::new(y, m, d);
     let kinds = [
@@ -161,6 +163,7 @@ pub fn everything() -> Record {
         )),
         death: Some(DateSpan::parse("vers 1870")),
         nationalities: vec![term("French")],
+        ..Agent::default()
     };
     let mut making = Event::new(EventKind::Production);
     for (n, role) in [
@@ -468,3 +471,33 @@ pub fn words_by_part(record: &Record) -> Vec<(String, BTreeSet<String>)> {
         })
         .collect()
 }
+
+/// The same, once an institution validated links for whatever it cites: one
+/// for each agent and place, two parts for each kind, material and technique.
+pub fn matched() -> Vec<Published> {
+    let link = |iri: &str, part| Match {
+        iri: iri.to_owned(),
+        label: Some("validated".to_owned()),
+        part,
+    };
+    let of = |cited: &Cited<'_>| match cited {
+        Cited::Agent { .. } => vec![link(MATCHED[0], false)],
+        Cited::Place(_) => vec![link(MATCHED[1], false)],
+        Cited::Subject(_) => vec![],
+        _ => vec![link(MATCHED[2], true), link(MATCHED[3], true)],
+    };
+    published()
+        .into_iter()
+        .map(|p| Published {
+            record: p.record.matched(&of),
+            ..p
+        })
+        .collect()
+}
+
+pub const MATCHED: [&str; 4] = [
+    "http://vocab.getty.edu/ulan/500000001",
+    "https://sws.geonames.org/1/",
+    "http://vocab.getty.edu/aat/300000001",
+    "http://vocab.getty.edu/aat/300000002",
+];

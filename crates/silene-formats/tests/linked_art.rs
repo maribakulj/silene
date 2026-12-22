@@ -3,7 +3,9 @@
 
 mod common;
 
-use common::{publish, published, published_by_yale, samples, site, words, words_by_part};
+use common::{
+    MATCHED, matched, publish, published, published_by_yale, samples, site, words, words_by_part,
+};
 use jsonschema::{Resource, Validator};
 use serde_json::{Value, json};
 use silene_formats::{
@@ -93,6 +95,34 @@ fn short(text: &str) -> String {
 fn documents_are_valid() {
     let kinds = check_schemas(published());
     assert_eq!(kinds.len(), 13, "one of each class");
+}
+
+#[test]
+fn validated_links_are_written_and_valid() {
+    check_schemas(matched());
+    let (all, before) = (matched(), published());
+    for (p, before) in all.iter().zip(&before) {
+        let text = |p| {
+            let mut all = vec![object(p, &site())];
+            all.extend(entities(p, &site()).into_iter().map(|e| e.document));
+            serde_json::to_string(&all).unwrap()
+        };
+        let (with, without) = (text(p), text(before));
+        let cites = p.id != "test_bare";
+        assert_eq!(
+            MATCHED.iter().any(|iri| with.contains(iri)),
+            cites,
+            "{}",
+            p.id
+        );
+        assert!(!MATCHED.iter().any(|iri| without.contains(iri)));
+    }
+    let agents = |records: &[Published]| -> BTreeSet<String> {
+        let all = records.iter().flat_map(|p| entities(p, &site()));
+        all.map(|e| e.id).collect()
+    };
+    // Every page keeps its address.
+    assert!(agents(&before).is_subset(&agents(&all)));
 }
 
 #[test]

@@ -235,6 +235,7 @@ fn identification(e: &Element, out: &mut SourceRecord) {
                 r.types.extend(name_of(genre).map(|name| Concept {
                     labels: vec![name],
                     ids: authority(genre),
+                    ..Concept::default()
                 }));
             }
             let joined = |e: &Element, between: &str| {
@@ -474,6 +475,7 @@ fn indexed(e: &Element, out: &mut SourceRecord) {
                     names: vec![name],
                     ids,
                     coordinates: None,
+                    ..Place::default()
                 },
             },
             "title" => SubjectKind::Work {
@@ -487,6 +489,7 @@ fn indexed(e: &Element, out: &mut SourceRecord) {
                 let concept = Concept {
                     labels: vec![name],
                     ids,
+                    ..Concept::default()
                 };
                 if term.name == "genreform" {
                     out.record.types.push(concept);

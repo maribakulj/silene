@@ -50,13 +50,13 @@ fn steps(page: &mut String, title: &str, source: &str, steps: &[Step]) {
 }
 
 fn section(page: &mut String, software: &Software, lang: Lang, words: &[&str; 12]) {
+    let told = guidance(Some(software), None, lang);
     let how = match software.way {
-        Way::Open(_) => words[6],
         Way::WithAccount(..) => words[7],
-        Way::Closed => words[8],
+        Way::Closed if told.open.is_empty() => words[8],
+        _ => words[6],
     };
     writeln!(page, "\n### {}\n\n{how}", software.name).unwrap();
-    let told = guidance(Some(software), None, lang);
     if told.open.is_empty() {
         writeln!(page, "\n{}", software.advice(lang)).unwrap();
     }

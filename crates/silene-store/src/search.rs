@@ -10,6 +10,7 @@ use crate::{
     db::lock,
     facets::{facet_value, last_change},
     index::{entity_code, facet_code, facet_key, passages},
+    reading::{GIVEN, LABEL, VALIDATED},
     text::{Wanted, fold, passage, prefix_expression, wanted},
 };
 use rusqlite::{OptionalExtension, Transaction, params};
@@ -401,16 +402,17 @@ impl Store {
                 "SELECT text FROM spellings WHERE term = ?1 AND iri = ?2
                  ORDER BY count DESC, text LIMIT 50",
             )?;
-            let mut read = |iri: bool| -> Result<Vec<String>> {
+            let mut read = |of: u8| -> Result<Vec<String>> {
                 Ok(texts
-                    .query_map(params![term, iri], |r| r.get(0))?
+                    .query_map(params![term, of], |r| r.get(0))?
                     .collect::<Result<_, _>>()?)
             };
             Ok(Some(Entity {
                 id: id.to_owned(),
                 kind,
-                labels: read(false)?,
-                iris: read(true)?,
+                labels: read(LABEL)?,
+                iris: read(GIVEN)?,
+                validated: read(VALIDATED)?,
                 count,
             }))
         })

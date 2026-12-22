@@ -84,6 +84,7 @@ impl Page {
             file => &kept.file,
             trade => name_of(source.domain),
             records => state.map_or(0, |s| s.records),
+            direct => source.connection.options.direct,
             last => (outcome.ended > 0).then(|| self.when(outcome.ended)),
             next => admin.next_reading(kept).map(|at| self.when(at)),
             reading => reading.map(|p| context!(read => p.report.read, total => p.report.announced)),
@@ -142,12 +143,14 @@ async fn home(page: Page) -> Response {
         for key in sources.keys() {
             total += admin.store().source_state(key)?.map_or(0, |s| s.records);
         }
+        // Asked at each visit: nobody here counts what they hold.
+        let direct = !admin.0.public.settings().direct.is_empty();
         let about = admin.0.program.about();
         let state = if !prefs.open {
             "paused"
         } else if !prefs.held.is_empty() {
             "held"
-        } else if total == 0 {
+        } else if total == 0 && !direct {
             "empty"
         } else {
             "open"
