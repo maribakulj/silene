@@ -3,7 +3,7 @@
 use super::{Fields, Layout, MAX_COLUMNS, Options, RowSink, malformed};
 use crate::{
     FileKind, ReadError, ReadSummary,
-    xml::{Builder, Doctype, Element, Step, Walker},
+    xml::{Builder, Doctype, Element, Node, Step, Walker},
 };
 use std::{
     collections::HashMap,
@@ -126,9 +126,19 @@ fn flatten(path: &str, e: &Element, row: &mut Fields) {
     for a in &e.attrs {
         row.put(&under(&format!("@{}", a.name)), a.value.clone());
     }
-    if e.elements().next().is_none() {
-        row.put(if path.is_empty() { &e.name } else { path }, e.text());
+    let own = if path.is_empty() { &e.name } else { path };
+    let texts = e.children.iter().filter_map(|n| match n {
+        Node::Text(t) => Some(t.trim()).filter(|t| !t.is_empty()),
+        Node::Element(_) => None,
+    });
+    let texts: Vec<&str> = texts.collect();
+    // Words on both sides of an element: it is a part of their sentence.
+    if e.elements().next().is_none() || texts.len() > 1 {
+        row.put(own, e.text());
         return;
+    }
+    if let [text] = texts[..] {
+        row.put(own, text.to_owned());
     }
     for child in e.elements() {
         flatten(&under(&child.name), child, row);
