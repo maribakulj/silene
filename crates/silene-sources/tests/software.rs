@@ -9,6 +9,7 @@ use serde_json::{Value, json as value};
 use silene_formats::mapping::Mapping;
 use silene_model::{Domain, MediaKind, SourceRecord, Visibility};
 use silene_sources::config::{Connection, Credential, Kind, NoSecrets, Part, Secrets};
+use silene_sources::connector::{Item, Start};
 use silene_sources::detect::examine;
 use silene_sources::failure::Code;
 use silene_sources::json::propose_api;
@@ -142,6 +143,29 @@ fn collectiveaccess_reads_the_access_codes_again() {
             .any(|u| u.path == "ca_objects.related")
     );
     assert!(!published(split, Domain::Museum).join("").contains(CANARY));
+
+    // An object whose collections cannot be told may be in one that is
+    // excluded: it is not shown, and the others are.
+    let mut unsure = object(2, "1", CANARY);
+    let bundles = unsure["bundles"].as_array_mut().unwrap();
+    bundles.push(value!({"code": "ca_collections.collection_id", "values": [{"value": "3"}]}));
+    let server = serve(vec![unsure, object(1, "1", "Vase")]);
+    let connection = connect(Kind::Collectiveaccess, server.address.clone());
+    let (mut read_well, mut failed) = (Vec::new(), Vec::new());
+    common::quietly(&account, |access| {
+        let source = silene_sources::profiles::open(&connection, None, access).unwrap();
+        let mut hear = |item| {
+            match item {
+                Item::Record(record) => read_well.push(*record),
+                Item::Failed { id, .. } => failed.push(id),
+                _ => {}
+            }
+            Ok(())
+        };
+        source.read(&Start::default(), &mut hear).unwrap();
+    });
+    assert_eq!(titles(&read_well), ["Vase"]);
+    assert_eq!(failed, [Some("2".to_owned())]);
 
     let mut row = object(1, "1", "Vase");
     for bundle in row["bundles"].as_array_mut().unwrap() {
