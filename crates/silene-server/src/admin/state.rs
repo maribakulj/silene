@@ -186,15 +186,16 @@ impl AdminState {
         Ok(self.change(|p| p.network = network)?)
     }
 
-    /// Puts what was chosen in force on the public side.
-    pub(super) fn refresh(&self) -> silene_store::Result<()> {
+    /// Puts what was chosen in force on the public side. To be called again when
+    /// the public address changes.
+    pub fn refresh(&self) -> silene_store::Result<()> {
         let prefs = self.prefs();
         let site = &prefs.site;
         let about = self.0.program.about();
         let mut formats = default_formats();
         formats.retain(|f| !site.without.contains(f.name));
         let sources = self.sources()?;
-        let hosts = self.0.public.settings().hosts.clone();
+        let kept = self.0.public.settings();
         self.0.public.set_settings(Settings {
             site: Site {
                 base_url: about.public_url,
@@ -216,7 +217,8 @@ impl AdminState {
                 // Nobody was asked to name the only one.
                 .filter(|(_, name)| !name.is_empty())
                 .collect(),
-            hosts,
+            hosts: kept.hosts.clone(),
+            trusted_proxies: kept.trusted_proxies.clone(),
             access: if site.keys_only {
                 Access::KeysOnly
             } else {

@@ -60,6 +60,65 @@ pub enum NewsState {
     Failed,
 }
 
+/// One thing learned about a public address before, or while, it is obtained.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Finding {
+    /// Stable, for tests and for whoever helps: `name_elsewhere`, `port_80_busy`.
+    pub code: String,
+    /// The address cannot work until this is solved.
+    pub blocks: bool,
+    /// What is seen, then what to do, in the words of the person.
+    pub text: String,
+    pub remedy: String,
+}
+
+/// What a name on the Internet leads to, seen from this computer.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DomainReport {
+    /// As it will be used: without `https://`, in lower case.
+    pub domain: String,
+    pub addresses: Vec<std::net::IpAddr>,
+    pub findings: Vec<Finding>,
+}
+
+impl DomainReport {
+    pub fn is_ready(&self) -> bool {
+        !self.findings.iter().any(|finding| finding.blocks)
+    }
+}
+
+/// Who gives the certificate, and what one agrees to by asking for it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Authority {
+    /// "Let's Encrypt", or a host name.
+    pub name: String,
+    /// The address of its terms, to be shown before the agreement.
+    pub terms: Option<String>,
+}
+
+/// The public address Silene serves by itself, with its certificate.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Online {
+    pub state: OnlineState,
+    pub domain: Option<String>,
+    /// When the certificate ends, in seconds since 1970. Silene renews it long
+    /// before, unless the institution gave its own.
+    pub ends: Option<i64>,
+    pub own_certificate: bool,
+    /// Why the last attempt, or the last renewal, failed.
+    pub trouble: Option<Finding>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OnlineState {
+    #[default]
+    Off,
+    /// The authority was asked, and has not answered yet.
+    Asking,
+    On,
+}
+
 /// Everything here may block.
 pub trait Program: Send + Sync + 'static {
     fn about(&self) -> About;
@@ -80,6 +139,30 @@ pub trait Program: Send + Sync + 'static {
     fn backup(&self, pictures: bool) -> Said<(String, File)>;
     /// Checks the backup, then stops Silene to put it in place.
     fn restore(&self, from: &Path) -> Said<()>;
+    /// Puts in place what was prepared on another computer, whatever its
+    /// system: a backup made there, without the settings of that computer.
+    /// Passwords are never in it: they must be typed again.
+    fn import(&self, from: &Path) -> Said<()>;
+
+    fn online(&self) -> Online;
+    /// Looks where a name leads. Contacts that name, and nothing else.
+    fn check_domain(&self, domain: &str) -> Said<DomainReport>;
+    /// Asks the authority for its terms.
+    fn authority(&self) -> Said<Authority>;
+    /// Asks for a certificate and serves the name over HTTPS, then keeps the
+    /// certificate valid. Refused unless `agreed` to the terms of the
+    /// authority. Returns at once: `online` tells what follows.
+    fn obtain(&self, domain: &str, contact: Option<&str>, agreed: bool) -> Said<()>;
+    /// Serves the name with the certificate of the institution, in PEM.
+    fn use_certificate(&self, domain: &str, chain: &[u8], key: &[u8]) -> Said<()>;
+    /// Stops serving the public address, and forgets its certificate.
+    fn go_offline(&self) -> Said<()>;
+    /// An address that opens the private pages once, at the public address
+    /// when there is one: the session does not follow from one to the other.
+    fn way_in(&self) -> Said<String>;
+    /// What to send to the IT department to have the name lead here.
+    fn access_request(&self, domain: &str) -> String;
+
     fn quit(&self);
     /// Stops Silene and erases everything it keeps.
     fn erase(&self);

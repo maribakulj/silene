@@ -27,7 +27,7 @@ mod state;
 mod summary;
 
 pub use formats::{Export, Format, Items, OaiFormat, Units, Writer, default_formats};
-pub use serve::serve;
+pub use serve::{serve, serve_over};
 pub use state::{Access, ApiKey, AppState, Language, Network, Settings, Warning, hash_key};
 
 use axum::{Router, http::Method, middleware, routing::get};
