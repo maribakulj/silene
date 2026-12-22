@@ -18,8 +18,8 @@ const SCENARIOS = {
   csv: { file: "objets du musée.csv", trade: "museum", records: 24, search: "Vase", institution: "Musée de Saint-Aubert" },
   xlsx: { file: "museum objects.xlsx", trade: "museum", records: 27, search: "Teapot", institution: "Fairlie Museum" },
   ead: { file: "fonds-12Fi.xml", trade: "archive", records: 16, search: "Écoles", institution: "Archives de Saint-Aubert" },
-  photos: { folder: "Photographies", trade: "photo", records: 6, search: "phare", institution: "Agence Tanguy", tick: [/^(Photographies|Photographs)/] },
-  koha: { address: true, trade: "library", records: 60, search: "Navigation", institution: "Médiathèque de Port-Aubert" },
+  photos: { folder: "Photographies", trade: "photo", records: 6, search: "phare", institution: "Agence Tanguy", tick: [/^(Photographies|Photographs)/], withdraw: /^(Photographies|Photographs)/ },
+  koha: { address: true, trade: "library", records: 60, search: "Navigation", institution: "Médiathèque de Port-Aubert", withdraw: /^(Auteurs|Authors)/ },
 };
 
 const T = {
@@ -127,7 +127,8 @@ async function publish(browser, name, { lang, js, phone }) {
     await person.click(page.getByRole("link", { name: T[lang].see }));
     await checkPublic(page, scenario, folder);
     await checkNothingLeaks(server, new URL(page.url()).origin, context.request);
-    await dailyPage(person, new URL(page.url()).origin, scenario);
+    await dailyPage(person, new URL(page.url()).origin);
+    if (scenario.withdraw) await withdraw(person, new URL(page.url()).origin, scenario, T[lang]);
     assert.deepEqual(person.errors, []);
     return figures;
   } catch (error) {
@@ -183,7 +184,7 @@ async function checkNothingLeaks(server, origin, request) {
 }
 
 /** Closes the catalogue to the public, and reopens it. */
-async function dailyPage(person, origin, scenario) {
+async function dailyPage(person, origin) {
   const { page } = person;
   const status = async () => (await page.request.get(`${origin}/v1/search`)).status();
   await page.goto(`${origin}/admin`);
@@ -197,6 +198,49 @@ async function dailyPage(person, origin, scenario) {
   await person.look("maintenance");
 }
 
+/** Withdraws a field: what it held must be gone at the first click, before the
+ * catalogue has been made again. */
+async function withdraw(person, origin, scenario, t) {
+  const { page } = person;
+  const ask = async (address) => {
+    const answer = await page.request.get(origin + address);
+    return [answer.status(), await answer.text()];
+  };
+  const [, before] = await ask("/v1/search?include=record&page_size=100");
+  const items = JSON.parse(before).items;
+  const pictures = [...before.matchAll(/\/media\/[^"]+\.jpg/g)].map((m) => m[0]);
+  for (const address of pictures) assert.equal((await ask(address))[0], 200, address);
+  const makers = /Tanguy|Ferrand|Aubert, Marie|Costa/;
+  assert(pictures.length || makers.test(before), "nothing to withdraw");
+
+  await page.goto(`${origin}/admin`);
+  await person.click(page.locator("form[action$='/change'] button"));
+  await person.look("review");
+  await person.click(page.locator("a[href$='/fields']"));
+  await person.click(page.getByRole("checkbox", { name: scenario.withdraw }).first());
+  await person.click(person.button(t.go));
+  await person.look("changes");
+  // Until then, the public sees what it saw.
+  assert.equal((await ask("/v1/search?include=record&page_size=100"))[1], before);
+  await person.click(page.locator("form[action$='/publish'] button"));
+  const addresses = [...pictures, "/v1/search?include=record&page_size=100", ...items.map((i) => `/records/${encodeURIComponent(i.id)}`)];
+  const check = async () => {
+    for (const address of addresses) {
+      const [status, text] = await ask(address);
+      if (address.startsWith("/media/")) assert.notEqual(status, 200, `${address} is still served`);
+      else if (!pictures.length) assert(!makers.test(text), `${address} still names them`);
+      else assert(!text.includes("/media/"), `${address} still cites a picture`);
+    }
+  };
+  await check();
+  const end = Date.now() + WAIT;
+  while (JSON.parse((await ask("/v1/search"))[1]).total !== scenario.records) {
+    assert(Date.now() < end, "the catalogue did not come back");
+    await page.waitForTimeout(200);
+  }
+  await check();
+}
+
 async function main() {
   const words = process.argv.slice(2);
   const names = words.filter((w) => !w.startsWith("--"));
@@ -205,20 +249,20 @@ async function main() {
   const browser = await chromium.launch({ env: { ...process.env, LC_ALL: "C.UTF-8" } });
   const figures = [];
   const failures = [];
-  let turn = 0;
-  for (const name of names.length ? names : Object.keys(SCENARIOS)) {
+  for (const [turn, name] of Object.keys(SCENARIOS).entries()) {
+    if (names.length && !names.includes(name)) continue;
     for (const lang of ["fr", "en"]) {
       for (const js of [true, false]) {
         for (const phone of [false, true]) {
-          // By default each scenario runs twice, and all of them together see
-          // every language, size, and both with and without script.
-          turn++;
-          const chosen = all || js === (lang === "fr") ? all || phone === (turn % 16 > 7) : false;
-          if (!chosen) continue;
+          // By default each scenario is played twice; together they see both
+          // languages, both sizes, with and without script.
+          const one = js === (lang === "fr") && phone === (js === (turn % 2 === 1));
+          if (!all && !one) continue;
           try {
-            const one = await publish(browser, name, { lang, js, phone });
-            figures.push(one);
-            console.log(`ok ${one.label}: ${one.clicks} clicks, ${one.typed} typed, ${one.screens} screens, ${one.words} words, ${one.seconds.toFixed(1)} s`);
+            const played = await publish(browser, name, { lang, js, phone });
+            figures.push(played);
+            const { label, clicks, typed, screens, words, seconds } = played;
+            console.log(`ok ${label}: ${clicks} clicks, ${typed} typed, ${screens} screens, ${words} words, ${seconds.toFixed(1)} s`);
           } catch (error) {
             failures.push(error);
             console.error(`FAILED ${error.stack}`);

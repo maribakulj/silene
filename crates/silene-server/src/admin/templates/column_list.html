@@ -1,4 +1,4 @@
-<ul class="columns">{% for c in columns %}{% set at = group ~ loop.index %}<li>
-<div><strong>{{ c.reads }}</strong>{% include "column_value.html" %}</div>
-<details><summary>{{ t("columns.from", column=c.column) }}</summary><label for="{{ at }}">{{ t("columns.holds", column=c.column) }}</label>{% include "column_choice.html" %}</details></li>
+<ul class="column-list">{% for c in columns %}{% set at = group ~ loop.index %}<li>
+<div><strong>{% if group == "u" %}{{ c.column }}{% else %}{{ c.reads }}{% endif %}</strong>{% include "column_value.html" %}</div>
+<details><summary>{% if group == "u" %}{{ t("columns.say") }}{% else %}{{ t("columns.from", column=c.column) }}{% endif %}</summary><label for="{{ at }}">{{ t("columns.holds", column=c.column) }}</label>{% include "column_choice.html" %}</details></li>
 {% endfor %}</ul>

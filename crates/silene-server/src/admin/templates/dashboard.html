@@ -15,7 +15,7 @@
 {% for s in sources %}
 <section class="card" aria-labelledby="s-{{ s.key }}">
 <h2 id="s-{{ s.key }}">{{ s.name }}</h2>
-<p class="kind">{% if s.software %}{{ s.software }}{% endif %}{% if s.file %}{% if s.software %} · {% endif %}{{ s.file }}{% endif %}</p>
+<p class="kind">{% if s.software %}{{ s.software }}{% endif %}{% if s.file and s.file != s.name %}{% if s.software %} · {% endif %}{{ s.file }}{% endif %}</p>
 {% if s.reading %}<p class="notice" role="status">{% if s.reading.total and s.reading.total >= s.reading.read %}{{ t("progress.of", read=number(s.reading.read), total=number(s.reading.total)) }}{% else %}{{ t("progress.read", n=s.reading.read) }}{% endif %}</p>
 {% elif s.problem %}<div class="notice bad" role="alert">
 <p>{{ s.problem.text }}</p>

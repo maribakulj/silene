@@ -3,7 +3,7 @@
 
 use super::{
     draft::{Draft, Found, Step},
-    looks::Sample,
+    looks::{Sample, has_photograph},
     setup::short,
     state::{AdminState, Kept},
     values,
@@ -100,7 +100,15 @@ impl Page {
         let context = Context {
             today: self.admin.today(),
         };
-        let (figures, telling) = Figures::of(source, &sample.records, &context);
+        let (figures, mut telling) = Figures::of(source, &sample.records, &context);
+        if !sample.pictures.is_empty() {
+            // Those whose photograph can be shown.
+            let mut all = sample.records.iter().enumerate();
+            let seen = all
+                .by_ref()
+                .filter(|(_, r)| sample.pictures.contains_key(&r.record.id));
+            telling = seen.map(|(i, _)| i).take(SHOWN).collect();
+        }
         let n = n.min(telling.len().saturating_sub(1));
         let record = telling.get(n).and_then(|i| sample.records.get(*i));
         let record = record.ok_or_else(Trouble::missing)?;
@@ -139,6 +147,8 @@ impl Page {
             n => n + 1,
             of => telling.len(),
             before => self.before(record, source, &context),
+            picture => sample.pictures.keys().position(|id| *id == record.record.id),
+            pictured => source.policy.allows(&Field::Images),
             after => self.after(key, record, source, &context)?,
             looked => sample.records.len(),
             published => figures.published,
@@ -170,8 +180,10 @@ impl Page {
             .into_iter()
             .filter_map(|field| {
                 let held = values::of_field(r, &field, context);
-                (!held.is_empty()).then(|| {
+                let photograph = field == Field::Images && has_photograph(record);
+                (photograph || !held.is_empty()).then(|| {
                     context! {
+                        photograph,
                         label => self.field_label(&field, source.domain),
                         values => held.iter().take(8).map(|v| short(v, 400)).collect::<Vec<_>>(),
                         more => held.len().saturating_sub(8),

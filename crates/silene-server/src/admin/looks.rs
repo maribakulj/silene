@@ -9,13 +9,14 @@ use super::{
     values,
 };
 use silene_formats::table::Row;
-use silene_model::{Domain, Point, SourceRecord, Visibility};
-use silene_policy::{Context, Field};
+use silene_model::{Domain, MediaKind, Point, SourceRecord, Visibility};
+use silene_policy::{Context, Field, Policy};
 use silene_sources::{
     config::{Kind, Source},
     failure::{Code, Failure},
     http::{Cancel, Network},
     profiles::Access,
+    sync,
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -30,6 +31,8 @@ const FROM_FILE: usize = 5000;
 /// The records looked at to list the fields.
 const LISTED: usize = 500;
 const EXAMPLES: usize = 3;
+/// Records whose own pictures are shown.
+const PICTURED: usize = 5;
 
 /// One field that the records hold.
 #[derive(Debug, Clone)]
@@ -51,6 +54,9 @@ pub struct Sample {
     pub unknown: usize,
     /// For a table: its first rows.
     pub rows: Vec<Row>,
+    /// Photographs of the first records, small, by their identifier. They are
+    /// shown on the private pages only.
+    pub pictures: BTreeMap<String, Vec<u8>>,
 }
 
 impl Sample {
@@ -69,7 +75,8 @@ impl Sample {
             };
             for record in records.iter().take(LISTED) {
                 let held = values::of_field(&record.record, &present.field, &context);
-                present.count += usize::from(!held.is_empty());
+                let pictured = present.field == Field::Images && has_photograph(record);
+                present.count += usize::from(pictured || !held.is_empty());
                 for text in held {
                     if present.examples.len() < EXAMPLES && !present.examples.contains(&text) {
                         present.examples.push(text);
@@ -106,8 +113,15 @@ impl Sample {
             fields,
             rows,
             records,
+            pictures: BTreeMap::new(),
         }
     }
+}
+
+/// Whether a record comes with a photograph kept beside it.
+pub fn has_photograph(record: &SourceRecord) -> bool {
+    let media = &record.record.media;
+    media.iter().any(|m| m.kind == MediaKind::LocalFile)
 }
 
 pub enum Look {
@@ -291,7 +305,32 @@ impl AdminState {
             return Err(Code::NothingFound.into());
         }
         let whole = records.len() < wanted;
-        Ok(Some(Sample::new(records, whole, rows, self.today())))
+        let mut sample = Sample::new(records, whole, rows, self.today());
+        sample.pictures = self.pictures(source, &sample.records, &access)?;
+        Ok(Some(sample))
+    }
+
+    fn pictures(
+        &self,
+        source: &Source,
+        records: &[SourceRecord],
+        access: &Access<'_>,
+    ) -> Result<BTreeMap<String, Vec<u8>>, Failure> {
+        if !records.iter().take(PICTURED).any(has_photograph) {
+            return Ok(BTreeMap::new());
+        }
+        // For the eyes of the person who decides, whatever they decide.
+        let mut open = source.clone();
+        open.policy = Policy {
+            fields: [Field::Images].into(),
+            unknown_visibility_is_public: true,
+            ..Policy::default()
+        };
+        let shown = sync::preview(&open, access, self.store().now(), PICTURED)?;
+        Ok(shown
+            .into_iter()
+            .filter_map(|s| Some((s.found.record.id, s.thumbnail?)))
+            .collect())
     }
 
     pub(super) fn access<'a>(&'a self, network: &'a Network, cancel: &'a Cancel) -> Access<'a> {

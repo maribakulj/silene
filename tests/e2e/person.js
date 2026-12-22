@@ -41,8 +41,9 @@ class Person {
     this.words += text.split(/\s+/).length;
     this.screens.push(title);
     assert(!text.includes("⟦"), `a text is missing: ${text}`);
+    // The browser runs nothing on a page whose scripts are off.
     if (!this.js) return title;
-    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth) - page.viewportSize().width;
     assert(wide <= 0, `${name}: ${wide} pixels too wide`);
     if (this.simple) {
       // Neither addresses nor the names of their own files.

@@ -57,7 +57,11 @@ pub fn find(key: &str, draft: &mut Draft, access: &Access<'_>) -> Vec<Row> {
         Some(version) => format!("{} {version}", s.name),
         None => s.name.to_owned(),
     });
-    draft.software = named.or(found.form.map(str::to_owned));
+    draft.software = named.or(found
+        .form
+        // Said by the photographs themselves.
+        .filter(|f| *f != "Photo")
+        .map(str::to_owned));
     draft.software_id = found.software.map(|s| s.id.to_owned());
     draft.open = match found.public {
         Public::Yes => Openness::Yes,

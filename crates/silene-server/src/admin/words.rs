@@ -162,6 +162,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("columns.known_text", "Chaque information est-elle suivie des bonnes valeurs ? Sinon, ouvrez la colonne et corrigez.", "Is each item followed by the right values? If not, open the column and correct it."),
     ("columns.unknown", "Laissé de côté", "Left out"),
     ("columns.unknown_text", "Silene ne sait pas ce que ces colonnes contiennent. Elles restent chez vous.", "Silene does not know what these columns hold. They stay with you."),
+    ("columns.say", "Dire ce qu’elle contient", "Say what it holds"),
     ("columns.from", "Colonne « {column} »", "Column “{column}”"),
     ("columns.holds", "Ce que contient « {column} »", "What “{column}” holds"),
     ("columns.right", "C’est juste, continuer", "That is right, continue"),

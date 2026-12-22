@@ -15,7 +15,7 @@ use axum::{
     routing::{get, post},
 };
 use minijinja::{Value, context};
-use silene_sources::{failure::Code, sync::Request};
+use silene_sources::{config::Kind, failure::Code, sync::Request};
 use std::{collections::BTreeSet, time::Duration};
 
 const PATIENCE: Duration = Duration::from_secs(5);
@@ -76,7 +76,7 @@ impl Page {
             .collect();
         Ok(context! {
             key,
-            name => if source.name.is_empty() { key } else { &source.name },
+            name => self.name_of_source(key, kept),
             software => &kept.software,
             file => &kept.file,
             trade => name_of(source.domain),
@@ -90,6 +90,26 @@ impl Page {
             failed => report.failed,
             draft => admin.draft(key)?.is_some(),
         })
+    }
+}
+
+impl Page {
+    /// Its own name, else that of its file, of its folder or of its site.
+    fn name_of_source(&self, key: &str, kept: &Kept) -> String {
+        let source = &kept.source;
+        if !source.name.is_empty() {
+            return source.name.clone();
+        }
+        let address = source.connection.address.trim_end_matches(['/', '\\']);
+        let last = match source.connection.kind {
+            Kind::File | Kind::Folder => address.rsplit(['/', '\\']).next(),
+            _ => address
+                .split("://")
+                .nth(1)
+                .and_then(|a| a.split('/').next()),
+        };
+        let last = last.filter(|l| !l.is_empty()).unwrap_or(key);
+        kept.file.clone().unwrap_or_else(|| last.to_owned())
     }
 }
 

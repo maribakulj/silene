@@ -132,7 +132,7 @@ impl Page {
             let yes_or_no = confidence == Confidence::None && says_yes_or_no(&held);
             // Nothing is chosen for the person: a wrong guess would publish
             // what their file holds back.
-            let open = yes_or_no && !answered;
+            let open = yes_or_no && !answered && chosen.is_none();
             let target = target.unwrap_or(Target::Ignore);
             let hide = target.is_sensitive() || guessed.is_some_and(Target::is_sensitive);
             let examples: Vec<String> = held
@@ -190,7 +190,11 @@ pub fn take(draft: &mut Draft, fields: &Fields) -> Option<&'static str> {
     let source = draft.source.as_mut()?;
     let mapping = source.mapping.get_or_insert_default();
     let said = |prefix: &str, path: &str| fields.some(&format!("{prefix}{path}"));
-    if fields.under("column:").iter().any(|(_, target)| target.is_empty()) {
+    if fields
+        .under("column:")
+        .iter()
+        .any(|(_, target)| target.is_empty())
+    {
         return Some("columns.unanswered");
     }
     for (path, target) in fields.under("column:") {

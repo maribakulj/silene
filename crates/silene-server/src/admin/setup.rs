@@ -58,6 +58,7 @@ pub fn router() -> Router<AdminState> {
         .route("/admin/s/{key}/internal", post(confirm_internal))
         .route("/admin/s/{key}/choose", post(choose))
         .route("/admin/s/{key}/letter", get(letter))
+        .route("/admin/s/{key}/picture/{n}", get(picture))
         .route("/admin/s/{key}/{step}", get(ask).post(answer))
 }
 
@@ -433,7 +434,7 @@ impl Page {
                 evidence => &draft.evidence,
                 software => &draft.software,
                 again => true,
-                is_file => draft.file.is_some(),
+                is_file => FilePath::new(&draft.typed).is_absolute(),
             },
         )
     }
@@ -476,7 +477,7 @@ impl Page {
                         advice => id.and_then(|id| finder::advice(id, self.language)),
                         letter => id.and_then(|id| finder::letter(id, self.language)),
                         evidence => &draft.evidence,
-                        is_file => draft.file.is_some(),
+                        is_file => FilePath::new(&draft.typed).is_absolute(),
                         // Slower, but safe: each record's public page is looked at.
                         checked => code == Code::UnsafeVersion && draft.source.is_some(),
                     },
@@ -737,7 +738,7 @@ impl Page {
                     .fields
                     .iter()
                     .filter(|f| policy.allows(&f.field) && f.field.risk(domain) == Risk::Sensitive)
-                    .map(|f| self.field_row(f, policy, domain))
+                    .map(|f| self.field_row(f, policy, domain, sample))
                     .collect();
                 context!(fields => list, confirmed => draft.done.contains(&Step::Sensitive))
             }
@@ -769,8 +770,18 @@ impl Page {
         }
     }
 
-    fn field_row(&self, present: &super::looks::Present, policy: &Policy, domain: Domain) -> Value {
+    fn field_row(
+        &self,
+        present: &super::looks::Present,
+        policy: &Policy,
+        domain: Domain,
+        sample: &Sample,
+    ) -> Value {
         let field = &present.field;
+        let pictures = match field {
+            Field::Images => sample.pictures.len().min(3),
+            _ => 0,
+        };
         let why = match (field.risk(domain), field) {
             (Risk::Safe, _) => None,
             (_, Field::Extra(_)) => Some(self.say("why.extra")),
@@ -784,6 +795,7 @@ impl Page {
             on => policy.allows(field),
             sensitive => field.risk(domain) == Risk::Sensitive,
             why,
+            pictures,
         }
     }
 
@@ -793,7 +805,7 @@ impl Page {
                 .fields
                 .iter()
                 .filter(|f| f.field.risk(domain) == risk)
-                .map(|f| self.field_row(f, policy, domain))
+                .map(|f| self.field_row(f, policy, domain, sample))
                 .collect()
         };
         // Those no record looked at holds: the others may.
@@ -811,6 +823,22 @@ impl Page {
             looked => sample.records.len(),
         }
     }
+}
+
+/// A photograph of the person's own, for the private pages.
+async fn picture(page: Page, Path((key, n)): Path<(String, usize)>) -> Response {
+    page.run(move |page| {
+        let Ok((_, sample)) = page.sampled(&key)? else {
+            return Err(Trouble::missing());
+        };
+        let bytes = sample
+            .pictures
+            .values()
+            .nth(n)
+            .ok_or_else(Trouble::missing)?;
+        Ok(([(header::CONTENT_TYPE, "image/jpeg")], bytes.clone()).into_response())
+    })
+    .await
 }
 
 /// The beginning of a long text.

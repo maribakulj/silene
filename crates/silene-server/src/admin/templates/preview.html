@@ -19,7 +19,8 @@
 <h2 id="before">{{ t("preview.before") }}</h2>
 <table><tbody>
 {% for row in before.rows %}<tr{% if not row.shown %} class="held"{% endif %}><th scope="row">{{ row.label }}</th><td>
-{% if row.shown %}{% for v in row["values"] %}<p>{{ v }}</p>{% endfor %}{% if row.more %}<p class="count">{{ t("preview.more", n=row.more) }}</p>{% endif %}
+{% if row.photograph and picture is not none %}{% if row.shown %}<img src="/admin/s/{{ key }}/picture/{{ picture }}" alt="{{ row.label }}">{% else %}<details><summary>{{ t("preview.held") }}</summary><img src="/admin/s/{{ key }}/picture/{{ picture }}" alt="{{ row.label }}"></details>{% endif %}
+{% elif row.shown %}{% for v in row["values"] %}<p>{{ v }}</p>{% endfor %}{% if row.more %}<p class="count">{{ t("preview.more", n=row.more) }}</p>{% endif %}
 {% else %}<details><summary>{{ t("preview.held") }}</summary>{% for v in row["values"] %}<p>{{ v }}</p>{% endfor %}</details>{% endif %}</td></tr>
 {% endfor %}
 {% for label in before.never %}<tr class="held"><th scope="row">{{ label }}</th><td>{{ t("preview.never") }}</td></tr>{% endfor %}
@@ -27,7 +28,7 @@
 </section>
 <section class="after-side" aria-labelledby="after">
 <h2 id="after">{{ t("preview.after") }}</h2>
-{% if after.html %}<div class="sheet">{{ after.html }}</div>{% else %}<p class="notice">{{ t("refused." ~ after.refused ~ ".this") }}</p>{% endif %}
+{% if after.html %}<div class="sheet">{% if pictured and picture is not none %}<img src="/admin/s/{{ key }}/picture/{{ picture }}" alt="">{% endif %}{{ after.html }}</div>{% else %}<p class="notice">{{ t("refused." ~ after.refused ~ ".this") }}</p>{% endif %}
 </section>
 </div>
 {% if of > 1 %}<nav class="examples-nav" aria-label="{{ t('preview.examples') }}">

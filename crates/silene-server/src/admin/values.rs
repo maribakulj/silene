@@ -41,7 +41,7 @@ fn places(record: &Record) -> impl Iterator<Item = &Place> {
 fn coordinates(record: &Record) -> Vec<String> {
     places(record)
         .filter_map(|p| p.coordinates)
-        .map(|(lat, long)| format!("{lat}, {long}"))
+        .map(|(lat, long)| format!("{lat:.5}, {long:.5}"))
         .collect()
 }
 
