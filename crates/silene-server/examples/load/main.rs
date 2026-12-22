@@ -1,6 +1,6 @@
 //! Loads a made-up corpus and measures the store, then the server.
 //!
-//! `cargo run --release -p silene-server --example load -- <folder> [records]`
+//! `cargo run --release -p silene-server --example load -- <folder> [records] [seconds]`
 //!
 //! With `trial <folder> [records] [seconds]`, the server lives through steady
 //! visits, a crowd, a stop and a crash: see `trial.rs`.
@@ -68,6 +68,7 @@ fn main() -> Outcome<()> {
         let seconds = args.next().map_or(Ok(600), |n| n.parse())?;
         return trial::run(&folder, count, Duration::from_secs(seconds));
     }
+    let seconds = args.next().map_or(Ok(60), |n| n.parse())?;
     let path = folder.join("silene.db");
     let start = Instant::now();
     let store = Store::open(&path)?;
@@ -167,5 +168,5 @@ fn main() -> Outcome<()> {
         "two harvest pages: {:.1} ms",
         start.elapsed().as_secs_f64() * 1e3
     );
-    http::measure(store)
+    http::measure(store, seconds)
 }
