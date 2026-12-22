@@ -114,7 +114,7 @@ sudo silene restore /var/lib/silene/backups/silene-daily-….zip
 sudo systemctl start silene
 ```
 
-If the backup would make public something that no longer is, the site stays closed until you answer: open the administration, which lists it. To answer beforehand: `sudo silene restore … --publish`. The settings of the machine never come from a backup.
+If the backup would make public something that no longer is, the site stays closed until you answer: open the administration, which lists it. To answer beforehand: `sudo silene restore … --publish`. One question is still asked: which records were hidden, if the catalogue being replaced is too damaged to tell. The settings of the machine never come from a backup.
 
 Root starts the command, but the service touches its folder, under its own account.
 

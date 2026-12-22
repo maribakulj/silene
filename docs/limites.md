@@ -14,6 +14,7 @@ Une seule page pour ce qu'il faut savoir avant de s'y fier. Les mesures sont dan
 ## Ce qui prend du temps
 
 - Une notice supprimée ou masquée disparaît à la lecture suivante, six heures par défaut, quand le logiciel l'annonce. **Certains ne l'annoncent pas** : c'est alors dans la journée. La [liste](certification.md) le dit pour chacun. Pour la retirer tout de suite, cachez-la dans Silene ([Cacher une notice](guide/apres.md)) : elle quitte aussitôt tout ce qui est public et n'y revient que si vous le demandez. Elle reste dans votre logiciel, et mille notices au plus par catalogue se cachent ainsi une à une.
+- **Une notice que vous avez cachée et qui change de numéro** dans votre logiciel est retenue à la lecture complète. Si le logiciel n'annonce pas l'ancien numéro comme supprimé, elle peut paraître sous le nouveau jusqu'à cette lecture : un jour au plus.
 - Une image dont l'autorisation de publication prend fin, quand la source le dit, est retirée à la lecture complète suivante : dans la journée. Si la source ne répond plus, elle reste jusqu'à ce que le catalogue se ferme.
 - Un moissonneur qui a déjà pris une notice en garde une copie. Silene lui annonce la suppression ; il ne peut pas l'imposer.
 
