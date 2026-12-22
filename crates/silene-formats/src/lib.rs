@@ -15,6 +15,7 @@ pub mod marc;
 mod mods;
 pub mod table;
 mod text;
+pub mod names;
 pub mod vocab;
 pub mod xml;
 

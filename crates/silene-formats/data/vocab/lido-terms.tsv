@@ -44,6 +44,7 @@ qualifier	after		after|copy|copies|copied|copie|kopie|nachbildung|nach|d apres|r
 qualifier	attributed		attributed|attribution|ascribed|zugeschrieben|zuschreibung|attribue|attribuee
 qualifier	certain		=gesichert|=verified|=certain|=sicher|=by|=signed|=signiert|=autograph|=eigenhandig|=autographe|=assure|=assuree|=par|=von
 doubt	doubt		possibly|probably|perhaps|doubtful|questionable|uncertain|vermutlich|wohl|fraglich|unsicher|zweifelhaft|peut etre|probablement|douteux|douteuse|incertain|incertaine
+actor	nobody	aat:300386154	anonym*|unknown*|unidentified*|unbekannt*|inconnu*|artiste inconnu*|auteur inconnu*|maker unknown|artist unknown|kunstler unbekannt|n n
 actor	group	lido00164 lido00165 lido00166 lido00413 lido00450	corporation|corporate body|family|group|group of persons|organization|organisation|institution|korperschaft|familie|gruppe|famille|groupe|collectivite|personne morale
 actor	person	lido00163 lido00266	person|personne|individual|individu
 material	watermark	lido00427	watermark|wasserzeichen|filigrane

@@ -544,3 +544,32 @@ technique	300053642	weaving	weaving	tissage	Weben
 technique	300053958	welding	welding	soudure	Schweißen
 technique	300053303	wood engraving (process)	wood engraving	gravure sur bois de bout	Holzstich
 technique	300053296	woodcut (process)	woodcut	xylographie|gravure sur bois	Holzschnitt
+dimension	300055644	height	height|h	hauteur|haut	Höhe
+dimension	300055647	width	width|w	largeur|larg|l	Breite|B
+dimension	300072633	depth (size/dimension)	depth|d	profondeur|prof	Tiefe|T
+dimension	300055645	length	length	longueur|long	Länge
+dimension	300055624	diameter	diameter|diam	diamètre|diam|d	Durchmesser|Dm
+dimension	300055646	thickness	thickness	épaisseur|ép	Dicke|Stärke
+dimension	300056240	weight (heaviness attribute)	weight	poids	Gewicht
+dimension	300055623	circumference	circumference	circonférence	Umfang
+dimension	300055621	area (measurement)	area|surface area	superficie|surface	Fläche
+dimension	300055649	volume (quantity or mass)	volume|capacity	volume|contenance|capacité	Volumen|Rauminhalt
+dimension	300404165	running time (performance or film attribute)	running time|duration	durée	Dauer|Spieldauer|Laufzeit
+unit	300379097	millimeters	mm|millimeter|millimeters|millimetre|millimetres	mm|millimètre|millimètres	mm|Millimeter
+unit	300379098	centimeters	cm|centimeter|centimeters|centimetre|centimetres	cm|centimètre|centimètres	cm|Zentimeter
+unit	300379099	meters (units for distance)	m|meter|meters|metre|metres	m|mètre|mètres	m|Meter
+unit	300379100	inches	in|inch|inches|[in_i]	pouce|pouces	Zoll
+unit	300379225	grams (measurements)	g|gram|grams	g|gramme|grammes	g|Gramm
+unit	300379226	kilograms	kg|kilogram|kilograms	kg|kilogramme|kilogrammes	kg|Kilogramm
+unit	300379237	metric tons	t|metric ton|metric tons	t|tonne|tonnes	t|Tonne|Tonnen
+unit	300266190	pixels	px|pixel|pixels	px|pixel|pixels	px|Pixel
+unit	300379239	seconds (units for duration)	s|sec|second|seconds	s|seconde|secondes	s|Sekunde|Sekunden
+unit	300379240	minutes (units for duration)	min|minute|minutes	min|minute|minutes	min|Minute|Minuten
+language	300388277	English (language)	en|eng|English	anglais	Englisch
+language	300388306	French (language)	fr|fra|fre|French	français	Französisch
+language	300388344	German (language)	de|deu|ger|German	allemand	Deutsch
+language	300388474	Italian (language)	it|ita|Italian	italien	Italienisch
+language	300388256	Dutch (language)	nl|nld|dut|Dutch	néerlandais	Niederländisch
+language	300389311	Spanish (language)	es|spa|Spanish	espagnol	Spanisch
+language	300389115	Portuguese (language)	pt|por|Portuguese	portugais	Portugiesisch
+language	300388693	Latin (language)	la|lat|Latin	latin	Latein|Lateinisch

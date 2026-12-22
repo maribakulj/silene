@@ -1681,6 +1681,7 @@ dependencies = [
  "quick-xml 0.43.0",
  "serde",
  "serde_json",
+ "sha2",
  "silene-model",
  "silene-policy",
  "thiserror",
