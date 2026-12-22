@@ -13,7 +13,7 @@ say() { printf '[%s] %s\n' "$(basename "$0")" "$*" >&2; }
 
 # fetch URL FILE [SHA256]
 fetch() {
-    [ -f "$2" ] || { say "downloading $1"; curl -fsSL --retry 3 -o "$2.part" "$1"; mv "$2.part" "$2"; }
+    [ -f "$2" ] || { say "downloading $1"; curl -fsSL --retry 5 -o "$2.part" "$1"; mv "$2.part" "$2"; }
     [ -z "${3:-}" ] || echo "$3  $2" | sha256sum --check --quiet
 }
 
