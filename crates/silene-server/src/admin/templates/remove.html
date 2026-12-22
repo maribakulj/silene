@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ t("dashboard.remove") }}{% endblock %}
+{% block content %}
+<p class="where"><a href="/admin">{{ t("back") }}</a></p>
+<h1>{{ t("remove.title", name=source.name) }}</h1>
+<p class="lead">{{ t("things." ~ source.trade, n=source.records) }}{{ t("remove.text") }}</p>
+<div class="actions"><form method="post">{% include "proof.html" %}<button>{{ t("remove.yes") }}</button></form><a class="button second" href="/admin">{{ t("cancel") }}</a></div>
+{% endblock %}

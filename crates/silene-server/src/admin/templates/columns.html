@@ -1,0 +1,26 @@
+{% extends "step.html" %}
+{% block title %}{{ t("columns.title") }}{% endblock %}
+{% block question %}
+{% include "found.html" %}
+<h1>{{ t("columns.title") }}</h1>
+{% if not numbered %}<p class="lead">{{ t("columns.number") }}</p>{% endif %}
+<form method="post">
+{% include "proof.html" %}
+{% if doubtful %}<fieldset class="careful"><legend>{{ t("columns.doubtful") }}</legend>
+<p>{{ t("columns.doubtful_text") }}</p>
+{% for c in doubtful %}{% set at = "d" ~ loop.index %}<div class="column-row"><p class="field"><label for="{{ at }}">{{ c.column }}</label>{% include "column_value.html" %}</p>
+<p>{% include "column_choice.html" %}</p></div>
+{% endfor %}</fieldset>{% endif %}
+{% if public %}<fieldset class="boxes careful"><legend>{{ t("columns.public", column=public.column) }}</legend>
+<p>{{ t("columns.public_text") }}</p>
+<input type="hidden" name="public_of" value="{{ public.column }}">
+{% for v in public.all %}<label class="box"><input type="checkbox" name="public_value" value="{{ v.value }}"{% if v.on %} checked{% endif %}><span>{{ v.value }}</span></label>{% endfor %}</fieldset>{% endif %}
+{% if known %}<h2>{{ t("columns.known") }}</h2>
+<p>{{ t("columns.known_text") }}</p>
+{% set columns = known %}{% set group = "k" %}{% include "column_list.html" %}{% endif %}
+{% if unknown %}<h2>{{ t("columns.unknown") }}</h2>
+<p>{{ t("columns.unknown_text") }}</p>
+{% set columns = unknown %}{% set group = "u" %}{% include "column_list.html" %}{% endif %}
+<div class="actions"><button data-busy="{{ t('busy.look') }}">{{ t("columns.right") }}</button></div>
+</form>
+{% endblock %}

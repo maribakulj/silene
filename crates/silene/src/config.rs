@@ -24,10 +24,11 @@ const UPDATE_URL: &str =
 const UPDATE_KEY: &str = include_str!("../../../packaging/update.pub");
 
 /// Every key of `config.toml`; documented in `packaging/config.example.toml`.
-const KEYS: [&str; 9] = [
+const KEYS: [&str; 10] = [
     "address",
     "port",
     "public_url",
+    "network",
     "language",
     "log",
     "browser",
@@ -46,6 +47,8 @@ pub struct Layer {
     pub port: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub public_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub network: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub language: Option<Lang>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -81,6 +84,7 @@ impl Layer {
             address: self.address.or(below.address),
             port: self.port.or(below.port),
             public_url: self.public_url.or(below.public_url),
+            network: self.network.or(below.network),
             language: self.language.or(below.language),
             log: self.log.or(below.log),
             browser: self.browser.or(below.browser),
@@ -102,7 +106,9 @@ impl Layer {
             };
             let value = match key {
                 "port" => toml::Value::Integer(text.parse().with_context(|| name.clone())?),
-                "update.daily" => toml::Value::Boolean(text.parse().with_context(|| name.clone())?),
+                "update.daily" | "network" => {
+                    toml::Value::Boolean(text.parse().with_context(|| name.clone())?)
+                }
                 _ => toml::Value::String(text),
             };
             match key.split_once('.') {
@@ -154,6 +160,8 @@ pub struct Settings {
     /// `None`: the preferred port, or any free one.
     pub port: Option<u16>,
     pub public_url: Option<String>,
+    /// The desktop also shows the public pages to its network.
+    pub network: bool,
     pub language: Lang,
     pub log: LogLevel,
     pub browser: Option<PathBuf>,
@@ -201,6 +209,7 @@ impl Settings {
             address: all.address.unwrap_or(Ipv4Addr::LOCALHOST.into()),
             port: all.port,
             public_url: all.public_url,
+            network: all.network.unwrap_or(false),
             language: all.language.unwrap_or_else(Lang::of_system),
             log: all.log.unwrap_or(LogLevel::Info),
             browser: all.browser,

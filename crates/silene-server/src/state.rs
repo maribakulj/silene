@@ -6,6 +6,7 @@ use crate::{
 };
 use sha2::{Digest, Sha256};
 use silene_formats::Site;
+use silene_sources::direct::Direct;
 use silene_store::Store;
 use std::{
     collections::BTreeMap,
@@ -135,6 +136,8 @@ pub struct Settings {
     /// Digest of the token that opens `/metrics` from another machine.
     pub metrics_token: Option<String>,
     pub formats: Vec<Format>,
+    /// The sources asked at each visit, which the store does not hold.
+    pub direct: Vec<Arc<Direct>>,
 }
 
 impl Default for Settings {
@@ -154,6 +157,7 @@ impl Default for Settings {
             per_minute: 300,
             metrics_token: None,
             formats: default_formats(),
+            direct: Vec::new(),
         }
     }
 }

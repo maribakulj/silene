@@ -109,12 +109,12 @@ impl From<Error> for Failure {
     }
 }
 
-fn today(now: i64) -> Option<Point> {
+pub(crate) fn today(now: i64) -> Option<Point> {
     Point::parse_iso(rfc3339(now).get(..10)?)
 }
 
 /// Fits a record to its source: a format does not always know its trade.
-fn placed(mut record: SourceRecord, source: &Source) -> SourceRecord {
+pub(crate) fn placed(mut record: SourceRecord, source: &Source) -> SourceRecord {
     if record.record.domain == Domain::General {
         record.record.domain = source.domain;
     }
@@ -144,6 +144,17 @@ pub fn sync(
     };
     let revision = source.policy.revision;
     let key = source.key.as_str();
+    if source.connection.options.direct {
+        // What an earlier copy published has nothing left to correct it.
+        if store.source_state(key)?.is_some() {
+            store.forget_source(key)?;
+        }
+        return Ok(Report {
+            unchanged: true,
+            started: now,
+            ..Report::default()
+        });
+    }
     let connector = open(&source.connection, source.mapping.as_ref(), access)?;
 
     let itself = identity(source);

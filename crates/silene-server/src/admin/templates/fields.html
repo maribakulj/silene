@@ -1,0 +1,20 @@
+{% extends "step.html" %}
+{% block title %}{{ t("fields.title") }}{% endblock %}
+{% block question %}
+{% include "found.html" %}
+<h1>{{ t("fields.title") }}</h1>
+<p class="lead">{{ t("fields.text") }}</p>
+<form method="post">
+{% include "proof.html" %}
+{% if safe %}<fieldset class="boxes"><legend>{{ t("fields.safe") }}</legend>
+{% for f in safe %}{% include "field.html" %}{% endfor %}</fieldset>{% endif %}
+{% if review or sensitive %}<fieldset class="boxes careful"><legend>{{ t("fields.review") }}</legend>
+<p>{{ t("fields.review_text") }}</p>
+{% for f in review %}{% include "field.html" %}{% endfor %}
+{% for f in sensitive %}{% include "field.html" %}{% endfor %}</fieldset>{% endif %}
+{% if absent %}<details><summary>{{ t("fields.absent", n=absent|length) }}</summary>
+<p>{{ t("fields.absent_text") }}</p>
+<fieldset class="boxes tight" aria-label="{{ t('fields.absent_label') }}">{% for f in absent %}{% include "field.html" %}{% endfor %}</fieldset></details>{% endif %}
+<div class="actions"><button data-busy="{{ t('busy.short') }}">{{ t("continue") }}</button></div>
+</form>
+{% endblock %}

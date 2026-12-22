@@ -12,9 +12,9 @@
 # This file wins over what is chosen on the page.
 
 # Adresse d'écoute de « silene serve ». Par défaut, cet ordinateur seulement.
-# L'application de bureau n'écoute jamais ailleurs.
+# L'application de bureau n'y tient pas compte.
 # Address "silene serve" listens on. This computer only, by default. The
-# desktop application never listens anywhere else.
+# desktop application ignores it.
 #: address = "127.0.0.1"
 
 # Par défaut 7453 ; l'application de bureau prend un port libre s'il est pris.
@@ -24,6 +24,12 @@
 # Adresse vue par le public, derrière un serveur mandataire HTTPS.
 # Address the public sees, behind an HTTPS reverse proxy.
 #: public_url = "https://catalogue.example.org"
+
+# L'application de bureau montre aussi le catalogue public, et lui seul, au
+# réseau de l'ordinateur. Se choisit dans Silene.
+# The desktop application also shows the public catalogue, and nothing else, to
+# the computer's network. Chosen within Silene.
+#: network = false
 
 # "fr" ou/or "en". Par défaut, la langue du système. System language by default.
 #: language = "fr"

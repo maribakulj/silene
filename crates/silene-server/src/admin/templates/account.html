@@ -1,0 +1,16 @@
+{% extends "step.html" %}
+{% block title %}{{ t("account.title") }}{% endblock %}
+{% block question %}
+<h1>{% if software %}{{ t("account.of", software=software) }}{% else %}{{ t("account.title") }}{% endif %}</h1>
+{% if refused %}<p class="notice bad" role="alert">{{ refused }}</p>{% endif %}
+<p class="lead">{% if kind == "key" %}{{ t("account.key_text") }}{% else %}{{ t("account.text") }}{% endif %}</p>
+<form method="post" action="/admin/s/{{ key }}/account" autocomplete="off">
+{% include "proof.html" %}
+{% if kind != "key" %}<p class="field"><label for="user">{{ t("account.user") }}</label><input id="user" name="user" required autocomplete="off" autocapitalize="off" spellcheck="false"></p>{% endif %}
+<p class="field"><label for="secret">{% if kind == "password" %}{{ t("account.password") }}{% else %}{{ t("account.key") }}{% endif %}</label><input id="secret" name="secret" type="password" required autocomplete="new-password"></p>
+<p class="aside">{{ t("account.kept") }}</p>
+<div class="actions"><button data-busy="{{ t('busy.account') }}">{{ t("account.try") }}</button></div>
+</form>
+{% if letter %}<details><summary>{{ t("account.none") }}</summary><p>{{ t("letter.text") }}</p><textarea class="letter" readonly rows="12" aria-label="{{ t('letter.title') }}">{{ letter }}</textarea><p><a class="button second" href="/admin/s/{{ key }}/letter">{{ t("letter.save") }}</a></p></details>{% endif %}
+<form method="post" action="/admin/s/{{ key }}/drop">{% include "proof.html" %}<button class="plain">{{ t("failed.other") }}</button></form>
+{% endblock %}

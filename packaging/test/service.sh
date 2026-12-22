@@ -19,7 +19,9 @@ if systemctl is-enabled silene || systemctl is-active silene; then exit 1; fi
 sudo systemctl enable --now silene
 answers
 link=$(silene open --print)
-[ "$(page http://127.0.0.1:7453/)" = 401 ]
+[ "$(page http://127.0.0.1:7453/admin)" = 401 ]
+# Nothing is published yet.
+[ "$(page http://127.0.0.1:7453/)" = 503 ]
 [ "$(page "$link")" = 303 ]
 [ "$(page "$link")" = 403 ]
 # Not root, and no way to read a home folder.

@@ -59,8 +59,8 @@ codes! {
         "Le certificat de sécurité du site n'est pas valable. Demandez à l'informatique de le corriger, ou d'indiquer à Silene l'autorité interne qui l'a signé.",
         "The site's security certificate is not valid. Ask your IT service to fix it, or to tell Silene which internal authority signed it.";
     InsecureCredentials, "insecure_credentials",
-        "Un mot de passe ne peut pas partir vers une adresse sans HTTPS : n'importe qui pourrait le lire en chemin.",
-        "A password cannot be sent to an address without HTTPS: anyone could read it on the way.";
+        "Un mot de passe ne peut pas partir vers une adresse non protégée : n'importe qui pourrait le lire en chemin.",
+        "A password cannot be sent to an unprotected address: anyone could read it on the way.";
     MissingSecret, "missing_secret",
         "Le mot de passe ou la clé de cette source n'est pas enregistré.",
         "The password or key of this source is not stored.";
@@ -68,14 +68,14 @@ codes! {
         "Le logiciel demande un compte, ou refuse celui-ci. Demandez un accès en lecture seule.",
         "The software asks for an account, or refuses this one. Ask for read-only access.";
     BotProtection, "bot_protection",
-        "Le site est protégé contre les programmes et prend Silene pour un robot. L'informatique peut autoriser l'adresse de Silene.",
-        "The site is protected against programs and takes Silene for a robot. Your IT service can allow Silene's address.";
+        "Votre site refuse les programmes. Depuis le réseau de l'établissement, la lecture peut marcher ; sinon, demandez à votre hébergeur de laisser passer l'adresse de Silene.",
+        "Your site turns programs away. From the institution's own network it may work; otherwise ask your host to let Silene's address through.";
     NotFound, "not_found",
         "Il n'y a rien à cette adresse.",
         "There is nothing at this address.";
     Moved, "moved",
-        "Cette adresse renvoie vers un autre site. Donnez directement la nouvelle adresse.",
-        "This address leads to another site. Give the new address directly.";
+        "Ce catalogue semble avoir changé d'adresse. Vérifiez que le nouveau site est bien le vôtre, puis donnez son adresse.",
+        "This catalogue seems to have moved. Check that the new site is yours, then give its address.";
     RateLimited, "rate_limited",
         "Le site demande de ralentir. Silene réessaiera plus tard.",
         "The site asks to slow down. Silene will try again later.";
@@ -139,6 +139,12 @@ codes! {
     MappingNeeded, "mapping_needed",
         "Dites d'abord à quoi correspondent les champs de cette source.",
         "First say what the fields of this source mean.";
+    NotSearchable, "not_searchable",
+        "Ce moteur de recherche ne peut pas laisser de côté lui-même les fiches non publiques. Choisissez plutôt d'en faire une copie dans Silene.",
+        "This search engine cannot leave the non-public records out by itself. Choose instead to make a copy of it in Silene.";
+    NotOffered, "not_offered",
+        "Ce catalogue, interrogé en direct, ne permet pas cette recherche.",
+        "This catalogue, asked directly, does not allow this search.";
     BadConfiguration, "bad_configuration",
         "Un réglage de cette source est incomplet ou contradictoire.",
         "A setting of this source is incomplete or contradictory.";

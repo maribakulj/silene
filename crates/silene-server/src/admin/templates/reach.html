@@ -1,0 +1,17 @@
+{% extends "step.html" %}
+{% block title %}{{ t("reach.title") }}{% endblock %}
+{% block question %}
+<h1>{{ t("reach.title") }}</h1>
+<form method="post">
+{% include "proof.html" %}
+<p class="field"><label class="big" for="site">{{ t("reach.name") }}</label>
+<input id="site" name="site" value="{{ site }}" maxlength="200" autocomplete="organization" aria-describedby="site-help">
+<span class="help" id="site-help">{% if guessed %}{{ t("reach.name_guessed") }}{% else %}{{ t("reach.name_help") }}{% endif %}</span></p>
+{% if desktop %}<fieldset class="boxes"><legend>{{ t("reach.who") }}</legend>
+<label class="box"><input type="radio" name="reach" value="computer"{% if not network or not chosen %} checked{% endif %}><span><strong>{{ t("reach.computer") }}</strong> <span class="why">{{ t("reach.computer_text") }}</span></span></label>
+<label class="box"><input type="radio" name="reach" value="network"{% if network and chosen %} checked{% endif %}><span><strong>{{ t("reach.network") }}</strong> <span class="why">{{ t("reach.network_text") }}</span></span></label>
+</fieldset>
+<p class="aside">{{ t("reach.internet") }}</p>{% endif %}
+<div class="actions"><button data-busy="{{ t('busy.short') }}">{{ t("continue") }}</button></div>
+</form>
+{% endblock %}

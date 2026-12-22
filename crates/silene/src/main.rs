@@ -6,6 +6,7 @@ mod app;
 mod backup;
 mod config;
 mod doctor;
+mod host;
 mod install;
 mod instance;
 mod lang;
@@ -23,13 +24,15 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
-use axum::Router;
 use lexopt::ValueExt;
+use silene_server::{AppState, admin::AdminState};
+use silene_store::Store;
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 
 use app::{App, Exit};
 use config::{Options, Settings};
+use host::Host;
 use install::Install;
 use instance::{Lock, Running};
 use lang::Lang;
@@ -275,7 +278,7 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
         }
         Action::Update { install, undo } => update_from_terminal(&settings, install, undo)?,
         Action::UninstallData { yes } => {
-            let word = page::erase_word();
+            let word = say!("effacer", "erase");
             let folder = data.display();
             if !yes {
                 println!(
@@ -354,7 +357,7 @@ fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()
         address,
     )?;
     let runtime = Runtime::new()?;
-    let server = start(&runtime, &app, listener)?;
+    let (server, admin) = start(&runtime, &app, listener)?;
     println!(
         "{}",
         say!(
@@ -366,8 +369,12 @@ fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()
         app.open_browser();
     }
     let exit = tray::run(runtime.handle(), &app);
-    runtime.block_on(server)??;
+    let ended = runtime.block_on(server);
+    admin.stop();
     runtime.shutdown_timeout(Duration::from_secs(5));
+    // The files of the store are closed: they can be replaced, or erased.
+    admin.close();
+    ended??;
     tracing::info!("stopped");
 
     match exit {
@@ -382,14 +389,22 @@ fn desktop(options: &Options, settings: Settings, background: bool) -> Result<()
             drop(lock);
             // The Windows installer starts the new version itself.
             if done.is_err() || !matches!(install, Install::Windows(_)) {
-                update::relaunch(&install)?;
+                update::relaunch(&install, &settings.data)?;
             }
             done
         }
         Exit::RollBack => {
             let done = update::roll_back(&settings, &install);
             drop(lock);
-            update::relaunch(&install)?;
+            update::relaunch(&install, &settings.data)?;
+            done.map(drop)
+        }
+        Exit::Restore(from) => {
+            let done = backup::restore(&settings.data, &from);
+            std::fs::remove_file(&from).ok();
+            drop(lock);
+            // It opens again either way, on what is there.
+            update::relaunch(&install, &settings.data)?;
             done.map(drop)
         }
     }
@@ -402,7 +417,7 @@ fn serve(settings: Settings) -> Result<()> {
     let address = listener.local_addr()?;
     let app = App::new(settings, Install::detect()?, None, address)?;
     let runtime = Runtime::new()?;
-    let server = start(&runtime, &app, listener)?;
+    let (server, admin) = start(&runtime, &app, listener)?;
     let (url, code) = (app.url(), app.access.new_code()?);
     println!(
         "{}",
@@ -411,8 +426,12 @@ fn serve(settings: Settings) -> Result<()> {
             "Silene is serving on {address}\nAddress: {url}/\nCode, valid once within 30 minutes: {code}\nFor another code: silene open --print"
         )
     );
-    runtime.block_on(server)??;
+    let ended = runtime.block_on(server);
+    admin.stop();
     runtime.shutdown_timeout(Duration::from_secs(5));
+    // The files of the store are closed: they can be replaced, or erased.
+    admin.close();
+    ended??;
     tracing::info!("stopped");
     drop(lock);
     Ok(())
@@ -423,13 +442,20 @@ fn start(
     runtime: &Runtime,
     app: &Arc<App>,
     listener: std::net::TcpListener,
-) -> Result<tokio::task::JoinHandle<Result<()>>> {
+) -> Result<(tokio::task::JoinHandle<Result<()>>, AdminState)> {
     let listener = {
         let _inside = runtime.enter();
         TcpListener::from_std(listener)?
     };
-    // The assistant and the catalogue plug in here.
-    let (private, public) = (page::private(app.clone()), Router::new());
+    let store = Store::open(app.settings.data.join(backup::STORE))?;
+    let state = AppState::new(store, Default::default())?;
+    let public = silene_server::public_router(state.clone());
+    let host = Host::new(app.clone());
+    host.plug(runtime.handle().clone(), public.clone());
+    let admin =
+        AdminState::new(state, host, &app.settings.data).map_err(|error| anyhow::anyhow!(error))?;
+    admin.start()?;
+    let private = silene_server::admin::router(admin.clone());
     let server = runtime.spawn(app.clone().serve(listener, private, public));
     runtime.spawn(app.clone().look_for_updates_daily());
     let app = app.clone();
@@ -437,7 +463,7 @@ fn start(
         asked_to_stop().await;
         app.stop(Exit::Quit);
     });
-    Ok(server)
+    Ok((server, admin))
 }
 
 #[cfg(unix)]
