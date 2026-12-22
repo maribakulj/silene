@@ -54,7 +54,7 @@ pub(crate) struct Indexed {
     pub title_key: Option<String>,
     pub years: Option<(i32, i32)>,
     /// The public identifier of the record it is part of.
-    pub parent: Option<String>,
+    pub above: Vec<String>,
     pub terms: BTreeSet<Term>,
 }
 
@@ -212,28 +212,35 @@ fn years(record: &PublicRecord) -> Option<(i32, i32)> {
 }
 
 /// The snake_case name serde gives a unit variant.
-fn name_of(value: &impl serde::Serialize) -> String {
+pub(crate) fn name_of(value: &impl serde::Serialize) -> String {
     serde_json::to_value(value)
         .ok()
         .and_then(|v| v.as_str().map(str::to_owned))
         .unwrap_or_default()
 }
 
-/// The record's own identifier of what this one is directly part of.
-pub(crate) fn parent_record(record: &PublicRecord) -> Option<&str> {
-    record
-        .relations
+/// The levels a record names above it, the nearest first, by public
+/// identifier: whether they are published or not.
+fn above(source: &str, record: &PublicRecord) -> Vec<String> {
+    let parts = record.relations.iter().filter_map(|r| match r {
+        Relation::PartOf { link } => Some(link),
+        _ => None,
+    });
+    let levels = record
+        .archival
         .iter()
-        .find_map(|r| match r {
-            Relation::PartOf { link } => link.record_id.as_deref(),
-            _ => None,
-        })
-        .or_else(|| {
-            let ancestors = &record.archival.as_ref()?.ancestors;
-            ancestors.last()?.record_id.as_deref()
-        })
-        .filter(|id| *id != record.id)
+        .flat_map(|a| a.ancestors.iter().rev());
+    let mut out: Vec<String> = Vec::new();
+    for id in parts.chain(levels).filter_map(|l| l.record_id.as_deref()) {
+        let public = public_id(source, id);
+        if id != record.id && !out.contains(&public) && out.len() < MOST_ABOVE {
+            out.push(public);
+        }
+    }
+    out
 }
+
+const MOST_ABOVE: usize = 32;
 
 pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
     let mut out = Indexed::default();
@@ -249,7 +256,7 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
         .map(|t| fold(&t.value).chars().take(64).collect::<String>())
         .filter(|t| !t.is_empty());
     out.years = years(record);
-    out.parent = parent_record(record).map(|id| public_id(source, id));
+    out.above = above(source, record);
 
     out.facet(Facet::Source, source);
     out.facet(Facet::Domain, &name_of(&record.domain));

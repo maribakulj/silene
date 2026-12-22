@@ -1,4 +1,5 @@
 use crate::EntityKind;
+use silene_model::Kind;
 use silene_policy::Published;
 use std::collections::BTreeMap;
 
@@ -196,6 +197,16 @@ pub enum Set {
     Source(String),
     /// By slug.
     Collection(String),
+}
+
+/// Which records a change list gives. What is gone is told whatever it was.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Among<'a> {
+    pub set: Option<&'a Set>,
+    /// Any of these; every kind when empty.
+    pub kinds: &'a [Kind],
+    /// Only those under no other published record.
+    pub tops: bool,
 }
 
 /// An agent, a place, a concept, an exhibition or a collection, as the published records cite it.

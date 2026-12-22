@@ -19,6 +19,7 @@ mod staging;
 mod text;
 mod time;
 mod types;
+mod walk;
 
 pub use db::Store;
 pub use media::Picture;
@@ -29,8 +30,9 @@ pub use silene_formats::names::{EntityKind, public_id};
 pub use text::fold;
 pub use time::{Clock, parse_rfc3339, rfc3339, system_clock};
 pub use types::{
-    Change, ChangePage, Collection, Entity, Error, Facet, FacetValue, Hit, Mode, Page, Query, Set,
-    Sort, SourceState, Suggestion,
+    Among, Change, ChangePage, Collection, Entity, Error, Facet, FacetValue, Hit, Mode, Page,
+    Query, Set, Sort, SourceState, Suggestion,
 };
+pub use walk::{Records, Tree};
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
