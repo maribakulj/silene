@@ -135,6 +135,9 @@ impl Page {
             .withheld
             .into_iter()
             .filter_map(|(name, count)| {
+                if name == "unknown_parts" {
+                    return Some((self.say("people.withheld"), count));
+                }
                 let field = Field::from_name(&name)?;
                 Some((self.field_label(&field, source.domain), count))
             })
@@ -264,6 +267,7 @@ async fn review(page: Page, Path(key): Path<String>) -> Response {
                 collections => policy.collections.as_ref().map(|c| c.iter().cloned().collect::<Vec<_>>()),
                 sets => source.connection.options.sets.len(),
                 has_columns => source.mapping.is_some(),
+                has_people => !source.connection.options.parts.is_empty(),
                 changed => page.admin.source(&key)?.is_none_or(|old| old.source != *source),
             },
         )

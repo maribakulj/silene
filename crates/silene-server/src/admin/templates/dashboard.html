@@ -32,6 +32,9 @@
 {% else %}<form method="post" action="/admin/s/{{ s.key }}/read">{% include "proof.html" %}<button data-busy="{{ t('busy.read') }}">{{ t("again") }}</button></form>{% endif %}
 </div></div>
 {% elif s.lacks_file %}<p class="notice">{{ t("dashboard.lacks_file") }}</p>{% endif %}
+{% if s.words and not s.reading and not s.problem %}<div class="notice"><p>{{ t("people.waiting") }}</p>
+<ul class="lines">{% for w in s.words %}<li>{{ t("people.word", word=w.word) }} · {{ t("things." ~ s.trade, n=w.n) }}</li>{% endfor %}</ul>
+<form class="actions" method="post" action="/admin/s/{{ s.key }}/change">{% include "proof.html" %}<input type="hidden" name="to" value="people"><button>{{ t("people.say") }}</button></form></div>{% endif %}
 <dl>
 <div><dt>{{ t("dashboard.records") }}</dt><dd>{% if s.direct %}{{ t("dashboard.direct") }}{% else %}{{ t("things." ~ s.trade, n=s.records) }}{% endif %}</dd></div>
 {% if s.last %}<div><dt>{{ t("dashboard.last") }}</dt><dd>{{ s.last }}</dd></div>{% endif %}

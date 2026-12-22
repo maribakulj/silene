@@ -131,6 +131,11 @@ impl Page {
             problem,
             refused,
             failed => report.failed,
+            words => report
+                .unknown_parts
+                .iter()
+                .map(|(word, n)| context!(word, n))
+                .collect::<Vec<_>>(),
             no_picture => report.pictures_failed,
             draft => admin.draft(key)?.is_some(),
         })
@@ -302,11 +307,16 @@ async fn change(Path(key): Path<String>, Posted { page, fields }: Posted) -> Res
         if page.admin.lacks_file(&kept) {
             return go(format!("/admin/s/{key}/replace?change=1"));
         }
-        if page.admin.draft(&key)?.is_none() {
-            page.admin.set_draft(&key, &Draft::of(&kept))?;
-        }
+        let mut draft = match page.admin.draft(&key)? {
+            Some(draft) => draft,
+            None => Draft::of(&kept),
+        };
+        let report = page.admin.outcome(&key)?.and_then(|o| o.report);
+        draft.words = report.unwrap_or_default().unknown_parts;
+        page.admin.set_draft(&key, &draft)?;
         go(match fields.get("to") {
             "account" => format!("/admin/s/{key}"),
+            "people" => format!("/admin/s/{key}/people"),
             "expert" => format!("/admin/expert/s/{key}"),
             _ => format!("/admin/s/{key}/review"),
         })

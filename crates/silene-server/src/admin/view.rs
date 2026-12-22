@@ -62,6 +62,7 @@ templates!(
     "online.html",
     "online_desktop.html",
     "online_enter.html",
+    "people.html",
     "progress.html",
     "proof.html",
     "reach.html",

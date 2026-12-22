@@ -1464,3 +1464,99 @@ async fn a_file_sent_and_a_source_shown_for_ever_do_not_grow_old() {
     let desk = desk.again();
     assert_eq!(desk.total().await, 1);
 }
+
+/// Whether the museum has just tied a person with a new word.
+static TIED_ANEW: AtomicBool = AtomicBool::new(false);
+
+/// A museum on CollectiveAccess, with its own words for people.
+async fn collective(uri: Uri, _: HeaderMap) -> Response {
+    if uri.path().ends_with("/Auth") {
+        return Json(json!({"ok": true, "data": {"login": {"jwt": "token"}}})).into_response();
+    }
+    let ties = match TIED_ANEW.load(Ordering::Relaxed) {
+        true => ["potter", "giver", "lender"],
+        false => ["potter", "giver", "giver"],
+    };
+    let bundle = |(code, values): (&str, &[&str])| {
+        let values: Vec<_> = values.iter().map(|v| json!({"value": v})).collect();
+        json!({"code": code, "values": values})
+    };
+    let bundles: [(&str, &[&str]); 9] = [
+        ("ca_objects.object_id", &["1"]),
+        ("ca_objects.idno", &["INV-1"]),
+        ("ca_objects.preferred_labels.name", &["Teapot"]),
+        ("ca_objects.access%convertCodesToIdno=0&delimiter=|", &["1"]),
+        ("ca_entities.entity_id", &["5", "6", "7"]),
+        (
+            "ca_entities.preferred_labels.displayname",
+            &["Fairlie, Ada", "CANARY giver", "CANARY other"],
+        ),
+        ("ca_entities.access", &["1", "1", "1"]),
+        ("ca_objects_x_entities.entity_id", &["5", "6", "7"]),
+        ("ca_objects_x_entities.type_id", &ties),
+    ];
+    let row = json!({"id": 1, "bundles": bundles.map(bundle)});
+    let found = json!({"search": {"count": 1, "result": [row]}});
+    Json(json!({"ok": true, "data": found})).into_response()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn people_tied_by_a_word_of_the_institution_wait_for_its_meaning() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    desk.send("/admin/expert", "on=1").await;
+    let mut connection = Connection::new(Kind::Collectiveaccess, serve(collective).await);
+    connection.credential = Some("objects".to_owned());
+    let source = Source {
+        key: "objects".to_owned(),
+        name: "Objects".to_owned(),
+        domain: Domain::Museum,
+        connection,
+        mapping: None,
+        policy: Policy::proposed(Domain::Museum),
+        schedule: Schedule::default(),
+    };
+    desk.import(&configuration(&source)).await;
+    let (_, page) = desk.page("/admin/s/objects").await;
+    assert!(page.contains("name=\"secret\""), "{page}");
+    desk.send("/admin/s/objects/account", "user=silene&secret=secret")
+        .await;
+    let (_, page) = desk.page("/admin/s/objects/preview").await;
+    assert!(page.contains("What part do these people have?"), "{page}");
+    assert!(
+        page.contains("“potter”") && page.contains("“giver”"),
+        "{page}"
+    );
+    // Neither the button nor the address goes round the question.
+    let (at, _) = desk.send("/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/s/objects/people");
+
+    let answer = "word=giver&part=hidden&word=potter&part=author";
+    let (at, page) = desk.send("/admin/s/objects/people", answer).await;
+    assert_eq!(at, "/admin/s/objects/preview", "{page}");
+    desk.send("/admin/s/objects/publish", "").await;
+    let public = "/v1/search?q=teapot";
+    let shown = async |desk: &Desktop| {
+        let text = desk.public(public).await.text;
+        assert!(text.contains("Fairlie"), "{text}");
+        for word in ["CANARY", "giver", "potter", "lender"] {
+            assert!(!text.contains(word), "{text}");
+        }
+    };
+    shown(&desk).await;
+
+    // A word nobody has seen yet, at a later reading.
+    TIED_ANEW.store(true, Ordering::Relaxed);
+    let (_, page) = desk.send("/admin/s/objects/read", "").await;
+    assert!(
+        page.contains("“lender”") && !page.contains("“giver”"),
+        "{page}"
+    );
+    shown(&desk).await;
+    let (at, page) = desk.send("/admin/s/objects/change", "to=people").await;
+    assert_eq!(at, "/admin/s/objects/people");
+    assert!(
+        page.contains("“lender”") && page.contains("“giver”"),
+        "{page}"
+    );
+}

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use silene_model::{SourceRecord, Visibility};
 use silene_policy::{Context, Decision, Field, Policy, Selector};
 use silene_sources::{
-    config::Source,
+    config::{Part, Source},
     direct::Direct,
     failure::{Code, Failure},
     http::Cancel,
@@ -92,6 +92,11 @@ pub fn hold(old: &Source, new: &Source) -> Option<Hold> {
         let (a, b) = (&old.connection, &new.connection);
         let mut options = b.options.clone();
         options.check_pages = a.options.check_pages;
+        let mut said = a.options.parts.iter();
+        if said.all(|(word, part)| *part == Part::Hidden || options.parts.get(word) == Some(part)) {
+            // More people are shown, none less.
+            options.parts.clone_from(&a.options.parts);
+        }
         (a.kind, &a.address, &a.options) != (b.kind, &b.address, &options)
             || old.mapping != new.mapping
     };
