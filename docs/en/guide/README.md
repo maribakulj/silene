@@ -36,4 +36,4 @@ Silene asks one question per screen. Your answers are kept: you can close the pa
 
 Insurance values, prices, storage locations, loan terms, people's contact details and information about readers are neither published, nor copied into Silene's catalogue, whatever is ticked. The file you sent does stay whole in Silene's private folder on your computer, until you replace it or remove this catalogue. It is in a backup only if you tick the box.
 
-Photographs, exact locations, names of previous owners and internal notes are only published if you ask for it, one by one.
+Photographs, exact locations and names of previous owners are only published if you ask for it, one by one. Notes your software marks as internal never are.

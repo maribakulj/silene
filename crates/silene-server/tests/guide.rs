@@ -12,7 +12,7 @@ use silene_sources::{
 use std::{fmt::Write, fs, path::Path};
 
 const FRENCH: [&str; 12] = [
-    "# Votre logiciel, pas à pas\n\n*[In English](../en/guide/software.md)*\n\nCe que l'assistant de Silene vous dira de faire, logiciel par logiciel. Les étapes reprennent les mots de ses propres écrans, vérifiés dans sa documentation ; un logiciel mis à jour peut les avoir changés. Votre logiciel n'est pas là ? Un export en tableau Excel ou CSV convient presque toujours.\n",
+    "# Votre logiciel, pas à pas\n\n*[In English](../en/guide/software.md)*\n\nCe que l'assistant de Silene vous dira de faire, logiciel par logiciel. Les étapes reprennent les mots de ses propres écrans, vérifiés dans sa documentation ; un logiciel mis à jour peut les avoir changés. Votre logiciel n'est pas là ? Un export en tableau Excel ou CSV convient presque toujours.\n\n**« Le dossier que Silene surveille »** : à la question « Où est votre catalogue ? », choisissez **Un dossier de cet ordinateur** au lieu d'**Un fichier**. Silene reprend alors tout seul ce que vous y déposez.\n",
     "Bibliothèques",
     "Archives",
     "Musées",
@@ -26,7 +26,7 @@ const FRENCH: [&str; 12] = [
     "Documentation officielle",
 ];
 const ENGLISH: [&str; 12] = [
-    "# Your software, step by step\n\n*[En français](../../guide/logiciels.md)*\n\nWhat Silene's assistant will tell you to do, software by software. The steps use the words of its own screens, checked in its documentation; an updated software may have changed them. Yours is not here? An export as an Excel or CSV sheet nearly always works.\n",
+    "# Your software, step by step\n\n*[En français](../../guide/logiciels.md)*\n\nWhat Silene's assistant will tell you to do, software by software. The steps use the words of its own screens, checked in its documentation; an updated software may have changed them. Yours is not here? An export as an Excel or CSV sheet nearly always works.\n\n**\"The folder Silene watches\"**: when asked where your catalogue is, choose **A folder on this computer** rather than **A file**. Silene then takes by itself whatever you drop there.\n",
     "Libraries",
     "Archives",
     "Museums",

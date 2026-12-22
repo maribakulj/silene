@@ -112,7 +112,7 @@ impl Field {
             People | OtherNotes | OtherEvents | Provenance | AcquisitionMethod
             | AcquisitionDate | Restorations | OnDisplay | Extra(_) => Risk::Review,
             // Showing the picture is a decision about its rights.
-            Images if matches!(domain, Domain::Photo | Domain::Gallery) => Risk::Review,
+            Images => Risk::Review,
             _ => Risk::Safe,
         }
     }
