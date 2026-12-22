@@ -4,7 +4,7 @@ mod common;
 use common::{CANARY, Reply, Request, Server, json, ok, quietly, status};
 use silene_sources::config::{Credential, Kind, NoSecrets, Secrets};
 use silene_sources::detect::{Detection, Public, State, detect, examine};
-use silene_sources::failure::Code;
+use silene_sources::failure::{Code, Lang};
 use silene_sources::software::Account;
 
 const DC: &str = "http://www.openarchives.org/OAI/2.0/oai_dc/";
@@ -94,6 +94,8 @@ fn a_site_that_moved_is_told_and_not_followed() {
     );
     assert!(found.connection.is_none());
     assert_eq!(server.requests().len(), 1);
+    let question = found.question(Lang::En).unwrap();
+    assert!(question.contains("catalogue.example.org"), "{question}");
 }
 
 #[test]

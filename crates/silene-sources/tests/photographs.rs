@@ -1,6 +1,7 @@
 //! A photographer's folder, from the files to the public. The photographs are
 //! made here, with in each block what a camera, a software or a person puts
 //! there.
+#![allow(clippy::unwrap_used)]
 
 mod common;
 use common::{CANARY, quietly};

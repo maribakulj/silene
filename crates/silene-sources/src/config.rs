@@ -92,6 +92,10 @@ pub struct Options {
     /// recent file counts.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub newest_only: bool,
+    /// A search index: asked at each visit by [`crate::direct`], and never
+    /// copied.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub direct: bool,
     /// How to read a table, where Silene would choose wrong.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub table: Option<table::Options>,
