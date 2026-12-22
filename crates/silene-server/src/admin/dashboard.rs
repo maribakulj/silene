@@ -4,6 +4,7 @@
 use super::{
     draft::Draft,
     preview::code_named,
+    program::Reach,
     setup::{LARGEST_UPLOAD, Received, receive},
     state::{AdminState, Kept},
     view::{Page, Posted, Trouble, go, name_of},
@@ -163,9 +164,9 @@ async fn home(page: Page) -> Response {
                 sources => cards,
                 begun,
                 url => about.public_url,
-                network => about.reach == super::program::Reach::Network,
+                reach => name_of(about.reach),
                 // Portals ask for it; they cannot come to this computer alone.
-                no_contact => (!about.desktop || about.reach == super::program::Reach::Network)
+                no_contact => about.reach != Reach::Computer
                     && admin.0.public.settings().warnings().contains(&Warning::NoContact),
                 at_login => about.at_login,
                 // The page follows a reading by itself.

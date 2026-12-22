@@ -55,6 +55,12 @@ const GROUPS: &[(&str, &[Target])] = {
     ]
 };
 
+/// What is dropped as soon as it is read, whatever anyone answers.
+fn never_kept(target: Target) -> bool {
+    let mut never = GROUPS.iter().filter(|(name, _)| *name == "never");
+    never.any(|(_, targets)| targets.contains(&target))
+}
+
 /// Whether each record can be told from the others: a table needs a column
 /// for it, all other sources number theirs.
 fn numbered(source: &Source) -> bool {
@@ -151,6 +157,7 @@ impl Page {
                 target => if open { "" } else { target.name() },
                 reads => self.say(&format!("target.{}", target.name())),
                 sensitive => hide,
+                never => never_kept(target),
                 examples,
             };
             match confidence {

@@ -20,6 +20,7 @@ catalogue, les réglages avancés ; en sombre à 320 px, puis sur un ordinateur.
     node run.js                 # chaque scénario deux fois
     node run.js --all           # en français et en anglais, avec et sans script, au téléphone et à l'écran
     node run.js csv corners     # au choix
+    node run.js --guide         # refait les images de docs/guide et docs/en/guide
 
 À chaque écran : capture dans `out/`, aucun débordement en largeur, aucun mot de
 métier d'informaticien, accessibilité (axe-core, WCAG 2.2 AA). À la fin : la page

@@ -374,7 +374,7 @@ async fn done(page: Page, Path(key): Path<String>) -> Response {
                 records => report.records,
                 failed => report.failed,
                 url => about.public_url,
-                network => about.reach == super::program::Reach::Network,
+                reach => name_of(about.reach),
                 at_login => about.at_login,
                 formats,
                 open => page.admin.0.public.published(),

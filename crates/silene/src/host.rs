@@ -129,10 +129,10 @@ impl Program for Host {
             desktop: self.is_desktop(),
             icon: self.app.status().icon,
             at_login: self.app.starts_at_login(),
-            reach: if open.is_some() || !self.is_desktop() {
-                Reach::Network
-            } else {
-                Reach::Computer
+            reach: match &self.app.settings.public_url {
+                Some(url) if url.starts_with("https://") => Reach::Internet,
+                None if open.is_none() && self.is_desktop() => Reach::Computer,
+                _ => Reach::Network,
             },
             public_url,
         }
