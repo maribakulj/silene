@@ -56,6 +56,16 @@ const ACCESSES: [&str; 4] = [
     "ca_collections",
 ];
 
+/// What leads from an object to another.
+const OTHERS: [&str; 6] = [
+    "related",
+    "parent",
+    "children",
+    "siblings",
+    "hierarchy",
+    "branch",
+];
+
 const LABEL: &str = "preferred_labels.name";
 
 pub struct CollectiveAccess {
@@ -85,10 +95,14 @@ impl CollectiveAccess {
         if codes.is_empty() || codes.contains(&0) {
             return Err(Failure::new(Code::BadConfiguration, "public_when"));
         }
-        // One bundle's code may hold options, which could change what is read.
+        // One bundle's code may hold options, which could change what is read;
+        // one of another row would name what that row hides.
         let simple = |f: &String| {
-            f.chars()
-                .all(|c| c.is_ascii_alphanumeric() || "_.".contains(c))
+            let mut parts = f.split('.');
+            parts.next() == Some("ca_objects")
+                && !parts.any(|p| OTHERS.contains(&p))
+                && f.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "_.".contains(c))
         };
         if !options.fields.iter().all(simple) {
             return Err(Failure::new(Code::BadConfiguration, "fields"));

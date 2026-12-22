@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # omeka_classic.sh VERSION: from the official archive, on PHP and MariaDB,
-# with its interface enabled.
+# with its interface enabled. Hidden too: the collection the items are in.
 source "$(dirname "$0")/common.sh"
 VERSION="$1" PORT="${SILENE_Q_PORT:-8441}"
 URL="http://127.0.0.1:$PORT"
@@ -32,13 +32,15 @@ element() { sql omeka -N -e "SELECT e.id FROM omeka_elements e JOIN omeka_elemen
 TITLE="$(element Title)" CREATOR="$(element Creator)" DATE="$(element Date)" IDENTIFIER="$(element Identifier)" RIGHTS="$(element Rights)"
 text() { echo "{\"html\":false,\"text\":\"$2\",\"element\":{\"id\":$1}}"; }
 item() { # NUMBER TITLE PUBLIC
-    echo "{\"public\":$3,\"element_texts\":[$(text "$TITLE" "$2"),$(text "$CREATOR" "Martin$1, Anne"),$(text "$DATE" "190$1")"
+    echo "{\"public\":$3,\"collection\":{\"id\":$COLLECTION},\"element_texts\":[$(text "$TITLE" "$2"),$(text "$CREATOR" "Martin$1, Anne"),$(text "$DATE" "190$1")"
     echo ",$(text "$IDENTIFIER" "Q.$1"),$(text "$RIGHTS" "Droits Q.$1")]}"
 }
-add() { curl -fsS -H "content-type: application/json" -d "$(item "$@")" "$URL/api/items?key=q" | php -r 'echo json_decode(stream_get_contents(STDIN), true)["id"];'; }
+make() { curl -fsS -H "content-type: application/json" -d "$2" "$URL/api/$1?key=q" | php -r 'echo json_decode(stream_get_contents(STDIN), true)["id"];'; }
+COLLECTION="$(make collections "{\"public\":false,\"element_texts\":[$(text "$TITLE" "$CANARY set")]}")"
+add() { make items "$(item "$@")"; }
 A="$(add 1 "$ONE" true)" B="$(add 2 "$TWO" true)" C="$(add 3 "$THREE" true)"
 add 4 "$CANARY" false
-later URL TITLE CREATOR DATE IDENTIFIER RIGHTS CHANGED TWO A B C text item <<'SH'
+later URL COLLECTION TITLE CREATOR DATE IDENTIFIER RIGHTS CHANGED TWO A B C text item <<'SH'
 send() { curl -fsS -X "$1" -H "content-type: application/json" -d "$3" "$URL/api/items/$2?key=q"; }
 send PUT "$A" "$(item 1 "$CHANGED" true)"
 send PUT "$B" "$(item 2 "$TWO" false)"

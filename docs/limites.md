@@ -21,6 +21,7 @@ Une seule page pour ce qu'il faut savoir avant de s'y fier. Les mesures sont dan
 
 - **Les colonnes d'un tableau** sont bien proposées huit fois sur dix. Chacune est montrée avec ses valeurs : c'est à vous de regarder avant de publier.
 - **Les dates écrites en toutes lettres** : une fausse sur 156 lues, et une sur huit laissée sans interprétation. Le texte d'origine est toujours montré.
+- **Le nom d'une collection cachée** peut paraître sur une notice publique, quand le fichier l'écrit en toutes lettres sans dire qu'elle est cachée : colonne « Collection » d'un tableau, Dublin Core, certains LIDO et MODS. Si c'est votre cas, ne cochez pas cette information. Les connexions directes aux logiciels de la liste ne sont pas concernées.
 - **Les liens proposés vers les référentiels** sont bons au premier rang neuf fois sur dix pour les personnes, moins souvent pour les lieux et les sujets. Aucun n'est posé sans votre accord. Les mesures portent sur des notices allemandes, américaines et françaises ; les noms propres à un petit établissement donneront moins bien.
 
 ## Ce qui n'a pas été vérifié
