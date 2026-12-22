@@ -32,6 +32,7 @@ use std::{
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicI64, Ordering},
+        mpsc::{Sender, channel},
     },
     time::{Duration, Instant},
 };
@@ -2695,4 +2696,83 @@ async fn a_backup_restored_twice_in_a_row_answers_no_question() {
     let status = desk.public("/v1/search").await.status;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(desk.page("/admin").await.0, "/admin/restored");
+}
+
+/// A desk whose readings can be held back.
+fn desk_that_waits() -> (Desktop, Arc<Mutex<Option<u64>>>) {
+    let room = Arc::default();
+    let desk = Desk {
+        free: Arc::clone(&room),
+        ..Desk::default()
+    };
+    (Desktop::with(tempfile::tempdir().unwrap(), desk), room)
+}
+
+/// Holds the readings back until what it gives is dropped.
+fn hold(room: &Arc<Mutex<Option<u64>>>) -> Sender<()> {
+    let room = Arc::clone(room);
+    let ((until, dropped), (held, is_held)) = (channel(), channel());
+    std::thread::spawn(move || {
+        let _room = room.lock().unwrap();
+        held.send(()).unwrap();
+        dropped.recv().ok();
+    });
+    is_held.recv().unwrap();
+    until
+}
+
+/// Does it while a reading waits, and lets the reading go on.
+async fn meanwhile<T>(waits: Sender<()>, done: impl Future<Output = T>) -> T {
+    let let_go = async {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        drop(waits);
+    };
+    tokio::join!(done, let_go).0
+}
+
+impl Desktop {
+    /// Asks for something that starts a reading, without waiting for its end.
+    async fn start(&self, address: &str, file: Option<&str>) {
+        let proof = self.proof().await;
+        let request = match file {
+            None => sending(address, &format!("proof={proof}")),
+            Some(content) => Request::post(address)
+                .header(header::CONTENT_TYPE, "multipart/form-data; boundary=cut")
+                .body(Body::from(format!(
+                    "--cut\r\nContent-Disposition: form-data; name=\"proof\"\r\n\r\n{proof}\r\n\
+                     --cut\r\nContent-Disposition: form-data; name=\"file\"; filename=\"n.csv\"\r\n\r\n\
+                     {content}\r\n--cut--\r\n"
+                )))
+                .unwrap(),
+        };
+        let reply = ask(&self.private, request).await;
+        assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.text);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_just_sent_is_not_lost_when_the_answers_change() {
+    let (desk, room) = desk_that_waits();
+    desk.publish(20).await;
+    let replace = "/admin/s/objects/replace";
+    let waits = hold(&room);
+    desk.start(replace, Some(&table(40))).await;
+    desk.send("/admin/s/objects/change", "").await;
+    let (_, page) = desk
+        .send("/admin/s/objects/fields", "field=titles&field=identifiers")
+        .await;
+    let publish = "/admin/s/objects/publish";
+    let body = carried(&page, publish);
+    let publish = ask(&desk.private, sending(publish, &body));
+    let reply = meanwhile(waits, publish).await;
+    assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.text);
+    desk.page("/admin").await;
+    assert_eq!(desk.total().await, 36);
+
+    // Whoever stops the reading of a file gives that file up.
+    let waits = hold(&room);
+    desk.start(replace, Some(&table(50))).await;
+    meanwhile(waits, desk.start("/admin/s/objects/stop", None)).await;
+    desk.page("/admin").await;
+    assert_eq!(desk.again().total().await, 36);
 }

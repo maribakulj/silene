@@ -53,6 +53,8 @@ pub struct Readings {
 struct Live {
     cancel: Cancel,
     report: Report,
+    /// The person stopped it, and with it gave up the file just sent.
+    given_up: bool,
 }
 
 /// A reading under way, for a page.
@@ -265,6 +267,14 @@ impl AdminState {
         }
     }
 
+    /// The person wants no more of it.
+    pub(super) fn give_up(&self, key: &str) {
+        if let Some(live) = lock(&self.0.readings.live).get_mut(key) {
+            live.given_up = true;
+            live.cancel.cancel();
+        }
+    }
+
     /// Waits for the end of a reading, but not longer than `limit`.
     pub(super) fn wait_for_reading(&self, key: &str, limit: Duration) {
         let end = Instant::now() + limit;
@@ -294,6 +304,7 @@ impl AdminState {
             let now = Live {
                 cancel: cancel.clone(),
                 report: Report::default(),
+                given_up: false,
             };
             live.insert(key.to_owned(), now);
         }
@@ -304,6 +315,9 @@ impl AdminState {
             let stopped = admin.0.readings.stopping.load(Ordering::Relaxed);
             let succeeded = outcome.is_ok();
             admin.0.public.reading_ended(&key, succeeded);
+            let given_up = lock(&admin.0.readings.live)
+                .get(&key)
+                .is_some_and(|live| live.given_up);
             // Of these, the file itself is not the cause.
             let waits = |f: &Failure| {
                 matches!(
@@ -315,7 +329,7 @@ impl AdminState {
                         | Code::NoSpace
                         | Code::Busy
                         | Code::Store
-                )
+                ) || (f.code == Code::Cancelled && !given_up)
             };
             if !stopped && outcome.as_ref().is_err_and(|f| !waits(f)) {
                 // The former file stays, and what comes next is about it.
@@ -750,6 +764,7 @@ pub(super) mod tests {
         let live = Live {
             cancel: Cancel::default(),
             report: Report::default(),
+            given_up: false,
         };
         lock(&admin.0.readings.live).insert("a".to_owned(), live);
         let other = admin.clone();

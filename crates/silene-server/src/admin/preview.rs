@@ -505,7 +505,7 @@ async fn progress(page: Page, Path(key): Path<String>) -> Response {
 
 async fn stop(Path(key): Path<String>, Posted { page, .. }: Posted) -> Response {
     page.run(move |page| {
-        page.admin.cancel_reading(&key);
+        page.admin.give_up(&key);
         page.admin.wait_for_reading(&key, PATIENCE);
         go("/admin")
     })
