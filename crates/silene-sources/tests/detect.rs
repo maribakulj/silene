@@ -2,7 +2,7 @@
 
 mod common;
 use common::{CANARY, Reply, Request, Server, json, ok, quietly, status};
-use silene_sources::config::{Credential, Kind, NoSecrets, Secrets};
+use silene_sources::config::{Connection, Credential, Kind, NoSecrets, Secrets};
 use silene_sources::detect::{Detection, Public, State, detect, examine};
 use silene_sources::failure::{Code, Lang};
 use silene_sources::software::Account;
@@ -235,4 +235,68 @@ fn the_server_of_dspace_beside_its_public_site() {
     assert_eq!(found.software.unwrap().id, "dspace");
     assert_eq!(found.state, State::Ready);
     assert_eq!(found.connection.unwrap().kind, Kind::OaiPmh);
+}
+
+/// Constructed: two formats whose first pages do not read alike.
+#[test]
+fn the_format_that_reads_most_of_its_page_is_chosen() {
+    const MARC: &str = "http://www.loc.gov/MARC21/slim";
+    const MODS: &str = "http://www.loc.gov/mods/v3";
+    let format_of = |name: &str, ns: &str| {
+        format!(
+            "<metadataFormat><metadataPrefix>{name}</metadataPrefix>\
+             <metadataNamespace>{ns}</metadataNamespace></metadataFormat>"
+        )
+    };
+    let formats = format_of("marc", MARC) + &format_of("mods", MODS);
+    let marc = format!(
+        "<record xmlns=\"{MARC}\"><leader>00000nam a2200000 a 4500</leader>\
+         <controlfield tag=\"001\">1</controlfield><datafield tag=\"245\" ind1=\"0\" ind2=\"0\">\
+         <subfield code=\"a\">Title</subfield></datafield></record>"
+    );
+    let mods = format!("<mods xmlns=\"{MODS}\"><titleInfo><title>Title</title></titleInfo></mods>");
+    // The format chosen, and whether MODS was asked, from which records of
+    // each first page can be read.
+    let chosen = |in_marc: &'static [bool], in_mods: &'static [bool]| {
+        let (formats, marc, mods) = (formats.clone(), marc.clone(), mods.clone());
+        let server = Server::start(move |r| {
+            let list = |reads: &[bool], good: &str| {
+                let records = reads.iter().enumerate().map(|(n, reads)| {
+                    let metadata = if *reads { good } else { "<x xmlns=\"urn:x\"/>" };
+                    format!(
+                        "<record><header><identifier>oai:t:{n}</identifier>\
+                         <datestamp>2026-01-01</datestamp></header>\
+                         <metadata>{metadata}</metadata></record>"
+                    )
+                });
+                let records: String = records.collect();
+                format!("<ListRecords>{records}<resumptionToken>x</resumptionToken></ListRecords>")
+            };
+            let format = r.param("metadataPrefix");
+            let body = match (r.param("verb").as_deref(), format.as_deref()) {
+                (Some("Identify"), _) => "<Identify/>".to_owned(),
+                (Some("ListMetadataFormats"), _) => {
+                    format!("<ListMetadataFormats>{formats}</ListMetadataFormats>")
+                }
+                (Some("ListRecords"), Some("marc")) => list(in_marc, &marc),
+                (Some("ListRecords"), Some("mods")) => list(in_mods, &mods),
+                _ => "<error code=\"noSetHierarchy\"/>".to_owned(),
+            };
+            ok("text/xml", format!("<OAI-PMH>{body}</OAI-PMH>"))
+        });
+        let connection = Connection::new(Kind::OaiPmh, format!("{}/oai", server.address));
+        let found = quietly(&NoSecrets, |access| examine(&connection, None, access)).unwrap();
+        let mut asked = server.requests().into_iter();
+        let mods = asked.any(|r| r.param("metadataPrefix").as_deref() == Some("mods"));
+        (found.format, mods)
+    };
+    let mods = || Some("mods".to_owned());
+    let all: &[bool] = &[true, true, true];
+    let some: &[bool] = &[true, false, true];
+    assert_eq!(chosen(all, all), (None, false));
+    assert_eq!(chosen(some, all), (mods(), true));
+    assert_eq!(chosen(some, some), (None, true), "the richer one");
+    assert_eq!(chosen(some, &[false, false, true]), (None, true));
+    // Its page is shorter, and all of it reads.
+    assert_eq!(chosen(some, &[true]), (mods(), true));
 }
