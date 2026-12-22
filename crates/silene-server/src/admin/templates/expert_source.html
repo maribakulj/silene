@@ -45,13 +45,12 @@
 <p class="field"><label for="rv{{ loop.index }}">{{ t("x.rules.values") }}</label><textarea id="rv{{ loop.index }}" name="rule_values" rows="2">{{ r["values"] }}</textarea></p>
 </div>{% endfor %}</fieldset>
 {% if columns %}<fieldset><legend>{{ t("x.columns") }}</legend>
-{% if public_column %}<input type="hidden" name="public_of" value="{{ public_column }}">{% for v in mapped_public %}<label class="box"><input type="checkbox" name="public_value" value="{{ v }}" checked><span>{{ t("columns.public", column=public_column) }} {{ v }}</span></label>{% endfor %}{% endif %}
 {% for c in columns %}<div class="column-row five"><p class="big">{{ c.column }}</p>
 <p class="field"><label for="t{{ loop.index }}">{{ t("x.columns.target") }}</label><select id="t{{ loop.index }}" name="column:{{ c.column }}">{% include "targets.html" %}</select></p>
 <p class="field"><label for="s{{ loop.index }}">{{ t("x.columns.separator") }}</label><input id="s{{ loop.index }}" name="separator:{{ c.column }}" value="{{ c.separator or '' }}"></p>
 <p class="field"><label for="l{{ loop.index }}">{{ t("x.columns.language") }}</label><input id="l{{ loop.index }}" name="language:{{ c.column }}" value="{{ c.language or '' }}"></p>
 <p class="field"><label for="u{{ loop.index }}">{{ t("x.columns.unit") }}</label><input id="u{{ loop.index }}" name="unit:{{ c.column }}" value="{{ c.unit or '' }}"></p>
-<p class="field"><label for="n{{ loop.index }}">{{ t("x.columns.label") }}</label><input id="n{{ loop.index }}" name="label:{{ c.column }}" value="{{ c.label or '' }}"></p></div>
+<p class="field"><label for="n{{ loop.index }}">{{ t("x.columns.label") }}</label><input id="n{{ loop.index }}" name="label:{{ c.column }}" value="{{ c.label or '' }}"></p>{% for v in c.public or [] %}<label class="box"><input type="checkbox" name="public_value:{{ c.column }}" value="{{ v }}" checked><span>{{ t("columns.opens", value=v) }}</span></label>{% endfor %}</div>
 {% endfor %}</fieldset>{% endif %}
 <div class="actions"><button>{{ t("x.source.save") }}</button></div>
 </form>

@@ -1,11 +1,15 @@
 {% extends "base.html" %}
 {% block title %}{{ t("where.title") }}{% endblock %}
 {% block content %}
-<h1>{{ t("where.title") }}</h1>
-<p class="lead">{{ t("where.lead") }}</p>
+{% if instead %}<p class="where"><a href="/admin/s/{{ instead }}/origin">{{ t("back") }}</a></p>
+<h1>{{ t("where.now") }}</h1>
+<p class="lead">{{ t("where.now_text") }}</p>
+{% else %}<h1>{{ t("where.title") }}</h1>
+<p class="lead">{{ t("where.lead") }}</p>{% endif %}
 {% if missing %}<p class="notice bad" role="alert">{{ t("where.missing") }}</p>{% endif %}
 <form method="post" action="/admin/new" enctype="multipart/form-data" data-upload>
 {% include "proof.html" %}
+{% if instead %}<input type="hidden" name="instead" value="{{ instead }}">{% endif %}
 <div class="ways">
 <div class="way drop" data-drop>
 <label class="big" for="file">{{ t("where.file") }}</label>
@@ -24,7 +28,7 @@
 <div class="way">
 <p class="big">{{ t("where.folder") }}</p>
 <p>{{ t("where.folder_help") }}</p>
-<a class="button second" href="/admin/folder">{{ t("where.folder_button") }}</a>
+<a class="button second" href="/admin/folder{% if instead %}?instead={{ instead }}{% endif %}">{{ t("where.folder_button") }}</a>
 </div>
 {% endif %}
 </div>

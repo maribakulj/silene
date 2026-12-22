@@ -32,6 +32,7 @@ async fn origin(page: Page, Path(key): Path<String>) -> Response {
                 software => &kept.software,
                 address => &connection.address,
                 file => &kept.file,
+                account => kept.account.is_some() || connection.credential.is_some(),
                 direct => connection.options.direct,
                 daily => kept.source.schedule.full_every_hours <= 24
                     && kept.source.schedule.every_minutes > 0,

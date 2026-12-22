@@ -375,7 +375,7 @@ impl Desktop {
 
 const COLUMNS: &str = "column:Inventory+number=inventory&column:Title=title\
     &column:Artist=creator&column:Description=description&column:Material=material&column:Insurance+value=insurance\
-    &column:Public=visibility&public_of=Public&public_value=yes";
+    &column:Public=ignore&who:Public=yes&public_value:Public=yes";
 const FIELDS: &str =
     "field=titles&field=identifiers&field=makers&field=descriptions&field=materials";
 
@@ -889,7 +889,7 @@ async fn a_rule_the_stored_records_cannot_answer_closes_the_catalogue() {
     desk.publish(20).await;
     desk.send("/admin/s/objects/change", "").await;
     // Only the rows marked "no" may be seen after all.
-    let columns = COLUMNS.replace("public_value=yes", "public_value=no");
+    let columns = COLUMNS.replace("public_value:Public=yes", "public_value:Public=no");
     desk.send("/admin/s/objects/columns", &columns).await;
     desk.send("/admin/s/objects/fields", FIELDS).await;
     let (at, page) = desk.page("/admin/s/objects/preview").await;
@@ -958,6 +958,76 @@ async fn a_catalogue_that_nearly_vanished_waits_for_a_yes() {
     let (_, page) = desk.send("/admin/s/objects/accept", "").await;
     assert_eq!(desk.total().await, 4, "{page}");
     assert_eq!(kept(), table(4));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_column_that_may_say_who_sees_a_record_waits_for_an_answer() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    let mut table = "Inventory number;Title;Published;Confidential;On display\n".to_owned();
+    for n in 1..=20 {
+        let says = |of: usize| if n % of == 0 { "yes" } else { "no" };
+        // Half of them are published, and one in five of these is confidential.
+        table.push_str(&format!(
+            "1990.{n};Teapot {n};{};{};{}\n",
+            says(2),
+            says(10),
+            says(3)
+        ));
+    }
+    desk.upload("/admin/new", "objects.csv", &table).await;
+    let (_, page) = desk.send("/admin/s/objects/trade", "trade=museum").await;
+    let row = |page: &str, column: &str| {
+        let from = page.split(&format!("Column “{column}”")).nth(1).unwrap();
+        from.split("</fieldset>").next().unwrap().to_owned()
+    };
+    let ticked = |column: &str| row(&page, column).matches(" checked").count();
+    assert_eq!(ticked("Published"), 2, "it is one, and yes opens: {page}");
+    assert_eq!(ticked("Confidential"), 1, "it is one, but what opens?");
+    assert_eq!(ticked("On display"), 0, "it may not be one");
+
+    let columns = "/admin/s/objects/columns";
+    let base = "column:Inventory+number=inventory&column:Title=title&column:Published=ignore\
+        &column:Confidential=ignore&column:On+display=on_display";
+    let answer = |more: &str| format!("{base}&{more}");
+    let published = "who:Published=yes&public_value:Published=yes";
+    for more in [
+        // One without an answer, or without its values.
+        format!("{published}&who:Confidential=no"),
+        format!("{published}&who:Confidential=yes&who:On+display=no"),
+        "public_value:Published=yes&who:Confidential=no&who:On+display=no".to_owned(),
+    ] {
+        let body = format!("proof={}&{}", desk.proof().await, answer(&more));
+        let reply = ask(&desk.private, sending(columns, &body)).await;
+        assert_eq!(reply.status, StatusCode::OK, "{more}");
+        assert!(reply.text.contains("role=\"alert\""), "{more}");
+    }
+
+    let all =
+        format!("{published}&who:Confidential=yes&public_value:Confidential=no&who:On+display=no");
+    desk.send(columns, &answer(&all)).await;
+    let (_, page) = desk.page(columns).await;
+    let no = "value=\"no\" checked";
+    assert!(row(&page, "On display").contains(no), "{page}");
+    assert!(!row(&page, "Published").contains("name=\"who:Published\" value=\"no\" checked"));
+
+    desk.send("/admin/s/objects/fields", "field=titles&field=identifiers")
+        .await;
+    desk.send("/admin/s/objects/reach", "site=Museum&reach=computer")
+        .await;
+    let (at, page) = desk.send("/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/s/objects/done", "{page}");
+    assert_eq!(desk.total().await, 8);
+
+    // Changing something else later asks nothing again, and forgets nothing.
+    desk.send("/admin/s/objects/change", "").await;
+    let (_, page) = desk.page(columns).await;
+    assert!(row(&page, "On display").contains(no), "{page}");
+    desk.send(columns, &answer(&all)).await;
+    desk.send("/admin/s/objects/fields", "field=titles&field=identifiers")
+        .await;
+    let (_, page) = desk.page("/admin/s/objects/preview").await;
+    assert!(page.contains("8 objects"), "{page}");
 }
 
 /// Puts a copy of the store in its place, as a restored backup does.
@@ -1412,13 +1482,28 @@ async fn omeka(uri: Uri, _: HeaderMap) -> Response {
 
 /// A photo library that asks for a key.
 async fn guarded(uri: Uri, headers: HeaderMap) -> Response {
+    photo_library(&uri, &headers, "OAuth CANARY-secret")
+}
+
+static KEY_CHANGED: AtomicBool = AtomicBool::new(false);
+
+/// The same, where someone gives another key one day.
+async fn rekeyed(uri: Uri, headers: HeaderMap) -> Response {
+    let changed = KEY_CHANGED.load(Ordering::Relaxed);
+    let key = if changed {
+        "OAuth CANARY-two"
+    } else {
+        "OAuth CANARY-one"
+    };
+    photo_library(&uri, &headers, key)
+}
+
+fn photo_library(uri: &Uri, headers: &HeaderMap, key: &str) -> Response {
     if !uri.path().starts_with("/api/") {
         return Html("<html><title>Phraseanet</title><body>phraseanet</body></html>")
             .into_response();
     }
-    let known = headers
-        .get(header::AUTHORIZATION)
-        .is_some_and(|v| v == "OAuth CANARY-secret");
+    let known = headers.get(header::AUTHORIZATION).is_some_and(|v| v == key);
     if !known {
         return StatusCode::UNAUTHORIZED.into_response();
     }
@@ -1507,6 +1592,53 @@ async fn listening() -> (String, Arc<Mutex<Vec<String>>>) {
     let app = Router::new().fallback(answer);
     tokio::spawn(async { axum::serve(listener, app).await.unwrap() });
     (address, heard)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_account_can_be_changed_at_any_time_and_a_wrong_one_breaks_nothing() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    let (place, _) = desk.connect(&serve(rekeyed).await).await;
+    let to = |step: &str| format!("{place}/{step}");
+    desk.send(&to("account"), "secret=CANARY-one").await;
+    desk.send(&to("columns"), "column:Title=title").await;
+    let only_titles = "field=titles";
+    desk.send(&to("fields"), only_titles).await;
+    desk.send(&to("allowed"), "allowed=yes").await;
+    desk.send(&to("reach"), "site=Studio&reach=computer").await;
+    let (at, page) = desk.send(&to("publish"), "").await;
+    assert_eq!(at, to("done"), "{page}");
+    let (_, page) = desk.page(&to("origin")).await;
+    assert!(page.contains("Change the account"), "{page}");
+
+    // A slip of the finger: the account in force still serves.
+    let (_, page) = desk.send(&to("account"), "secret=CANARY-slip").await;
+    assert!(page.contains("name=\"secret\""), "{page}");
+    desk.send(&to("drop"), "").await;
+    let (_, page) = desk.send(&to("read"), "").await;
+    assert!(!page.contains("role=\"alert\""), "{page}");
+
+    KEY_CHANGED.store(true, Ordering::Relaxed);
+    let (_, page) = desk.send(&to("read"), "").await;
+    assert!(page.contains("role=\"alert\""), "{page}");
+    let (at, page) = desk.send(&to("account"), "secret=CANARY-two").await;
+    assert_eq!(at, "/admin");
+    assert!(!page.contains("role=\"alert\""), "{page}");
+    // Nothing else has changed.
+    let key = place.rsplit('/').next().unwrap();
+    let kept: Value = desk
+        .admin
+        .store()
+        .state_get("source", key)
+        .unwrap()
+        .unwrap();
+    assert_eq!(kept["source"]["policy"]["fields"], json!(["titles"]));
+    assert_eq!(kept["source"]["connection"]["credential"], json!(key));
+    let secrets = std::fs::read_to_string(desk.data.path().join(admin::SECRETS)).unwrap();
+    assert!(secrets.contains("CANARY-two"));
+    for old in ["CANARY-one", "CANARY-slip"] {
+        assert!(!secrets.contains(old), "{old} is forgotten");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1829,6 +1961,15 @@ static DELETED: AtomicBool = AtomicBool::new(false);
 
 /// A repository that forgets what it deletes, and does not say so.
 async fn forgetful(uri: Uri, _: HeaderMap) -> Response {
+    let left = if DELETED.load(Ordering::Relaxed) {
+        2
+    } else {
+        3
+    };
+    repository(&uri, 1..=left)
+}
+
+fn repository(uri: &Uri, held: std::ops::RangeInclusive<u8>) -> Response {
     let asked = uri.query().unwrap_or_default();
     let record = |n: u8| {
         format!(
@@ -1854,12 +1995,7 @@ async fn forgetful(uri: Uri, _: HeaderMap) -> Response {
     } else if asked.contains("from=") {
         "<error code=\"noRecordsMatch\">none</error>".to_owned()
     } else {
-        let left = if DELETED.load(Ordering::Relaxed) {
-            2
-        } else {
-            3
-        };
-        let records: String = (1..=left).map(record).collect();
+        let records: String = held.map(record).collect();
         format!("<ListRecords>{records}</ListRecords>")
     };
     let page = format!(
@@ -1898,6 +2034,77 @@ async fn a_record_deleted_without_a_word_goes_when_everything_is_read() {
     assert!(page.contains("Read everything again"), "{page}");
     desk.send("/admin/s/objects/read_all", "").await;
     assert_eq!(desk.total().await, 2);
+}
+
+async fn letters(uri: Uri, _: HeaderMap) -> Response {
+    repository(&uri, 1..=3)
+}
+
+async fn postcards(uri: Uri, _: HeaderMap) -> Response {
+    repository(&uri, 4..=6)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_catalogue_that_moves_keeps_its_choices_and_its_public_addresses() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    let mut policy = Policy::proposed(Domain::Library);
+    policy.unknown_visibility_is_public = true;
+    policy.fields = [Field::Titles].into();
+    let source = Source {
+        key: "objects".to_owned(),
+        name: "Our letters".to_owned(),
+        domain: Domain::Library,
+        connection: Connection::new(Kind::OaiPmh, format!("{}oai", serve(letters).await)),
+        mapping: None,
+        policy,
+        schedule: Schedule {
+            shown_for_days: 7,
+            ..Schedule::default()
+        },
+    };
+    desk.import(&configuration(&source)).await;
+    desk.send("/admin/s/objects/publish", "").await;
+    let before = desk.public("/v1/search").await.text;
+
+    let moved = async |address: String| {
+        let proof = desk.proof().await;
+        let body = format!(
+            "--cut\r\nContent-Disposition: form-data; name=\"proof\"\r\n\r\n{proof}\r\n\
+             --cut\r\nContent-Disposition: form-data; name=\"instead\"\r\n\r\nobjects\r\n\
+             --cut\r\nContent-Disposition: form-data; name=\"typed\"\r\n\r\n{address}\r\n--cut--\r\n"
+        );
+        let request = Request::post("/admin/new")
+            .header(header::CONTENT_TYPE, "multipart/form-data; boundary=cut")
+            .body(Body::from(body))
+            .unwrap();
+        let to = ask(&desk.private, request).await.to;
+        assert_eq!(to, "/admin/s/objects");
+        desk.page(&to).await;
+        desk.send("/admin/s/objects/internal", "").await;
+        desk.send("/admin/s/objects/fields", "field=titles").await;
+        desk.send("/admin/s/objects/allowed", "allowed=yes").await.1
+    };
+    // Others stand under other numbers there.
+    let page = moved(format!("{}oai", serve(postcards).await)).await;
+    assert!(page.contains("change public addresses"), "{page}");
+    assert_eq!(desk.public("/v1/search").await.text, before);
+    desk.send("/admin/s/objects/drop", "").await;
+
+    let page = moved(format!("{}oai", serve(letters).await)).await;
+    assert!(page.contains("keep their public addresses"), "{page}");
+    let (at, page) = desk.send("/admin/s/objects/publish", "").await;
+    assert_eq!(at, "/admin/s/objects/done", "{page}");
+    assert_eq!(desk.total().await, 3);
+    let kept: Value = desk
+        .admin
+        .store()
+        .state_get("source", "objects")
+        .unwrap()
+        .unwrap();
+    assert_eq!(kept["source"]["name"], json!("Our letters"));
+    assert_eq!(kept["source"]["schedule"]["shown_for_days"], json!(7));
+    assert_eq!(kept["source"]["policy"]["fields"], json!(["titles"]));
 }
 
 static TIED_ANEW: AtomicBool = AtomicBool::new(false);

@@ -321,7 +321,7 @@ async fn change(Path(key): Path<String>, Posted { page, fields }: Posted) -> Res
         draft.words = report.unwrap_or_default().unknown_parts;
         page.admin.set_draft(&key, &draft)?;
         go(match fields.get("to") {
-            "account" => format!("/admin/s/{key}"),
+            "account" => format!("/admin/s/{key}/account"),
             "people" => format!("/admin/s/{key}/people"),
             "expert" => format!("/admin/expert/s/{key}"),
             _ => format!("/admin/s/{key}/review"),

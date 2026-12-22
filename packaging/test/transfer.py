@@ -25,9 +25,9 @@ COLUMNS = {
     "column:Number": "inventory",
     "column:Title": "title",
     "column:Insurance": "insurance",
-    "column:Public": "visibility",
-    "public_of": "Public",
-    "public_value": "yes",
+    "who:Public": "yes",
+    "column:Public": "ignore",
+    "public_value:Public": "yes",
 }
 
 

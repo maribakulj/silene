@@ -60,6 +60,15 @@ impl SecretFile {
         })
     }
 
+    /// `name` takes the place of `other`.
+    pub fn rename(&self, name: &str, other: &str) -> io::Result<()> {
+        self.change(|entries| {
+            if let Some(held) = entries.remove(name) {
+                entries.insert(other.to_owned(), held);
+            }
+        })
+    }
+
     pub fn forget(&self, name: &str) -> io::Result<()> {
         self.change(|entries| {
             entries.remove(name);

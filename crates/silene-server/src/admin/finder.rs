@@ -9,6 +9,7 @@ use silene_formats::{
 use silene_model::Domain;
 use silene_policy::Policy;
 use silene_sources::{
+    config::Source,
     connector::Collection,
     detect::{Findings, Public, State, detect, examine as look_inside},
     failure::{Code, Failure, Lang},
@@ -167,6 +168,31 @@ impl Draft {
             source.mapping = Some(mapping);
         }
         self.proposal = Some(proposal);
+    }
+
+    /// Everything chosen for `old` that means something at the new place. What
+    /// is published is still asked, with these answers.
+    pub fn keep_rules(&mut self, old: &Source, rows: &[Row]) {
+        self.set_trade(old.domain, rows);
+        self.trade_known = true;
+        let Some(source) = &mut self.source else {
+            return;
+        };
+        if !old.name.is_empty() {
+            source.name.clone_from(&old.name);
+        }
+        source.schedule = old.schedule.clone();
+        source.policy = Policy {
+            // This was said of the other place.
+            unknown_visibility_is_public: false,
+            ..old.policy.clone()
+        };
+        let (options, chosen) = (&mut source.connection.options, &old.connection.options);
+        options.parts.clone_from(&chosen.parts);
+        let there = |set: &String| self.shelves.iter().any(|s| s.key.as_ref() == Some(set));
+        if options.sets.is_empty() && chosen.sets.iter().all(there) {
+            options.sets.clone_from(&chosen.sets);
+        }
     }
 
     /// The trade decides what is risky, and how columns are understood: the

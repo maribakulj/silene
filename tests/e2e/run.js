@@ -80,12 +80,11 @@ async function answer(person, scenario, t) {
       await person.type(/nom de votre|name of your/, scenario.institution);
       return person.click(person.button(t.go));
     case "columns": {
-      for (const select of await page.locator("select[required]").all()) {
-        person.clicks += 2;
-        await select.selectOption("visibility");
+      for (const column of await page.locator("fieldset:has(input[type=radio])").all()) {
+        for (const yes of [column.locator("input[type=radio][value=yes]"), column.locator("input[type=checkbox][value=yes]")]) {
+          if (!(await yes.isChecked())) await person.click(yes);
+        }
       }
-      const yes = page.locator("input[name=public_value][value=yes]");
-      if ((await yes.count()) && !(await yes.isChecked())) await person.click(yes);
       return person.click(person.button(t.right));
     }
     case "collections":
