@@ -41,8 +41,8 @@ const guideFor = (name, lang) => ({
 });
 
 const T = {
-  fr: { records: "notices. Les lire", go: "Continuer", right: "C’est juste, continuer", publish: "Publier", language: "Français", see: "Voir le catalogue", find: "Chercher cette notice", hide: "Cacher maintenant", show: "Montrer cette notice" },
-  en: { records: "records. Reading them", go: "Continue", right: "That is right, continue", publish: "Publish", language: "English", see: "See the catalogue", find: "Find this record", hide: "Hide now", show: "Show this record" },
+  fr: { records: "notices. Cela prendra", go: "Continuer", right: "C’est juste, continuer", publish: "Publier", language: "Français", see: "Voir le catalogue", find: "Chercher cette notice", hide: "Cacher maintenant", show: "Montrer cette notice" },
+  en: { records: "records. It will take", go: "Continue", right: "That is right, continue", publish: "Publish", language: "English", see: "See the catalogue", find: "Find this record", hide: "Hide now", show: "Show this record" },
 };
 
 /** Answers the question on the screen as this person would. */
