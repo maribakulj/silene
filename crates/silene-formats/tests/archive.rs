@@ -293,3 +293,12 @@ fn damaged_input_never_panics() {
         });
     }
 }
+
+#[test]
+fn a_description_beside_its_measures_is_kept() {
+    let xml = "<ead><archdesc level='fonds'><did><unitid>1985-0042</unitid><unittitle>Plans</unittitle>\
+        <physdesc>Parchemin, <extent>3 plans</extent> et un cadre</physdesc></did></archdesc></ead>";
+    let read = &read(xml.as_bytes()).unwrap()[0].record;
+    assert_eq!(read.notes[0].text.value, "Parchemin, 3 plans et un cadre");
+    assert_eq!(read.identifiers[0].kind, IdentifierKind::CallNumber);
+}
