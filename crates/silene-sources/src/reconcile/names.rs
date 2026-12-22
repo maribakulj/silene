@@ -32,7 +32,8 @@ pub(super) fn bare(name: &str) -> (String, String) {
 
 pub(super) fn words(name: &str) -> Vec<String> {
     let folded = fold(name);
-    folded.split(' ').map(str::to_owned).collect()
+    let words = folded.split(' ').filter(|w| !w.is_empty());
+    words.map(str::to_owned).collect()
 }
 
 /// `None` when nothing ties them.
@@ -207,7 +208,7 @@ pub(super) fn life(text: &str) -> (Option<Years>, Option<Years>) {
             end += 1;
         }
         let died = year(end).and_then(|(died, _)| died);
-        let before: String = chars[at.saturating_sub(4)..at].iter().collect();
+        let before: String = chars[at.saturating_sub(5)..at].iter().collect();
         let about = ["ca.", "c.", "ca", "vers", "um"]
             .iter()
             .any(|w| before.trim_end().ends_with(w));

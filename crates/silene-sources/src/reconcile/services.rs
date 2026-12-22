@@ -378,10 +378,7 @@ fn viaf(client: &Client, address: &Url, question: &Question) -> Result<Answers, 
 
 fn idref(client: &Client, address: &Url, question: &Question) -> Result<Answers, Failure> {
     // Folded words only: nothing left that Solr would read as an operator.
-    let folded: Vec<String> = words(&question.words)
-        .into_iter()
-        .filter(|w| !w.is_empty())
-        .collect();
+    let folded = words(&question.words);
     if folded.is_empty() {
         return Ok(Answers {
             entries: Vec::new(),
