@@ -17,13 +17,13 @@ Liens proposés entre les personnes, lieux et termes d'un catalogue et sept réf
 
 « Première proposition juste » se compte sur les propositions, sûres ou non, que l'on peut juger : la source et la réponse partagent un référentiel, au besoin par les équivalences que publient VIAF, la GND et Wikidata.
 
-**Sûrs et faux : 3 sur 921 propositions jugées, et ce sont des doublons du référentiel.** Pour Robert Dighton (1752-1814) et James Thornhill (1675-1734), VIAF a deux fiches aux mêmes dates ; pour James Holland (1799-1870), la GND en a deux, dont l'une le fait naître en 1800. Silene a désigné l'autre fiche. Aucun homonyme n'a été donné pour sûr.
+**Sûrs et faux : 3 sur 921 propositions jugées, et ce sont très probablement des doublons du référentiel.** Pour Robert Dighton (1752-1814) et James Thornhill (1675-1734), VIAF a deux fiches aux mêmes dates ; pour James Holland (1799-1870), la GND en a deux, dont l'une le fait naître en 1800. Silene a désigné l'autre fiche. Aucun référentiel ne dit que les deux fiches sont la même personne : on le déduit du nom et des dates. Le compte reste donc à trois faux.
 
 Pour les lieux, la prudence coûte cher : six propositions sûres sur 250. Une première règle en donnait deux fausses sur sept (la région de Kassel pour la ville, l'arrondissement de Weissensee pour le quartier). Elle a été resserrée.
 
 Pour les personnes, une partie des silences vient de noms qui n'en sont pas dans un référentiel de personnes : « C-Maler (Vasenmaler) », un musée, une manufacture.
 
-**Réserve.** Les règles ont été réglées en regardant les 150 premiers cas de chaque référentiel, qui comptent dans ces totaux. Les données viennent de musées allemands et d'un musée américain ; un fonds français, plein d'éditeurs et d'auteurs, donnera d'autres chiffres.
+**Réserve.** Les règles ont été réglées sur ces mêmes notices : d'abord sur les 150 premiers cas de chaque référentiel, puis, pour les lieux et les entreprises, après lecture d'un passage plus large. Il n'y a pas de jeu de contrôle mis à part ; ces chiffres sont donc plutôt favorables. Les données viennent de musées allemands et d'un musée américain ; un fonds français, plein d'éditeurs et d'auteurs, donnera d'autres chiffres.
 
 ### Types, matières, techniques, sans réseau
 
