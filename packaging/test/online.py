@@ -507,6 +507,8 @@ def main():
     except BaseException:
         if server:
             print(server.log())
+        print("-- who holds the two ports", flush=True)
+        subprocess.run("ss -tnap '( sport = :80 or sport = :443 )'", shell=True)
         for log in folder.glob("*.log"):
             print(f"-- {log.name}\n{log.read_text()[-3000:]}")
         raise
