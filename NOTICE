@@ -50,3 +50,9 @@ unmodified (Silene rewrites their import addresses in memory when it runs)
   eleven institutions; crates/silene-formats/tests/data: catalogue records.
   The README.md beside them names each source and its licence: Licence Ouverte
   (Etalab), CC0 1.0 or public domain.
+XML schemas used by the tests of OAI-PMH, unmodified
+  Source: see crates/silene-server/tests/xsd/README.md
+  Rights: OAI-PMH.xsd and oai_dc.xsd, Open Archives Initiative;
+  simpledc20021212.xsd, Dublin Core Metadata Initiative; xml.xsd, copyright
+  W3C, http://www.w3.org/Consortium/Legal/
+  Files: crates/silene-server/tests/xsd/*.xsd

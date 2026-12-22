@@ -131,7 +131,7 @@ fn describe(base_url: &str, name: &str, formats: &[&str]) -> Value {
         "A record in one of its forms",
         vec![
             in_path("id", "The record's public identifier."),
-            json!({"name": "format", "in": "path", "required": true, "schema": {"type": "string", "enum": formats}}),
+            json!({"name": "format", "in": "path", "required": true, "description": "The form wanted.", "schema": {"type": "string", "enum": formats}}),
         ],
         "Record",
         &withdrawn,
@@ -156,7 +156,7 @@ fn describe(base_url: &str, name: &str, formats: &[&str]) -> Value {
                 "Complete a word",
                 vec![
                     json!({"name": "q", "in": "query", "required": true, "description": "The first letters.", "schema": {"type": "string", "maxLength": 512}}),
-                    json!({"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10}}),
+                    json!({"name": "limit", "in": "query", "description": "Suggestions given.", "schema": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10}}),
                 ],
                 "Suggestions",
                 &[],

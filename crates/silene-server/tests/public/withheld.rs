@@ -1,0 +1,148 @@
+//! What the policy withholds is nowhere: not in an answer, not in a word that
+//! can be searched, not in the bytes of the file.
+
+use super::*;
+use silene_model::{Domain, Point, SourceRecord};
+use silene_policy::{Context, Field, Policy};
+use silene_store::Mode;
+use std::collections::BTreeSet;
+
+/// Turns each `CANARY-some-name` into one word found nowhere else.
+fn with_words(text: &str) -> (String, BTreeSet<String>) {
+    let (mut out, mut words) = (String::new(), BTreeSet::new());
+    let mut rest = text;
+    while let Some(at) = rest.find("CANARY-") {
+        out.push_str(&rest[..at]);
+        let tail = &rest[at + 7..];
+        let end = tail
+            .find(|c: char| !c.is_ascii_alphanumeric() && c != '-')
+            .unwrap_or(tail.len());
+        let word = format!("zq{}qz", tail[..end].replace('-', "").to_lowercase());
+        out.push_str(&word);
+        words.insert(word);
+        rest = &tail[end..];
+    }
+    out.push_str(rest);
+    (out, words)
+}
+
+fn holds(bytes: &[u8], word: &str) -> bool {
+    let word = word.as_bytes();
+    bytes
+        .windows(word.len())
+        .any(|w| w.eq_ignore_ascii_case(word))
+}
+
+/// The same bytes in lower case, to look for many words quickly.
+fn folded(bytes: &[u8]) -> String {
+    let text: String = bytes.iter().map(|b| char::from(*b)).collect();
+    text.to_ascii_lowercase()
+}
+
+async fn nowhere(app: &App, withheld: &BTreeSet<String>) {
+    let mut waiting: Vec<String> = [
+        "/",
+        "/v1/search?include=record",
+        "/v1/facets",
+        "/v1/collections",
+        "/v1/suggest?q=zq&limit=50",
+        "/v1/openapi.json",
+        "/oai?verb=ListRecords&metadataPrefix=oai_dc",
+        "/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+        "/oai?verb=ListSets",
+    ]
+    .map(str::to_owned)
+    .into();
+    let (mut seen, mut shown) = (BTreeSet::new(), 0);
+    while let Some(path) = waiting.pop() {
+        if seen.len() >= 300 || !seen.insert(path.clone()) {
+            continue;
+        }
+        let reply = app.get(&path).await;
+        assert!(reply.status.is_success(), "{path}: {}", reply.status);
+        let body = folded(&reply.body);
+        for word in withheld {
+            assert!(!body.contains(word.as_str()), "{word} in {path}");
+        }
+        assert!(!body.contains("48.123"), "coordinates in {path}");
+        waiting.extend(links(reply.text()));
+        // The same for the addresses in JSON.
+        let quoted = format!("\"{BASE}");
+        let own = reply.text().split(&quoted).skip(1);
+        let own = own.filter_map(|l| l.split('"').next());
+        waiting.extend(own.filter(|l| l.starts_with('/')).map(str::to_owned));
+        shown += usize::from(body.contains("zqtitleqz"));
+    }
+    assert!(seen.len() > 20, "{seen:?}");
+    assert!(shown > 10, "what is published is found the same way");
+    for word in withheld {
+        let found = app.get(&format!("/v1/search?q={word}")).await.json();
+        assert_eq!(found["total"], 0, "{word}");
+        let found = app.get(&format!("/v1/suggest?q={word}")).await.json();
+        assert_eq!(found["suggestions"].as_array().unwrap().len(), 0, "{word}");
+    }
+    app.store
+        .backup_to(app.folder.path().join("copy.db"))
+        .unwrap();
+    for file in std::fs::read_dir(app.folder.path()).unwrap() {
+        let file = file.unwrap();
+        // Windows keeps others from reading the lock.
+        let Ok(bytes) = std::fs::read(file.path()) else {
+            continue;
+        };
+        let bytes = folded(&bytes);
+        for word in withheld {
+            assert!(
+                !bytes.contains(word.as_str()),
+                "{word} in {:?}",
+                file.file_name()
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn what_is_withheld_is_nowhere() {
+    let text = serde_json::to_string(&canary::canary()).unwrap();
+    let (text, words) = with_words(&text);
+    let source: SourceRecord = serde_json::from_str(&text).unwrap();
+    let context = Context {
+        today: Point::year(2026),
+    };
+    let app = App::empty();
+    // Publishes, and gives the words the policy withheld.
+    let publish = |policy: &Policy| -> BTreeSet<String> {
+        let record = policy.apply(source.clone(), &context).published().unwrap();
+        let json = serde_json::to_vec(&record).unwrap();
+        let mut reading = app
+            .store
+            .begin("musee", Mode::Full, policy.revision)
+            .unwrap();
+        reading.put(&record).unwrap();
+        reading.commit(None, true).unwrap();
+        app.wait(60);
+        words.iter().filter(|w| !holds(&json, w)).cloned().collect()
+    };
+    let proposed = |revision, domain| Policy {
+        revision,
+        ..Policy::proposed(domain)
+    };
+    for (revision, domain) in (2..).zip([Domain::Museum, Domain::Archive, Domain::Photo]) {
+        let withheld = publish(&proposed(revision, domain));
+        assert!(withheld.len() > 5 && withheld.len() < words.len());
+        nowhere(&app, &withheld).await;
+    }
+    // Approved, then taken back: a full reading erases it, file included.
+    let few = publish(&Policy {
+        revision: 8,
+        fields: Field::all()
+            .into_iter()
+            .chain([Field::Extra("Remarks".into())])
+            .collect(),
+        ..Policy::default()
+    });
+    assert!(few.contains("zqnoteinternalqz"));
+    let withheld = publish(&proposed(9, Domain::Museum));
+    assert!(withheld.len() > few.len());
+    nowhere(&app, &withheld).await;
+}

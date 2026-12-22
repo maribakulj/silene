@@ -250,7 +250,12 @@ async fn suggest(
     ))
 }
 
-async fn collections(State(state): State<AppState>, asked: HeaderMap) -> Answer {
+async fn collections(
+    State(state): State<AppState>,
+    RawQuery(query): RawQuery,
+    asked: HeaderMap,
+) -> Answer {
+    Params::read(&query.unwrap_or_default(), &[])?;
     let settings = state.settings();
     let (collections, sources) = ask(&state, |s| Ok((s.collections()?, s.sources()?))).await?;
     let body = json!({
