@@ -3593,6 +3593,7 @@ dependencies = [
  "silene-policy",
  "silene-sources",
  "silene-store",
+ "socket2",
  "tempfile",
  "tokio",
  "tokio-util",
