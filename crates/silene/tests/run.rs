@@ -160,6 +160,54 @@ fn the_page_opens_with_a_link_that_works_once() {
     silene.quit();
 }
 
+/// On a server, whoever runs the catalogue cannot make a code.
+#[test]
+fn a_browser_keeps_its_access_to_a_server_until_it_is_taken_away() {
+    let data = tempfile::tempdir().unwrap();
+    // The cookie bears the name of the port.
+    let free = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = free.local_addr().unwrap().port().to_string();
+    drop(free);
+    let serve = ["serve", "--port", &port];
+    let silene = Silene::start(data.path(), &serve);
+    let (session, page) = silene.session();
+    let upkeep = format!("{page}admin/maintenance");
+    let show = |cookie: &str| get(&upkeep).header(COOKIE, cookie).send().unwrap();
+    assert_eq!(show("").status(), StatusCode::UNAUTHORIZED);
+    let text = show("").text().unwrap();
+    assert!(text.contains("silene open --print") && !text.contains("applications menu"));
+
+    let with_code = (session.clone(), page.clone());
+    let kept = silene.post(&with_code, "browsers/keep", "name=Reception");
+    let kept = kept.headers()[SET_COOKIE].to_str().unwrap().to_owned();
+    assert!(kept.contains("Max-Age=7776000; HttpOnly; SameSite=Strict"));
+    let kept = kept.split(';').next().unwrap().to_owned();
+    // Its access is now the one that can be taken away.
+    assert_eq!(show(&session).status(), StatusCode::UNAUTHORIZED);
+    assert!(show(&kept).text().unwrap().contains("Reception"));
+    let secret = kept.split_once('=').unwrap().1;
+    silene.quit();
+    for file in ["browsers.json", "logs"] {
+        let path = data.path().join(file);
+        let files = match std::fs::read_dir(&path) {
+            Ok(inside) => inside.map(|file| file.unwrap().path()).collect(),
+            Err(_) => vec![path],
+        };
+        for file in files {
+            assert!(!std::fs::read_to_string(file).unwrap().contains(secret));
+        }
+    }
+
+    let silene = Silene::start(data.path(), &serve);
+    assert_eq!(show(&kept).status(), StatusCode::OK);
+    let (other, _) = silene.session();
+    silene.post(&(kept.clone(), page.clone()), "browsers/forget", "all=1");
+    for cookie in [&kept, &other] {
+        assert_eq!(show(cookie).status(), StatusCode::UNAUTHORIZED);
+    }
+    silene.quit();
+}
+
 /// A program opened from the Finder may have 256 files open.
 #[cfg(unix)]
 #[test]
@@ -276,6 +324,22 @@ fn the_desktop_runs_once_on_loopback_even_when_its_port_is_taken() {
     // A name that another site points at this computer.
     let answer = get(&page).header(HOST, "example.org").send().unwrap();
     assert_eq!(answer.status(), StatusCode::MISDIRECTED_REQUEST);
+
+    let session = silene.session();
+    let upkeep = get(&format!("{page}admin/maintenance")).header(COOKIE, &session.0);
+    let upkeep = upkeep
+        .send()
+        .unwrap()
+        .text()
+        .unwrap()
+        .replace("&#x2f;", "/");
+    // The icon is enough: no browser keeps an access here.
+    assert!(!upkeep.contains("/admin/browsers"));
+    let refused = silene.post(&session, "browsers/keep", "name=here");
+    assert!(refused.headers().get(SET_COOKIE).is_none());
+    // No key was made yet: new versions are not looked for.
+    assert!(!upkeep.contains("/admin/update/"));
+    assert!(upkeep.contains("https://github.com/maribakulj/silene-r/releases\""));
 
     // The second launch hands over and ends.
     let (ok, text) = output(data.path(), &["--background"]);

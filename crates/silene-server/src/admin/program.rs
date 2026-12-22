@@ -2,6 +2,7 @@
 //! implements it; tests use a small stand-in.
 
 use crate::Language;
+use axum::http::HeaderMap;
 use serde::{Deserialize, Serialize};
 use std::{fs::File, path::Path, path::PathBuf};
 
@@ -60,6 +61,20 @@ pub enum NewsState {
     Elsewhere,
     Downloading,
     Failed,
+    /// This copy has no key to know them by: they are downloaded from `page`.
+    ByHand,
+}
+
+/// One that keeps its access to a server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Browser {
+    pub id: String,
+    /// Given by the person; may be empty.
+    pub name: String,
+    /// In seconds since 1970.
+    pub used: i64,
+    /// The one that asks.
+    pub here: bool,
 }
 
 /// One thing learned about a public address before, or while, it is obtained.
@@ -179,6 +194,21 @@ pub trait Program: Send + Sync + 'static {
     fn way_in(&self) -> Said<String>;
     /// What to send to the IT department to have the name lead here.
     fn access_request(&self, domain: &str) -> String;
+
+    /// The browsers that need no new code to come back. `None` where none can
+    /// keep its access: on a personal computer, the icon opens the page.
+    fn browsers(&self, _headers: &HeaderMap) -> Option<Vec<Browser>> {
+        None
+    }
+    /// Lets the browser of this request come back, and returns its cookie.
+    fn keep_browser(&self, _headers: &HeaderMap, _name: &str) -> Said<String> {
+        Err(String::new())
+    }
+    /// Takes the access away from one of them, or from everyone: those who
+    /// came in with a code too.
+    fn forget_browsers(&self, _id: Option<&str>) -> Said<()> {
+        Ok(())
+    }
 
     fn quit(&self);
     /// Stops Silene and erases everything it keeps.

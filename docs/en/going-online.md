@@ -39,6 +39,10 @@ sudo silene open --print
 
 The address it prints is then `http://127.0.0.1:7453`, visible from that machine only. From your own computer, go through SSH: `ssh -L 7453:127.0.0.1:7453 you@the-machine`.
 
+### Keeping the access
+
+The access opened by this address lasts twelve hours, and ends when Silene restarts. Whoever runs the catalogue does not have to ask for a code every day: once in, they choose **Keep the access on this browser**, in **Maintenance**. It then lasts 90 days after each visit, even if Silene restarts. The same page lists the browsers that kept the access, with their last visit, and can take it away from one of them or from all.
+
 ## When the name or the ports are not right
 
 ```sh
@@ -132,6 +136,6 @@ The site is no longer served at that address, and the key is erased. The catalog
 
 ## What the outside sees
 
-On ports 80 and 443, the public reaches the public pages and the data interface. The administration needs a session opened by a single-use code. Port 80 only serves to prove the name and to send visitors to HTTPS. The service is not root: it may open these two ports and write in its own folder, nothing else.
+On ports 80 and 443, the public reaches the public pages and the data interface. The administration needs a session opened by a single-use code, or a browser that kept the access. Port 80 only serves to prove the name and to send visitors to HTTPS. The service is not root: it may open these two ports and write in its own folder, nothing else.
 
 The name of the site appears in the public logs of certificates: that is how all these authorities work.

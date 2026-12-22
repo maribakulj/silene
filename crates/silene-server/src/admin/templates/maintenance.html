@@ -15,9 +15,22 @@
 <p>{% if at_login %}{{ t("login.is_on") }}{% else %}{{ t("login.offer") }}{% endif %}</p>
 <form method="post" action="/admin/login">{% include "proof.html" %}{% if not at_login %}<input type="hidden" name="on" value="1">{% endif %}<button class="second">{% if at_login %}{{ t("login.off") }}{% else %}{{ t("login.on") }}{% endif %}</button></form></section>
 {% endif %}
+{% if browsers %}
+<section id="browsers"><h2>{{ t("browsers.title") }}</h2>
+{% if not browsers.here %}<p>{{ t("browsers.offer") }}</p>
+<form method="post" action="/admin/browsers/keep">{% include "proof.html" %}
+<p class="field"><label for="browser-name">{{ t("browsers.name") }}</label><input id="browser-name" name="name" maxlength="60" autocomplete="off" aria-describedby="browser-name-help"><span class="help" id="browser-name-help">{{ t("browsers.name_help") }}</span></p>
+<div class="actions"><button>{{ t("browsers.keep") }}</button></div></form>{% endif %}
+{% if browsers.all %}<p>{{ t("browsers.text") }}</p>
+<ul class="lines">{% for b in browsers.all %}{% set name = b.name or t("browsers.unnamed") %}<li><form method="post" action="/admin/browsers/forget">{% include "proof.html" %}<input type="hidden" name="id" value="{{ b.id }}"><strong>{{ name }}</strong>{% if b.here %} ({{ t("browsers.here") }}){% endif %} · {{ t("browsers.used", when=b.used) }} <button class="plain" aria-label="{{ t('browsers.forget_one', name=name) }}">{{ t("browsers.forget") }}</button></form></li>{% endfor %}</ul>{% endif %}
+<details><summary>{{ t("browsers.forget_all") }}</summary><p>{{ t("browsers.forget_all_text") }}</p>
+<form method="post" action="/admin/browsers/forget">{% include "proof.html" %}<input type="hidden" name="all" value="1"><button class="second">{{ t("browsers.forget_all") }}</button></form></details>
+</section>
+{% endif %}
 <section id="update"><h2>{{ t("update.title") }}</h2>
 <p>{{ t("update.version", version=program_version) }} <a href="/licences.txt">{{ t("licences") }}</a></p>
 {% if update.store %}<p>{{ t("update.store") }}</p>
+{% elif update.state == "by_hand" %}<p>{{ t("update.by_hand") }} <a href="{{ update.page }}" rel="noreferrer">{{ t("update.page") }}</a></p>
 {% else %}
 <p role="status">{% if update.state == "available" or update.state == "elsewhere" %}{{ t("update." ~ update.state, version=update.version) }}{% else %}{{ t("update." ~ update.state) }}{% endif %}</p>
 {% if expert and update.state == "failed" and update.notes %}<p><code>{{ update.notes }}</code></p>{% endif %}
@@ -28,8 +41,8 @@
 {% elif update.state != "downloading" %}<form method="post" action="/admin/update/check">{% include "proof.html" %}<button class="second">{{ t("update.check") }}</button></form>{% endif %}
 </div>
 <form method="post" action="/admin/update/daily">{% include "proof.html" %}{% if not update.daily %}<input type="hidden" name="on" value="1">{% endif %}<p>{% if update.host %}{{ t("update.daily_text", host=update.host) }}{% endif %} <button class="plain">{% if update.daily %}{{ t("update.daily_off") }}{% else %}{{ t("update.daily_on") }}{% endif %}</button></p></form>
-{% if update.previous and desktop %}<form method="post" action="/admin/update/undo">{% include "proof.html" %}<button class="plain">{{ t("update.undo", version=update.previous) }}</button></form>{% endif %}
-{% endif %}</section>
+{% endif %}
+{% if update.previous and desktop and not update.store %}<form method="post" action="/admin/update/undo">{% include "proof.html" %}<button class="plain">{{ t("update.undo", version=update.previous) }}</button></form>{% endif %}</section>
 <section id="health"><h2>{{ t("health.title") }}</h2>
 <dl>
 <div><dt>{{ t("health.catalogue") }}</dt><dd>{{ t("things.general", n=health.records) }}</dd></div>

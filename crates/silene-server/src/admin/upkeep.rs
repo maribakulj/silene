@@ -10,7 +10,7 @@ use axum::{
     Router,
     body::Body,
     extract::{DefaultBodyLimit, Multipart},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
@@ -18,6 +18,7 @@ use minijinja::context;
 use tokio_util::io::ReaderStream;
 
 const HERE: &str = "/admin/maintenance";
+const BROWSERS: &str = "/admin/maintenance#browsers";
 
 pub fn router() -> Router<AdminState> {
     let restoring = post(restore).layer(DefaultBodyLimit::max(LARGEST_UPLOAD));
@@ -32,15 +33,25 @@ pub fn router() -> Router<AdminState> {
         .route("/admin/update/undo", post(undo))
         .route("/admin/update/daily", post(daily))
         .route("/admin/replaced/erase", post(erase_replaced))
+        .route("/admin/browsers/keep", post(keep_browser))
+        .route("/admin/browsers/forget", post(forget_browsers))
         .route("/admin/quit", post(quit))
         .route("/admin/erase", post(erase))
 }
 
-async fn show(page: Page) -> Response {
-    page.run(|page| {
+async fn show(page: Page, headers: HeaderMap) -> Response {
+    page.run(move |page| {
         let program = &page.admin.0.program;
         let sent = page.admin.has_files()?;
         let (about, news) = (program.about(), program.news());
+        let browsers = program.browsers(&headers).map(|all| {
+            context! {
+                here => all.iter().any(|b| b.here),
+                all => all.iter().map(|b| context! {
+                    id => &b.id, name => &b.name, used => page.when(b.used), here => b.here,
+                }).collect::<Vec<_>>(),
+            }
+        });
         page.show(
             "maintenance.html",
             context! {
@@ -53,6 +64,7 @@ async fn show(page: Page) -> Response {
                 at_login => about.at_login,
                 network => about.reach == Reach::Network,
                 url => about.public_url,
+                browsers,
                 update => context! {
                     state => name_of(news.state),
                     version => news.version,
@@ -173,6 +185,29 @@ async fn erase_replaced(Posted { page, .. }: Posted) -> Response {
         let told = page.admin.0.program.forget_replaced();
         told.map_err(Trouble::Told)?;
         go("/admin")
+    })
+    .await
+}
+
+async fn keep_browser(headers: HeaderMap, Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let program = &page.admin.0.program;
+        let told = program.keep_browser(&headers, fields.get("name"));
+        let cookie = told.map_err(Trouble::Told)?;
+        Ok(([(header::SET_COOKIE, cookie)], go(BROWSERS)?).into_response())
+    })
+    .await
+}
+
+async fn forget_browsers(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        let which = fields.some("id");
+        if which.is_none() && !fields.has("all") {
+            return Err(Trouble::missing());
+        }
+        let told = page.admin.0.program.forget_browsers(which.as_deref());
+        told.map_err(Trouble::Told)?;
+        go(BROWSERS)
     })
     .await
 }

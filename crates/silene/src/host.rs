@@ -11,16 +11,18 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use axum::Router;
+use axum::http::HeaderMap;
 use silene_server::Language;
 use silene_server::admin::{
-    About, Authority, DomainReport, Extras, Finding, News, NewsState, Online, Program, Reach, Said,
+    About, Authority, Browser, DomainReport, Extras, Finding, News, NewsState, Online, Program,
+    Reach, Said,
 };
 use tokio::runtime::Handle;
 use tokio_util::sync::CancellationToken;
 
-use crate::app::{App, Exit, Update};
+use crate::app::{App, Exit, Update, now};
 use crate::backup::Origin;
-use crate::config::save_preference;
+use crate::config::{DOWNLOADS, save_preference};
 use crate::install::Install;
 use crate::lang::Lang;
 use crate::{VERSION, backup, logs, say, update};
@@ -227,6 +229,11 @@ impl Program for Host {
                 .map(|previous| previous.version.to_string()),
             ..News::default()
         };
+        if self.app.settings.update_key.is_none() {
+            news.state = NewsState::ByHand;
+            news.page = Some(DOWNLOADS.to_owned());
+            return news;
+        }
         news.state = match self.app.status().update {
             Update::Unknown => NewsState::Unknown,
             Update::Latest => NewsState::Latest,
@@ -357,6 +364,30 @@ impl Program for Host {
 
     fn access_request(&self, domain: &str) -> String {
         self.app.front.letter(domain)
+    }
+
+    fn browsers(&self, headers: &HeaderMap) -> Option<Vec<Browser>> {
+        let browsers = self.app.browsers.as_ref()?;
+        Some(browsers.list(headers, now()))
+    }
+
+    fn keep_browser(&self, headers: &HeaderMap, name: &str) -> Said<String> {
+        let keep = || {
+            let browsers = self.app.browsers.as_ref().context("desktop")?;
+            let cookie = browsers.keep(name, self.app.wants_encryption(headers), now())?;
+            self.app.access.close(headers);
+            tracing::info!("a browser keeps its access");
+            Ok(cookie)
+        };
+        said(keep())
+    }
+
+    fn forget_browsers(&self, id: Option<&str>) -> Said<()> {
+        if id.is_none() {
+            self.app.access.close_all();
+        }
+        tracing::info!(all = id.is_none(), "access taken away");
+        said(self.app.browsers.iter().try_for_each(|b| b.forget(id)))
     }
 
     fn quit(&self) {

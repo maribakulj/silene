@@ -6,7 +6,7 @@ Pour le mainteneur. Rien ici n'est automatique : le workflow [`package.yml`](../
 
 ### La clé des mises à jour
 
-Silene n'installe que ce que cette clé a signé. Tant qu'elle n'existe pas, il répond qu'il ne sait pas se mettre à jour.
+Silene n'installe que ce que cette clé a signé. Tant qu'elle n'existe pas, il ne cherche aucune version et ne contacte personne : **Entretien** renvoie à la page des versions, à télécharger à la main.
 
 1. Sur votre ordinateur, avec [minisign](https://jedisct1.github.io/minisign/) : `minisign -G -p update.pub -s silene-update.key`. La clé doit être de type **Ed25519**, le seul essayé ; les versions récentes de minisign peuvent en proposer un autre par défaut.
 2. Remplacez `packaging/update.pub` par `update.pub`, dans une demande de fusion.

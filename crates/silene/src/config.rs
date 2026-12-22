@@ -22,6 +22,8 @@ pub const PREFERRED_PORT: u16 = 7453;
 const AUTHORITY: &str = "https://acme-v02.api.letsencrypt.org/directory";
 const UPDATE_URL: &str =
     "https://github.com/maribakulj/silene-r/releases/latest/download/silene-update.json";
+/// Where a person downloads Silene.
+pub const DOWNLOADS: &str = "https://github.com/maribakulj/silene-r/releases";
 /// Lines starting with "untrusted comment" aside, empty until the maintainer
 /// has made the key: Silene then says that it cannot update itself.
 const UPDATE_KEY: &str = include_str!("../../../packaging/update.pub");

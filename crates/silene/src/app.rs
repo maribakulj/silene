@@ -21,6 +21,7 @@ use tokio::sync::watch;
 
 use crate::access::{Access, same_secret, secret};
 use crate::backup::{self, Origin};
+use crate::browsers::{Answer, Browsers};
 use crate::config::{PREFERRED_PORT, Settings};
 use crate::install::Install;
 use crate::instance::Running;
@@ -36,6 +37,8 @@ pub struct App {
     pub settings: Settings,
     pub install: Install,
     pub access: Access,
+    /// `None` for the desktop.
+    pub browsers: Option<Browsers>,
     /// `None` for a server.
     pub at_login: Option<AtLogin>,
     pub update_daily: AtomicBool,
@@ -94,6 +97,9 @@ impl App {
         running.write(&settings.data)?;
         Ok(Arc::new(Self {
             access: Access::new(address.port(), &settings.data),
+            browsers: at_login
+                .is_none()
+                .then(|| Browsers::new(address.port(), &settings.data)),
             update_daily: settings.update_daily.into(),
             log_days: settings.log_days.into(),
             front: Front::new(&settings.data, &settings.online),
@@ -229,8 +235,12 @@ impl App {
         self.at_login.as_ref().is_some_and(AtLogin::is_set)
     }
 
-    /// Blocking: contacts the update address.
+    /// Blocking: contacts the update address. Without a key, nothing that came
+    /// from there could be believed.
     pub fn look_for_update(&self) {
+        if self.settings.update_key.is_none() {
+            return;
+        }
         let found = match update::check(&self.settings) {
             Ok(Some(release)) => Update::Available(release),
             Ok(None) => Update::Latest,
@@ -254,6 +264,9 @@ impl App {
     }
 
     pub async fn look_for_updates_daily(self: Arc<Self>) {
+        if self.settings.update_key.is_none() {
+            return;
+        }
         loop {
             tokio::time::sleep(Duration::from_secs(60)).await;
             if self.update_daily.load(Ordering::Relaxed) {
@@ -335,11 +348,32 @@ impl App {
 }
 
 async fn private_only(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
-    if app.access.is_open(request.headers()) {
-        next.run(request).await
-    } else {
-        page::closed(StatusCode::UNAUTHORIZED, false)
+    let headers = request.headers();
+    let kept = app.browsers.as_ref().map_or(Answer::Closed, |browsers| {
+        browsers.admits(headers, app.wants_encryption(headers), now())
+    });
+    let renewed = match kept {
+        Answer::Closed if app.access.is_open(headers) => None,
+        Answer::Closed => return page::closed(&app, headers, StatusCode::UNAUTHORIZED),
+        // Its access is the one that can be taken away.
+        Answer::Open | Answer::Renewed(_) => {
+            app.access.close(headers);
+            match kept {
+                Answer::Renewed(cookie) => Some(cookie),
+                _ => None,
+            }
+        }
+    };
+    let mut response = next.run(request).await;
+    if let Some(cookie) = renewed {
+        response.headers_mut().append(header::SET_COOKIE, cookie);
     }
+    response
+}
+
+/// In seconds since 1970.
+pub fn now() -> i64 {
+    time::OffsetDateTime::now_utc().unix_timestamp()
 }
 
 /// The second launch and the command line read the secret in the data folder.

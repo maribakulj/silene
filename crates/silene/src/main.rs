@@ -5,6 +5,7 @@ mod access;
 mod account;
 mod app;
 mod backup;
+mod browsers;
 mod config;
 mod doctor;
 mod host;
