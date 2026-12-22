@@ -14,7 +14,7 @@ use std::{
     net::IpAddr,
     sync::{
         Arc, Mutex, PoisonError, RwLock,
-        atomic::{AtomicBool, AtomicU64},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize},
     },
 };
 use tokio::sync::Semaphore;
@@ -212,6 +212,8 @@ pub(crate) struct Inner {
     pub store: Store,
     settings: RwLock<Arc<Settings>>,
     published: AtomicBool,
+    /// How many are taking something away that the store still shows.
+    shut: AtomicUsize,
     /// Rises each time something is withdrawn: an answer begun before then is
     /// not given after.
     withdrawals: AtomicU64,
@@ -238,6 +240,7 @@ impl AppState {
             store,
             settings: RwLock::default(),
             published: AtomicBool::new(published),
+            shut: AtomicUsize::new(0),
             withdrawals: AtomicU64::new(0),
             workers: Arc::new(Semaphore::new(WORKERS)),
             buckets: Mutex::default(),
@@ -275,6 +278,19 @@ impl AppState {
         self.0.published.load(std::sync::atomic::Ordering::SeqCst)
     }
 
+    /// Answers nobody until it is dropped, without a word to the store: it is
+    /// not a closed catalogue, only a busy one.
+    pub(crate) fn shut(&self) -> Shut<'_> {
+        let shut = &self.0.shut;
+        shut.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.cut();
+        Shut(shut)
+    }
+
+    pub(crate) fn is_shut(&self) -> bool {
+        self.0.shut.load(std::sync::atomic::Ordering::SeqCst) > 0
+    }
+
     /// Ends every answer under way: it may hold what was just withdrawn.
     pub(crate) fn cut(&self) {
         self.0
@@ -304,6 +320,14 @@ impl AppState {
         self.0.store.set_serving(open)?;
         set(open);
         Ok(())
+    }
+}
+
+pub(crate) struct Shut<'a>(&'a AtomicUsize);
+
+impl Drop for Shut<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
     }
 }
 

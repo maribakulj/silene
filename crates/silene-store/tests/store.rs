@@ -363,6 +363,111 @@ fn a_closed_source_that_is_removed_is_told_as_deleted() {
     assert_eq!(told, ["-a_1"]);
 }
 
+#[test]
+fn a_hidden_record_is_brought_back_by_no_reading() {
+    let b = Bench::new();
+    let three = || {
+        [
+            titled("1", "Zqphare"),
+            titled("2", "Zqquai"),
+            titled("3", "Zqport"),
+        ]
+    };
+    b.full("a", &three());
+    b.wait(100);
+    // One is under way, and holds it already.
+    let mut under_way = b.store.begin("a", Mode::Full, 1).unwrap();
+    for record in three() {
+        under_way.put(&public(record)).unwrap();
+    }
+    let before = b.store.withdrawals();
+    b.store.hide("a", "1", Some("A family asks")).unwrap();
+    assert!(b.store.withdrawals() > before);
+    let gone = |b: &Bench| {
+        assert_eq!(b.found("zqphare"), [""; 0]);
+        assert_eq!(b.store.get("a_1").unwrap(), None);
+        assert_eq!(b.store.source_state("a").unwrap().unwrap().records, 2);
+        let told = b.store.change("a_1").unwrap().map(|c| told(&c));
+        assert_eq!(told.as_deref(), Some("-a_1"));
+    };
+    gone(&b);
+    let files = std::fs::read_dir(b.folder.path()).unwrap();
+    for file in files.map(|f| f.unwrap().path()) {
+        let bytes = std::fs::read(&file).unwrap();
+        let staged = file.to_string_lossy().contains("reading");
+        let text = String::from_utf8_lossy(&bytes).to_lowercase();
+        assert!(staged || !text.contains("zqphare"), "{file:?}");
+    }
+    assert_eq!(under_way.commit(None, false).unwrap().records, 2);
+    drop(under_way);
+    gone(&b);
+
+    // Neither one that was interrupted, nor a change of the record.
+    let mut kept = b.store.begin("a", Mode::Incremental, 1).unwrap();
+    kept.put(&public(titled("1", "Zqphare again"))).unwrap();
+    kept.checkpoint("here").unwrap();
+    kept.keep();
+    let resumed = b.store.resume("a", Mode::Incremental, 1).unwrap();
+    let (mut resumed, _) = resumed.unwrap();
+    resumed.commit(Some("cursor".to_owned()), false).unwrap();
+    drop(resumed);
+    gone(&b);
+    // Hidden twice, it keeps its date, and its reason unless another is given.
+    b.wait(100);
+    b.store.hide("a", "1", None).unwrap();
+    let [hidden] = &b.store.hidden().unwrap()[..] else {
+        panic!("one")
+    };
+    assert_eq!(
+        (&*hidden.id, &*hidden.record, hidden.reason.as_deref()),
+        ("a_1", "1", Some("A family asks"))
+    );
+    assert_eq!(hidden.since, rfc3339(NOON + 100));
+
+    // Shown again, everything has to be read for it to come back.
+    b.store.show("a_1").unwrap();
+    assert_eq!(b.store.hidden().unwrap(), []);
+    let state = b.store.source_state("a").unwrap().unwrap();
+    assert_eq!((state.records, state.cursor), (2, None));
+    b.full("a", &three());
+    assert_eq!(b.found("zqphare"), ["1"]);
+}
+
+#[test]
+fn a_record_can_be_hidden_whatever_the_state_of_its_source() {
+    let b = Bench::new();
+    // Before it was ever read.
+    b.store.hide("a", "1", None).unwrap();
+    assert_eq!(b.store.change("a_1").unwrap(), None);
+    b.full("a", &[titled("1", "Un"), titled("2", "Deux")]);
+    assert_eq!(b.found("un"), [""; 0]);
+    assert_eq!(b.store.change("a_1").unwrap(), None, "nobody saw it");
+    // While it is closed.
+    b.store.close_source("a").unwrap();
+    b.store.hide("a", "2", None).unwrap();
+    let told = b.store.change("a_2").unwrap().map(|c| told(&c));
+    assert_eq!(told.as_deref(), Some("-a_2"));
+    let all = [titled("1", "Un"), titled("2", "Deux"), titled("3", "Trois")];
+    assert_eq!(b.full("a", &all).records, 1);
+    // Its source removed, then given again under the same name.
+    b.store.forget_source("a").unwrap();
+    assert_eq!(b.full("a", &all).records, 1);
+
+    assert!(matches!(
+        b.store.hide("a", " ", None),
+        Err(Error::BadRequest(_))
+    ));
+    for n in 0..silene_store::MAX_HIDDEN - 2 {
+        b.store.hide("a", &format!("x{n}"), None).unwrap();
+    }
+    assert!(matches!(
+        b.store.hide("a", "3", None),
+        Err(Error::TooManyHidden)
+    ));
+    b.store.hide("a", "2", Some("known")).unwrap();
+    b.store.hide("b", "3", None).unwrap();
+}
+
 /// The identifier, after a dash when it is said to be deleted.
 fn told(change: &Change) -> String {
     match change {

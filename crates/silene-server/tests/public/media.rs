@@ -116,4 +116,10 @@ async fn a_picture_follows_its_record() {
     publish(&app, 4, |_| true);
     app.store.forget_source("photos").unwrap();
     closed("without the source").await;
+    publish(&app, 5, |_| true);
+    assert_eq!(app.get(&paths[0]).await.status, StatusCode::OK);
+    app.store.hide("photos", "a", None).unwrap();
+    closed("hidden").await;
+    publish(&app, 6, |_| true);
+    closed("hidden, and read again").await;
 }

@@ -354,6 +354,7 @@ impl Reading {
         cursor: Option<String>,
         allow_shrink: bool,
     ) -> Result<(SourceState, HashSet<String>, bool)> {
+        crate::hidden::leave_out(tx)?;
         let source = self.source.as_str();
         let count = |sql: &str| -> Result<u64> { Ok(tx.query_row(sql, [], |r| r.get(0))?) };
         let state = source_state(tx, source)?.unwrap_or_default();
@@ -450,7 +451,7 @@ pub(crate) fn closed() -> Error {
 
 /// What a record leaves behind where it stood.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Leaves {
+pub(crate) enum Leaves {
     /// It is written again at once.
     Nothing,
     /// A tombstone, if the public had seen it.
@@ -695,8 +696,26 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
+    /// Tells as deleted this record alone, if it was put away.
+    pub(crate) fn tell_one_away(&mut self, id: &str) -> Result<()> {
+        let key = [self.source, id];
+        let away = "SELECT 1 FROM away WHERE source = ?1 AND id = ?2";
+        if !self.tx.prepare_cached(away)?.exists(key)? {
+            return Ok(());
+        }
+        let no = self.commit()?;
+        self.tx.execute(
+            "INSERT OR REPLACE INTO tombstones (id, source, collections, changed)
+             SELECT id, source, collections, ?3 FROM away WHERE source = ?1 AND id = ?2",
+            params![self.source, id, no],
+        )?;
+        self.tx
+            .execute("DELETE FROM away WHERE source = ?1 AND id = ?2", key)?;
+        Ok(())
+    }
+
     /// Takes a record out of every table, and gives the title it had.
-    fn remove(&mut self, doc: i64, leaves: Leaves) -> Result<Option<Text>> {
+    pub(crate) fn remove(&mut self, doc: i64, leaves: Leaves) -> Result<Option<Text>> {
         let changed = self.commit()?;
         type Row = (String, bool, String, Option<String>, Option<String>);
         let (id, served, json, full, parent): Row = self

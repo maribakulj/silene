@@ -343,6 +343,9 @@ fn admit(state: &AppState, settings: &Settings, request: &Request) -> Result<Who
             )
         });
     }
+    if state.is_shut() {
+        return Err(Problem::busy());
+    }
     let refused = key.is_none() && (given.is_some() || settings.access == Access::KeysOnly);
     if refused {
         return Err(Problem::new(

@@ -10,6 +10,7 @@ mod draft;
 mod expert;
 mod finder;
 mod health;
+mod hidden;
 mod history;
 mod links;
 mod looks;
@@ -65,6 +66,7 @@ pub fn router(admin: AdminState) -> Router {
         .merge(dashboard::router())
         .merge(upkeep::router())
         .merge(expert::router())
+        .merge(hidden::router())
         .merge(history::router())
         .merge(links::router())
         .merge(online::router())

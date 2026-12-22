@@ -23,7 +23,11 @@ const READERS: usize = 8;
 const READ_TIME: Duration = Duration::from_secs(10);
 
 /// Applied in order, each in one transaction; the position is the version.
-const MIGRATIONS: &[&str] = &[include_str!("schema.sql"), include_str!("closed.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("schema.sql"),
+    include_str!("closed.sql"),
+    include_str!("hidden.sql"),
+];
 
 /// Silene's store. Cheap to clone: every clone is the same store.
 #[derive(Clone)]

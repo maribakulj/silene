@@ -22,7 +22,7 @@ use silene_formats::table::Row;
 use silene_model::{SourceRecord, Visibility};
 use silene_policy::{Context, Policy, PublicRecord, Published, Selector, Withheld};
 use silene_store::{Facet, FacetValue, Hit, MAX_DEPTH, Page, Query, Sort, rfc3339};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -87,6 +87,7 @@ enum Clause {
     None(Exact, Vec<String>),
     /// Nothing at all in this column.
     Empty(String),
+    Filled(String),
     Either(Vec<Clause>),
     /// Years, both included.
     From(Exact, i32),
@@ -127,6 +128,8 @@ trait Engine: Send + Sync {
     /// Every value of a column, or `None` when there are too many.
     fn values(&self, column: &Exact) -> Result<Option<Vec<String>>, Failure>;
     fn ask(&self, ask: &Ask<'_>) -> Result<Found, Failure>;
+    /// Where the engine keeps its own key.
+    fn own_key(&self) -> Exact;
     /// The records under that key of the engine's own.
     fn keyed(&self, key: &str, scope: &[Clause]) -> Result<Found, Failure>;
 }
@@ -154,6 +157,8 @@ pub struct Direct {
     years: Option<(Exact, Exact)>,
     keys: Vec<Exact>,
     rules: RwLock<(Instant, Rules)>,
+    /// The policy's, as they are now: one more must not wait for the engine.
+    hidden: RwLock<BTreeSet<String>>,
     /// Questions under way.
     asked: AtomicUsize,
 }
@@ -223,6 +228,7 @@ impl Direct {
             years: None,
             keys: Vec::new(),
             rules: RwLock::new((Instant::now(), Rules::default())),
+            hidden: RwLock::new(source.policy.hidden.clone()),
             asked: AtomicUsize::new(0),
         };
         this.keys = this.key_columns()?;
@@ -233,6 +239,16 @@ impl Direct {
 
     pub fn key(&self) -> &str {
         &self.source.key
+    }
+
+    /// Hides these records and no other, from the next question on.
+    pub fn hide(&self, records: BTreeSet<String>) {
+        *self.hidden.write().unwrap_or_else(PoisonError::into_inner) = records;
+    }
+
+    fn hidden(&self) -> BTreeSet<String> {
+        let hidden = self.hidden.read().unwrap_or_else(PoisonError::into_inner);
+        hidden.clone()
     }
 
     /// Whether this is the address of a record of its own, there or not.
@@ -455,6 +471,29 @@ impl Direct {
         }
     }
 
+    /// With the records hidden one by one, or they would still be counted.
+    fn scope(&self) -> Result<Vec<Clause>, Failure> {
+        let mut scope = self.rules()?.to_vec();
+        let hidden: Vec<String> = self.hidden().into_iter().collect();
+        if hidden.is_empty() {
+            return Ok(scope);
+        }
+        for key in &self.keys {
+            let mut ids = hidden.clone();
+            if key.form == Form::Number {
+                ids.retain(|id| id.parse::<f64>().is_ok());
+            }
+            if !ids.is_empty() {
+                scope.push(Clause::None(key.clone(), ids));
+            }
+        }
+        // The engine's key only counts where the column is empty.
+        let filled = self.keys.iter().map(|key| Clause::Filled(key.name.clone()));
+        let by_key = Clause::None(self.engine.own_key(), hidden);
+        scope.push(Clause::Either(filled.chain([by_key]).collect()));
+        Ok(scope)
+    }
+
     fn rules(&self) -> Result<Rules, Failure> {
         {
             let held = self.rules.read().unwrap_or_else(PoisonError::into_inner);
@@ -481,7 +520,7 @@ impl Direct {
             title: said(query.title.as_deref())?,
             searched: &self.searched,
             titles: &self.titles,
-            scope: self.rules()?.to_vec(),
+            scope: self.scope()?,
             facet_size: query.facet_size,
             offset: query.offset,
             limit: query.limit,
@@ -554,7 +593,7 @@ impl Direct {
             return Ok(None);
         };
         let _turn = self.turn()?;
-        let rules = self.rules()?;
+        let rules = self.scope()?;
         let this = |found: Found| -> Result<Option<Published>, Failure> {
             let hits = self.published(found.rows)?.into_iter();
             Ok(hits.map(|h| h.item).find(|item| item.id == id))
@@ -563,7 +602,7 @@ impl Direct {
             if key.form == Form::Number && wanted.parse::<f64>().is_err() {
                 continue;
             }
-            let mut scope = rules.to_vec();
+            let mut scope = rules.clone();
             scope.push(Clause::Any(key.clone(), vec![wanted.clone()]));
             let ask = Ask {
                 scope,
@@ -597,13 +636,17 @@ impl Direct {
         let now = now.map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
         let today = today(now).ok_or_else(|| Failure::new(Code::BadConfiguration, "clock"))?;
         let context = Context { today };
+        let policy = Policy {
+            hidden: self.hidden(),
+            ..self.source.policy.clone()
+        };
         let read = |(key, row): (String, Row)| {
             let mut found = placed(apply(&row, &self.mapping), &self.source);
             if found.record.id.is_empty() {
                 found.record.id = key;
             }
             let id = direct_id(&self.source.key, &found.record.id)?;
-            let record = self.source.policy.apply(found, &context).published()?;
+            let record = policy.apply(found, &context).published()?;
             // Nothing tells whether what it cites is public.
             let record = record.linked(|_| None, &mut Withheld::new());
             let item = Published {
