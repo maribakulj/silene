@@ -72,7 +72,9 @@ pub struct Detection {
     pub form: Option<&'static str>,
     pub state: State,
     pub public: Public,
-    /// To put in a source, for `Ready` and `NeedsAccount`.
+    /// To put in a source, for `Ready` and `NeedsAccount`; and, for
+    /// `Nothing(UnsafeVersion)`, the reading that looks at the public page of
+    /// each record first, if the person accepts it.
     pub connection: Option<Connection>,
     pub findings: Findings,
     /// The page leads to a catalogue at another address, not visited.
@@ -203,11 +205,21 @@ impl Detection {
                 true
             }
             Err(failure) => {
-                if failure.code == Code::UnsafeVersion {
-                    self.public = Public::No;
-                    self.connection = Some(connection);
-                }
+                let hides = failure.code == Code::UnsafeVersion;
                 self.failures.push(failure);
+                if hides {
+                    // What the person can still choose: to look at each page.
+                    self.public = Public::No;
+                    let mut careful = connection;
+                    careful.options.check_pages = true;
+                    match examine(&careful, None, access) {
+                        Ok(findings) => {
+                            self.findings = findings;
+                            self.connection = Some(careful);
+                        }
+                        Err(failure) => self.failures.push(failure),
+                    }
+                }
                 false
             }
         }
@@ -261,6 +273,11 @@ fn remote(
     let mut address = parse_address(typed)?;
     let client = access.client(&make(Kind::OaiPmh, &address))?;
     found.requests = 1;
+    if let Some((software, mark)) = recognise(&address.as_str().to_lowercase()) {
+        // Known even if nothing answers.
+        found.software = Some(software);
+        found.evidence.push(mark.to_owned());
+    }
     let page = match client.ask(&address) {
         // Typed without "https://", it may be a site that has none.
         Err(f) if f.code == Code::Unreachable && !typed.contains("://") => {
@@ -284,11 +301,13 @@ fn remote(
         }
     }
 
-    if let Some((software, mark)) = recognise(&seen(&address, &page)) {
+    if found.software.is_none()
+        && let Some((software, mark)) = recognise(&seen(&address, &page))
+    {
         found.software = Some(software);
         found.evidence.push(mark.to_owned());
     }
-    found.version = version(&page);
+    found.version = found.software.and_then(|s| version(&page, s));
     let walled = page.is_bot_wall();
     if walled {
         let wall = Failure::new(Code::BotProtection, place(&page.url));
@@ -305,12 +324,12 @@ fn remote(
             return Ok(());
         }
         Some(Way::Open(kind)) => {
-            for base in own_addresses(kind, &bases) {
+            for base in own_addresses(kind, &address, &bases) {
                 if started.elapsed() > MAX_TIME || found.walls() >= MAX_WALLS {
                     break;
                 }
                 found.requests += 1;
-                if found.try_one(make(kind, base), access) {
+                if found.try_one(make(kind, &base), access) {
                     return Ok(());
                 }
                 if found.public == Public::No {
@@ -391,10 +410,22 @@ fn site(url: &Url) -> Url {
     url
 }
 
+/// Pages inside an installation, when nothing tells which software it is.
+const USUAL_PAGES: [&str; 8] = [
+    "/s/",
+    "/index.php",
+    "/search",
+    "/items",
+    "/collections",
+    "/objects",
+    "/handle/",
+    "/browse",
+];
+
 /// Where the installation may be: the page's address without what is inside
 /// the software, then the root of the site.
 fn bases(typed: &Url, page: &Url, software: Option<&Software>) -> Vec<Url> {
-    let inside = software.map_or(&[][..], |s| s.inside);
+    let inside = software.map_or(&USUAL_PAGES[..], |s| s.inside);
     let mut bases = Vec::new();
     for mut url in [root(page, inside), root(typed, inside), site(page)] {
         let path = url.path().to_owned();
@@ -412,14 +443,27 @@ fn bases(typed: &Url, page: &Url, software: Option<&Software>) -> Vec<Url> {
     bases
 }
 
-/// Address, cookies and page, in lower case.
+/// Address, cookies and page, in lower case. Of the links to other sites only
+/// the host stays: the site of a university names its library's catalogue.
 fn seen(typed: &Url, page: &Answer) -> String {
-    let cookies = page.header("set-cookie");
-    format!("{typed}\n{}\n{cookies}\n{}", page.url, page.text()).to_lowercase()
+    let own = page.url.host_str().unwrap_or_default();
+    let mut out = format!("{typed}\n{}\n{}\n", page.url, page.header("set-cookie"));
+    let text = page.text();
+    let mut pieces = text.split("://");
+    out.push_str(pieces.next().unwrap_or_default());
+    for piece in pieces {
+        let host = piece.find(|c: char| !(c.is_alphanumeric() || "-.:".contains(c)));
+        let (host, rest) = piece.split_at(host.unwrap_or(piece.len()));
+        let end = |c: char| c.is_whitespace() || "\"'<>)".contains(c);
+        let foreign = !host.eq_ignore_ascii_case(own);
+        let skipped = rest.find(end).filter(|_| foreign).unwrap_or(0);
+        out.extend(["://", host, &rest[skipped..]]);
+    }
+    out.to_lowercase()
 }
 
 /// What a page says made it: `<meta name="generator" content="Koha 25.11">`.
-fn version(page: &Answer) -> Option<String> {
+fn version(page: &Answer, software: &Software) -> Option<String> {
     let header = page.header("omeka-s-version");
     if !header.is_empty() {
         return Some(header.to_owned());
@@ -432,6 +476,8 @@ fn version(page: &Answer) -> Option<String> {
     let from = lower[..at].rfind('<')?;
     let tag = &text[from..from + lower[from..].find('>')?];
     let value = tag.split_once("content=\"")?.1.split('"').next()?;
+    let name = software.name.split(' ').next()?;
+    value.strip_prefix(name)?;
     let number = value
         .split_whitespace()
         .find(|w| w.starts_with(|c: char| c.is_ascii_digit()))?;
@@ -517,13 +563,20 @@ fn search_engine(body: &serde_json::Value) -> Option<Kind> {
 }
 
 /// Where a recognised software may have its own interface.
-fn own_addresses(kind: Kind, bases: &[Url]) -> &[Url] {
-    let at_gateway = bases[0].path().contains("/gateway/");
+fn own_addresses(kind: Kind, typed: &Url, bases: &[Url]) -> Vec<Url> {
     match kind {
         // The address of its connector holds a number only the librarian has.
-        Kind::Pmb => &[],
-        Kind::Collectionspace if !at_gateway => &[],
-        _ => &bases[..bases.len().min(2)],
+        Kind::Pmb => Vec::new(),
+        Kind::Collectionspace => {
+            // "/cspace/core" is the museum's side of "/gateway/core".
+            let mut parts = typed.path().split('/').filter(|p| !p.is_empty());
+            let name = parts.find(|p| *p == "gateway" || *p == "cspace");
+            let name = name.and_then(|_| parts.next());
+            name.map(|n| under(&site(typed), &format!("gateway/{n}")))
+                .into_iter()
+                .collect()
+        }
+        _ => bases[..bases.len().min(2)].to_vec(),
     }
 }
 
@@ -548,8 +601,10 @@ fn probes(bases: &[Url], software: Option<&Software>) -> Vec<(Url, Protocol)> {
         if n == 5 && software.is_none() {
             // These cost little and leave no doubt.
             let solr = under(&site(first), "solr/admin/info/system?wt=json");
-            let omeka = under(first, "api/items?per_page=1");
-            add(omeka, Protocol::Json(Kind::OmekaS));
+            for base in bases {
+                let omeka = under(base, "api/items?per_page=1");
+                add(omeka, Protocol::Json(Kind::OmekaS));
+            }
             add(under(first, "server/api"), Protocol::Json(Kind::Dspace));
             add(solr, Protocol::Json(Kind::Solr));
             let explain = [("operation", "explain"), ("version", "1.2")];
