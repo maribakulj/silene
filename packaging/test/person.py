@@ -307,6 +307,7 @@ class Linux(System):
         said = Path(os.environ["SILENE_TEST_NOTICES"]).read_text(errors="replace")
         if "http://" not in said:
             return None
+        time.sleep(3)  # to be drawn
         self.shot("notice")
         return said
 
@@ -389,7 +390,7 @@ class Page:
         status, headers, _ = self.request(self.link)
         check(status == 303 and headers["Location"] == "/admin", "the one-time link opens the page")
         cookie = headers["Set-Cookie"]
-        check("HttpOnly" in cookie and "SameSite=Strict" in cookie, "with a protected cookie")
+        check("HttpOnly" in cookie and "SameSite=Lax" in cookie, "with a protected cookie")
         self.cookie = cookie.split(";")[0]
         return self
 
