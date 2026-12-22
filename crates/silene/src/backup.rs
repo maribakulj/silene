@@ -801,7 +801,7 @@ mod tests {
         fs::write(&secret, "root only").unwrap();
         let from = folder_with("old");
         let backup = from.path().join("backup.zip");
-        make(from.path(), None, false, &backup).unwrap();
+        make(from.path(), None, Extras::default(), &backup).unwrap();
         for (link, to) in [
             ("backups", outside.path()),
             ("config.toml", secret.as_path()),
