@@ -356,8 +356,13 @@ fn a_site_that_answers_the_same_everywhere_is_left_soon() {
         detect(&format!("{}/catalogue/", server.address), false, access)
     });
     assert!(found.connection.is_none() || !found.failures.is_empty());
-    let asked = server.requests().len();
-    assert!((24..50).contains(&asked), "{asked} requests");
+    let requests = server.requests();
+    let read = requests
+        .iter()
+        .filter(|r| r.target.ends_with("verb=ListMetadataFormats"));
+    // The address typed, then three others.
+    assert_eq!(read.count(), 4);
+    assert!(requests.len() < 50, "{} requests", requests.len());
 }
 
 /// Every test server refuses these when it stops.

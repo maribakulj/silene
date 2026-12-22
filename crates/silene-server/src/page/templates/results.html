@@ -12,7 +12,7 @@
 {% if facets %}<p class="jump"><a href="#filters">{{ t("results.filter") }}</a></p>{% endif %}
 <ul class="items">{% for i in items %}{{ m.item(i, 2) }}{% endfor %}</ul>
 {{ m.pager(pager) }}
-{% if table %}<p><a href="{{ table }}" rel="nofollow">{{ t("results.table") }}</a></p>{% endif %}
+{% if table %}<p class="as-table"><a href="{{ table }}" rel="nofollow">{{ t("results.table") }}</a></p>{% endif %}
 {% else %}
 <p>{{ t("results.none") }}</p>
 {% endif %}
