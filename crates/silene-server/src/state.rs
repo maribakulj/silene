@@ -1,0 +1,259 @@
+//! What the public side is told, and what it counts.
+
+use crate::{Format, default_formats, guard::Buckets};
+use sha2::{Digest, Sha256};
+use silene_formats::Site;
+use silene_store::Store;
+use std::{
+    collections::BTreeMap,
+    net::IpAddr,
+    sync::{
+        Arc, Mutex, PoisonError, RwLock,
+        atomic::{AtomicBool, AtomicU64},
+    },
+};
+use tokio::sync::Semaphore;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Language {
+    #[default]
+    French,
+    English,
+}
+
+impl Language {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::French => "fr",
+            Self::English => "en",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code.split(['-', '_']).next()?.to_ascii_lowercase().as_str() {
+            "fr" => Some(Self::French),
+            "en" => Some(Self::English),
+            _ => None,
+        }
+    }
+}
+
+/// Who may read what is published.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Access {
+    /// Everybody. A key only raises the quota.
+    #[default]
+    Everyone,
+    /// Holders of a key, on every route.
+    KeysOnly,
+}
+
+/// A partner's key. Only its digest is kept: see [`hash_key`].
+#[derive(Debug, Clone)]
+pub struct ApiKey {
+    /// Shown in the operator's figures, never to the public.
+    pub name: String,
+    pub hash: String,
+    pub per_minute: u32,
+}
+
+/// The digest a key is recognised by. Keys are long and random, so a plain
+/// SHA-256 is enough: there is nothing to guess.
+pub fn hash_key(key: &str) -> String {
+    Sha256::digest(key.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// An address or a range of them (`10.0.0.0/8`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Network {
+    address: IpAddr,
+    bits: u8,
+}
+
+impl Network {
+    pub fn parse(text: &str) -> Option<Self> {
+        let (address, bits) = match text.split_once('/') {
+            Some((a, b)) => (a, Some(b.parse::<u8>().ok()?)),
+            None => (text, None),
+        };
+        let address: IpAddr = address.trim().parse().ok()?;
+        let most = if address.is_ipv4() { 32 } else { 128 };
+        let bits = bits.unwrap_or(most);
+        (bits <= most).then_some(Self { address, bits })
+    }
+
+    pub fn contains(&self, other: IpAddr) -> bool {
+        let shift = |width: u8| u32::from(width - self.bits);
+        match (self.address, other.to_canonical()) {
+            (IpAddr::V4(a), IpAddr::V4(b)) => {
+                let s = shift(32);
+                a.to_bits().checked_shr(s) == b.to_bits().checked_shr(s)
+            }
+            (IpAddr::V6(a), IpAddr::V6(b)) => {
+                let s = shift(128);
+                a.to_bits().checked_shr(s) == b.to_bits().checked_shr(s)
+            }
+            _ => false,
+        }
+    }
+}
+
+/// Everything an operator can set on the public side.
+#[derive(Clone)]
+pub struct Settings {
+    pub site: Site,
+    /// Of the consultation page, when the visitor asks for none.
+    pub language: Language,
+    /// The address OAI-PMH must give to harvesters.
+    pub contact: Option<String>,
+    /// How each source is named to the public, by key.
+    pub sources: BTreeMap<String, String>,
+    /// The host names answered to; empty for any. To be set as soon as Silene
+    /// listens on a personal computer: it stops hostile pages that point a
+    /// name of theirs at it.
+    pub hosts: Vec<String>,
+    /// The proxies whose `X-Forwarded-For` is believed.
+    pub trusted_proxies: Vec<Network>,
+    pub access: Access,
+    pub keys: Vec<ApiKey>,
+    /// Requests a minute for one address without a key; 0 for no limit.
+    pub per_minute: u32,
+    /// Digest of the token that opens `/metrics` from another machine.
+    pub metrics_token: Option<String>,
+    pub formats: Vec<Format>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            site: Site {
+                base_url: "http://localhost:7453".to_owned(),
+                name: "Silene".to_owned(),
+            },
+            language: Language::default(),
+            contact: None,
+            sources: BTreeMap::new(),
+            hosts: Vec::new(),
+            trusted_proxies: Vec::new(),
+            access: Access::default(),
+            keys: Vec::new(),
+            per_minute: 300,
+            metrics_token: None,
+            formats: default_formats(),
+        }
+    }
+}
+
+impl Settings {
+    pub(crate) fn source_label<'a>(&'a self, key: &'a str) -> &'a str {
+        self.sources.get(key).map_or(key, String::as_str)
+    }
+
+    pub(crate) fn url(&self, path: &str) -> String {
+        format!("{}{path}", self.site.base_url)
+    }
+}
+
+/// Requests answered at once by the store; the others wait a little.
+const WORKERS: usize = 16;
+
+/// The public side, shared by every request.
+#[derive(Clone)]
+pub struct AppState(pub(crate) Arc<Inner>);
+
+pub(crate) struct Inner {
+    pub store: Store,
+    settings: RwLock<Arc<Settings>>,
+    published: AtomicBool,
+    pub workers: Semaphore,
+    pub buckets: Mutex<Buckets>,
+    pub counters: Mutex<BTreeMap<(&'static str, u16), u64>>,
+    /// Milliseconds spent answering.
+    pub spent: AtomicU64,
+}
+
+impl AppState {
+    /// The publication is open or closed as the store remembers it.
+    pub fn new(store: Store, settings: Settings) -> silene_store::Result<Self> {
+        let published = store.serving()?;
+        let state = Self(Arc::new(Inner {
+            store,
+            settings: RwLock::default(),
+            published: AtomicBool::new(published),
+            workers: Semaphore::new(WORKERS),
+            buckets: Mutex::default(),
+            counters: Mutex::default(),
+            spent: AtomicU64::new(0),
+        }));
+        state.set_settings(settings);
+        Ok(state)
+    }
+
+    pub fn store(&self) -> &Store {
+        &self.0.store
+    }
+
+    pub fn settings(&self) -> Arc<Settings> {
+        self.0
+            .settings
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Takes effect at the next request.
+    pub fn set_settings(&self, mut settings: Settings) {
+        let base = settings.site.base_url.trim_end_matches('/').len();
+        settings.site.base_url.truncate(base);
+        *self
+            .0
+            .settings
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = Arc::new(settings);
+    }
+
+    pub fn published(&self) -> bool {
+        self.0.published.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Opens or closes the publication. Closed, every public route answers 503.
+    /// Blocks on the store.
+    pub fn set_published(&self, open: bool) -> silene_store::Result<()> {
+        let set = |v| {
+            self.0
+                .published
+                .store(v, std::sync::atomic::Ordering::SeqCst);
+        };
+        // Closing comes first, opening last: nothing is served that the store
+        // does not count as served.
+        if !open {
+            set(false);
+        }
+        self.0.store.set_serving(open)?;
+        set(open);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn networks() {
+        let n = |t: &str| Network::parse(t).expect("valid");
+        let ip = |t: &str| t.parse::<IpAddr>().expect("valid");
+        assert!(n("10.0.0.0/8").contains(ip("10.2.3.4")));
+        assert!(!n("10.0.0.0/8").contains(ip("11.0.0.1")));
+        assert!(n("10.0.0.1").contains(ip("::ffff:10.0.0.1")));
+        assert!(n("0.0.0.0/0").contains(ip("1.2.3.4")));
+        assert!(n("2001:db8::/32").contains(ip("2001:db8:1::1")));
+        assert!(!n("::1").contains(ip("127.0.0.1")));
+        for bad in ["", "10.0.0.0/33", "x", "1.2.3.4/"] {
+            assert_eq!(Network::parse(bad), None);
+        }
+    }
+}

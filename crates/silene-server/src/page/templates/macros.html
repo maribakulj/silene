@@ -1,0 +1,46 @@
+{% macro search_form(form) %}
+<form class="search" role="search" action="/" method="get">
+{% for h in form.hidden %}<input type="hidden" name="{{ h[0] }}" value="{{ h[1] }}">
+{% endfor %}
+<div class="field grow">
+<label for="q">{{ t("search.label") }}</label>
+<input id="q" name="q" type="search" maxlength="512" value="{{ form.q }}">
+</div>
+<div class="field year">
+<label for="from">{{ t("search.from") }}</label>
+<input id="from" name="from" inputmode="numeric" pattern="-?[0-9]{1,6}" title="{{ t('search.year_hint') }}" value="{{ form.from }}">
+</div>
+<div class="field year">
+<label for="to">{{ t("search.to") }}</label>
+<input id="to" name="to" inputmode="numeric" pattern="-?[0-9]{1,6}" title="{{ t('search.year_hint') }}" value="{{ form.to }}">
+</div>
+{% if form.sorts %}<div class="field">
+<label for="sort">{{ t("search.sort") }}</label>
+<select id="sort" name="sort">
+{% for s in form.sorts %}<option value="{{ s.value }}"{% if s.chosen %} selected{% endif %}>{{ s.label }}</option>
+{% endfor %}</select>
+</div>
+{% endif %}<button type="submit">{{ t("search.button") }}</button>
+</form>
+{% endmacro %}
+
+{% macro item(i, level=3) %}
+<li class="item">
+<div>
+<h{{ level }} dir="auto"><a href="{{ i.href }}"{% if i.lang %} lang="{{ i.lang }}"{% endif %}>{{ i.title }}</a></h{{ level }}>
+<p>{% if i.line %}{{ i.line }} · {% endif %}<span class="kind">{{ i.kind }}</span></p>
+{% if i.snippet %}<p class="snippet">{% for s in i.snippet %}{% if s.mark %}<mark>{{ s.text }}</mark>{% else %}{{ s.text }}{% endif %}{% endfor %}</p>{% endif %}
+</div>
+{% if i.thumbnail %}<img src="{{ i.thumbnail }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% endif %}
+</li>
+{% endmacro %}
+
+{% macro pager(p) %}
+{% if p.links %}<nav class="pager" aria-label="{{ t('pager.label') }}">
+<ul>
+{% if p.previous %}<li><a href="{{ p.previous }}" rel="prev">{{ t("pager.previous") }}</a></li>{% endif %}
+{% for l in p.links %}<li>{% if l.current %}<a href="{{ l.href }}" aria-current="page"><span class="unseen">{{ t("pager.page") }} </span>{{ l.number }}</a>{% elif l.href %}<a href="{{ l.href }}"><span class="unseen">{{ t("pager.page") }} </span>{{ l.number }}</a>{% else %}<span>…</span>{% endif %}</li>{% endfor %}
+{% if p.next %}<li><a href="{{ p.next }}" rel="next">{{ t("pager.next") }}</a></li>{% endif %}
+</ul>
+</nav>{% endif %}
+{% endmacro %}

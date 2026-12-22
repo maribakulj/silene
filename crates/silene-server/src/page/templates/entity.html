@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% import "values.html" as v %}
+{% block title %}{{ title }} · {{ site }}{% endblock %}
+{% block content %}
+<header class="entity">
+<p class="kind">{{ kind }}</p>
+<h1>{{ title }}</h1>
+</header>
+{% if rows %}{{ v.rows(rows) }}{% endif %}
+<section>
+<h2>{{ heading }}</h2>
+<ul class="items">{% for i in items %}{{ m.item(i) }}{% endfor %}</ul>
+{{ m.pager(pager) }}
+</section>
+{% endblock %}
