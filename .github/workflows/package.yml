@@ -269,6 +269,19 @@ jobs:
         if: matrix.kind == 'msix'
         shell: powershell
         run: packaging/test/trust-msix.ps1 -Folder all
+      - name: Reach the desktop
+        # The session of this runner stops at the questions of a new computer.
+        if: matrix.os == 'windows-11-arm'
+        shell: powershell
+        run: |
+          reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\OOBE /v DisablePrivacyExperience /t REG_DWORD /d 1 /f
+          Get-Process | Where-Object MainWindowTitle | Format-Table Name, MainWindowTitle
+          Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker, explorer -ErrorAction SilentlyContinue |
+            Tee-Object -Variable found | Format-Table Name, Id
+          $found | Stop-Process -Force
+          Start-Sleep 10
+          if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }
+          Start-Sleep 10
       - name: Use it
         run: |
           case "$KIND" in

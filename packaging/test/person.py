@@ -144,7 +144,8 @@ class Windows(System):
                 answer = ctypes.windll.shell32.Shell_NotifyIconGetRect(
                     ctypes.byref(wanted), ctypes.byref(place)
                 )
-                if answer == 0:
+                # 1: it is there, behind the arrow.
+                if answer in (0, 1):
                     return f"window {window}, icon {number}, x {place.left} y {place.top}"
                 said.append(f"{window}/{number}: {answer & 0xFFFFFFFF:x}")
         self.why_no_icon = said or "no window"
@@ -465,7 +466,7 @@ def first_day(person, package):
     say("Open it a second time")
     person.open()
     check(person.silene("open", "--print").split("enter?")[0] == page.base, "the same Silene answers")
-    check(system.processes() == 1, "one program only")
+    wait("one program only", lambda: system.processes() == 1)
 
     say("Choose French, then start at login")
     page.post("/language", language="fr")
@@ -476,7 +477,7 @@ def first_day(person, package):
     if system.log_in:
         system.log_in()
         wait("Silene starts with the session", person.answers)
-        check(system.processes() == 1, "one program only")
+        wait("one program only", lambda: system.processes() == 1)
         person.quit()
         getattr(system, "after_login", lambda: None)()
     person.open()
