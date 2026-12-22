@@ -22,6 +22,8 @@ fn class_v4(ip: Ipv4Addr) -> Class {
     match (a, b, c) {
         (0, ..) | (169, 254, _) | (192, 0, 0) | (224..=255, ..) => Class::Forbidden,
         (100, 100, 100) if ip == Ipv4Addr::new(100, 100, 100, 200) => Class::Forbidden,
+        // What Azure tells its own machines, at an address that looks public.
+        (168, 63, 129) if ip == Ipv4Addr::new(168, 63, 129, 16) => Class::Forbidden,
         (127 | 10, ..) | (172, 16..=31, _) | (192, 168, _) => Class::Internal,
         (100, 64..=127, _) | (198, 18..=19, _) => Class::Internal,
         _ => Class::Public,
@@ -55,7 +57,7 @@ pub fn class(ip: IpAddr) -> Class {
                 || ip == Ipv6Addr::new(0xfd00, 0xec2, 0, 0, 0, 0, 0, 0x254)
             {
                 Class::Forbidden
-            } else if ip.is_loopback() || s[0] & 0xfe00 == 0xfc00 {
+            } else if ip.is_loopback() || s[0] & 0xfe00 == 0xfc00 || s[0] & 0xffc0 == 0xfec0 {
                 Class::Internal
             } else {
                 Class::Public
@@ -225,9 +227,12 @@ mod tests {
             ("::1", Internal),
             ("169.254.169.254", Forbidden),
             ("100.100.100.200", Forbidden),
+            ("168.63.129.16", Forbidden),
+            ("168.63.129.17", Public),
             ("0.0.0.0", Forbidden),
             ("255.255.255.255", Forbidden),
             ("fe80::1", Forbidden),
+            ("fec0::1", Internal),
             ("fd00:ec2::254", Forbidden),
             ("::ffff:169.254.169.254", Forbidden),
             ("::ffff:10.0.0.1", Internal),

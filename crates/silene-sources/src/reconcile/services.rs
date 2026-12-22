@@ -177,7 +177,13 @@ fn reconcile(
     let extend = |ids: &[&str]| -> Result<Value, Failure> {
         let extend = json!({"ids": ids, "properties": properties}).to_string();
         let answer = client.post_form(address, &[("extend", &extend)])?.json()?;
-        member(&answer, &["rows"], question.authority).cloned()
+        match member(&answer, &["rows"], question.authority)? {
+            rows @ Value::Object(_) => Ok(rows.clone()),
+            _ => Err(Failure::new(
+                Code::NotUnderstood,
+                question.authority.title(),
+            )),
+        }
     };
     let ids: Vec<&str> = entries.iter().map(|(id, _)| id.as_str()).collect();
     let mut rows = match extend(&ids) {
@@ -301,7 +307,7 @@ fn wikidata(
         // More than one date is a doubt, unless they are of one year.
         let year = |of: &str| -> Option<Years> {
             let dates = row[of].as_array()?.iter();
-            let years = dates.filter_map(|d| Point::parse_iso(d["date"].as_str()?.get(..10)?));
+            let years = dates.filter_map(|d| Point::parse_iso(d["date"].as_str()?));
             years.map(|p| Years::year(p.year)).reduce(|a, b| Years {
                 from: a.from.min(b.from),
                 to: a.to.max(b.to),
