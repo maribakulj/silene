@@ -460,6 +460,10 @@ impl XmlWriter {
         }
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.out.is_empty()
+    }
+
     fn settle(&mut self) {
         if std::mem::take(&mut self.pending) {
             self.out.push('>');

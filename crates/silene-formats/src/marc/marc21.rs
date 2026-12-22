@@ -94,7 +94,7 @@ pub(super) fn fill(raw: &Raw, draft: &mut Draft) {
     }
     draft.report(raw, SILENT, |tag| match tag.as_bytes() {
         [b'9', ..] | [_, b'9', _] => "local field, never read: it may hold staff or patron data",
-        [b'0', ..] => "cataloguing code",
+        [b'0', ..] | [b'3', b'3', _] => "cataloguing code",
         [b'8', b'8', b'0'] => "another script",
         [b'8', ..] => "holdings or cataloguing data",
         _ => "no place for it in the record",
@@ -148,8 +148,8 @@ fn one(f: &Field, draft: &mut Draft) {
             }
         }
         "100" | "700" => agent(f, AgentKind::Person, "abc", draft),
-        "110" | "710" => agent(f, AgentKind::Group, "ab", draft),
-        "111" | "711" => agent(f, AgentKind::Group, "anc", draft),
+        "110" | "710" => agent(f, AgentKind::Group, "abndc", draft),
+        "111" | "711" => agent(f, AgentKind::Group, "andceq", draft),
         "720" => agent(f, AgentKind::Unknown, "a", draft),
         "130" | "240" => {
             draft.title(TitleKind::Alternative, f.join("adfgklmnoprs", " "));
@@ -159,7 +159,7 @@ fn one(f: &Field, draft: &mut Draft) {
         "245" => title(f, draft),
         "246" => draft.title(TitleKind::Alternative, f.join("abnp", " ")),
         "247" => draft.title(TitleKind::Former, f.join("abnp", " ")),
-        "730" => {
+        "730" | "740" => {
             if let Some(title) = f.join("adfgklmnoprst", " ") {
                 let link = Link {
                     label: Some(Text::new(clean(&title))),
@@ -592,8 +592,8 @@ fn subject(f: &Field, draft: &mut Draft) {
         "600" | "610" | "611" => {
             let (kind, codes) = match f.tag.as_str() {
                 "600" => (AgentKind::Person, "abc"),
-                "610" => (AgentKind::Group, "ab"),
-                _ => (AgentKind::Group, "anc"),
+                "610" => (AgentKind::Group, "abndc"),
+                _ => (AgentKind::Group, "andceq"),
             };
             let Some(mut agent) = agent_of(f, kind, codes) else {
                 return;

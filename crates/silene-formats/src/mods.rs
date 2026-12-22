@@ -14,6 +14,7 @@ pub(crate) fn from_xml(e: &Element) -> SourceRecord {
     let mut out = SourceRecord::new(
         Record {
             id: id.unwrap_or_default(),
+            domain: Domain::Library,
             ..Record::default()
         },
         Visibility::Unknown,
@@ -291,8 +292,11 @@ fn element(e: &Element, out: &mut SourceRecord) {
             _ => note(NoteKind::Other, None),
         },
         "subject" => {
-            let found = subjects(e);
-            r.subjects.extend(found);
+            for found in subjects(e) {
+                if !r.subjects.contains(&found) {
+                    r.subjects.push(found);
+                }
+            }
         }
         "relatedItem" => {
             let link = Link {

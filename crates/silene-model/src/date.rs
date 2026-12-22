@@ -213,12 +213,13 @@ const CIRCA: &[&str] = &[
     "ca.",
     "c. ",
     "c.",
+    "c ",
     "about ",
     "around ",
     "um ",
     "approximately ",
-    "probablement vers ",
 ];
+const DOUBT: &[&str] = &["?", "probablement ", "probably ", "likely ", "wohl "];
 const BEFORE: &[&str] = &[
     "avant ",
     "before ",
@@ -227,6 +228,7 @@ const BEFORE: &[&str] = &[
     "jusqu'en ",
     "until ",
     "au plus tard en ",
+    "non post ",
 ];
 const AFTER: &[&str] = &[
     "apres ",
@@ -237,52 +239,84 @@ const AFTER: &[&str] = &[
     "since ",
     "a partir de ",
     "from ",
+    "non ante ",
 ];
+/// Written before a year without changing it.
+const MARKS: &[&str] = &[
+    "cop. ",
+    "cop.",
+    "©",
+    "dl ",
+    "d.l. ",
+    "impr. ",
+    "imprime en ",
+    "publie en ",
+    "published ",
+    "date ",
+    "le ",
+    "en ",
+    "in ",
+];
+/// Eras, without their last dot.
 const BC: &[&str] = &[
     " avant jesus-christ",
-    " avant j.-c.",
+    " avant j.-c",
     " avant j-c",
-    " av. j.-c.",
-    " av. j-c.",
-    " av. j.c.",
-    " av. j. c.",
+    " avant j.c",
+    " avant jc",
+    " av. j.-c",
+    " av. j-c",
+    " av. j.c",
+    " av. j. c",
     " av jc",
     " av. jc",
-    " av j.-c.",
+    " av j.-c",
+    " av j.c",
     " bce",
-    " b.c.e.",
+    " b.c.e",
     " bc",
-    " b.c.",
-    " v. chr.",
-    " v.chr.",
+    " b.c",
+    " v. chr",
+    " v.chr",
     " avant notre ere",
-    " av. n. e.",
+    " av. n. e",
 ];
 const AD: &[&str] = &[
     " apres jesus-christ",
-    " apres j.-c.",
-    " ap. j.-c.",
-    " ap. j-c.",
-    " ap. j.c.",
+    " apres j.-c",
+    " apres j.c",
+    " ap. j.-c",
+    " ap. j-c",
+    " ap. j.c",
     " ap jc",
     " ap. jc",
     " ce",
-    " c.e.",
+    " c.e",
     " ad",
-    " a.d.",
-    " n. chr.",
-    " n.chr.",
+    " a.d",
+    " n. chr",
+    " n.chr",
     " de notre ere",
 ];
 const NO_DATE: &[&str] = &[
-    "s.d.",
-    "s. d.",
+    "s.d",
+    "s. d",
     "sans date",
-    "n.d.",
+    "n.d",
     "undated",
     "inconnue",
     "unknown",
-    "o.j.",
+    "o.j",
+];
+/// What may follow a date, after a colon, and leave it the date of the thing.
+/// Any other explanation ("date of purchase") makes the grammar abstain.
+const HARMLESS: &[&str] = &[
+    "date par analyse stylistique",
+    "date de l'inscription",
+    "date de la fonte",
+    "date d'emission",
+    "date d'apres la date du deces",
+    "date de la mort du modele",
 ];
 const MONTHS: &[(&str, u8)] = &[
     ("janvier", 1),
@@ -312,11 +346,13 @@ const MONTHS: &[(&str, u8)] = &[
     ("juin", 6),
     ("june", 6),
     ("juni", 6),
+    ("jun.", 6),
     ("jun", 6),
     ("juillet", 7),
     ("july", 7),
     ("juli", 7),
     ("juil.", 7),
+    ("jul.", 7),
     ("jul", 7),
     ("aout", 8),
     ("august", 8),
@@ -344,7 +380,8 @@ const MONTHS: &[(&str, u8)] = &[
     ("dec", 12),
 ];
 
-/// Lower case without accents, with one kind of dash, quote and space.
+/// Lower case without accents, with one kind of dash, quote and space, and
+/// without the brackets of cataloguers.
 fn fold(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars().flat_map(char::to_lowercase) {
@@ -358,6 +395,7 @@ fn fold(text: &str) -> String {
             '–' | '—' | '−' | '‑' => '-',
             '’' | 'ʼ' => '\'',
             'ᵉ' => 'e',
+            '[' | ']' => continue,
             c if c.is_whitespace() => ' ',
             c => c,
         };
@@ -368,7 +406,15 @@ fn fold(text: &str) -> String {
     out.trim().to_owned()
 }
 
-/// Two years or centuries, both included.
+fn digits(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
+}
+
+fn is_year(s: &str) -> bool {
+    s.len() == 4 && digits(s)
+}
+
+/// Two years, months, days or centuries, both included.
 #[derive(Clone, Copy)]
 struct Range {
     begin: Point,
@@ -393,53 +439,85 @@ impl Range {
             literal: false,
         }
     }
+
+    /// From the start of one to the end of the other, if they are in order.
+    fn between(a: Self, b: Self) -> Option<Self> {
+        (a.begin.first_key() <= b.end.last_key()).then_some(Self {
+            begin: a.begin,
+            end: b.end,
+            literal: a.literal && b.literal,
+        })
+    }
+}
+
+/// Which bounds a word around the date leaves.
+#[derive(Clone, Copy, PartialEq)]
+enum Side {
+    Both,
+    /// "before 1900"
+    End,
+    /// "after 1900"
+    Begin,
 }
 
 fn parse(text: &str) -> Option<DateSpan> {
     let folded = fold(text);
-    if folded.is_empty() || folded.len() > 120 || NO_DATE.contains(&folded.as_str()) {
+    if folded.len() > 120 {
         return None;
     }
-    // Cataloguing brackets and publishers' marks around a year.
-    let mut s = folded
-        .trim_matches(|c| matches!(c, '[' | ']' | '(' | ')' | ' ' | ';' | ','))
-        .to_owned();
-    for mark in [
-        "cop. ",
-        "cop.",
-        "c1",
-        "©",
-        "dl ",
-        "d.l. ",
-        "impr. ",
-        "imprime en ",
-        "date ",
-        "le ",
-        "en ",
-        "in ",
-    ] {
-        if mark == "c1" {
-            if s.len() == 5 && s.starts_with(mark) {
-                s.remove(0);
-            }
-        } else if let Some(rest) = s.strip_prefix(mark) {
-            s = rest.trim_start().to_owned();
+    let mut s = without_copyright(trim(&folded));
+    let (mut side, mut approximate, mut doubt) = (Side::Both, false, false);
+    // Databases write the qualifier last: "1845 : entre", "1650 vers".
+    if let Some((date, word)) = s.clone().split_once(" : ") {
+        s = match word {
+            "debut" | "milieu" | "fin" => format!("{word} {date}"),
+            "date de debut" => format!("{date} apres"),
+            _ if HARMLESS.contains(&word) => date.to_owned(),
+            _ => format!("{date} {word}"),
+        };
+    }
+    if let Some(rest) = s.strip_suffix(", undated") {
+        s = rest.to_owned();
+    }
+    // "Ottoman dynasty (1299-1923), late 16th century"
+    if let Some((era, rest)) = s.split_once("), ")
+        && era.contains(" dynasty (")
+    {
+        s = rest.to_owned();
+    }
+    let mut rest = s.as_str();
+    while let Some(bare) = rest.strip_suffix(['?', '(', ')', ' ', ';', ',']) {
+        doubt |= rest.ends_with('?');
+        rest = bare;
+    }
+    if let Some((date, word)) = rest.rsplit_once(' ') {
+        let (which, circa) = match word {
+            "et" | "avant" | "anterieur" => (Side::End, false),
+            "entre" | "apres" | "posterieur" => (Side::Begin, false),
+            "vers" => (Side::Both, true),
+            _ => (Side::Both, false),
+        };
+        if which != Side::Both || circa {
+            (rest, side, approximate) = (date, which, circa);
         }
     }
-    let doubt = s.ends_with('?') || s.ends_with("(?)");
-    let mut s = s
-        .trim_end_matches(['?', '(', ')', ' ', ']', '.'])
-        .to_owned();
-    // The dot belongs to the era ("av. J.-C."), put it back.
-    if folded.trim_end_matches([')', ']', ' ']).ends_with('.') && !s.ends_with('.') {
-        s.push('.');
+    let mut rest = trim(rest);
+    for mark in MARKS {
+        rest = rest.strip_prefix(mark).unwrap_or(rest).trim_start();
     }
-    let mut approximate = false;
-    if let Some(rest) = strip_any(&s, CIRCA) {
-        approximate = true;
-        s = rest;
+    if NO_DATE.contains(&rest) {
+        return None;
     }
-    let build = |begin, end, literal: bool, approximate: bool| {
+    if let Some(bare) = strip_any(rest, DOUBT) {
+        (rest, doubt) = (bare, true);
+    }
+    if let Some(bare) = strip_any(rest, CIRCA) {
+        (rest, approximate) = (bare, true);
+    }
+    if let Some(bare) = strip_any(rest, DOUBT) {
+        (rest, doubt) = (bare, true);
+    }
+    let build = |begin, end, literal| {
         let certainty = if doubt {
             Certainty::Uncertain
         } else if literal {
@@ -455,46 +533,106 @@ fn parse(text: &str) -> Option<DateSpan> {
             certainty,
         })
     };
-    if let Some(r) = atom(&s) {
-        return build(Some(r.begin), Some(r.end), r.literal, approximate);
+    let halved = |r: Range, side| match side {
+        Side::Both => (Some(r.begin), Some(r.end), r.literal),
+        Side::End => (None, Some(r.end), false),
+        Side::Begin => (Some(r.begin), None, false),
+    };
+    if let Some(r) = atom(rest) {
+        let (begin, end, literal) = halved(r, side);
+        return build(begin, end, literal);
     }
-    if let Some(rest) = strip_any(&s, BEFORE)
-        && let Some(r) = atom(&rest)
-    {
-        return build(None, Some(r.end), false, approximate);
-    }
-    if let Some((a, b)) = split_range(&s) {
-        let (a, circa_a) = strip_any(&a, CIRCA).map_or((a.clone(), false), |r| (r, true));
-        let (b, circa_b) = strip_any(&b, CIRCA).map_or((b.clone(), false), |r| (r, true));
-        if let Some((a, b)) = pair(&a, &b)
-            && a.begin.first_key() <= b.end.last_key()
-        {
-            return build(
-                Some(a.begin),
-                Some(b.end),
-                a.literal && b.literal,
-                approximate || circa_a || circa_b,
-            );
-        }
+    if side != Side::Both {
         return None;
     }
-    if let Some(rest) = strip_any(&s, AFTER)
-        && let Some(r) = atom(&rest)
-    {
-        return build(Some(r.begin), None, false, approximate);
+    if let Some(r) = strip_any(rest, BEFORE).and_then(atom) {
+        return build(None, Some(r.end), false);
     }
-    None
+    // "2001-": a series still open.
+    if let Some(year) = rest.strip_suffix('-').filter(|y| is_year(y)) {
+        return build(atom(year).map(|r| r.begin), None, false);
+    }
+    if let Some((a, b)) = split_range(rest) {
+        let bare = |s: &str| {
+            let circa = strip_any(s, CIRCA);
+            let known = trim(circa.unwrap_or(s));
+            let sure = known.trim_end_matches([' ', '?']);
+            (sure.to_owned(), circa.is_some(), sure != known)
+        };
+        let ((a, circa_a, doubt_a), (b, circa_b, doubt_b)) = (bare(a), bare(b));
+        if let Some(r) = pair(&a, &b) {
+            approximate |= circa_a || circa_b;
+            let certainty = match (doubt || doubt_a || doubt_b, r.literal) {
+                (true, _) => Certainty::Uncertain,
+                (_, true) => Certainty::Stated,
+                _ => Certainty::Derived,
+            };
+            return Some(DateSpan {
+                display: None,
+                begin: Some(r.begin),
+                end: Some(r.end),
+                approximate,
+                certainty,
+            });
+        }
+    }
+    if let Some(r) = strip_any(rest, AFTER).and_then(atom) {
+        return build(Some(r.begin), None, false);
+    }
+    let r = list(rest)?;
+    build(Some(r.begin), Some(r.end), false)
 }
 
-fn strip_any(s: &str, prefixes: &[&str]) -> Option<String> {
+/// Without the marks around a date; the dots that stand for unknown digits
+/// ("19..", "196.") are kept.
+fn trim(s: &str) -> &str {
+    let s = s.trim_matches(['(', ')', ' ', ';', ',']);
+    let bare = s.trim_end_matches('.');
+    let last = s.rsplit([' ', '-', '/', '.']).find(|w| !w.is_empty());
+    match last {
+        Some(w)
+            if digits(w) && (2..=3).contains(&w.len()) && s.len() == bare.len() + 4 - w.len() =>
+        {
+            s
+        }
+        _ => bare,
+    }
+}
+
+/// "c1899" is a copyright year, "1900, c1899" a book of 1900.
+fn without_copyright(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(at) = rest.find('c') {
+        let (before, after) = rest.split_at(at);
+        let start = out.is_empty() && before.is_empty() || before.ends_with([' ', '-']);
+        let year = after.get(1..5).is_some_and(is_year)
+            && !after[5..].starts_with(|c: char| c.is_ascii_alphanumeric());
+        if start && year {
+            let earlier = format!("{out}{before}");
+            let earlier = trim(&earlier);
+            if is_year(earlier) && !before.ends_with('-') && after.len() == 5 {
+                return earlier.to_owned();
+            }
+            out += before;
+        } else {
+            out += before;
+            out.push('c');
+        }
+        rest = &after[1..];
+    }
+    out + rest
+}
+
+fn strip_any<'a>(s: &'a str, prefixes: &[&str]) -> Option<&'a str> {
     prefixes
         .iter()
         .find_map(|p| s.strip_prefix(p))
-        .map(|r| r.trim().to_owned())
+        .map(str::trim)
         .filter(|r| !r.is_empty())
 }
 
-fn split_range(s: &str) -> Option<(String, String)> {
+fn split_range(s: &str) -> Option<(&str, &str)> {
     for (open, middle) in [
         ("entre ", " et "),
         ("between ", " and "),
@@ -504,7 +642,7 @@ fn split_range(s: &str) -> Option<(String, String)> {
         ("zwischen ", " und "),
     ] {
         if let Some((a, b)) = s.strip_prefix(open).and_then(|r| r.split_once(middle)) {
-            return Some((a.trim().to_owned(), b.trim().to_owned()));
+            return Some((a.trim(), b.trim()));
         }
     }
     for middle in [
@@ -513,59 +651,91 @@ fn split_range(s: &str) -> Option<(String, String)> {
         if let Some((a, b)) = s.split_once(middle)
             && !b.contains(middle)
         {
-            return Some((a.trim().to_owned(), b.trim().to_owned()));
+            return Some((a.trim(), b.trim()));
         }
     }
-    // "1871-1874", "1914-18", "17e-18e siecle", "1880/1890": one separator
-    // between a digit or an ordinal and a digit or a numeral.
+    // "1871-1874", "1914-18", "17e-18e siecle", "1880/1890": the one dash or
+    // slash, but for those of "mid-1300s" and "av. j.-c.".
     for sep in ['-', '/'] {
         let mut found = s.char_indices().filter(|(i, c)| {
-            *c == sep
-                && *i > 0
-                && s[i + 1..].starts_with(|c: char| c.is_ascii_digit() || "ivx".contains(c))
+            let (before, after) = (&s[..*i], &s[i + c.len_utf8()..]);
+            let christ = before.ends_with(['.', 'j']) && after.starts_with('c');
+            *c == sep && *i > 0 && !before.ends_with("mid") && !christ
         });
         if let (Some((i, _)), None) = (found.next(), found.next()) {
-            return Some((s[..i].trim().to_owned(), s[i + 1..].trim().to_owned()));
+            return Some((s[..i].trim(), s[i + 1..].trim()));
         }
     }
     None
 }
 
+/// "1914-18", "1602-4", "925-75", "1840s-50s": an end cut short.
+fn completed_end(a: &str, b: &str) -> Option<String> {
+    let (year, short) = match (a.strip_suffix('s'), b.strip_suffix('s')) {
+        (Some(year), Some(short)) => (year, short),
+        (None, None) => (a, b),
+        _ => return None,
+    };
+    if !digits(year) || !digits(short) || !(3..=4).contains(&year.len()) || short.len() > 2 {
+        return None;
+    }
+    let (kept, replaced) = year.split_at(year.len() - short.len());
+    (short > replaced).then(|| format!("{kept}{b}"))
+}
+
 /// Both ends of a range: the second may complete the first ("17e-18e siecle",
-/// "500-450 av. J.-C.") or be cut short ("1914-18").
-fn pair(a: &str, b: &str) -> Option<(Range, Range)> {
-    if a.len() == 4 && b.len() == 2 && [a, b].iter().all(|s| s.bytes().all(|c| c.is_ascii_digit()))
-    {
-        let year: i32 = format!("{}{b}", &a[..2]).parse().ok()?;
-        return Some((atom(a)?, Range::exact(Point::year(year))));
+/// "500-450 av. J.-C.") or be cut short.
+fn pair(a: &str, b: &str) -> Option<Range> {
+    if let Some(b) = completed_end(a, b) {
+        return Range::between(atom(a)?, atom(&b)?);
     }
     let right = atom(b)?;
-    let era = BC.iter().find(|e| b.ends_with(*e));
-    let a_has_era = BC.iter().chain(AD).any(|e| a.ends_with(e));
     let mut left = a.to_owned();
-    if b.contains("siecle") && !a.contains("siecle") {
-        left.push_str(" siecle");
-    } else if b.contains("century") && !a.contains("century") {
-        left.push_str(" century");
-    } else if b.contains("jahrhundert") && !a.contains("jahrhundert") {
-        left.push_str(" jahrhundert");
+    for unit in ["siecle", "century", "jahrhundert"] {
+        if b.contains(unit) && !a.contains(unit) && !a.ends_with('s') && !is_year(a) {
+            left = format!("{left} {unit}");
+        }
     }
-    if let (Some(era), false) = (era, a_has_era) {
+    let has_era = |s: &str| BC.iter().chain(AD).any(|e| s.ends_with(e));
+    if let Some(era) = BC.iter().find(|e| b.ends_with(*e))
+        && !has_era(a)
+    {
         left.push_str(era);
+    } else if !has_era(a)
+        && has_era(b)
+        && digits(a)
+        && let Ok(year @ 1..=9999) = a.parse()
+    {
+        return Range::between(Range::exact(Point::year(year)), right);
     }
-    // "12 mars - 4 avril 1880": the year stands once.
-    let left = atom(&left).or_else(|| {
-        let year = b
-            .rsplit(' ')
-            .next()
-            .filter(|y| y.len() == 4 && y.bytes().all(|c| c.is_ascii_digit()))?;
-        atom(&format!("{a} {year}"))
-    })?;
-    Some((left, right))
+    Range::between(atom(&left)?, right)
+}
+
+/// "1906, 1917-1918": from the first to the last, if each has its year.
+fn list(s: &str) -> Option<Range> {
+    let mut whole: Option<Range> = None;
+    for part in s.split(", ") {
+        let part = strip_any(part, CIRCA).unwrap_or(part);
+        let part = part.trim_start_matches('?');
+        let has_year = part.split(|c: char| !c.is_ascii_digit()).any(is_year);
+        let r = atom(part).or_else(|| split_range(part).and_then(|(a, b)| pair(a, b)))?;
+        whole = Some(match whole {
+            _ if !has_year => return None,
+            None => r,
+            Some(before) if before.end.first_key() <= r.begin.first_key() => {
+                Range::between(before, r)?
+            }
+            Some(_) => return None,
+        });
+    }
+    whole
 }
 
 fn atom(s: &str) -> Option<Range> {
-    let s = s.trim();
+    let s = trim(s);
+    if let Some(r) = year_and_two_digits(s) {
+        return Some(r);
+    }
     if let Some(p) = Point::parse_iso(s) {
         // "0500" and "-0500" are ISO years; a bare "500" is a year too.
         return Some(Range::exact(p));
@@ -574,82 +744,146 @@ fn atom(s: &str) -> Option<Range> {
         if let Some(rest) = s.strip_suffix(era) {
             let rest = rest.trim();
             if let Ok(year) = rest.parse::<i32>() {
-                return (year > 0).then(|| Range {
-                    literal: true,
-                    ..Range::years(1 - year, 1 - year)
-                });
+                return (1..=99_999)
+                    .contains(&year)
+                    .then(|| Range::exact(Point::year(1 - year)));
             }
-            return century(rest, true);
+            return hundreds(rest, true).or_else(|| century(rest, true));
         }
     }
-    let s = AD
-        .iter()
-        .find_map(|era| s.strip_suffix(era))
-        .unwrap_or(s)
-        .trim();
-    if s.bytes().all(|b| b.is_ascii_digit()) && (1..=4).contains(&s.len()) {
+    let era = AD.iter().find_map(|era| s.strip_suffix(era));
+    let s = era.unwrap_or(s).trim();
+    // A year read by a spreadsheet: "1795.0".
+    let s = s.strip_suffix(".0").filter(|y| y.len() > 2).unwrap_or(s);
+    if digits(s) {
         // One or two digits alone are a day, a month, a century: abstain.
-        return if s.len() >= 3 {
-            s.parse().ok().map(|y| Range::exact(Point::year(y)))
-        } else {
-            None
-        };
+        let year = (3..=4).contains(&s.len()) || era.is_some() && s.len() <= 4;
+        let year = year.then(|| s.parse().ok()).flatten()?;
+        return (year > 0).then(|| Range::exact(Point::year(year)));
     }
-    decade(s)
+    republican(s)
+        .or_else(|| unknown_digits(s))
+        .or_else(|| hundreds(s, false))
         .or_else(|| century(s, false))
-        .or_else(|| day_or_month(s))
+        .or_else(|| numeric_day(s))
+        .or_else(|| calendar(s))
 }
 
-fn decade(s: &str) -> Option<Range> {
-    let digits = |t: &str| t.bytes().all(|b| b.is_ascii_digit());
-    let base = s
-        .strip_prefix("annees ")
-        .or_else(|| s.strip_prefix("les annees "))
-        .or_else(|| s.strip_suffix('s'))
-        .or_else(|| s.strip_suffix("er jahre"));
-    if let Some(y) = base
-        && y.len() == 4
-        && digits(y)
-        && y.ends_with('0')
-    {
-        let year: i32 = y.parse().ok()?;
-        return Some(Range::years(year, year + 9));
+/// "1874/07" is a month and "1914-18" a range; "1900-02" can be both, and
+/// 1900 to 1902 holds both.
+fn year_and_two_digits(s: &str) -> Option<Range> {
+    let (year, two) = s.split_once(['-', '/'])?;
+    if !is_year(year) || two.len() != 2 || !digits(two) {
+        return None;
     }
-    // Cataloguers' unknown digits: "189-", "18--", "19..".
+    let (from, short) = (year.parse().ok()?, two.parse().ok()?);
+    let month = Point::new(from, Some(short), None);
+    let to = from / 100 * 100 + i32::from(short);
+    match month {
+        _ if to > from => Some(Range {
+            literal: month.is_none(),
+            ..Range::years(from, to)
+        }),
+        Some(month) => Some(Range::exact(month)),
+        None => None,
+    }
+}
+
+/// "an xii-1803": the imprint gives the common year itself.
+fn republican(s: &str) -> Option<Range> {
+    let (year, common) = s.strip_prefix("an ")?.split_once(['-', ',', ' '])?;
+    roman(year)?;
+    let common = common.trim_matches([' ', '(', '-']);
+    is_year(common)
+        .then(|| common.parse().ok())
+        .flatten()
+        .map(|y| Range::exact(Point::year(y)))
+}
+
+/// Cataloguers' unknown digits: "189-", "18--", "19..".
+fn unknown_digits(s: &str) -> Option<Range> {
     let known = s.trim_end_matches(['-', '.', '?']);
-    if s.len() == 4 && digits(known) {
-        let start: i32 = known.parse().ok()?;
-        match known.len() {
-            3 => return Some(Range::years(start * 10, start * 10 + 9)),
-            2 => return Some(Range::years(start * 100, start * 100 + 99)),
-            _ => {}
-        }
+    if s.len() != 4 || !digits(known) {
+        return None;
     }
-    None
+    let start: i32 = known.parse().ok()?;
+    match known.len() {
+        3 => Some(Range::years(start * 10, start * 10 + 9)),
+        2 => Some(Range::years(start * 100, start * 100 + 99)),
+        _ => None,
+    }
+}
+
+const EARLY: &[&str] = &["debut ", "early ", "anfang "];
+const MIDDLE: &[&str] = &["milieu ", "middle ", "mid ", "mid-", "mitte "];
+const LATE: &[&str] = &["fin ", "late ", "end of ", "ende "];
+
+/// "early", "mid", "late": which third, and what it bears on.
+fn third(s: &str) -> Option<(i32, &str)> {
+    [EARLY, MIDDLE, LATE]
+        .iter()
+        .zip(1..)
+        .find_map(|(words, part)| Some((part, strip_any(s, words)?)))
+}
+
+/// The years of a part of a hundred: (part, of how many).
+fn part_of_hundred(part: Option<(i32, i32)>) -> Option<(i32, i32)> {
+    Some(match part {
+        None => (0, 99),
+        Some((1, 3)) => (0, 32),
+        Some((2, 3)) => (33, 65),
+        Some((3, 3)) => (66, 99),
+        Some((k, of)) if of != 3 && (1..=of).contains(&k) => ((k - 1) * 100 / of, k * 100 / of - 1),
+        Some(_) => return None,
+    })
+}
+
+/// "1880s", "annees 1880", and "1800s": the hundred years, since English
+/// catalogues hardly ever mean the ten, but for the 2000s.
+fn hundreds(s: &str, before_christ: bool) -> Option<Range> {
+    let (part, body) = slice(s)
+        .or_else(|| {
+            let (third, rest) = third(s)?;
+            Some(((third, 3), rest))
+        })
+        .map_or((None, s), |(part, rest)| (Some(part), rest));
+    let body = body.strip_prefix("les ").unwrap_or(body);
+    let french = body.strip_prefix("annees ");
+    let english = body.strip_suffix('s').or(body.strip_suffix("er jahre"));
+    let year = french.or(english)?;
+    if !digits(year) || !(3..=4).contains(&year.len()) || !year.ends_with('0') {
+        return None;
+    }
+    let number: i32 = year.parse().ok()?;
+    let (from, to) = match (number % 100, part) {
+        (0, _) if french.is_none() && number != 2000 => part_of_hundred(part)?,
+        (_, None) => (0, 9),
+        (_, Some((1, 3))) => (0, 3),
+        (_, Some((2, 3))) => (3, 6),
+        (_, Some((3, 3))) => (6, 9),
+        _ => return None,
+    };
+    if before_christ {
+        // The 500s BC run from 599 to 500.
+        return (number % 100 == 0).then(|| {
+            let first = 1 - (number + 99);
+            Range::years(first + from, first + to)
+        });
+    }
+    Some(Range::years(number + from, number + to))
 }
 
 fn roman(s: &str) -> Option<i32> {
-    let value = |c| match c {
-        'i' => Some(1),
-        'v' => Some(5),
-        'x' => Some(10),
-        _ => None,
-    };
-    let digits: Vec<i32> = s.chars().map(value).collect::<Option<_>>()?;
-    let mut total = 0;
-    for (i, d) in digits.iter().enumerate() {
-        total += if digits.get(i + 1).is_some_and(|n| n > d) {
-            -d
-        } else {
-            *d
-        };
-    }
     // Only the canonical writing of 1 to 21.
     const ROMAN: [&str; 21] = [
         "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv",
         "xv", "xvi", "xvii", "xviii", "xix", "xx", "xxi",
     ];
-    (ROMAN.get(usize::try_from(total).ok()?.checked_sub(1)?) == Some(&s)).then_some(total)
+    ROMAN
+        .iter()
+        .zip(1..)
+        .find(|(r, _)| **r == s)
+        .map(|(_, n)| n)
 }
 
 fn ordinal(s: &str) -> Option<i32> {
@@ -674,105 +908,175 @@ fn ordinal(s: &str) -> Option<i32> {
     })
 }
 
+const PARTS: [(&str, i32); 8] = [
+    ("quarter", 4),
+    ("quart", 4),
+    ("viertel", 4),
+    ("tiers", 3),
+    ("third", 3),
+    ("moitie", 2),
+    ("halfte", 2),
+    ("half", 2),
+];
+
+/// "second half of the 18th": (2, 2) and what it bears on.
+fn slice(s: &str) -> Option<((i32, i32), &str)> {
+    let (which, of, rest) = PARTS.iter().find_map(|(word, of)| {
+        let (which, rest) = s.split_once(&format!(" {word} "))?;
+        Some((which, *of, rest))
+    })?;
+    let which = ordinal(which.trim_start_matches("the ").trim_start_matches("le "))?;
+    Some(((if which == -1 { of } else { which }, of), rest.trim()))
+}
+
 fn century(s: &str, before_christ: bool) -> Option<Range> {
     let s = s
         .replace("siecles", "siecle")
         .replace("centuries", "century")
         .replace("s.", "siecle")
         .replace("jh.", "jahrhundert");
-    let body = ["siecle", "century", "jahrhundert"]
+    let s = match s.strip_suffix(" s") {
+        Some(number) => format!("{number} siecle"),
+        None => s,
+    };
+    // "20e siecle 1ere moitie"
+    let s = match s.split_once(" siecle ") {
+        Some((number, part)) => format!("{part} {number} siecle"),
+        None => s,
+    };
+    let s = s.trim();
+    let (body, span) = ["siecle", "century", "jahrhundert"]
         .iter()
-        .find_map(|w| s.trim().strip_suffix(w))?
-        .trim();
-    let body = body.strip_suffix(" du").unwrap_or(body);
-    // (part, of how many)
-    let mut slice: Option<(i32, i32)> = None;
-    let mut number = body.to_owned();
-    for (word, of) in [
-        ("quart", 4),
-        ("quarter", 4),
-        ("tiers", 3),
-        ("third", 3),
-        ("moitie", 2),
-        ("half", 2),
-        ("viertel", 4),
-        ("halfte", 2),
-    ] {
-        let spaced = format!(" {word} ");
-        if let Some((which, rest)) = body.split_once(&spaced) {
-            let which = ordinal(which.trim_start_matches("the ").trim_start_matches("le "))?;
-            slice = Some((if which == -1 { of } else { which }, of));
-            number = rest.to_owned();
-            break;
-        }
-    }
-    if slice.is_none() {
-        for (words, part) in [
-            (&["debut ", "early ", "anfang "][..], 1),
-            (&["milieu ", "middle ", "mid ", "mid-", "mitte "][..], 2),
-            (&["fin ", "late ", "end of ", "ende "][..], 3),
-        ] {
-            if let Some(rest) = strip_any(body, words) {
-                slice = Some((part, 3));
-                number = rest;
-                break;
-            }
-        }
-    }
-    let mut number = number.trim();
+        .find_map(|w| s.strip_suffix(w))
+        .map(|body| (body, 100))
+        .or_else(|| {
+            let words = ["millenaire", "millennium", "jahrtausend"];
+            let body = words.iter().find_map(|w| s.strip_suffix(w))?;
+            Some((body, 1000))
+        })?;
+    let body = body.trim();
+    let (part, number) = match (slice(body), third(body)) {
+        (Some((part, rest)), _) => (Some(part), rest),
+        (None, Some((k, rest))) => (Some((k, 3)), rest),
+        (None, None) => (None, body),
+    };
+    let mut number = number;
     for lead in ["du ", "de ", "of the ", "of ", "the ", "le ", "au ", "des "] {
         number = number.strip_prefix(lead).unwrap_or(number).trim();
     }
     let n = ordinal(number).filter(|n| (1..=21).contains(n))?;
     let first = if before_christ {
-        1 - n * 100
+        1 - n * span
     } else {
-        (n - 1) * 100 + 1
+        (n - 1) * span + 1
     };
-    let (from, to) = match slice {
-        None => (0, 99),
-        Some((k, 3)) => match k {
-            1 => (0, 32),
-            2 => (33, 65),
-            3 => (66, 99),
-            _ => return None,
-        },
-        Some((k, of)) if (1..=of).contains(&k) => ((k - 1) * 100 / of, k * 100 / of - 1),
-        Some(_) => return None,
+    let (from, to) = match (span, part) {
+        (1000, None) => (0, 999),
+        (1000, _) => return None,
+        _ => part_of_hundred(part)?,
     };
     Some(Range::years(first + from, first + to))
 }
 
-fn day_or_month(s: &str) -> Option<Range> {
-    let month = |w: &str| MONTHS.iter().find(|(n, _)| *n == w).map(|(_, m)| *m);
-    let day = |w: &str| {
-        w.trim_end_matches(['.', ','])
-            .trim_end_matches("er")
-            .trim_end_matches("th")
-            .parse::<u8>()
-            .ok()
-    };
-    let year = |w: &str| (w.len() == 4).then(|| w.parse::<i32>().ok()).flatten();
-    let words: Vec<&str> = s.split([' ', ',']).filter(|w| !w.is_empty()).collect();
-    let point = match words[..] {
-        [m, y] => Point::new(year(y)?, Some(month(m)?), None),
-        [d, m, y] if month(m).is_some() => Point::new(year(y)?, month(m), Some(day(d)?)),
-        [m, d, y] => Point::new(year(y)?, Some(month(m)?), Some(day(d)?)),
-        [one] => {
-            let parts: Vec<&str> = one.split(['/', '.']).collect();
-            let [a, b, y] = parts[..] else { return None };
-            let (a, b, y) = (a.parse::<u8>().ok()?, b.parse::<u8>().ok()?, year(y)?);
-            return match (a, b) {
-                // Day first or month first cannot be told apart: keep the year.
-                (1..=12, 1..=12) if a != b => Some(Range::years(y, y)),
-                (_, 1..=12) => Point::new(y, Some(b), Some(a)).map(Range::exact),
-                (1..=12, _) => Point::new(y, Some(a), Some(b)).map(Range::exact),
-                _ => None,
-            };
-        }
+/// "25/12/1944", "1898/03/23".
+fn numeric_day(s: &str) -> Option<Range> {
+    let parts: Vec<&str> = s.split(['/', '.']).collect();
+    let [a, b, c] = parts[..] else { return None };
+    if ![a, b, c].iter().all(|p| digits(p)) {
+        return None;
+    }
+    if is_year(a) {
+        let day = Point::new(
+            a.parse().ok()?,
+            Some(b.parse().ok()?),
+            Some(c.parse().ok()?),
+        );
+        return day.map(Range::exact);
+    }
+    let y: i32 = is_year(c).then(|| c.parse().ok()).flatten()?;
+    match (a.parse::<u8>().ok()?, b.parse::<u8>().ok()?) {
+        // Day first or month first cannot be told apart: keep the year.
+        (a @ 1..=12, b @ 1..=12) if a != b => Some(Range::years(y, y)),
+        (a, b @ 1..=12) => Point::new(y, Some(b), Some(a)).map(Range::exact),
+        (a @ 1..=12, b) => Point::new(y, Some(a), Some(b)).map(Range::exact),
         _ => None,
+    }
+}
+
+/// One end of a range of days or months, as far as it is written.
+#[derive(Default, Clone, Copy)]
+struct Partial {
+    year: Option<i32>,
+    month: Option<u8>,
+    day: Option<u8>,
+}
+
+/// Dates with the name of a month, in any order, and ranges of them, where
+/// what is common is written once: "12 mars - 4 avril 1880", "September 14-16,
+/// 1976", "1914 November-December".
+fn calendar(s: &str) -> Option<Range> {
+    let spaced = s.replace(['-', '&'], " - ").replace(',', " ");
+    let mut ends = vec![Partial::default()];
+    // How this text orders its parts tells which neighbour completes an end.
+    let (mut day_first, mut year_first) = (None, None);
+    for word in spaced.split_whitespace() {
+        if matches!(word, "-" | "and" | "et" | "to" | "au" | "a" | "bis") {
+            ends.push(Partial::default());
+            continue;
+        }
+        let end = ends.last_mut()?;
+        let twice = if let Some((_, month)) = MONTHS.iter().find(|(name, _)| *name == word) {
+            day_first = day_first.or(Some(end.day.is_some()));
+            year_first = year_first.or(Some(end.year.is_some()));
+            end.month.replace(*month).is_some()
+        } else if is_year(word) {
+            end.year.replace(word.parse().ok()?).is_some()
+        } else {
+            let day = ["er", "th", "st", "nd", "rd", "."]
+                .iter()
+                .find_map(|suffix| word.strip_suffix(suffix))
+                .unwrap_or(word);
+            if !digits(day) || day.len() > 2 {
+                return None;
+            }
+            end.day.replace(day.parse().ok()?).is_some()
+        };
+        if twice {
+            return None;
+        }
+    }
+    let (day_first, year_first) = (day_first?, year_first?);
+    let near = |i: usize, from_right: bool, of: fn(&Partial) -> Option<i32>| {
+        let left = || ends[..i].iter().rev().find_map(of);
+        let right = || ends[i + 1..].iter().find_map(of);
+        if from_right {
+            right().or_else(left)
+        } else {
+            left().or_else(right)
+        }
     };
-    point.map(Range::exact)
+    let mut points = Vec::with_capacity(ends.len());
+    for (i, end) in ends.iter().enumerate() {
+        let month = match (end.month, end.day) {
+            (None, Some(_)) => {
+                let near = near(i, day_first, |p| p.month.map(i32::from));
+                near.and_then(|m| u8::try_from(m).ok())
+            }
+            (month, _) => month,
+        };
+        let year = end.year.or_else(|| near(i, !year_first, |p| p.year))?;
+        if month.is_none() && end.year.is_none() {
+            return None;
+        }
+        points.push(Point::new(year, month, end.day)?);
+    }
+    let ordered = points.is_sorted_by_key(Point::first_key);
+    let (first, last) = (points.first()?, points.last()?);
+    ordered.then_some(Range {
+        begin: *first,
+        end: *last,
+        literal: true,
+    })
 }
 
 #[cfg(test)]

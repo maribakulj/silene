@@ -52,3 +52,7 @@ XML schemas used by the tests of OAI-PMH, unmodified
   simpledc20021212.xsd, Dublin Core Metadata Initiative; xml.xsd, copyright
   W3C, http://www.w3.org/Consortium/Legal/
   Files: crates/silene-server/tests/xsd/*.xsd
+- crates/silene-model/tests/data/dates.tsv: dates taken from the open data of
+  eleven institutions; crates/silene-formats/tests/data: catalogue records.
+  The README.md beside them names each source and its licence: Licence Ouverte
+  (Etalab), CC0 1.0 or public domain.

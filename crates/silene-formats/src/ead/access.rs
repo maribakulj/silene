@@ -62,9 +62,6 @@ const CLOSED: &[&str] = &[
     "restrictions apply",
     "closed",
     "not open",
-    "not available",
-    "not accessible",
-    "unavailable",
     "sealed",
     "confidential",
     "permission",
@@ -76,6 +73,9 @@ const CLOSED: &[&str] = &[
     "riservato",
     "restringido",
 ];
+/// The original may not be handled, or a copy is missing: the unit itself may
+/// well be known to all.
+const UNSURE: &[&str] = &["not available", "not accessible", "unavailable"];
 /// The condition bears on some of the unit only.
 const PARTIAL: &[&str] = &[
     "some ",
@@ -93,7 +93,11 @@ const PARTIAL: &[&str] = &[
     "hormis",
     "boxes ",
     "a few",
-    "original materials",
+    "select materials",
+    "original",
+    "open for research",
+    "open to research",
+    "librement communicable",
 ];
 const OPEN: &[&str] = &[
     "open",
@@ -120,11 +124,14 @@ pub(super) fn judge(text: &str, today: Option<Point>) -> Access {
         let past = |y| today.is_some_and(|t| y < t.year);
         return if last_year(&words).is_some_and(past) {
             Access::Open
-        } else if has(PARTIAL) {
+        } else if has(PARTIAL) && !words.contains("not open") {
             Access::Unclear
         } else {
             Access::Closed
         };
+    }
+    if has(UNSURE) {
+        return Access::Unclear;
     }
     if denied || has(OPEN) {
         Access::Open
@@ -168,6 +175,8 @@ mod tests {
                 "Open for research. Boxes 3-5 are restricted.",
                 Access::Unclear,
             ),
+            ("The CD is not available for patron use.", Access::Unclear),
+            ("Not open for research.", Access::Closed),
             (
                 "Communicable, sauf les dossiers non communicables.",
                 Access::Unclear,
