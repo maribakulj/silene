@@ -68,14 +68,14 @@ codes! {
         "Le logiciel demande un compte, ou refuse celui-ci. Demandez un accès en lecture seule.",
         "The software asks for an account, or refuses this one. Ask for read-only access.";
     BotProtection, "bot_protection",
-        "Le site est protégé contre les programmes et prend Silene pour un robot. L'informatique peut autoriser l'adresse de Silene.",
-        "The site is protected against programs and takes Silene for a robot. Your IT service can allow Silene's address.";
+        "Votre site refuse les programmes. Depuis le réseau de l'établissement, la lecture peut marcher ; sinon, demandez à votre hébergeur de laisser passer l'adresse de Silene.",
+        "Your site turns programs away. From the institution's own network it may work; otherwise ask your host to let Silene's address through.";
     NotFound, "not_found",
         "Il n'y a rien à cette adresse.",
         "There is nothing at this address.";
     Moved, "moved",
-        "Cette adresse renvoie vers un autre site. Donnez directement la nouvelle adresse.",
-        "This address leads to another site. Give the new address directly.";
+        "Ce catalogue semble avoir changé d'adresse. Vérifiez que le nouveau site est bien le vôtre, puis donnez son adresse.",
+        "This catalogue seems to have moved. Check that the new site is yours, then give its address.";
     RateLimited, "rate_limited",
         "Le site demande de ralentir. Silene réessaiera plus tard.",
         "The site asks to slow down. Silene will try again later.";

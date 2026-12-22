@@ -8,6 +8,7 @@ mod fields;
 pub mod files;
 mod formats;
 pub mod guard;
+pub mod guidance;
 pub mod http;
 pub mod json;
 pub mod oai;
