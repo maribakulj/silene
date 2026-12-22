@@ -7,16 +7,21 @@
 use crate::{
     AppState, Settings,
     answer::{self, Problem, ask},
-    formats::{Format, OaiFormat},
+    download,
+    formats::{Format, OaiFormat, Writer, outgoing, write_tree},
+    guard::Who,
     params::Params,
 };
 use axum::{
+    Extension,
     extract::{RawQuery, Request, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use silene_formats::xml::XmlWriter;
-use silene_store::{Change, Set, Store, parse_rfc3339, rfc3339};
+use silene_policy::Published;
+use silene_store::{Among, Change, Set, Store, parse_rfc3339, rfc3339};
+use std::io;
 
 const PAGE: u32 = 100;
 const MAX_BODY: usize = 16 * 1024;
@@ -24,13 +29,18 @@ const NAMESPACE: &str = "http://www.openarchives.org/OAI/2.0/";
 
 pub(crate) async fn get(
     State(state): State<AppState>,
+    Extension(who): Extension<Who>,
     RawQuery(query): RawQuery,
     asked: HeaderMap,
 ) -> Response {
-    respond(state, asked, query.unwrap_or_default()).await
+    respond(state, who, asked, query.unwrap_or_default()).await
 }
 
-pub(crate) async fn post(State(state): State<AppState>, request: Request) -> Response {
+pub(crate) async fn post(
+    State(state): State<AppState>,
+    Extension(who): Extension<Who>,
+    request: Request,
+) -> Response {
     let asked = request.headers().clone();
     let form = asked
         .get(header::CONTENT_TYPE)
@@ -54,7 +64,7 @@ pub(crate) async fn post(State(state): State<AppState>, request: Request) -> Res
     };
     let query = String::from_utf8_lossy(&body).into_owned();
     // The answer to a POST has no condition to meet.
-    respond(state, HeaderMap::new(), query).await
+    respond(state, who, HeaderMap::new(), query).await
 }
 
 /// A protocol error: its code and a sentence for the harvester's operator.
@@ -82,15 +92,25 @@ impl From<silene_store::Error> for Failure {
     }
 }
 
-async fn respond(state: AppState, asked: HeaderMap, query: String) -> Response {
+const MIME: &str = "text/xml; charset=utf-8";
+
+/// Stands in an answer where the document of a tree goes. No text holds it:
+/// XML has no such character.
+const HERE: &str = "\0";
+
+/// The document to write at [`HERE`]: what is below this record, in this format.
+type Long = (Format, Published);
+
+async fn respond(state: AppState, who: Who, asked: HeaderMap, query: String) -> Response {
     let settings = state.settings();
+    let given = settings.clone();
     let made = ask(&state, move |store| {
         let now = store.now();
         let arguments = Arguments::read(&query);
         let answered = arguments
             .as_ref()
             .map_err(|e| Failure::Protocol(e.clone()))
-            .and_then(|a| answer(store, &settings, a, now));
+            .and_then(|a| answer(store, &given, a, now));
         let mut w = XmlWriter::document();
         w.open("OAI-PMH")
             .attr("xmlns", NAMESPACE)
@@ -113,22 +133,60 @@ async fn respond(state: AppState, asked: HeaderMap, query: String) -> Response {
                 w.attr(name, value);
             }
         }
-        w.text(&settings.url("/oai")).close();
+        w.text(&given.url("/oai")).close();
+        let mut long = None;
         match answered {
-            Ok(body) => {
+            Ok((body, found)) => {
                 w.fragment(body);
+                long = found;
             }
             Err(Failure::Protocol((code, why))) => {
                 w.open("error").attr("code", code).text(&why).close();
             }
             Err(Failure::Store(problem)) => return Err(problem),
         }
-        Ok(w.finish())
+        Ok((w.finish(), long))
     })
     .await;
     match made {
-        Ok(text) => answer::body(&asked, "text/xml; charset=utf-8", text, None),
+        Ok((text, None)) => answer::body(&asked, MIME, text, None),
+        Ok((text, Some((format, item)))) => {
+            let store = state.store().clone();
+            download::stream(&state, who, MIME, move |out| {
+                let (before, after) = text.split_once(HERE).unwrap_or((&text, ""));
+                out.write_all(before.as_bytes())?;
+                if let Writer::Tree(write) = format.writer {
+                    let mut out = Undeclared { out, begun: false };
+                    write_tree(write, store.tree(item), &store, &settings, &mut out)?;
+                }
+                out.write_all(after.as_bytes())
+            })
+            .unwrap_or_else(Problem::into_response)
+        }
         Err(problem) => problem.into_response(),
+    }
+}
+
+/// Leaves out the XML declaration, which stands at the start of a file only.
+struct Undeclared<'a> {
+    out: &'a mut dyn io::Write,
+    begun: bool,
+}
+
+impl io::Write for Undeclared<'_> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let text = match std::str::from_utf8(bytes) {
+            // An exporter writes it with what follows.
+            Ok(text) if !self.begun => without_declaration(text).as_bytes(),
+            _ => bytes,
+        };
+        self.begun = true;
+        self.out.write_all(text)?;
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.out.flush()
     }
 }
 
@@ -206,8 +264,9 @@ fn answer(
     settings: &Settings,
     arguments: &Arguments,
     now: i64,
-) -> Result<XmlWriter, Failure> {
+) -> Result<(XmlWriter, Option<Long>), Failure> {
     let mut w = XmlWriter::default();
+    let mut long = None;
     match arguments.verb {
         "Identify" => {
             let earliest = store.earliest_change()?.unwrap_or_else(|| rfc3339(now));
@@ -215,7 +274,7 @@ fn answer(
                 .leaf("repositoryName", &settings.site.name)
                 .leaf("baseURL", &settings.url("/oai"))
                 .leaf("protocolVersion", "2.0")
-                .leaf("adminEmail", &contact(settings))
+                .leaf("adminEmail", contact(settings))
                 .leaf("earliestDatestamp", &earliest)
                 .leaf("deletedRecord", "persistent")
                 .leaf("granularity", "YYYY-MM-DDThh:mm:ssZ")
@@ -229,7 +288,7 @@ fn answer(
             w.open("ListMetadataFormats");
             for (format, oai) in harvested(settings) {
                 let offered = match &item {
-                    Some(Change::Present(item)) => (format.applies)(item),
+                    Some(Change::Present(item)) => format.fits(item),
                     _ => true,
                 };
                 if offered {
@@ -249,18 +308,18 @@ fn answer(
             let identifier = arguments.get("identifier").unwrap_or_default();
             let change = find(store, settings, identifier)?;
             if let Change::Present(item) = &change
-                && !(format.applies)(item)
+                && !format.fits(item)
             {
                 return Err(no_format(prefix).into());
             }
             w.open("GetRecord");
-            write_record(&mut w, settings, &format, &change);
+            long = write_record(&mut w, settings, &format, &change);
             w.close();
         }
-        "ListRecords" => list(store, settings, arguments, now, &mut w, true)?,
-        _ => list(store, settings, arguments, now, &mut w, false)?,
+        "ListRecords" => long = list(store, settings, arguments, now, &mut w, true)?,
+        _ => long = list(store, settings, arguments, now, &mut w, false)?,
     }
-    Ok(w)
+    Ok((w, long))
 }
 
 fn no_format(prefix: &str) -> Refusal {
@@ -338,13 +397,12 @@ fn domain(settings: &Settings) -> &str {
     if named { host } else { "localhost.localdomain" }
 }
 
-/// OAI-PMH wants an address to write to. Without one, the mailbox every mail
-/// domain must have (RFC 2142).
-fn contact(settings: &Settings) -> String {
+/// OAI-PMH wants an address to write to. Without one, an address that says so
+/// and that nobody can own (RFC 2606): see [`crate::Warning::NoContact`].
+fn contact(settings: &Settings) -> &str {
     settings
-        .contact
-        .clone()
-        .unwrap_or_else(|| format!("postmaster@{}", domain(settings)))
+        .mailbox()
+        .unwrap_or("no-contact-given@silene.invalid")
 }
 
 fn find(store: &Store, settings: &Settings, identifier: &str) -> Result<Change, Failure> {
@@ -356,11 +414,20 @@ fn find(store: &Store, settings: &Settings, identifier: &str) -> Result<Change, 
         Some(id) => store.change(id)?,
         None => None,
     };
-    found.ok_or_else(|| {
+    let found = found.ok_or_else(|| {
         Failure::Protocol((
             "idDoesNotExist",
             "No record has this identifier.".to_owned(),
         ))
+    })?;
+    Ok(sent(store, settings, found)?)
+}
+
+/// A line of the change list as others receive it.
+fn sent(store: &Store, settings: &Settings, change: Change) -> silene_store::Result<Change> {
+    Ok(match change {
+        Change::Present(item) => Change::Present(Box::new(outgoing(store, settings, &item)?)),
+        gone => gone,
     })
 }
 
@@ -392,15 +459,31 @@ fn write_header(w: &mut XmlWriter, settings: &Settings, change: &Change) {
     w.close();
 }
 
-fn write_record(w: &mut XmlWriter, settings: &Settings, format: &Format, change: &Change) {
+/// Gives what is left to write at [`HERE`], if the document is a long one.
+fn write_record(
+    w: &mut XmlWriter,
+    settings: &Settings,
+    format: &Format,
+    change: &Change,
+) -> Option<Long> {
+    let mut long = None;
     w.open("record");
     write_header(w, settings, change);
     if let Change::Present(item) = change {
         w.open("metadata");
-        w.raw(without_declaration(&format.give(item, &settings.site)));
+        match format.writer {
+            Writer::One(write) => {
+                w.raw(without_declaration(&write(item, &settings.site)));
+            }
+            Writer::Tree(_) => {
+                w.raw(HERE);
+                long = Some((*format, (**item).clone()));
+            }
+        }
         w.close();
     }
     w.close();
+    long
 }
 
 fn without_declaration(xml: &str) -> &str {
@@ -496,7 +579,7 @@ fn list(
     now: i64,
     w: &mut XmlWriter,
     records: bool,
-) -> Result<(), Failure> {
+) -> Result<Option<Long>, Failure> {
     let bad_token = || {
         Failure::Protocol((
             "badResumptionToken",
@@ -527,30 +610,38 @@ fn list(
     };
     let from = span.from.map(rfc3339);
     let until = rfc3339(span.until);
-    let mut changes = Vec::new();
-    // A page may hold nothing in this format; the next one is then looked at.
-    loop {
-        let page = store
+    let trees = matches!(format.writer, Writer::Tree(_));
+    let among = Among {
+        set: set.as_ref(),
+        kinds: format.kinds,
+        tops: trees,
+    };
+    let read = |limit| {
+        store
             .changes(
                 from.as_deref(),
                 Some(&until),
-                set.as_ref(),
+                &among,
                 span.resume.as_deref(),
-                PAGE,
+                limit,
             )
             .map_err(|e| match e {
                 silene_store::Error::BadRequest(_) if resumed => bad_token(),
                 e => e.into(),
-            })?;
-        changes.extend(page.changes.into_iter().filter(|c| match c {
-            Change::Present(item) => (format.applies)(item),
-            Change::Deleted { .. } => true,
-        }));
-        span.resume = page.next;
-        if !changes.is_empty() || span.resume.is_none() {
-            break;
-        }
+            })
+    };
+    let mut page = read(PAGE)?;
+    // A tree may be very long: one in an answer.
+    let present = |c: &Change| matches!(c, Change::Present(_));
+    if records
+        && trees
+        && let Some(first) = page.changes.iter().position(present)
+        && let Some(next) = page.changes[first + 1..].iter().position(present)
+    {
+        page = read((first + 1 + next) as u32)?;
     }
+    let changes = page.changes;
+    span.resume = page.next;
     if changes.is_empty() {
         return Err((
             "noRecordsMatch",
@@ -563,11 +654,13 @@ fn list(
     } else {
         "ListIdentifiers"
     });
-    for change in &changes {
+    let mut long = None;
+    for change in changes {
         if records {
-            write_record(w, settings, &format, change);
+            let change = sent(store, settings, change)?;
+            long = write_record(w, settings, &format, &change).or(long);
         } else {
-            write_header(w, settings, change);
+            write_header(w, settings, &change);
         }
     }
     match &span.resume {
@@ -581,5 +674,5 @@ fn list(
         None => {}
     }
     w.close();
-    Ok(())
+    Ok(long)
 }

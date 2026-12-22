@@ -6,7 +6,7 @@ use crate::{
     report,
 };
 use silene_server::{AppState, Settings, public_router, serve};
-use silene_store::Store;
+use silene_store::{Among, Store};
 use std::{
     io::{Read, Write},
     net::{SocketAddr, TcpStream},
@@ -58,7 +58,7 @@ fn arrive(address: SocketAddr, name: &str, paths: &[String]) -> Outcome<()> {
 }
 
 pub fn measure(store: Store) -> Outcome<()> {
-    let page = store.changes(None, None, None, None, 500)?;
+    let page = store.changes(None, None, &Among::default(), None, 500)?;
     let records: Vec<String> = page
         .changes
         .iter()

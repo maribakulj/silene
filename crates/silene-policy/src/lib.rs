@@ -17,7 +17,7 @@ pub use apply::{Decision, Refusal, Withheld};
 pub use field::{Field, Risk};
 
 use serde::{Deserialize, Serialize};
-use silene_model::{Domain, Point, Record};
+use silene_model::{Domain, Link, Point, Record, Relation, SubjectKind};
 use std::collections::BTreeSet;
 
 /// A record as the public may see it. Read it as a [`Record`]; there is no way
@@ -64,6 +64,34 @@ impl Published {
             }
         }
         out
+    }
+
+    /// The same, linked only to the records the public can `open`, asked by
+    /// the source's own identifier. What a link says in words stays.
+    pub fn linked(mut self, open: impl Fn(&str) -> bool) -> Self {
+        let keep = |link: &mut Link| {
+            if link.record_id.as_deref().is_some_and(|id| !open(id)) {
+                link.record_id = None;
+            }
+            *link != Link::default()
+        };
+        let r = &mut self.record.0;
+        r.relations.retain_mut(|relation| match relation {
+            Relation::PartOf { link }
+            | Relation::HasPart { link }
+            | Relation::Reproduces { link }
+            | Relation::ShownIn { link }
+            | Relation::Shows { link }
+            | Relation::Related { link, .. } => keep(link),
+        });
+        r.subjects.retain_mut(|subject| match &mut subject.kind {
+            SubjectKind::Work { link } => keep(link),
+            _ => true,
+        });
+        if let Some(archival) = &mut r.archival {
+            archival.ancestors.retain_mut(keep);
+        }
+        self
     }
 }
 

@@ -1,28 +1,34 @@
 //! The page of one record. What it shows, and in which order, follows what the
 //! record describes; what the source says with a reserve is shown with it.
 
-use super::{Visit, paged, words::language_name};
+use super::{Visit, paged, vary, words::language_name};
 use crate::{
     AppState, Language, Settings,
     answer::{Problem, ask},
+    api::in_form,
+    formats::{LINKED_ART, outgoing},
+    guard::Who,
+    linked_art::preferred,
     params::Params,
-    summary::{first_date, makers, media_url, relation_link, title},
+    summary::{first_date, links_of, makers, media_url, relation_link, title},
 };
 use axum::{
+    Extension,
     extract::{Path, State},
     http::{HeaderMap, Uri},
-    response::Response,
+    response::{IntoResponse, Response},
 };
 use minijinja::{Value, context};
 use serde::Serialize;
 use serde_json::{Value as Json, json};
+use silene_formats::names;
 use silene_model::{
     Agent, Attribution, Certainty, Concept, DateSpan, Dimension, Event, EventKind, IdentifierKind,
     Kind, Link, MediaKind, Note, NoteKind, Participation, Place, Relation, RightScope, Role,
     SubjectKind, Text,
 };
 use silene_policy::Published;
-use silene_store::{Change, EntityKind, Page, Store, entity_id};
+use silene_store::{Change, Page, Store};
 use std::{collections::HashMap, sync::Arc};
 
 const PARTS: u32 = 20;
@@ -49,6 +55,8 @@ fn plain(text: &Text) -> Value {
 /// records it links to.
 struct Around {
     item: Published,
+    /// The same, as others receive it.
+    outgoing: Published,
     ancestors: Vec<(Option<String>, String)>,
     /// Public identifier and title, by the source's own identifier.
     linked: HashMap<String, (String, String)>,
@@ -57,7 +65,8 @@ struct Around {
 
 fn label(link: &Link) -> Option<String> {
     let text = link.label.as_ref().map(|l| l.value.clone());
-    text.or(link.uri.clone()).or(link.record_id.clone())
+    // A record that is not published is not hinted at by its number.
+    text.or(link.uri.clone())
 }
 
 fn parent(item: &Published) -> Option<&Link> {
@@ -67,21 +76,14 @@ fn parent(item: &Published) -> Option<&Link> {
     })
 }
 
-fn look(store: &Store, id: &str, page: (u32, u32)) -> Result<Around, Problem> {
+fn look(store: &Store, settings: &Settings, id: &str, page: (u32, u32)) -> Result<Around, Problem> {
     let item = match store.change(id)? {
         None => return Err(Problem::not_found()),
         Some(Change::Deleted { .. }) => return Err(crate::api::gone()),
         Some(Change::Present(item)) => *item,
     };
     let given = item.record.archival.iter().flat_map(|a| &a.ancestors);
-    let subjects = item.record.subjects.iter().filter_map(|s| match &s.kind {
-        SubjectKind::Work { link } => Some(link),
-        _ => None,
-    });
-    let ids: Vec<&str> = given
-        .clone()
-        .chain(item.record.relations.iter().map(relation_link))
-        .chain(subjects)
+    let ids: Vec<&str> = links_of(&item.record)
         .filter_map(|l| l.record_id.as_deref())
         .take(MAX_LINKS)
         .collect();
@@ -102,6 +104,7 @@ fn look(store: &Store, id: &str, page: (u32, u32)) -> Result<Around, Problem> {
     }
     let parts = store.children(id, (page.0 - 1) * page.1, page.1)?;
     Ok(Around {
+        outgoing: outgoing(store, settings, &item)?,
         item,
         ancestors,
         linked,
@@ -182,7 +185,7 @@ impl Sections<'_> {
     }
 
     fn concept(&self, c: &Concept) -> Value {
-        let id = entity_id(EntityKind::Concept, &c.ids, c.first_label());
+        let id = names::concept_id(c);
         context! {
             text => c.first_label().or(c.ids.first().map(String::as_str)),
             lang => c.labels.first().and_then(|l| l.lang.as_deref()),
@@ -191,7 +194,7 @@ impl Sections<'_> {
     }
 
     fn place(&self, p: &Place) -> Value {
-        let id = entity_id(EntityKind::Place, &p.ids, p.first_name());
+        let id = names::place_id(p);
         context! {
             text => p.first_name().or(p.ids.first().map(String::as_str)),
             href => self.entity(id),
@@ -204,7 +207,7 @@ impl Sections<'_> {
             let life = format!("{} – {}", life(&a.birth), life(&a.death));
             after.insert(0, life.trim().to_owned());
         }
-        let id = entity_id(EntityKind::Agent, &a.ids, a.first_name());
+        let id = names::agent_id(a);
         context! {
             before,
             text => a.first_name().or(a.ids.first().map(String::as_str)),
@@ -791,34 +794,56 @@ pub(crate) fn fragment(
     visit.render("article.html", article(&visit, item, None))
 }
 
+/// The forms a record's own address gives, to who asks for them.
+const NEGOTIATED: [&str; 4] = [LINKED_ART, "ttl", "nt", "json"];
+
 pub(super) async fn show(
     State(state): State<AppState>,
+    Extension(who): Extension<Who>,
     Path(id): Path<String>,
     uri: Uri,
     asked: HeaderMap,
 ) -> Response {
+    let settings = state.settings();
+    let forms: Vec<(&str, &str)> = [("", "text/html")]
+        .into_iter()
+        .chain(NEGOTIATED.iter().filter_map(|name| {
+            let format = settings.formats.iter().find(|f| f.name == *name)?;
+            Some((*name, format.mime))
+        }))
+        .collect();
+    let mimes: Vec<&str> = forms.iter().map(|f| f.1).collect();
+    let form = forms[preferred(&asked, &mimes)].0;
+    if !form.is_empty() {
+        let mut out = in_form(&state, who, &id, form, &asked)
+            .await
+            .into_response();
+        vary(&mut out);
+        return out;
+    }
     paged(state, uri, asked, async move |state, visit| {
         let page = (visit.params.page()?.0, PARTS);
         if page.0.saturating_mul(PARTS) > silene_store::MAX_DEPTH {
             return Err(Problem::parameter("page", "Out of bounds."));
         }
-        let around = ask(state, move |s| look(s, &id, page)).await?;
+        let settings = visit.settings.clone();
+        let around = ask(state, move |s| look(s, &settings, &id, page)).await?;
         let item = &around.item;
         let settings = &visit.settings;
         let address = settings.url(&format!("/records/{}", item.id));
         // `<` would close the script element; JSON has another way to write it.
-        let json_ld = json_ld(&item.absolute(&settings.site.base_url), &address)
+        let json_ld = json_ld(&around.outgoing, &address)
             .to_string()
             .replace('<', "\\u003c");
         let formats: Vec<Value> = settings
             .formats
             .iter()
-            .filter(|f| (f.applies)(item))
+            .filter(|f| f.fits(&around.outgoing))
             .map(|f| {
                 context! {
                     label => f.label,
                     mime => f.mime,
-                    href => format!("/v1/records/{}.{}", item.id, f.name),
+                    href => f.path(&item.id),
                 }
             })
             .collect();
@@ -854,6 +879,7 @@ pub(super) async fn show(
 #[cfg(test)]
 pub(super) fn every_key() -> Vec<String> {
     use silene_model::Domain;
+    use silene_store::EntityKind;
     fn all<T: Serialize>(prefix: &str, values: &[T]) -> Vec<String> {
         values
             .iter()
@@ -968,6 +994,8 @@ pub(super) fn every_key() -> Vec<String> {
                 EntityKind::Agent.name(),
                 EntityKind::Place.name(),
                 EntityKind::Concept.name(),
+                EntityKind::Event.name(),
+                EntityKind::Set.name(),
             ],
         ),
     ]

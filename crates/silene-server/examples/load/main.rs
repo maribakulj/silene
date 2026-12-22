@@ -6,7 +6,7 @@ mod corpus;
 mod http;
 
 use corpus::{Random, public, record, word};
-use silene_store::{Facet, Mode, Query, Sort, Store};
+use silene_store::{Among, Facet, Mode, Query, Sort, Store};
 use std::{path::PathBuf, time::Instant};
 
 fn fill(store: &Store, count: usize, seed: u64) -> Result<(), Box<dyn std::error::Error>> {
@@ -138,8 +138,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     report("suggest", times);
     let start = Instant::now();
-    let page = store.changes(None, None, None, None, 100)?;
-    store.changes(None, None, None, page.next.as_deref(), 100)?;
+    let page = store.changes(None, None, &Among::default(), None, 100)?;
+    store.changes(None, None, &Among::default(), page.next.as_deref(), 100)?;
     println!(
         "two harvest pages: {:.1} ms",
         start.elapsed().as_secs_f64() * 1e3
