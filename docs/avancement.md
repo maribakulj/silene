@@ -17,7 +17,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | R10 Moteurs de recherche | lecture des index et recherche directe certifiées sur six versions d'Elasticsearch, OpenSearch et Solr |
 | R11 Mode expert, rapprochements | fait, mesuré sur 1 824 notices réelles ([rapport](essais/r11-rapprochements-2026-12-22.md)) ; IdRef mesuré depuis GitHub sur 385 notices françaises ; data.bnf.fr non éprouvé |
 | R12 Mise en ligne | écrans joués dans un navigateur ; sous le vrai service Linux, ports 80 et 443, certificat d'une autorité d'essai (Pebble), HTTPS, renouvellement et charge prouvés jusqu'au bout sur Ubuntu 22.04 et 24.04 ([rapport](essais/r12-2026-12-22.md)). Jamais essayé avec un vrai nom et Let's Encrypt |
-| R13 Recette | mesure d'adresses faite ; relecture de sécurité faite, 14 défauts corrigés par elle et les points ouverts corrigés ensuite, à confirmer sur GitHub ([rapport](essais/r13-securite-2026-12-22.md)) ; comparaison avec l'ancien Silene faite, 71 exigences tenues sur 114, 10 autrement, 24 en partie, 6 non ([rapport](essais/r13-exigences-2026-12-22.md)) ; ses manques sont répartis |
+| R13 Recette | mesure d'adresses faite ; relecture de sécurité faite, 14 défauts corrigés par elle et les points ouverts corrigés ensuite, à confirmer sur GitHub ([rapport](essais/r13-securite-2026-12-22.md)) ; comparaison avec l'ancien Silene faite, 84 exigences tenues sur 114, 13 autrement, 12 en partie, 2 non, 3 qui demandent des personnes ([rapport](essais/r13-exigences-2026-12-22.md)) ; ses manques sont répartis |
 
 ## Arbitrages
 
