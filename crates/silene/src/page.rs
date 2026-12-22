@@ -68,6 +68,7 @@ pub fn doorstep(app: Arc<App>) -> Router {
                 )
             }),
         )
+        .route("/licences.txt", get(|| async { crate::LICENCES }))
         .route(
             "/silene.svg",
             get(|| async {

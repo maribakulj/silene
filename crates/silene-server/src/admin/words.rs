@@ -460,6 +460,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("login.off", "Ne plus démarrer tout seul", "Stop starting by itself"),
 
     ("update.title", "Mises à jour", "Updates"),
+    ("licences", "Licences des bibliothèques qu’il contient", "Licences of the libraries it contains"),
     ("update.version", "Vous utilisez Silene {version}.", "You are using Silene {version}."),
     ("update.store", "Le Microsoft Store les installe tout seul.", "The Microsoft Store installs them by itself."),
     ("update.unknown", "Silene n’a pas encore cherché de nouvelle version.", "Silene has not looked for a new version yet."),

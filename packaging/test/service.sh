@@ -79,6 +79,8 @@ sudo rm $data/backups
 sudo mv $data/backups-aside $data/backups
 silene restore $data/backups/mine.zip
 silene restore "$PWD/backup.zip"
+# systemd counts the starts of the last ten seconds; nobody makes that many.
+sudo systemctl reset-failed silene
 sudo systemctl start silene
 answers
 

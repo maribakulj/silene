@@ -21,7 +21,7 @@ mod tray;
 mod update;
 
 use std::ffi::OsString;
-use std::io::{IsTerminal, stdin, stdout};
+use std::io::{IsTerminal, Write, stdin, stdout};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -108,9 +108,13 @@ enum Action {
     UninstallData {
         yes: bool,
     },
+    Licences,
     Version,
     Help,
 }
+
+/// Those of the libraries Silene contains: packaging/licences/licences.sh.
+const LICENCES: &str = include_str!("../licences.txt");
 
 fn read_command_line(arguments: impl IntoIterator<Item = OsString>) -> Result<CommandLine> {
     use lexopt::Arg::{Long, Short, Value};
@@ -185,6 +189,7 @@ fn read_command_line(arguments: impl IntoIterator<Item = OsString>) -> Result<Co
             },
         }),
         "doctor" => Action::Doctor,
+        "licences" | "licenses" => Action::Licences,
         "update" => Action::Update {
             install: flag("install"),
             undo: flag("undo"),
@@ -257,6 +262,7 @@ fn help() -> String {
                               utilise le certificat de votre établissement
          --off                ne sert plus d'adresse publique
   silene doctor               vérifie l'installation
+  silene licences             montre les licences des bibliothèques qu'il contient
   silene update               cherche une nouvelle version
          --install            l'installe, après une sauvegarde
          --undo               revient à la version précédente
@@ -287,6 +293,7 @@ fn help() -> String {
                               uses the certificate of your institution
          --off                no longer serves a public address
   silene doctor               checks the installation
+  silene licences             shows the licences of the libraries it contains
   silene update               looks for a new version
          --install            installs it, after a backup
          --undo               goes back to the previous version
@@ -305,6 +312,11 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
         }
         Action::Help => {
             println!("{}", help());
+            return Ok(ExitCode::SUCCESS);
+        }
+        Action::Licences => {
+            // Whoever reads the first page only closes the pipe.
+            stdout().write_all(LICENCES.as_bytes()).ok();
             return Ok(ExitCode::SUCCESS);
         }
         Action::Doctor => return Ok(doctor::run(&options)),
@@ -420,7 +432,7 @@ fn run(CommandLine { options, action }: CommandLine) -> Result<ExitCode> {
                 lock,
             )?;
         }
-        Action::Doctor | Action::Version | Action::Help => {}
+        Action::Doctor | Action::Licences | Action::Version | Action::Help => {}
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -773,6 +785,7 @@ mod tests {
             })
         );
         assert_eq!(action("serve --version").unwrap(), Action::Version);
+        assert_eq!(action("licences").unwrap(), Action::Licences);
     }
 
     #[test]
