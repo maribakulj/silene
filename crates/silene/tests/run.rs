@@ -419,6 +419,26 @@ fn doctor_finds_what_is_wrong() {
     assert!(!ok && text.contains("unknown setting: prot"), "{text}");
 }
 
+/// Without its data, Silene that starts with the session is only a nuisance.
+#[test]
+#[cfg(target_os = "linux")]
+fn everything_is_erased_even_if_it_still_starts_with_the_session() {
+    let folder = tempfile::tempdir().unwrap();
+    let data = folder.path().join("data");
+    Silene::start(&data, &["serve", "--port", "0"]).quit();
+    // A file that cannot be removed.
+    let ours = folder.path().join("autostart/silene.desktop/x");
+    std::fs::create_dir_all(ours).unwrap();
+    let told = command(&data, &["uninstall-data", "--yes"])
+        .env("XDG_CONFIG_HOME", folder.path())
+        .output()
+        .unwrap();
+    assert!(!data.exists(), "{told:?}");
+    assert!(!told.status.success());
+    let text = String::from_utf8(told.stderr).unwrap();
+    assert!(text.contains("Everything was erased"), "{text}");
+}
+
 /// As the version before this one left it.
 fn older(data: &Path) -> i64 {
     let path = data.join("silene.sqlite");
