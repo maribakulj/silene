@@ -94,6 +94,9 @@ pub struct Front {
     router: Mutex<Option<Router>>,
     /// The certificate changed: the next renewal is another one.
     changed: Notify,
+    /// How often a person decided. What the authority answers to what was
+    /// decided before no longer counts.
+    decided: Mutex<u64>,
 }
 
 type Answers = Arc<Mutex<HashMap<String, String>>>;
@@ -155,6 +158,7 @@ impl Front {
             answers: Answers::default(),
             router: Mutex::default(),
             changed: Notify::new(),
+            decided: Mutex::default(),
         })
     }
 
@@ -341,6 +345,7 @@ impl Front {
                 ),
             ));
         }
+        let decided = *lock(&self.decided);
         let before = self.state();
         if before.state == OnlineState::Asking {
             return Err(finding(
@@ -360,9 +365,12 @@ impl Front {
                 contact,
                 own: false,
             };
-            let asked = self.check_then_ask(&about).await;
+            let asked = self.check_then_ask(&about, decided).await;
             if let Err(trouble) = &asked {
                 tracing::warn!(code = trouble.code, "no certificate");
+                let Ok(_still) = self.still(decided) else {
+                    return asked;
+                };
                 self.state.send_replace(Online {
                     trouble: Some(trouble.clone()),
                     ..before
@@ -373,19 +381,41 @@ impl Front {
         })
     }
 
-    async fn check_then_ask(&self, about: &About) -> Result<(), Finding> {
+    /// Nothing else can be decided while what it returns is held.
+    fn still(&self, decided: u64) -> Result<MutexGuard<'_, u64>, Finding> {
+        let last = lock(&self.decided);
+        if *last == decided {
+            return Ok(last);
+        }
+        Err(finding(
+            "decided_otherwise",
+            true,
+            say!(
+                "Quelqu'un a retiré ou changé l'adresse entre-temps.",
+                "Someone removed or changed the address meanwhile."
+            ),
+            say!(
+                "Recommencez si vous la voulez toujours.",
+                "Start again if you still want it."
+            ),
+        ))
+    }
+
+    async fn check_then_ask(&self, about: &About, decided: u64) -> Result<(), Finding> {
         let report = domain::check(self, &about.domain).await;
         match report.findings.into_iter().find(|finding| finding.blocks) {
             Some(blocking) => Err(blocking),
-            None => self.ask(about).await,
+            None => self.ask(about, decided).await,
         }
     }
 
-    async fn ask(&self, about: &About) -> Result<(), Finding> {
+    async fn ask(&self, about: &About, decided: u64) -> Result<(), Finding> {
+        drop(self.still(decided)?);
         let asked = order::certificate(&self.settings, &self.folder, about, &self.answers);
         let (chain, key) = tokio::time::timeout(CONVERSATION, asked)
             .await
             .unwrap_or_else(|ended| Err(order::unreachable(ended.into())))?;
+        let _still = self.still(decided)?;
         self.take(about, chain.as_bytes(), key.as_bytes())
     }
 
@@ -424,11 +454,15 @@ impl Front {
             contact: None,
             own: true,
         };
+        let mut decided = lock(&self.decided);
         self.take(&about, chain, key)
+            .inspect(|()| *decided += 1)
             .inspect_err(|_| self.close_if_off())
     }
 
     pub fn leave(&self) -> Result<()> {
+        let mut decided = lock(&self.decided);
+        *decided += 1;
         match fs::remove_dir_all(&self.folder) {
             Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
             _ => {}
@@ -461,6 +495,7 @@ impl Front {
     }
 
     async fn keep_valid(&self) {
+        let decided = *lock(&self.decided);
         let Some(about) = self.about() else {
             return;
         };
@@ -482,11 +517,13 @@ impl Front {
             )));
             return;
         }
-        match self.ask(&about).await {
+        match self.ask(&about, decided).await {
             Ok(()) => tracing::info!("certificate renewed"),
             Err(trouble) => {
                 tracing::error!(code = trouble.code, "the certificate was not renewed");
-                self.trouble(Some(trouble));
+                if let Ok(_still) = self.still(decided) {
+                    self.trouble(Some(trouble));
+                }
             }
         }
     }
@@ -672,5 +709,39 @@ mod tests {
         let ((), (since, _silent)) = within(60, async { tokio::join!(run, stopping) }).await;
         let waited = since.elapsed();
         assert!(waited < Duration::from_secs(2), "{waited:?}");
+    }
+
+    #[tokio::test]
+    async fn an_address_taken_away_does_not_come_back() {
+        let data = tempfile::tempdir().unwrap();
+        let (_open, authority) = silent_authority();
+        let front = front(data.path(), authority);
+        front.state.send_modify(|state| {
+            state.state = OnlineState::On;
+            state.domain = Some("catalogue.invalid".into());
+        });
+        let asked = front.clone().obtain("catalogue.invalid", None, true);
+        let asked = asked.unwrap();
+        front.leave().unwrap();
+        assert!(within(60, asked).await.is_err());
+        assert_eq!(front.state(), Online::default());
+    }
+
+    /// The renewal had begun when it was taken away.
+    #[tokio::test]
+    async fn an_address_taken_away_is_not_renewed() {
+        let data = tempfile::tempdir().unwrap();
+        keep_one(data.path());
+        let (_open, authority) = silent_authority();
+        let front = front(data.path(), authority);
+        *lock(&front.router) = Some(Router::new());
+        front.resume().unwrap();
+        let taken_away = async {
+            tokio::task::yield_now().await;
+            front.leave().unwrap();
+        };
+        within(30, async { tokio::join!(front.keep_valid(), taken_away) }).await;
+        assert_eq!(front.state(), Online::default());
+        assert!(!front.folder.exists());
     }
 }
