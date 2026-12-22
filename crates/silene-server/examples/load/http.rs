@@ -99,5 +99,14 @@ pub fn measure(store: Store) -> Outcome<()> {
     arrive(address, "page of results, 11 facets", &pages)?;
     arrive(address, "home page", &["/".to_owned()])?;
     arrive(address, "page of a record", &records)?;
+    for form in ["jsonl", "nt", "lido.xml"] {
+        let start = Instant::now();
+        let size = get(address, &format!("/v1/export/{form}"))?.len();
+        println!(
+            "whole catalogue in {form}: {:.1} s, {} MB on the wire",
+            start.elapsed().as_secs_f64(),
+            size / 1_000_000
+        );
+    }
     Ok(())
 }
