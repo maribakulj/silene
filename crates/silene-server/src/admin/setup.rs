@@ -552,9 +552,6 @@ async fn letter(page: Page, Path(key): Path<String>) -> Response {
 pub struct Shown {
     #[serde(default)]
     pub n: usize,
-    /// Asked from the list of answers: the next page is that list.
-    #[serde(default)]
-    pub back: Option<String>,
 }
 
 async fn ask(
@@ -573,10 +570,11 @@ async fn ask(
 }
 
 /// "Step 2 of 5", and the way back.
-fn position(key: &str, step: Step, draft: &Draft, sample: &Sample) -> Value {
+fn position(key: &str, step: Step, draft: &Draft, sample: &Sample, changing: bool) -> Value {
     let steps = draft.steps(sample);
     let at = steps.iter().position(|s| *s == step).unwrap_or(0);
     let back = match at.checked_sub(1) {
+        _ if changing => format!("/admin/s/{key}/review"),
         Some(before) => format!("/admin/s/{key}/{}", steps[before].name()),
         None => "/admin".to_owned(),
     };
@@ -603,7 +601,7 @@ impl Page {
         let base = context! {
             key,
             step => step.name(),
-            position => position(key, step, draft, sample),
+            position => position(key, step, draft, sample, changing),
             trade => trade_name(domain),
             name => source.name,
             software => draft.software,

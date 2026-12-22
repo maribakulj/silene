@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ t("review.title") }}{% endblock %}
+{% macro row(label, value, step) %}<div><dt>{{ label }}</dt><dd>{{ value }}{% if step %} <a href="/admin/s/{{ key }}/{{ step }}">{{ t("review.change") }}<span class="unseen"> {{ label }}</span></a>{% endif %}</dd></div>{% endmacro %}
+{% block content %}
+<p class="where"><a href="/admin">{{ t("back") }}</a></p>
+<h1>{{ t("review.title") }}</h1>
+<p class="lead">{{ t("review.text") }}</p>
+<dl>
+{{ row(t("review.catalogue"), address or typed, none) }}
+{% if software %}{{ row(t("review.software"), software, none) }}{% endif %}
+{{ row(t("review.trade"), t("trade." ~ trade), "trade") }}
+{{ row(t("review.collections"), (collections|join(", ")) if collections else (t("review.some", n=sets) if sets else t("review.all")), "collections") }}
+{% if has_columns %}{{ row(t("review.columns"), t("review.columns_text"), "columns") }}{% endif %}
+{{ row(t("review.fields"), fields|join(", "), "fields") }}
+</dl>
+<div class="actions">
+{% if changed %}<a class="button" href="/admin/s/{{ key }}/preview">{{ t("review.see") }}</a>{% endif %}
+<form method="post" action="/admin/s/{{ key }}/drop">{% include "proof.html" %}<button class="second">{% if changed %}{{ t("review.drop") }}{% else %}{{ t("review.nothing") }}{% endif %}</button></form>
+</div>
+{% if expert %}<p><a href="/admin/expert/s/{{ key }}">{{ t("x.source.all") }}</a></p>{% endif %}
+{% endblock %}

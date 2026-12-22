@@ -29,7 +29,7 @@ use axum::{
     extract::Request,
     http::{HeaderValue, StatusCode, header},
     middleware::{self, Next},
-    response::{IntoResponse, Response},
+    response::{IntoResponse, Redirect, Response},
     routing::get,
 };
 
@@ -58,6 +58,8 @@ pub fn router(admin: AdminState) -> Router {
         .route("/admin/assets/admin.css", get(|| asset("text/css; charset=utf-8", STYLE)))
         .route("/admin/assets/admin.js", get(|| asset("text/javascript; charset=utf-8", SCRIPT)))
         .route("/admin/{*rest}", get(missing))
+        // The address of a form that was sent, typed or reloaded.
+        .method_not_allowed_fallback(|| async { Redirect::to("/admin") })
         .with_state(admin)
         .layer(middleware::from_fn(protect))
 }

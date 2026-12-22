@@ -1,0 +1,12 @@
+{% extends "step.html" %}
+{% block title %}{{ t("trade.title") }}{% endblock %}
+{% block question %}
+{% include "found.html" %}
+<h1 id="q">{{ t("trade.title") }}</h1>
+<p class="lead">{{ t("trade.text") }}</p>
+<form class="choices" method="post" aria-labelledby="q">
+{% include "proof.html" %}
+{% for trade in trades %}<button class="choice{% if trade == chosen %} on{% endif %}" name="trade" value="{{ trade }}"><strong>{{ t("trade." ~ trade) }}</strong> <span>{{ t("trade." ~ trade ~ ".text") }}</span></button>
+{% endfor %}
+</form>
+{% endblock %}

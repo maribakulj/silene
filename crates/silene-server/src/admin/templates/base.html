@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} – Silene</title>
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="/admin/assets/admin.css?v={{ version }}">
+<link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+<script defer src="/admin/assets/admin.js?v={{ version }}"></script>
+{% block head %}{% endblock %}
+</head>
+<body>
+<a class="skip" href="#content">{{ t("skip") }}</a>
+<header class="top">
+<div class="wide">
+<a class="site" href="/admin">Silene</a>
+<div class="menu">
+{% block menu %}
+<nav aria-label="{{ t('menu') }}">
+<a href="/admin"{% if path == "/admin" %} aria-current="page"{% endif %}>{{ t("menu.home") }}</a>
+<a href="/admin/maintenance"{% if path == "/admin/maintenance" %} aria-current="page"{% endif %}>{{ t("menu.maintenance") }}</a>
+{% if expert %}<a href="/admin/expert"{% if path == "/admin/expert" %} aria-current="page"{% endif %}>{{ t("menu.expert") }}</a>{% endif %}
+</nav>
+{% endblock %}
+<form class="languages" method="post" action="/admin/language">
+{% include "proof.html" %}
+<input type="hidden" name="back" value="{{ here }}">
+{% for code, name in languages if code != lang %}<button class="plain" name="language" value="{{ code }}" lang="{{ code }}">{{ name }}</button>{% endfor %}
+</form>
+</div>
+</div>
+</header>
+<main id="content" class="page">
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

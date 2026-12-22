@@ -1,0 +1,12 @@
+{% extends "step.html" %}
+{% block title %}{{ t("allowed.title") }}{% endblock %}
+{% block question %}
+<h1>{{ t("allowed.title") }}</h1>
+<p class="lead">{% if file %}{{ t("allowed.file", file=file) }}{% else %}{{ t("allowed.source") }}{% endif %}</p>
+<form method="post">
+{% include "proof.html" %}
+<label class="box statement"><input type="checkbox" name="allowed" value="yes"><span>{% if file %}{{ t("allowed.yes_file") }}{% else %}{{ t("allowed.yes") }}{% endif %}</span></label>
+<div class="actions"><button data-busy="{{ t('busy.short') }}">{{ t("continue") }}</button></div>
+</form>
+<details><summary>{{ t("allowed.no") }}</summary><p>{{ t("allowed.no_text") }}</p></details>
+{% endblock %}

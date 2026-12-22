@@ -1,0 +1,13 @@
+{% extends "step.html" %}
+{% block title %}{{ t("progress.title") }}{% endblock %}
+{% block head %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endblock %}
+{% block question %}
+<div data-refresh role="status">
+<h1>{{ t("progress.title") }}</h1>
+<progress aria-label="{{ t('progress.title') }}"{% if percent is not none %} max="100" value="{{ percent }}"{% endif %}></progress>
+<p class="lead">{% if total %}{{ t("progress.of", read=number(read), total=number(total)) }}{% else %}{{ t("progress.read", n=read) }}{% endif %}</p>
+</div>
+<p>{% if first %}{{ t("progress.first") }}{% else %}{{ t("progress.text") }}{% endif %}</p>
+<div class="actions"><a class="button second" href="/admin">{{ t("progress.leave") }}</a>
+<form method="post" action="/admin/s/{{ key }}/stop">{% include "proof.html" %}<button class="plain">{{ t("progress.stop") }}</button></form></div>
+{% endblock %}

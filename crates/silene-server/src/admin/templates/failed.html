@@ -1,0 +1,19 @@
+{% extends "step.html" %}
+{% block title %}{{ t("failed.source") }}{% endblock %}
+{% block question %}
+<h1>{% if letter or advice %}{{ t("failed.recognised", software=software) }}{% else %}{{ t("failed.source") }}{% endif %}</h1>
+{% if advice %}<p class="lead">{{ advice }}</p>{% else %}<p class="lead">{{ text }}</p>{% endif %}
+{% if letter %}
+<h2 id="letter">{{ t("letter.title") }}</h2>
+<p>{{ t("letter.text") }}</p>
+<textarea class="letter" readonly rows="12" aria-labelledby="letter">{{ letter }}</textarea>
+<p><a class="button second" href="/admin/s/{{ key }}/letter">{{ t("letter.save") }}</a></p>
+{% endif %}
+<h2>{{ t("failed.next") }}</h2>
+{% if not letter %}<p>{% if is_file %}{{ t("failed.file_next") }}{% else %}{{ t("failed.address_next") }}{% endif %}</p>{% else %}<p>{{ t("failed.export_next") }}</p>{% endif %}
+<div class="actions">
+<form method="post" action="/admin/s/{{ key }}/drop">{% include "proof.html" %}<button>{{ t("failed.other") }}</button></form>
+<form method="post" action="/admin/s/{{ key }}/again">{% include "proof.html" %}<button class="second" data-busy="{{ t('busy.look') }}">{{ t("again") }}</button></form>
+</div>
+{% if expert %}<details><summary>{{ t("x.details") }}</summary><p><code>{{ code }}</code> {{ detail }}</p><ul class="lines">{% for line in evidence %}<li><code>{{ line }}</code></li>{% endfor %}</ul></details>{% endif %}
+{% endblock %}

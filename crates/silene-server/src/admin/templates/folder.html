@@ -1,0 +1,21 @@
+{% extends "step.html" %}
+{% block title %}{{ t("folder.title") }}{% endblock %}
+{% block question %}
+<p class="where"><a href="/admin/new">{{ t("back") }}</a></p>
+<h1>{{ t("folder.title") }}</h1>
+<p class="place">{{ at }}</p>
+{% if closed %}<p class="notice bad" role="alert">{{ t("folder.closed") }}</p>{% endif %}
+<form method="post" action="/admin/folder">
+{% include "proof.html" %}
+<input type="hidden" name="at" value="{{ at }}">
+<p>{{ t("folder.files", n=files) }}</p>
+<div class="actions"><button data-busy="{{ t('busy.look') }}"{% if closed %} disabled{% endif %}>{{ t("folder.choose") }}</button></div>
+</form>
+<h2>{{ t("folder.inside") }}</h2>
+<ul class="folders">
+{% if above %}<li><a href="/admin/folder?at={{ above|urlencode }}">{{ t("folder.above") }}</a></li>{% endif %}
+{% for f in inside %}<li><a href="/admin/folder?at={{ f.path|urlencode }}">{{ f.name }}</a></li>
+{% else %}<li>{{ t("folder.none") }}</li>{% endfor %}
+</ul>
+{% if at != home %}<p><a href="/admin/folder">{{ t("folder.home") }}</a></p>{% endif %}
+{% endblock %}

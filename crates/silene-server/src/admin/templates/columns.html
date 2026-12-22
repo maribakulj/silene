@@ -1,0 +1,15 @@
+{% extends "step.html" %}
+{% block title %}{{ t("columns.title") }}{% endblock %}
+{% block question %}
+{% include "found.html" %}
+<h1>{{ t("columns.title") }}</h1>
+<p class="lead">{{ t("columns.text", n=columns|length) }}</p>
+<form method="post">
+{% include "proof.html" %}
+{% include "column_table.html" %}
+{% if visibility %}<fieldset class="boxes"><legend>{{ t("columns.public", column=visibility.column) }}</legend>
+{% for v in visibility["values"] %}<label class="box"><input type="checkbox" name="public_value" value="{{ v.value }}"{% if v.on %} checked{% endif %}><span>{{ v.value }}</span></label>{% endfor %}</fieldset>{% endif %}
+{% if known %}<details><summary>{{ t("columns.known", n=known|length) }}</summary><ul class="lines">{% for k in known %}<li><strong>{{ k.column }}</strong> → {{ k.label }}</li>{% endfor %}</ul></details>{% endif %}
+<div class="actions"><button data-busy="{{ t('busy.look') }}">{{ t("continue") }}</button></div>
+</form>
+{% endblock %}
