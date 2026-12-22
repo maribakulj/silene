@@ -6,6 +6,7 @@
 
 mod access;
 mod describe;
+mod write;
 
 use crate::{
     ReadError, ReadSummary, Sink,
@@ -20,6 +21,8 @@ use std::{
     io::BufRead,
     ops::ControlFlow,
 };
+
+pub use write::write;
 
 const MAX_UNITS: usize = 5_000_000;
 /// What one unit may hold besides its components.

@@ -355,11 +355,15 @@ struct Draft {
 
 impl Draft {
     fn title(&mut self, kind: TitleKind, text: Option<String>) {
-        if let Some(text) = text.map(|t| clean(&t)).filter(|t| !t.is_empty()) {
-            self.out.record.titles.push(Title {
-                text: Text::new(text),
-                kind,
-            });
+        let Some(text) = text.map(|t| clean(&t)).filter(|t| !t.is_empty()) else {
+            return;
+        };
+        let title = Title {
+            text: Text::new(text),
+            kind,
+        };
+        if !self.out.record.titles.contains(&title) {
+            self.out.record.titles.push(title);
         }
     }
 
@@ -486,8 +490,10 @@ impl Draft {
             None => DateSpan::default(),
         };
         if let Some(coded) = coded {
+            // "2002-": the text says more than a single coded year.
+            let open = date.begin.is_some() && date.end.is_none() && coded.begin == coded.end;
             date.begin = coded.begin;
-            date.end = coded.end;
+            date.end = coded.end.filter(|_| !open);
             date.certainty = coded.certainty;
         }
         if date.has_bounds() || date.display.is_some() {

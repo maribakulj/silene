@@ -201,10 +201,12 @@ fn identification(e: &Element, out: &mut SourceRecord) {
             let mut id = ids::identify(&value, IdentifierKind::Other);
             if id.kind == IdentifierKind::Other {
                 let called = |i: &Identifier| i.kind == IdentifierKind::CallNumber;
-                if !r.identifiers.iter().any(called) {
+                let source = e.attr("repositorycode").or(e.attr("type"));
+                // ArchivesSpace adds its own address: "aspace_uri".
+                let inner = source.is_some_and(|s| s.contains("uri"));
+                if !inner && !r.identifiers.iter().any(called) {
                     id.kind = IdentifierKind::CallNumber;
                 }
-                let source = e.attr("repositorycode").or(e.attr("type"));
                 id.source = source.map(str::to_owned);
             }
             r.identifiers.push(id);
@@ -235,15 +237,27 @@ fn identification(e: &Element, out: &mut SourceRecord) {
                     ids: authority(genre),
                 }));
             }
-            let parts: Vec<String> = e
-                .elements()
-                .filter(|p| !matches!(p.name.as_str(), "genreform" | "head"))
-                .filter_map(Element::value)
+            let joined = |e: &Element, between: &str| {
+                let parts = e
+                    .elements()
+                    .filter(|p| !matches!(p.name.as_str(), "genreform" | "head"))
+                    .map(line);
+                let parts: Vec<String> = parts.filter(|p| !p.is_empty()).collect();
+                parts.join(between)
+            };
+            let structured = e.name == "physdescstructured";
+            let sets: Vec<String> = e
+                .all("physdescstructured")
+                .map(|s| joined(s, " "))
                 .collect();
-            let text = if parts.is_empty() && e.elements().next().is_none() {
+            let text = if e.elements().next().is_none() {
                 e.text()
+            } else if structured {
+                joined(e, " ")
+            } else if !sets.is_empty() {
+                sets.join(" ; ")
             } else {
-                parts.join(" ; ")
+                joined(e, " ; ")
             };
             if !text.is_empty() {
                 r.notes.push(Note {
@@ -275,7 +289,19 @@ fn identification(e: &Element, out: &mut SourceRecord) {
 }
 
 fn dated(e: &Element, r: &mut Record) {
-    let shown = Some(line(e))
+    let range = |r: &Element| {
+        let ends: Vec<String> = r.elements().filter_map(Element::value).collect();
+        ends.join("-")
+    };
+    let shown = Some(match e.descendants("daterange").as_slice() {
+        [] => line(e),
+        ranges => ranges
+            .iter()
+            .map(|r| range(r))
+            .collect::<Vec<_>>()
+            .join(", "),
+    });
+    let shown = shown
         .filter(|t| !t.is_empty())
         .map(|t| Text::with_lang(t, e.lang()));
     let iso = Point::parse_iso;
@@ -306,11 +332,13 @@ fn dated(e: &Element, r: &mut Record) {
         return;
     };
     let event = r.event_mut(EventKind::Production);
-    if event.date.is_none() {
-        event.date = Some(span);
-    } else {
+    match &event.date {
+        None => event.date = Some(span),
         // Bulk dates, or a second one, do not replace the first.
-        event.descriptions.extend(span.display);
+        Some(first) if (first.begin, first.end) != (span.begin, span.end) => {
+            event.descriptions.extend(span.display);
+        }
+        Some(_) => {}
     }
 }
 
