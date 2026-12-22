@@ -150,9 +150,14 @@ pub struct DateSpan {
     pub certainty: Certainty,
 }
 
+/// After it, a year is of another calendar, or stands for none ("9999").
+const LAST_YEAR: i32 = 2200;
+
 impl DateSpan {
     /// Bounds the source itself gives.
     pub fn stated(display: Option<Text>, begin: Option<Point>, end: Option<Point>) -> Self {
+        let known = |p: &Point| p.year <= LAST_YEAR;
+        let (begin, end) = (begin.filter(known), end.filter(known));
         Self {
             display,
             begin,
@@ -164,21 +169,21 @@ impl DateSpan {
     /// Reads a date as text. The text is always kept.
     pub fn parse(text: impl Into<Text>) -> Self {
         let text: Text = text.into();
-        let mut out = parse(&text.value).unwrap_or_default();
-        out.display = Some(text);
-        out
+        let read = parse(&text.value).unwrap_or_default();
+        Self {
+            approximate: read.approximate,
+            certainty: read.certainty,
+            ..Self::stated(Some(text), read.begin, read.end)
+        }
     }
 
     /// Fills missing bounds from the displayed text; keeps those given.
     pub fn completed(mut self) -> Self {
         if self.begin.is_none()
             && self.end.is_none()
-            && let Some(read) = self.display.as_ref().and_then(|d| parse(&d.value))
+            && let Some(display) = self.display.take()
         {
-            self = Self {
-                display: self.display,
-                ..read
-            };
+            self = Self::parse(display);
         }
         self
     }
@@ -1193,6 +1198,22 @@ mod tests {
         assert!(DateSpan::parse("vers 1880").approximate);
         let given = DateSpan::stated(Some("vers 1880".into()), Some(Point::year(1875)), None);
         assert_eq!(given.clone().completed(), given, "the source's bounds win");
+    }
+
+    #[test]
+    fn a_year_far_ahead_is_none() {
+        // A year of the Hebrew calendar, and what software writes for "none".
+        for text in ["5774", "9999", "5774-5775"] {
+            assert!(!DateSpan::parse(text).has_bounds(), "{text}");
+        }
+        let open = DateSpan::parse("1950-9999");
+        assert_eq!((open.begin, open.end), (Some(Point::year(1950)), None));
+        let given = DateSpan::stated(
+            None,
+            Some(Point::year(1950)),
+            Point::parse_iso("9999-12-31"),
+        );
+        assert_eq!((given.begin, given.end), (Some(Point::year(1950)), None));
     }
 
     #[test]

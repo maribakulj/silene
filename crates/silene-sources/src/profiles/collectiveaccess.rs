@@ -188,7 +188,16 @@ impl CollectiveAccess {
                 ..Right::default()
             });
         }
-        for (other, name) in self.related(&found, "ca_objects.related", "object_id", LABEL)? {
+        // One object whose lists do not line up does not stop the others.
+        let mut unread = Vec::new();
+        let mut listed = |table, key| {
+            let rows = self.related(&found, table, key, LABEL);
+            rows.unwrap_or_else(|why| {
+                unread.push((table, why.to_string()));
+                Vec::new()
+            })
+        };
+        for (other, name) in listed("ca_objects.related", "object_id") {
             record.relations.push(Relation::Related {
                 link: Link {
                     label: Some(Text::new(name)),
@@ -198,7 +207,7 @@ impl CollectiveAccess {
                 label: None,
             });
         }
-        for (_, name) in self.related(&found, "ca_collections", "collection_id", LABEL)? {
+        for (_, name) in listed("ca_collections", "collection_id") {
             record.collections.push(Concept::label(name));
         }
         for field in &self.own {
@@ -209,6 +218,9 @@ impl CollectiveAccess {
             }
         }
         let mut out = SourceRecord::new(record, Visibility::Public);
+        for (table, why) in unread {
+            out.not_read(table, why);
+        }
         if let Err(why) = self.people(&found, &mut out) {
             // Better no author than another's.
             out.not_read("ca_entities", why.to_string());
