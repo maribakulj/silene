@@ -68,28 +68,75 @@ fn table() -> &'static Table {
     })
 }
 
-/// The AAT concept of a term: the one its source gives, else the one the
-/// table has for its exact label. Never a guess: a label of two concepts, or
-/// of another language than its own, gives nothing.
-pub fn align(facet: Facet, concept: &Concept) -> Option<Aligned> {
-    let table = table();
-    let given = concept.ids.iter().find_map(|i| i.strip_prefix(AAT));
-    let id = given.or_else(|| {
-        concept.labels.iter().find_map(|label| {
-            let word = fold(&label.value);
-            let lang = label.lang.as_deref().and_then(|l| l.split('-').next());
-            let mut found = ["en", "fr", "de"]
-                .into_iter()
-                .filter(|l| lang.is_none_or(|own| own == *l))
-                .filter_map(|l| table.words.get(&(facet, l, word.clone())));
-            let first = (*found.next()?)?;
-            found.all(|other| *other == Some(first)).then_some(first)
-        })
-    })?;
-    Some(Aligned {
+fn aligned(id: &str) -> Aligned {
+    Aligned {
         iri: format!("{AAT}{id}"),
-        label: table.labels.get(id).copied(),
-    })
+        label: table().labels.get(id).copied(),
+    }
+}
+
+/// The AAT concept a term is known by: its source gives it, or the institution
+/// validated it.
+pub fn stated(concept: &Concept) -> Option<Aligned> {
+    concept
+        .known_as()
+        .find_map(|i| i.strip_prefix(AAT))
+        .map(aligned)
+}
+
+/// The AAT concept of a term: the one stated, else the one the table has for
+/// its exact label. Never a guess: a label of two concepts, or of another
+/// language than its own, gives nothing.
+///
+/// For a kind, a material or a technique, what the table says is a proposal: a
+/// person decides before it is published.
+pub fn align(facet: Facet, concept: &Concept) -> Option<Aligned> {
+    if let Some(stated) = stated(concept) {
+        return Some(stated);
+    }
+    let labels = concept.labels.iter();
+    let id = labels
+        .into_iter()
+        .find_map(|l| lookup(facet, &l.value, l.lang.as_deref()))?;
+    Some(aligned(id))
+}
+
+fn lookup(facet: Facet, word: &str, lang: Option<&str>) -> Option<&'static str> {
+    let word = fold(word);
+    let lang = lang.and_then(|l| l.split('-').next());
+    let mut found = ["en", "fr", "de"]
+        .into_iter()
+        .filter(|l| lang.is_none_or(|own| own == *l))
+        .filter_map(|l| table().words.get(&(facet, l, word.clone())));
+    let first = (*found.next()?)?;
+    found.all(|other| *other == Some(first)).then_some(first)
+}
+
+/// What joins the parts of a term that says several things.
+const JOINTS: &[&str] = &[
+    ", ", " / ", "/", " + ", " ; ", "; ", " & ", " sur ", " et ", " on ", " and ", " with ",
+    " avec ", " auf ", " und ", " mit ",
+];
+
+/// The concepts of a term that says several things at once: "huile sur toile"
+/// is oil paint and canvas. Nothing unless the table has every one of them.
+pub fn parts(facet: Facet, concept: &Concept) -> Vec<Aligned> {
+    let split = |label: &silene_model::Text| -> Option<Vec<&'static str>> {
+        let mut said = label.value.to_lowercase();
+        for joint in JOINTS {
+            said = said.replace(joint, "\n");
+        }
+        let mut ids = Vec::new();
+        for word in said.lines().map(str::trim) {
+            let id = lookup(facet, word, label.lang.as_deref())?;
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        (ids.len() > 1).then_some(ids)
+    };
+    let found = concept.labels.iter().find_map(split);
+    found.into_iter().flatten().map(aligned).collect()
 }
 
 #[cfg(test)]
@@ -103,6 +150,7 @@ mod tests {
             let concept = Concept {
                 labels: vec![Text::with_lang(label, lang)],
                 ids: Vec::new(),
+                ..Concept::default()
             };
             align(facet, &concept).map(|a| a.iri)
         };
@@ -119,8 +167,29 @@ mod tests {
         let given = Concept {
             labels: vec!["whatever".into()],
             ids: vec![format!("{AAT}300015050")],
+            ..Concept::default()
         };
         assert_eq!(align(Facet::Type, &given).unwrap().iri, given.ids[0]);
+    }
+
+    #[test]
+    fn a_term_of_several_things_has_all_its_parts_or_none() {
+        let of = |label: &str, lang| {
+            let concept = Concept {
+                labels: vec![Text::with_lang(label, lang)],
+                ..Concept::default()
+            };
+            let parts = parts(Facet::Material, &concept);
+            let labels = parts.iter().map(|a| a.label.unwrap_or("?"));
+            labels.collect::<Vec<_>>().join(" + ")
+        };
+        let oil = "oil paint (paint) + canvas (textile material)";
+        assert_eq!(of("Huile sur toile", None), oil);
+        assert_eq!(of("huile sur toile", Some("fr-FR")), oil);
+        assert_eq!(of("Öl auf Leinwand", Some("de")), oil);
+        assert_eq!(of("Huile sur contreplaqué marin", None), "");
+        assert_eq!(of("Huile", None), "");
+        assert_eq!(of("huile, huile", None), "");
     }
 
     #[test]

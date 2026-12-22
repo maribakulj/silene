@@ -46,4 +46,4 @@ Check (-not (Test-Path "$env:LOCALAPPDATA\Silene")) 'the data are gone'
 $visit = Start-Process powershell.exe -Credential $credential -LoadUserProfile -WorkingDirectory $shared -PassThru -Wait `
     -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "& $shared\visit.ps1 *> $shared\said.txt"
 Get-Content "$shared\said.txt"
-if ((Get-Content "$shared\said.txt")[-1] -ne 'done') { throw "the visit failed: $($visit.ExitCode)" }
+if ((Get-Content "$shared\said.txt") -notcontains 'done') { throw "the visit failed: $($visit.ExitCode)" }

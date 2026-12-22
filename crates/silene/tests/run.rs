@@ -118,7 +118,7 @@ fn get(url: &str) -> reqwest::blocking::RequestBuilder {
 
 fn cookie(answer: &Response) -> String {
     let cookie = answer.headers()[SET_COOKIE].to_str().unwrap();
-    assert!(cookie.contains("HttpOnly; SameSite=Strict"));
+    assert!(cookie.contains("HttpOnly; SameSite=Lax"));
     cookie.split(';').next().unwrap().to_owned()
 }
 

@@ -16,10 +16,10 @@ mod record;
 pub use date::{DateSpan, Point};
 pub use parts::{
     Agent, AgentKind, Attribution, Certainty, Concept, Dimension, Event, EventKind, Identifier,
-    IdentifierKind, Media, MediaKind, Note, NoteKind, Participation, Place, Right, RightScope,
-    Role, Subject, SubjectKind, Text, Title, TitleKind,
+    IdentifierKind, Match, Media, MediaKind, Note, NoteKind, Participation, Place, Right,
+    RightScope, Role, Subject, SubjectKind, Text, Title, TitleKind,
 };
 pub use record::{
-    Archival, Domain, Edition, Kind, Link, Record, Relation, Sensitive, SensitiveKind,
+    Archival, Cited, Domain, Edition, Kind, Link, Record, Relation, Sensitive, SensitiveKind,
     SourceRecord, Unread, Visibility,
 };

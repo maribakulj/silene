@@ -179,6 +179,7 @@ impl Reader<'_> {
             let concept = Concept {
                 labels: vec![Text::with_lang(*piece, whole.lang.as_deref())],
                 ids: Vec::new(),
+                ..Concept::default()
             };
             match facet {
                 Facet::Technique => push_new(&mut out.techniques, concept),
@@ -287,6 +288,7 @@ impl Reader<'_> {
                     ids: self
                         .walk
                         .iris(e.all("eventID").filter(|i| i.text().starts_with("http"))),
+                    ..Concept::default()
                 });
             }
             _ => event.descriptions = names,

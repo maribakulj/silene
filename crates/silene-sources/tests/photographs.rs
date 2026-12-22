@@ -129,13 +129,17 @@ fn run(store: &Store, source: &Source) -> Report {
     })
 }
 
-/// Every byte Silene keeps: the database and the pictures.
+/// Every byte Silene keeps: the database and the pictures. Windows lets nobody
+/// read what is locked: the lock file, which is empty, and SQLite's "-shm",
+/// which holds page numbers and no text.
 fn kept(folder: &Path, out: &mut Vec<u8>) {
     for entry in std::fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
             kept(&path, out);
-        } else {
+        } else if path.extension().is_some_and(|e| e == "lock") {
+            assert_eq!(path.metadata().unwrap().len(), 0);
+        } else if !path.to_string_lossy().ends_with("-shm") {
             out.extend(std::fs::read(path).unwrap());
         }
     }

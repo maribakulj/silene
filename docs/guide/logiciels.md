@@ -61,7 +61,7 @@ Demandez l'ouverture du serveur OAI-PMH ou SRU du catalogue public, ou un export
 
 ### Primo / Alma
 
-Silene le lit par un fichier exporté, ou par un accès que l'éditeur ouvre pour vous.
+Silene le lit directement, à l'adresse de votre catalogue public.
 
 Pour que Silene puisse le lire :
 
@@ -307,7 +307,7 @@ Pour exporter un fichier :
 
 ### CONTENTdm
 
-Silene le lit par un fichier exporté, ou par un accès que l'éditeur ouvre pour vous.
+Silene le lit directement, à l'adresse de votre catalogue public.
 
 Pour que Silene puisse le lire :
 

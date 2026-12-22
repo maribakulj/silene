@@ -29,6 +29,7 @@
 </div>
 <label class="box"><input type="checkbox" name="newest_only" value="1"{% if newest_only %} checked{% endif %}><span>{{ t("x.source.newest_only") }}</span></label>
 <label class="box"><input type="checkbox" name="check_pages" value="1"{% if check_pages %} checked{% endif %}><span>{{ t("x.source.check_pages") }}</span></label>
+{% if direct is not none %}<label class="box"><input type="checkbox" name="direct" value="1"{% if direct %} checked{% endif %} aria-describedby="direct-help"><span>{{ t("x.source.direct") }}<span class="help" id="direct-help">{{ t("x.source.direct_text") }}</span></span></label>{% endif %}
 </fieldset>
 <fieldset><legend>{{ t("x.source.schedule") }}</legend><div class="pair">
 <p class="field"><label for="every">{{ t("x.source.every") }}</label><input id="every" name="every" type="number" min="1" value="{{ every }}" required></p>

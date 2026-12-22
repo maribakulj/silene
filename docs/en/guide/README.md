@@ -13,6 +13,8 @@ Silene reads your catalogue, shows you what the public would see, then publishes
 
 - [Your software, step by step](software.md): where to click so that it can be read, or to get a file out of it.
 - [After publication](afterwards.md): replacing a file, withdrawing some information, closing the catalogue, backing up.
+- [Putting it online on the Internet](online.md): what to ask for, and the move to a server.
+- [Linking names and terms to reference lists](links.md)
 - [When something is stuck](trouble.md)
 - [Installing Silene](../install.md)
 
@@ -32,6 +34,6 @@ Silene asks one question per screen. Your answers are kept: you can close the pa
 
 ## What never leaves
 
-Insurance values, prices, storage locations, loan terms, people's contact details and information about readers are neither published nor even kept by Silene, whatever is ticked.
+Insurance values, prices, storage locations, loan terms, people's contact details and information about readers are neither published, nor copied into Silene's catalogue, whatever is ticked. The file you sent does stay whole in Silene's private folder on your computer, and in its backups.
 
 Photographs, exact locations, names of previous owners and internal notes are only published if you ask for it, one by one.

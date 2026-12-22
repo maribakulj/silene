@@ -566,6 +566,7 @@ async fn entity(
             body["label"] = entity.labels.first().cloned().into();
             body["labels"] = entity.labels.into();
             body["same_as"] = entity.iris.into();
+            body["validated"] = entity.validated.into();
         },
     ))
 }

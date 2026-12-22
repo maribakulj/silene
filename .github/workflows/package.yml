@@ -99,6 +99,14 @@ jobs:
             cp target/release/silene.exe target/release/silene-desktop.exe "bin/$version"
           done
           ls -l bin/*
+      - name: A catalogue made here will move to a server
+        run: python packaging/test/transfer.py "bin/$VERSION/silene.exe" elsewhere/made-on-windows.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: elsewhere-windows
+          path: elsewhere
+          if-no-files-found: error
+          retention-days: 1
       - name: Nothing is needed but Windows
         run: |
           dumpbin=$(ls "/c/Program Files/Microsoft Visual Studio/"*/*/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe | tail -1)
@@ -155,6 +163,14 @@ jobs:
             done
           done
           otool -L "bin/$VERSION/aarch64-apple-darwin"
+      - name: A catalogue made here will move to a server
+        run: python3 packaging/test/transfer.py "bin/$VERSION/x86_64-apple-darwin" elsewhere/made-on-mac.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: elsewhere-mac
+          path: elsewhere
+          if-no-files-found: error
+          retention-days: 1
       - name: Signing certificate
         if: inputs.sign
         env:
@@ -243,7 +259,7 @@ jobs:
           - { kind: msix, os: windows-11-arm }
           - { kind: macos, os: macos-15 }
           - { kind: macos, os: macos-15-intel }
-          - { kind: macos, os: macos-26 }
+          - { kind: macos, os: macos-26-intel }
           - { kind: deb, os: ubuntu-24.04 }
           - { kind: appimage, os: ubuntu-24.04 }
     runs-on: ${{ matrix.os }}
@@ -376,6 +392,33 @@ jobs:
           name: linux
           path: all
       - run: packaging/test/service.sh
+
+  # The service is the same on both, its systemd is not.
+  online:
+    name: Online, ${{ matrix.os }}
+    needs: [linux, windows, macos]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux
+          path: all
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: elsewhere-*
+          path: elsewhere
+          merge-multiple: true
+      - run: packaging/test/online.sh "all/silene-$VERSION-linux-x64.deb" elsewhere/*.zip
 
   container:
     name: Container image

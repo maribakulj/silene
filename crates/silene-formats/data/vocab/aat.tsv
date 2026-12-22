@@ -64,7 +64,7 @@ type	300209202	violoncellos	cello	violoncelle	Violoncello
 type	300198814	censers	censer	encensoir	Weihrauchfass
 type	300037772	chairs (furniture forms)	chair	chaise	Stuhl
 type	300194762	chalices (liturgical vessels)	chalice	calice	Kelch
-type	300027621	charters	charter	charte	Urkunde
+type	300027621	charters	charter	charte	
 type	300210424	chasubles (liturgical vestments)	chasuble	chasuble	Kasel
 type	300038992	chests (case furniture)	chest	coffre	Truhe
 type	300039009	chests of drawers	chest of drawers	commode	Kommode
@@ -182,7 +182,8 @@ type	300033799	oil paintings (visual works)	oil painting	peinture à l'huile	Öl
 type	300198866	oinochoai	oinochoe	œnochoé	Oinochoe
 type	300185396	ostraka	ostracon	ostracon	Ostrakon
 type	300033618	paintings (visual works)	painting	peinture|tableau	Gemälde|Malerei
-type	300220572	pamphlets	pamphlet	brochure	Broschüre
+type	300248280	brochures	brochure	brochure	Broschüre
+type	300220572	pamphlets	pamphlet		
 type	300033656	panel paintings (paintings by form)	panel painting	peinture sur panneau|peinture sur bois	Tafelbild|Tafelgemälde
 type	300055047	papyri (manuscripts)	papyrus	papyrus	Papyrus
 type	300076922	pastels (visual works)	pastel	pastel	Pastellgemälde
@@ -195,7 +196,7 @@ type	300134699	photomontages (visual works)	photomontage	photomontage	Fotomontag
 type	300042909	pianos	piano	piano	Klavier
 type	300404391	picture frames	picture frame	cadre	Bilderrahmen
 type	300037160	pistols	pistol	pistolet	Pistole
-type	300194765	pitchers (vessels)	pitcher	pichet	Kanne
+type	300194765	pitchers (vessels)	pitcher	pichet	
 type	300034104	plans (orthographic projections)	plan	plan	Plan
 type	300010262	plaques (flat objects)	plaque	plaque	Plakette
 type	300042991	plates (general, dishes)	plate	assiette	Teller
@@ -204,7 +205,8 @@ type	300233317	plows (agricultural equipment)	plow	charrue	Pflug
 type	300178235	polyptychs	polyptych	polyptyque	Polyptychon
 type	300179434	portfolios (groups of works)	portfolio	portfolio	Mappenwerk
 type	300037321	postage stamps	postage stamp	timbre-poste	Briefmarke
-type	300026816	postcards	postcard	carte postale	Postkarte|Ansichtskarte
+type	300026816	postcards	postcard	carte postale	Postkarte
+type	300026819	picture postcards	picture postcard	carte postale illustrée	Ansichtskarte|Bildpostkarte
 type	300027221	posters	poster	affiche	Plakat
 type	300034430	preliminary drawings (drawings)	preliminary drawing	dessin préparatoire	Vorzeichnung
 type	300041273	prints (visual works)	print	estampe	Druckgrafik|Druckgraphik
@@ -220,7 +222,7 @@ type	300037086	sabers	saber	sabre	Säbel
 type	300005947	sarcophagi (coffins)	sarcophagus	sarcophage	Sarkophag
 type	300195535	saucers (plates)	saucer	soucoupe	Untertasse
 type	300024671	saws	saw	scie	Säge
-type	300266034	scale models	scale model	maquette	Modell
+type	300266034	scale models	scale model	maquette	
 type	300230813	scarabs (carvings)	scarab	scarabée	Skarabäus
 type	300178688	screen prints	screen print	sérigraphie	Siebdruck|Serigrafie|Serigraphie
 type	300028629	scrolls (information artifacts)	scroll	rouleau	Schriftrolle

@@ -41,6 +41,7 @@ fn concept(e: &Element) -> Option<Concept> {
     Some(Concept {
         labels: vec![text(e)?],
         ids: iris(e),
+        ..Concept::default()
     })
 }
 
@@ -98,6 +99,7 @@ fn agent(e: &Element) -> Option<Agent> {
         birth,
         death,
         nationalities: Vec::new(),
+        ..Agent::default()
     })
 }
 
@@ -387,6 +389,7 @@ fn origin(e: &Element, r: &mut Record) {
                 names: vec![text(t)?],
                 ids: iris(t),
                 coordinates: None,
+                ..Place::default()
             })
         })
         .collect();
@@ -429,6 +432,7 @@ fn subjects(e: &Element) -> Vec<Subject> {
                 names: vec![name],
                 ids,
                 coordinates: None,
+                ..Place::default()
             },
         };
         let kind = match part.name.as_str() {
@@ -458,6 +462,7 @@ fn subjects(e: &Element) -> Vec<Subject> {
                         concept: Concept {
                             labels: vec![t],
                             ids: Vec::new(),
+                            ..Concept::default()
                         },
                     }
                 }
@@ -473,6 +478,7 @@ fn subjects(e: &Element) -> Vec<Subject> {
         let whole = Concept {
             labels: vec![Text::with_lang(words.join(" -- "), e.lang())],
             ids: iris(e),
+            ..Concept::default()
         };
         let single = e.elements().count() == 1;
         let ids = e.elements().filter(|_| single).flat_map(iris);

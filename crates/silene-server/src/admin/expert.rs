@@ -139,6 +139,7 @@ async fn source(page: Page, Path(key): Path<String>) -> Response {
                 public_values => options.public_when.as_ref().map(|p| p.values.join("\n")),
                 newest_only => options.newest_only,
                 check_pages => options.check_pages,
+                direct => can_be_direct(source).then_some(options.direct),
                 every => source.schedule.every_minutes,
                 full => source.schedule.full_every_hours,
                 exclusions,
@@ -171,7 +172,13 @@ async fn change_source(Path(key): Path<String>, Posted { page, fields }: Posted)
     .await
 }
 
+fn can_be_direct(source: &Source) -> bool {
+    use silene_sources::config::Kind::{Elasticsearch, Opensearch, Solr};
+    matches!(source.connection.kind, Elasticsearch | Opensearch | Solr)
+}
+
 fn set_source(source: &mut Source, fields: &Fields) -> Result<(), Trouble> {
+    source.connection.options.direct = can_be_direct(source) && fields.has("direct");
     if let Some(name) = fields.some("name") {
         source.name = name;
     }

@@ -16,6 +16,8 @@ itself:
 - `pmb-8.1.1.8-notice.xml`: what PMB 8.1.1.8 itself answers for a record of
   ours, installed by `tools/qualification/pmb.sh`.
 
+`authorities/` has its own README.md.
+
 - `dspace-demo-formats.xml`, `dspace-demo-marc.xml`, `dspace-demo-mods.xml`:
   the public demonstration of DSpace (10.3-SNAPSHOT),
   `https://demo.dspace.org/server/oai/request`. The lists are cut to their
