@@ -50,6 +50,7 @@ jobs:
           - { test: dspace, install: dspace.sh 9.2 }
           - { test: dspace, install: dspace.sh 8.2 }
           - { test: zebra, install: zebra.sh }
+          - { test: phraseanet, install: phraseanet.sh 4.2.5 }
     name: ${{ matrix.install }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
