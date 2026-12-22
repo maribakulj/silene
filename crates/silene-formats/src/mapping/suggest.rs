@@ -15,6 +15,8 @@ use std::{
     sync::LazyLock,
 };
 
+/// What an export writes where there is nothing.
+const NOTHING: &[&str] = &["", "-", "#N/A", "N/A", "NULL", "NaN", "n/a", "null"];
 const EXAMPLES: usize = 3;
 const EXAMPLE_CHARS: usize = 120;
 
@@ -193,7 +195,6 @@ const FEATURES: &[&str] = &[
     "nationalitat",
     "nationality",
     "nazionalita",
-    "precision",
     "protocol",
     "protocole",
     "rahmen",
@@ -221,22 +222,28 @@ const FEATURES: &[&str] = &[
 ];
 /// Words beside a date that leave it the same date.
 const SAME_DATE: &[&str] = &[
+    "annee",
     "approximatif",
     "approximative",
-    "beginning",
+    "art",
     "begin",
+    "beginning",
     "certain",
     "certaine",
+    "creation",
+    "date",
     "display",
     "end",
     "estime",
     "estimee",
     "exact",
     "exacte",
+    "execution",
     "extreme",
     "format",
     "genau",
     "iso",
+    "jahr",
     "normalise",
     "normalisee",
     "period",
@@ -244,10 +251,13 @@ const SAME_DATE: &[&str] = &[
     "precise",
     "precision",
     "probable",
+    "production",
+    "realisation",
     "ungefahr",
     "verbatim",
     "wort",
     "worten",
+    "year",
 ];
 /// Empty words that mean something at the end of a name: "Datum von", "part of".
 const LAST: &[&str] = &["of", "to", "van", "von"];
@@ -698,7 +708,8 @@ pub fn suggest(rows: &[Row], hint: Option<Domain>) -> Proposal {
             order.push(path);
             Vec::new()
         });
-        held.extend(values.iter().map(|v| v.trim()).filter(|v| !v.is_empty()));
+        let told = values.iter().map(|v| v.trim());
+        held.extend(told.filter(|v| !NOTHING.contains(v)));
     }
     let mut columns: Vec<Suggestion> = order
         .into_iter()

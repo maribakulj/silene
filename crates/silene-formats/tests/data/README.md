@@ -22,15 +22,19 @@ were written before the program was run on them.
 | Set | Columns | What it is | First reading | Now |
 | --- | --- | --- | --- | --- |
 | A | 140 real | The tables the dictionary was written from | not held out | 95 % right, none wrong as sure |
-| B | 362 real | Held out | 82 % right, 2 wrong as sure | 95 %, none |
+| B | 362 real | Held out | 82 % right, 2 wrong as sure | 96 %, none |
 | C | 179 constructed | Column names after the usual exports of TMS, MuseumPlus, Micromusée, PMB, Koha, Piwigo, Darwin Core, Domus, SIRBeC, Adlib, FileMaker and an archive, with the sensitive columns no public export shows; values invented | 92 %, 3 wrong as sure | all |
-| D | 195 real | Held out from the dictionary as corrected with B and C | 79 %, 8 wrong as sure | 92 %, 1 wrong as sure |
+| D | 195 real | Held out from the dictionary as corrected with B and C | 79 %, 8 wrong as sure | 94 %, none |
 
-| E | 810 real, 41 tables | To learn from | | |
-| F | 729 real, 39 tables | Kept aside | | |
+| E | 810 real, 41 tables | To learn from | 74 %, 38 wrong as sure | 88 %, 8 |
+| F | 729 real, 39 tables | Kept aside until the program was corrected with E | 83 %, 15 wrong as sure | 83 %, 17 |
+
+The first reading of F is the figure to quote. Three rules were corrected after
+it; on the whole tables F then gave 84 %. "Now" is what these extracts give, and
+what the test holds.
 
 "Right" counts proposals to confirm and columns rightly left alone. Expect the
-first reading of D on a table never seen. The first readings had the values of
+first reading of F on a table never seen. The first readings had the values of
 every table; here those under a licence that asks for attribution or more keep
 their column names only. At the first reading one sensitive column of B and two
 of D (the names of those who wrote the notices) were proposed, to be confirmed,
