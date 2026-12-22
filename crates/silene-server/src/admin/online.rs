@@ -89,6 +89,8 @@ async fn show(page: Page) -> Response {
                 context! {
                     left,
                     published => !sources.is_empty(),
+                    // The server could not make them again without the folder.
+                    pictures => sources.values().any(|k| k.source.connection.kind == Kind::Folder),
                     letter => page.say_with("x.online.letter", &[("site", &site)]),
                 },
             );
