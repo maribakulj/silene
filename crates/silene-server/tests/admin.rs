@@ -11,8 +11,8 @@ use axum::{
 };
 use serde_json::{Value, json};
 use silene_formats::mapping::{Mapping, Target};
-use silene_model::Domain;
-use silene_policy::{Field, Policy};
+use silene_model::{Domain, Point, Record, SourceRecord, Visibility};
+use silene_policy::{Context, Field, Policy};
 use silene_server::{
     AppState, Language, Settings,
     admin::{
@@ -25,7 +25,7 @@ use silene_sources::{
     config::{Connection, Kind, Source},
     schedule::Schedule,
 };
-use silene_store::Store;
+use silene_store::{Mode, Store};
 use std::{
     fs::File,
     path::{Path, PathBuf},
@@ -2840,4 +2840,29 @@ async fn a_source_that_is_no_longer_read_in_part_is_told() {
     desk.import(&whole).await;
     let (_, page) = desk.page("/admin/s/objects/preview").await;
     assert!(page.contains("only part of the source"), "{page}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_record_named_after_a_file_is_hidden_under_its_exact_name() {
+    let desk = Desktop::new();
+    desk.publish(20).await;
+    // As a folder of photographs may give.
+    let name = " IMG 1.jpg";
+    let record = Record {
+        id: name.to_owned(),
+        ..Record::default()
+    };
+    let store = desk.admin.store();
+    let mut reading = store.begin("objects", Mode::Full, 1).unwrap();
+    let today = Context {
+        today: Point::year(2026),
+    };
+    let record = SourceRecord::new(record, Visibility::Public);
+    let record = Policy::default().apply(record, &today).published();
+    reading.put(&record.unwrap()).unwrap();
+    reading.commit(None, true).unwrap();
+    let id = silene_store::public_id("objects", name);
+    assert!(store.get(&id).unwrap().is_some());
+    hide(&desk, &format!("https://x.example/records/{id}"), "").await;
+    assert_eq!(store.get(&id).unwrap(), None);
 }
