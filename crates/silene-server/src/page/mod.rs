@@ -746,6 +746,7 @@ mod tests {
         for file in std::fs::read_dir("src/page/templates").expect("templates") {
             let text = std::fs::read_to_string(file.expect("file").path()).expect("readable");
             let text = text.replace("t('", "t(\"").replace("')", "\")");
+            let text = text.replace("split(", "");
             for call in text.split("t(\"").skip(1) {
                 let key = call.split('"').next().unwrap_or_default();
                 assert!(words::find(Language::French, key).is_some(), "{key}");
