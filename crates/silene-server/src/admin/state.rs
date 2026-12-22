@@ -1,11 +1,15 @@
 //! What the administration remembers: what is published, what is being
 //! prepared, and what the last readings gave. No value of a record is here.
 
-use super::{program::Program, readings::Readings, looks::Looks, secrets::SecretFile, secrets};
+use super::{
+    looks::Looks,
+    program::Program,
+    readings::{Hold, Readings},
+    secrets::{self, SecretFile},
+};
 use crate::{Access, ApiKey, AppState, Language, Settings, default_formats};
 use serde::{Deserialize, Serialize};
 use silene_formats::Site;
-use silene_policy::Policy;
 use silene_sources::{
     config::{Credential, Secrets as _, Source},
     http::Network,
@@ -36,7 +40,7 @@ pub struct Prefs {
     pub open: bool,
     /// Sources whose stored records may hold what was just withdrawn: nothing
     /// is open until each was filtered or read again.
-    pub held: BTreeSet<String>,
+    pub held: BTreeMap<String, Hold>,
     /// Who can open the public pages was answered.
     pub reach_chosen: bool,
     pub site: SiteInfo,
@@ -291,17 +295,4 @@ impl AdminState {
     pub(super) fn uploads(&self, key: &str) -> PathBuf {
         self.0.data.join(super::UPLOADS).join(key)
     }
-}
-
-/// Whether `new` shows the public anything less than `old`, whatever the
-/// records hold.
-pub(super) fn is_stricter(old: &Policy, new: &Policy) -> bool {
-    !old.fields.is_subset(&new.fields)
-        || (old.unknown_visibility_is_public && !new.unknown_visibility_is_public)
-        || new.exclusions.iter().any(|e| !old.exclusions.contains(e))
-        || match (&old.collections, &new.collections) {
-            (_, None) => false,
-            (None, Some(_)) => true,
-            (Some(old), Some(new)) => !old.is_subset(new),
-        }
 }

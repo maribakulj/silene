@@ -1,0 +1,388 @@
+//! Readings in the background: one at a time for each source, on the schedule
+//! or when asked, stopped when asked. And what stands between a change of the
+//! rules and the public pages.
+
+use super::state::{AdminState, Kept, Outcome};
+use serde::{Deserialize, Serialize};
+use silene_model::{SourceRecord, Visibility};
+use silene_policy::{Context, Decision, Field, Policy, Selector};
+use silene_sources::{
+    config::Source,
+    failure::{Code, Failure},
+    http::Cancel,
+    schedule::Scheduler,
+    sync::{Report, Request, sync},
+};
+use silene_store::{Change, Error, Mode, Set};
+use std::{
+    collections::BTreeMap,
+    sync::{
+        Condvar, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, Instant},
+};
+
+const TICK: Duration = Duration::from_secs(5);
+/// Others wait for their turn: this computer has other things to do.
+const AT_ONCE: usize = 2;
+const PAGE: u32 = 200;
+
+/// Why a source is not shown until it is dealt with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Hold {
+    /// The new rules can be applied to what is stored: it takes a moment.
+    Filter,
+    /// Only a new reading can tell what must go.
+    Read,
+}
+
+#[derive(Default)]
+pub struct Readings {
+    live: Mutex<BTreeMap<String, Live>>,
+    scheduler: Mutex<Scheduler>,
+    changed: Condvar,
+    stopping: AtomicBool,
+}
+
+struct Live {
+    cancel: Cancel,
+    report: Report,
+    since: Instant,
+}
+
+/// A reading under way, for a page.
+#[derive(Debug, Clone)]
+pub struct Progress {
+    pub report: Report,
+    pub elapsed: Duration,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// What stands between the old rules and the new ones for what is already
+/// stored. `None`: the public may go on seeing it until the next reading.
+pub fn hold(old: &Source, new: &Source) -> Option<Hold> {
+    let moved = {
+        // Another place, or other columns: what is stored is not of it.
+        let (a, b) = (&old.connection, &new.connection);
+        let mut options = b.options.clone();
+        options.check_pages = a.options.check_pages;
+        (a.kind, &a.address, &a.options) != (b.kind, &b.address, &options)
+            || old.mapping != new.mapping
+    };
+    if moved || (old.policy.unknown_visibility_is_public && !new.policy.unknown_visibility_is_public)
+    {
+        return Some(Hold::Read);
+    }
+    let shown = |field: &Field| old.policy.allows(field);
+    let tested: Vec<Field> = new
+        .policy
+        .exclusions
+        .iter()
+        .filter(|e| !old.policy.exclusions.contains(e))
+        .map(|e| match &e.selector {
+            Selector::Type => Field::Types,
+            Selector::Collection => Field::Collections,
+            Selector::Extra { name } => Field::Extra(name.clone()),
+        })
+        .chain((!keeps(&old.policy, &new.policy)).then_some(Field::Collections))
+        .collect();
+    if !tested.iter().all(shown) {
+        // The stored records do not hold what the new rule looks at.
+        return Some(Hold::Read);
+    }
+    let fewer = !old.policy.fields.is_subset(&new.policy.fields);
+    (fewer || !tested.is_empty()).then_some(Hold::Filter)
+}
+
+/// Every collection shown before still is.
+fn keeps(old: &Policy, new: &Policy) -> bool {
+    match (&old.collections, &new.collections) {
+        (_, None) => true,
+        (None, Some(_)) => false,
+        (Some(old), Some(new)) => old.is_subset(new),
+    }
+}
+
+impl AdminState {
+    /// Finishes what a stopped program left, then reads on schedule until
+    /// [`AdminState::stop`].
+    pub fn start(&self) -> silene_store::Result<()> {
+        for key in self.sources()?.keys() {
+            let ended = self.outcome(key)?.map(|o| o.ended);
+            lock(&self.0.readings.scheduler).remember(key, ended);
+        }
+        for key in self.prefs().held.keys() {
+            self.read(key, Request::default());
+        }
+        let admin = self.clone();
+        std::thread::spawn(move || {
+            while !admin.0.readings.stopping.load(Ordering::Relaxed) {
+                if let Err(error) = admin.read_what_is_due() {
+                    tracing::error!(%error, "schedule");
+                }
+                let live = lock(&admin.0.readings.live);
+                drop(admin.0.readings.changed.wait_timeout(live, TICK));
+            }
+        });
+        Ok(())
+    }
+
+    /// Stops every reading, and waits a little for them to end.
+    pub fn stop(&self) {
+        self.0.readings.stopping.store(true, Ordering::Relaxed);
+        self.0.looks.stop();
+        let end = Instant::now() + Duration::from_secs(5);
+        let mut live = lock(&self.0.readings.live);
+        live.values().for_each(|l| l.cancel.cancel());
+        while !live.is_empty() && Instant::now() < end {
+            let left = Duration::from_millis(200);
+            live = match self.0.readings.changed.wait_timeout(live, left) {
+                Ok((live, _)) => live,
+                Err(poisoned) => poisoned.into_inner().0,
+            };
+        }
+    }
+
+    fn read_what_is_due(&self) -> silene_store::Result<()> {
+        let now = self.store().now();
+        for (key, kept) in self.sources()? {
+            let next = lock(&self.0.readings.scheduler).next(&key, &kept.source.schedule);
+            if next.is_some_and(|next| next <= now) && self.waits_for(&key)?.is_none() {
+                self.read(&key, Request::default());
+            }
+        }
+        Ok(())
+    }
+
+    /// The reading of a source that would empty it waits for the operator.
+    fn waits_for(&self, key: &str) -> silene_store::Result<Option<Outcome>> {
+        Ok(self.outcome(key)?.filter(|o| {
+            !o.settled && o.failure.as_ref().is_some_and(|f| f.0 == Code::Shrunk.name())
+        }))
+    }
+
+    /// When the source is read again by itself.
+    pub(super) fn next_reading(&self, kept: &Kept) -> Option<i64> {
+        lock(&self.0.readings.scheduler).next(&kept.source.key, &kept.source.schedule)
+    }
+
+    pub(super) fn progress(&self, key: &str) -> Option<Progress> {
+        lock(&self.0.readings.live).get(key).map(|live| Progress {
+            report: live.report.clone(),
+            elapsed: live.since.elapsed(),
+        })
+    }
+
+    pub(super) fn cancel_reading(&self, key: &str) {
+        if let Some(live) = lock(&self.0.readings.live).get(key) {
+            live.cancel.cancel();
+        }
+    }
+
+    /// Waits for the end of a reading, but not longer than `limit`.
+    pub(super) fn wait_for_reading(&self, key: &str, limit: Duration) {
+        let end = Instant::now() + limit;
+        let mut live = lock(&self.0.readings.live);
+        while live.contains_key(key) {
+            let left = end.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return;
+            }
+            live = match self.0.readings.changed.wait_timeout(live, left) {
+                Ok((live, _)) => live,
+                Err(poisoned) => poisoned.into_inner().0,
+            };
+        }
+    }
+
+    /// Starts reading a source in force. `false`: it is being read already, or
+    /// too many others are.
+    pub(super) fn read(&self, key: &str, request: Request) -> bool {
+        let cancel = Cancel::default();
+        {
+            let mut live = lock(&self.0.readings.live);
+            let full = live.len() >= AT_ONCE && !self.prefs().held.contains_key(key);
+            if full || live.contains_key(key) || !lock(&self.0.readings.scheduler).start(key) {
+                return false;
+            }
+            let now = Live {
+                cancel: cancel.clone(),
+                report: Report::default(),
+                since: Instant::now(),
+            };
+            live.insert(key.to_owned(), now);
+        }
+        let (admin, key) = (self.clone(), key.to_owned());
+        std::thread::spawn(move || {
+            let ended = Ending(&admin, &key);
+            let outcome = admin.read_now(&key, request, &cancel);
+            let stopped = admin.0.readings.stopping.load(Ordering::Relaxed);
+            let succeeded = outcome.is_ok();
+            // Silene closing is not a failure to tell anyone about.
+            if succeeded || !stopped {
+                admin.conclude(&key, outcome);
+            }
+            lock(&admin.0.readings.scheduler).finish(&key, succeeded, admin.store().now());
+            drop(ended);
+        });
+        true
+    }
+
+    fn read_now(&self, key: &str, request: Request, cancel: &Cancel) -> Result<Report, Failure> {
+        let kept = self
+            .source(key)?
+            .ok_or_else(|| Failure::new(Code::BadConfiguration, "no such source"))?;
+        if self.prefs().held.get(key) == Some(&Hold::Filter) {
+            self.filter_again(&kept.source)?;
+            self.release(key)?;
+        }
+        let prefs = self.prefs();
+        let access = self.access(&prefs.network, cancel);
+        let report = sync(
+            self.store(),
+            &kept.source,
+            &access,
+            request,
+            &mut |report| {
+                if let Some(live) = lock(&self.0.readings.live).get_mut(key) {
+                    live.report = report.clone();
+                }
+            },
+        )?;
+        self.release(key)?;
+        Ok(report)
+    }
+
+    fn release(&self, key: &str) -> silene_store::Result<()> {
+        if self.prefs().held.contains_key(key) {
+            self.change(|p| {
+                p.held.remove(key);
+            })?;
+        }
+        Ok(())
+    }
+
+    /// Passes what is stored through the new rules, without the source: what
+    /// they withdraw is gone in a moment, even if the source does not answer.
+    fn filter_again(&self, source: &Source) -> silene_store::Result<()> {
+        let store = self.store();
+        let set = Set::Source(source.key.clone());
+        let context = Context {
+            today: self.today(),
+        };
+        let mut reading = store.begin(&source.key, Mode::Full, source.policy.revision)?;
+        let mut from: Option<String> = None;
+        loop {
+            let page = store.changes(None, None, Some(&set), from.as_deref(), PAGE)?;
+            for change in page.changes {
+                let Change::Present(item) = change else {
+                    continue;
+                };
+                let stored = SourceRecord::new((*item.record).clone(), Visibility::Public);
+                if let Decision::Publish { record, .. } = source.policy.apply(stored, &context) {
+                    reading.put(&record)?;
+                }
+            }
+            from = page.next;
+            if from.is_none() {
+                break;
+            }
+        }
+        reading.commit(None, true)?;
+        Ok(())
+    }
+
+    fn conclude(&self, key: &str, result: Result<Report, Failure>) {
+        let before = self.outcome(key).ok().flatten().unwrap_or_default();
+        let outcome = match result {
+            Ok(report) => {
+                tracing::info!(source = key, records = report.records, "read");
+                Outcome {
+                    ended: self.store().now(),
+                    report: Some(report),
+                    ..Outcome::default()
+                }
+            }
+            // The operator stopped it: they know.
+            Err(failure) if failure.code == Code::Cancelled => before,
+            Err(failure) => {
+                tracing::warn!(source = key, %failure, "not read");
+                Outcome {
+                    ended: self.store().now(),
+                    failure: Some((failure.code.name().to_owned(), failure.detail)),
+                    settled: false,
+                    report: before.report,
+                }
+            }
+        };
+        if let Err(error) = self.set_outcome(key, &outcome) {
+            tracing::error!(%error, "outcome");
+        }
+    }
+
+    /// Puts a source in force. What it withdraws is out of reach before this
+    /// returns.
+    pub(super) fn put_in_force(&self, mut kept: Kept) -> Result<(), Error> {
+        let key = kept.source.key.clone();
+        let old = self.source(&key)?;
+        if let Some(old) = &old {
+            kept.source.policy.revision = old.source.policy.revision;
+            if kept.source == old.source {
+                return self.set_source(&kept);
+            }
+            kept.source.policy.revision += 1;
+            if let Some(hold) = hold(&old.source, &kept.source) {
+                self.change(|p| {
+                    // An older hold may ask for more.
+                    let held = p.held.entry(key.clone()).or_insert(hold);
+                    if hold == Hold::Read {
+                        *held = hold;
+                    }
+                })?;
+            }
+        }
+        // A reading under the old rules must not end after the new ones.
+        self.cancel_reading(&key);
+        self.wait_for_reading(&key, Duration::from_secs(60));
+        self.set_source(&kept)?;
+        // Due at once, should the reading asked for now find no room.
+        lock(&self.0.readings.scheduler).remember(&key, None);
+        self.change(|p| p.open = p.open || old.is_none())
+    }
+
+    /// Takes a source away, and at once everything it published.
+    pub(super) fn withdraw(&self, key: &str) -> Result<(), super::view::Trouble> {
+        self.cancel_reading(key);
+        self.wait_for_reading(key, Duration::from_secs(60));
+        let credential = self.source(key)?.and_then(|k| k.source.connection.credential);
+        self.store().forget_source(key)?;
+        self.forget_source(key)?;
+        self.drop_draft(key)?;
+        self.0.looks.forget(key);
+        if let Some(name) = credential {
+            self.0.secrets.forget(&name)?;
+        }
+        std::fs::remove_dir_all(self.uploads(key)).ok();
+        let none_left = self.sources()?.is_empty();
+        self.change(|p| {
+            p.held.remove(key);
+            p.open &= !none_left;
+        })?;
+        Ok(())
+    }
+}
+
+/// Frees the source however the thread ends.
+struct Ending<'a>(&'a AdminState, &'a str);
+
+impl Drop for Ending<'_> {
+    fn drop(&mut self) {
+        lock(&self.0.0.readings.live).remove(self.1);
+        self.0.0.readings.changed.notify_all();
+    }
+}
