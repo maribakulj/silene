@@ -1,0 +1,39 @@
+# What the dependencies may be: `cargo deny check`. Run every night and each
+# time they change (.github/workflows/dependencies.yml).
+[graph]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc",
+    "x86_64-apple-darwin",
+    "aarch64-apple-darwin",
+]
+
+[advisories]
+# An exception names the advisory, why it does not concern Silene, and when to
+# look again.
+ignore = []
+
+[licenses]
+# All allow Silene to be given away in binary form, if their text goes with it:
+# crates/silene/licences.txt.
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
