@@ -1,4 +1,5 @@
 #![allow(clippy::unwrap_used)]
+use silene_formats::names::entity_id;
 use silene_model::*;
 use silene_policy::*;
 use silene_store::*;
@@ -159,6 +160,40 @@ fn a_reading_that_stops_changes_nothing() {
     assert_eq!(again.source_state("a").unwrap().unwrap().records, 1);
 }
 
+/// A program being started holds, for a moment, a copy of every file open here.
+#[test]
+fn a_closed_store_opens_again_while_programs_start() {
+    let b = Bench::new();
+    let path = b.folder.path().join("silene.db");
+    let mut store = b.store;
+    let over = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|threads| {
+        for _ in 0..3 {
+            threads.spawn(|| {
+                while !over.load(Ordering::SeqCst) {
+                    std::process::Command::new(std::env::current_exe().unwrap())
+                        .arg("--list")
+                        .output()
+                        .unwrap();
+                }
+            });
+        }
+        let mut refused = 0;
+        for _ in 0..300 {
+            assert!(matches!(open(&path, &b.time), Err(Error::InUse)));
+            drop(store);
+            store = loop {
+                match open(&path, &b.time) {
+                    Ok(store) => break store,
+                    Err(_) => refused += 1,
+                }
+            };
+        }
+        over.store(true, Ordering::SeqCst);
+        assert_eq!(refused, 0);
+    });
+}
+
 #[test]
 fn a_newer_store_is_refused() {
     let folder = tempfile::tempdir().unwrap();
@@ -206,7 +241,10 @@ fn only_what_was_served_leaves_a_trace() {
     assert_eq!(b.store.get("a_1").unwrap(), None);
     // It comes back: no longer deleted.
     b.full("a", &[titled("1", "Un")]);
-    let all = b.store.changes(None, None, None, None, 100).unwrap();
+    let all = b
+        .store
+        .changes(None, None, &Among::default(), None, 100)
+        .unwrap();
     assert!(matches!(all.changes[..], [Change::Present(_)]));
 }
 
@@ -443,7 +481,10 @@ fn suggestions_complete_any_word_of_a_name() {
             .suggest(typed, 10)
             .unwrap()
             .into_iter()
-            .map(|s| (s.facet, s.value.label, s.value.count))
+            .filter_map(|s| match s {
+                Suggestion::Value { facet, value } => Some((facet, value.label, value.count)),
+                Suggestion::Record { .. } => None,
+            })
             .collect()
     };
     assert_eq!(say("BOU"), [(Facet::Maker, "Eugène Boudin".to_owned(), 2)]);
@@ -453,12 +494,161 @@ fn suggestions_complete_any_word_of_a_name() {
     assert_eq!(say("*"), []);
 }
 
+#[test]
+fn suggestions_complete_titles() {
+    let b = Bench::new();
+    b.full(
+        "a",
+        &[
+            titled("1", "Vue du port de Brest"),
+            titled("2", "Port de pêche"),
+            titled("3", "PORT DE PÊCHE"),
+            note(titled("4", "Brume"), "Un port"),
+            painting("5", "Barques", "Portail, Jacques", "1740", "sanguine"),
+        ],
+    );
+    let say = |typed: &str, limit| -> Vec<String> {
+        let found = b.store.suggest(typed, limit).unwrap().into_iter();
+        found
+            .map(|s| match s {
+                Suggestion::Value { value, .. } => value.label,
+                Suggestion::Record { id, title } => format!("{id} {title}"),
+            })
+            .collect()
+    };
+    // Those that start so come first, and one title stands for its equals.
+    assert_eq!(
+        say("por", 10),
+        [
+            "Portail, Jacques",
+            "a_2 Port de pêche",
+            "a_1 Vue du port de Brest"
+        ]
+    );
+    assert_eq!(say("por", 2), ["Portail, Jacques", "a_2 Port de pêche"]);
+    assert_eq!(say("brest", 1), ["a_1 Vue du port de Brest"]);
+    assert_eq!(say("port de pe", 10), ["a_2 Port de pêche"]);
+}
+
+#[test]
+fn singular_and_plural_answer_each_other_the_word_typed_first() {
+    let b = Bench::new();
+    b.full(
+        "a",
+        &[
+            titled("1", "Peintures murales"),
+            note(titled("2", "Coupe"), "Fragments de peinture"),
+            titled("3", "Peinture sur verre"),
+            titled("4", "Tableaux flamands"),
+            titled("5", "Un tableau flamand"),
+            titled("6", "Cour de ferme"),
+            titled("7", "Cours de dessin"),
+            titled("8", "Arts-et-métiers"),
+        ],
+    );
+    assert_eq!(b.found("peinture"), ["3", "2", "1"]);
+    assert_eq!(b.found("PEINTURES"), ["1", "3", "2"]);
+    assert_eq!(b.found("tableau flamand"), ["5", "4"]);
+    // Words that both change, or only one of them.
+    assert_eq!(b.found("tableaux flamand").len(), 2);
+    assert_eq!(b.found("cours"), ["7"]);
+    assert_eq!(b.found("cour"), ["6"]);
+    // In one piece, as it is written.
+    assert_eq!(b.found("arts-et-métiers"), ["8"]);
+    assert_eq!(b.found("arts-et-métier"), [""; 0]);
+    let query = |title: bool, sort| Query {
+        text: (!title).then(|| "peintures".to_owned()),
+        title: title.then(|| "peintures".to_owned()),
+        sort,
+        limit: 10,
+        ..Query::default()
+    };
+    assert_eq!(b.ids(query(true, Sort::Relevance)), ["1", "3"]);
+    assert_eq!(b.ids(query(false, Sort::Title)).len(), 3);
+    let page = b.store.search(&query(false, Sort::Relevance)).unwrap();
+    let (text, marks) = page.hits[2].snippet.clone().unwrap();
+    assert_eq!(&text[marks[0].0..marks[0].1], "peinture");
+    // Both forms leave the index with their record.
+    b.full("a", &[titled("9", "Vase")]);
+    assert_eq!(b.found("peinture"), [""; 0]);
+}
+
+/// Many records share a word: what is kept in memory for them must follow the
+/// store, and give what a plain reading gives.
+#[test]
+fn answers_kept_in_memory_follow_every_change() {
+    let b = Bench::new();
+    let many = |maker: &str| -> Vec<Record> {
+        (0..6_000)
+            .map(|n| {
+                let material = if n % 3 == 0 { "huile" } else { "encre" };
+                let title = format!("Vue numéro {n}");
+                painting(&n.to_string(), &title, maker, "1838", material)
+            })
+            .collect()
+    };
+    b.full("a", &many("Hugo"));
+    let ask = |offset| {
+        let page = b.store.search(&Query {
+            text: Some("vues".to_owned()),
+            offset,
+            limit: 100,
+            facets: vec![Facet::Material, Facet::Maker],
+            facet_size: 10,
+            ..Query::default()
+        });
+        page.unwrap()
+    };
+    let values = |page: &Page, facet| -> Vec<(String, u64)> {
+        let values = page.facets[&facet].iter();
+        values.map(|v| (v.label.clone(), v.count)).collect()
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    for offset in (0..6_000).step_by(100) {
+        let page = ask(offset);
+        assert_eq!(page.total, 6_000);
+        seen.extend(page.hits.into_iter().map(|h| h.item.id));
+    }
+    assert_eq!(seen.len(), 6_000);
+    let page = ask(0);
+    assert_eq!(
+        values(&page, Facet::Material),
+        [("encre".to_owned(), 4_000), ("huile".to_owned(), 2_000)]
+    );
+    let mut r = b.store.begin("a", Mode::Incremental, 1).unwrap();
+    r.delete("0").unwrap();
+    r.put(&public(painting("1", "Vue", "Sand", "1838", "huile")))
+        .unwrap();
+    r.commit(None, false).unwrap();
+    drop(r);
+    let page = ask(0);
+    assert_eq!(page.total, 5_999);
+    assert_eq!(
+        values(&page, Facet::Material),
+        [("encre".to_owned(), 3_999), ("huile".to_owned(), 2_000)]
+    );
+    assert_eq!(
+        values(&page, Facet::Maker),
+        [("Hugo".to_owned(), 5_998), ("Sand".to_owned(), 1)]
+    );
+    b.store.forget_source("a").unwrap();
+    assert_eq!(ask(0).total, 0);
+}
+
 fn harvest(b: &Bench, from: Option<&str>, until: Option<&str>, set: Option<&Set>) -> Vec<String> {
+    let among = Among {
+        set,
+        ..Among::default()
+    };
+    listed(b, from, until, &among)
+}
+
+fn listed(b: &Bench, from: Option<&str>, until: Option<&str>, among: &Among) -> Vec<String> {
     let (mut out, mut resume) = (Vec::new(), None);
     loop {
         let page = b
             .store
-            .changes(from, until, set, resume.as_deref(), 7)
+            .changes(from, until, among, resume.as_deref(), 7)
             .unwrap();
         for change in page.changes {
             out.push(match change {
@@ -512,7 +702,9 @@ fn the_change_list_is_whole_and_ordered() {
     assert_eq!(b.store.earliest_change().unwrap(), Some(rfc3339(NOON + 1)));
     for bad in ["x", "1.r", "-1.r.0", "1.z.1", "1.r.-2"] {
         assert!(
-            b.store.changes(None, None, None, Some(bad), 5).is_err(),
+            b.store
+                .changes(None, None, &Among::default(), Some(bad), 5)
+                .is_err(),
             "{bad}"
         );
     }
@@ -978,4 +1170,124 @@ fn pictures_of_a_stopped_reading_wait_for_it() {
     std::fs::remove_file(&path).unwrap();
     let store = open(&path, &time).unwrap();
     assert_eq!(pictures(&store), 0, "nothing cites them any more");
+}
+
+fn unit(id: &str, above: &[&str]) -> Record {
+    let link = |id: &&str| Link {
+        record_id: Some((*id).to_owned()),
+        ..Link::default()
+    };
+    let mut r = titled(id, &format!("Unit {id}"));
+    r.kind = Kind::ArchivalUnit;
+    r.archival = Some(Archival {
+        ancestors: above.iter().map(link).collect(),
+        ..Archival::default()
+    });
+    r
+}
+
+#[test]
+fn a_tree_stands_on_the_levels_that_are_published() {
+    let b = Bench::new();
+    let whole = [
+        unit("file", &["fonds", "series"]),
+        unit("fonds", &[]),
+        unit("series", &["fonds"]),
+        unit("last", &["fonds"]),
+        titled("else", "Vase"),
+    ];
+    b.full("a", &whole);
+    let tree = || -> Vec<(usize, String)> {
+        let top = b.store.get("a_fonds").unwrap().unwrap();
+        let all = b.store.tree(top).map(Result::unwrap);
+        all.map(|(depth, p)| (depth, p.record.id.clone())).collect()
+    };
+    let at = |depth, id: &str| (depth, id.to_owned());
+    assert_eq!(
+        tree(),
+        [
+            at(0, "fonds"),
+            at(1, "series"),
+            at(2, "file"),
+            at(1, "last")
+        ]
+    );
+    let tops = Among {
+        kinds: &[Kind::ArchivalUnit],
+        tops: true,
+        ..Among::default()
+    };
+    let since = |time: i64| listed(&b, Some(&rfc3339(time)), None, &tops);
+    assert_eq!(since(0), ["a_fonds"]);
+    // The series is withheld: its file moves up, and the fonds has changed.
+    b.wait(100);
+    let without: Vec<Record> = whole.iter().filter(|r| r.id != "series").cloned().collect();
+    b.full("a", &without);
+    assert_eq!(tree(), [at(0, "fonds"), at(1, "file"), at(1, "last")]);
+    assert_eq!(since(NOON + 100), ["a_fonds", "-a_series"]);
+    // A change two levels down, then one elsewhere.
+    b.full("a", &whole);
+    b.wait(100);
+    let mut r = b.store.begin("a", Mode::Incremental, 1).unwrap();
+    let mut file = whole[0].clone();
+    file.titles[0].text.value = "Changed".to_owned();
+    r.put(&public(file)).unwrap();
+    r.commit(None, false).unwrap();
+    drop(r);
+    assert_eq!(since(NOON + 200), ["a_fonds"]);
+    assert_eq!(tree().len(), 4);
+    b.wait(100);
+    let mut r = b.store.begin("a", Mode::Incremental, 1).unwrap();
+    r.put(&public(titled("else", "Coupe"))).unwrap();
+    r.commit(None, false).unwrap();
+    drop(r);
+    assert!(
+        b.store
+            .changes(Some(&rfc3339(NOON + 300)), None, &tops, None, 9)
+            .unwrap()
+            .changes
+            .is_empty()
+    );
+    // Without its top, each part is one.
+    b.full("a", &whole[2..]);
+    assert_eq!(
+        since(NOON + 300),
+        ["a_last", "a_series", "-a_file", "-a_fonds"]
+    );
+}
+
+#[test]
+fn units_that_hold_each_other_do_not_turn_round() {
+    let b = Bench::new();
+    b.full(
+        "a",
+        &[unit("1", &["2"]), unit("2", &["1"]), unit("3", &["3"])],
+    );
+    let top = b.store.get("a_1").unwrap().unwrap();
+    assert_eq!(b.store.tree(top).count(), 2);
+}
+
+#[test]
+fn every_record_is_walked_once_while_others_change() {
+    let b = Bench::new();
+    let of = |title: &str| -> Vec<Record> {
+        let one = |i: u32| {
+            let mut r = titled(&i.to_string(), title);
+            r.collections = vec![Concept::label(if i.is_multiple_of(2) {
+                "Pairs"
+            } else {
+                "Impairs"
+            })];
+            r
+        };
+        (0..500).map(one).collect()
+    };
+    b.full("a", &of("A"));
+    let mut all = b.store.records();
+    let mut ids: Vec<String> = all.by_ref().take(250).map(|r| r.unwrap().id).collect();
+    b.full("a", &of("B"));
+    ids.extend(all.map(|r| r.unwrap().id));
+    assert_eq!(ids, (0..500).map(|i| format!("a_{i}")).collect::<Vec<_>>());
+    assert_eq!(b.store.records_in(&collection_slug("Pairs")).count(), 250);
+    assert_eq!(b.store.records_in("none").count(), 0);
 }

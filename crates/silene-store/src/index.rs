@@ -1,11 +1,8 @@
 //! What of a public record is searched, counted and linked. It only sees a
 //! [`PublicRecord`]: nothing withheld can be counted or suggested.
 
-use crate::{
-    Facet,
-    names::{EntityKind, collection_slug, entity_id, public_id},
-    text::fold,
-};
+use crate::{Facet, names::collection_slug, plural::singulars, text::fold};
+use silene_formats::names::{self, EntityKind, public_id};
 use silene_model::{
     Agent, Certainty, Concept, Event, EventKind, Kind, Link, Place, Relation, SubjectKind, Text,
 };
@@ -51,10 +48,13 @@ pub(crate) struct Term {
 pub(crate) struct Indexed {
     pub title: String,
     pub text: String,
+    /// The singulars that are in neither of them.
+    pub title_one: String,
+    pub text_one: String,
     pub title_key: Option<String>,
     pub years: Option<(i32, i32)>,
     /// The public identifier of the record it is part of.
-    pub parent: Option<String>,
+    pub above: Vec<String>,
     pub terms: BTreeSet<Term>,
 }
 
@@ -69,6 +69,14 @@ impl Indexed {
     fn say_all<'a>(&mut self, texts: impl IntoIterator<Item = &'a Text>) {
         for t in texts {
             self.say(&t.value);
+            self.language(t);
+        }
+    }
+
+    /// Linked Art gives the language of a text a name of its own.
+    fn language(&mut self, text: &Text) {
+        if let Some(code) = &text.lang {
+            self.named(&Concept::label(code.as_str()));
         }
     }
 
@@ -85,8 +93,14 @@ impl Indexed {
         }
     }
 
-    fn entity(&mut self, kind: EntityKind, iris: &[String], label: Option<&str>) {
-        if let Some(key) = entity_id(kind, iris, label) {
+    fn entity(
+        &mut self,
+        kind: EntityKind,
+        id: Option<String>,
+        iris: &[String],
+        label: Option<&str>,
+    ) {
+        if let Some(key) = id {
             self.terms.insert(Term {
                 kind: entity_code(kind),
                 key,
@@ -100,12 +114,17 @@ impl Indexed {
         }
     }
 
+    fn named(&mut self, c: &Concept) {
+        let id = names::concept_id(c);
+        self.entity(EntityKind::Concept, id, &c.ids, c.first_label());
+    }
+
     fn concept(&mut self, facet: Option<Facet>, concept: &Concept) {
         self.say_all(&concept.labels);
         if let (Some(facet), Some(label)) = (facet, concept.first_label()) {
             self.facet(facet, label, &concept.ids);
         }
-        self.entity(EntityKind::Concept, &concept.ids, concept.first_label());
+        self.named(concept);
     }
 
     fn concepts(&mut self, facet: Option<Facet>, concepts: &[Concept]) {
@@ -119,7 +138,9 @@ impl Indexed {
         if let (Some(facet), Some(name)) = (facet, agent.first_name()) {
             self.facet(facet, name, &[]);
         }
-        self.entity(EntityKind::Agent, &agent.ids, agent.first_name());
+        let id = names::agent_id(agent);
+        self.entity(EntityKind::Agent, id, &agent.ids, agent.first_name());
+        self.concepts(None, &agent.nationalities);
     }
 
     fn place(&mut self, place: &Place) {
@@ -127,7 +148,8 @@ impl Indexed {
         if let Some(name) = place.first_name() {
             self.facet(Facet::Place, name, &[]);
         }
-        self.entity(EntityKind::Place, &place.ids, place.first_name());
+        let id = names::place_id(place);
+        self.entity(EntityKind::Place, id, &place.ids, place.first_name());
     }
 
     fn link(&mut self, link: &Link) {
@@ -137,10 +159,15 @@ impl Indexed {
     fn event(&mut self, event: &Event) {
         let making = is_making(event.kind);
         if let Some(label) = &event.label {
-            self.say_all(&label.labels);
+            self.concept(None, label);
+            if event.kind == EventKind::Exhibition {
+                let id = names::entity_id(EntityKind::Event, &label.ids, label.first_label());
+                self.entity(EntityKind::Event, id, &label.ids, label.first_label());
+            }
         }
         for p in &event.participations {
             self.agent(p.is_maker().then_some(Facet::Maker), &p.agent);
+            p.role_label.iter().for_each(|r| self.named(r));
         }
         if let Some(d) = event.date.as_ref().and_then(|d| d.display.as_ref()) {
             self.say(&d.value);
@@ -185,28 +212,35 @@ fn years(record: &PublicRecord) -> Option<(i32, i32)> {
 }
 
 /// The snake_case name serde gives a unit variant.
-fn name_of(value: &impl serde::Serialize) -> String {
+pub(crate) fn name_of(value: &impl serde::Serialize) -> String {
     serde_json::to_value(value)
         .ok()
         .and_then(|v| v.as_str().map(str::to_owned))
         .unwrap_or_default()
 }
 
-/// The record's own identifier of what this one is directly part of.
-pub(crate) fn parent_record(record: &PublicRecord) -> Option<&str> {
-    record
-        .relations
+/// The levels a record names above it, the nearest first, by public
+/// identifier: whether they are published or not.
+fn above(source: &str, record: &PublicRecord) -> Vec<String> {
+    let parts = record.relations.iter().filter_map(|r| match r {
+        Relation::PartOf { link } => Some(link),
+        _ => None,
+    });
+    let levels = record
+        .archival
         .iter()
-        .find_map(|r| match r {
-            Relation::PartOf { link } => link.record_id.as_deref(),
-            _ => None,
-        })
-        .or_else(|| {
-            let ancestors = &record.archival.as_ref()?.ancestors;
-            ancestors.last()?.record_id.as_deref()
-        })
-        .filter(|id| *id != record.id)
+        .flat_map(|a| a.ancestors.iter().rev());
+    let mut out: Vec<String> = Vec::new();
+    for id in parts.chain(levels).filter_map(|l| l.record_id.as_deref()) {
+        let public = public_id(source, id);
+        if id != record.id && !out.contains(&public) && out.len() < MOST_ABOVE {
+            out.push(public);
+        }
+    }
+    out
 }
+
+const MOST_ABOVE: usize = 32;
 
 pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
     let mut out = Indexed::default();
@@ -215,13 +249,14 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
             out.title.push(' ');
         }
         out.title.push_str(&fold(&t.text.value));
+        out.language(&t.text);
     }
     out.title_key = record
         .title()
         .map(|t| fold(&t.value).chars().take(64).collect::<String>())
         .filter(|t| !t.is_empty());
     out.years = years(record);
-    out.parent = parent_record(record).map(|id| public_id(source, id));
+    out.above = above(source, record);
 
     out.facet(Facet::Source, source, &[]);
     out.facet(Facet::Domain, &name_of(&record.domain), &[]);
@@ -231,7 +266,7 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
         out.say(&i.value);
     }
     for n in &record.notes {
-        out.say(&n.text.value);
+        out.say_all([&n.text]);
     }
     for e in &record.events {
         out.event(e);
@@ -240,6 +275,10 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
     out.concepts(Some(Facet::Technique), &record.techniques);
     for d in &record.dimensions {
         out.say_all(&d.display);
+        out.named(&d.kind);
+        d.unit
+            .iter()
+            .for_each(|u| out.named(&Concept::label(u.as_str())));
     }
     for s in &record.subjects {
         match &s.kind {
@@ -252,11 +291,23 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
     }
     for l in &record.languages {
         out.facet(Facet::Language, l, &[]);
+        out.named(&Concept::label(l.as_str()));
     }
     if let Some(holder) = &record.holder {
         out.agent(None, holder);
     }
-    out.concepts(Some(Facet::Collection), &record.collections);
+    for c in &record.collections {
+        out.concept(Some(Facet::Collection), c);
+        let id = names::entity_id(EntityKind::Set, &c.ids, c.first_label());
+        out.entity(EntityKind::Set, id, &c.ids, c.first_label());
+    }
+    for r in &record.rights {
+        r.holder.iter().for_each(|h| out.agent(None, h));
+        r.statement
+            .iter()
+            .chain(&r.credit)
+            .for_each(|t| out.language(t));
+    }
     out.say_all(&record.on_display);
     for r in &record.relations {
         let (Relation::PartOf { link }
@@ -288,6 +339,8 @@ pub(crate) fn index(source: &str, record: &PublicRecord) -> Indexed {
     if has_picture(record) {
         out.facet(Facet::HasImage, "yes", &[]);
     }
+    out.title_one = singulars(&out.title);
+    out.text_one = singulars(&out.text);
     out
 }
 

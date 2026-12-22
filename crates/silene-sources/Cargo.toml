@@ -24,3 +24,7 @@ silene-store.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 url.workspace = true
+
+[dev-dependencies]
+image.workspace = true
+kamadak-exif.workspace = true

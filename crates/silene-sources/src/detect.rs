@@ -140,7 +140,6 @@ pub fn examine(
     if !findings.rows.is_empty() {
         let proposal = suggest(&findings.rows, findings.domain);
         findings.domain = Some(proposal.domain).filter(|d| *d != Domain::General);
-        findings.says_public = !proposal.public_values.is_empty();
         findings.mapping = Some(proposal);
     }
     // Useful, never decisive.
@@ -326,9 +325,26 @@ fn remote(
     // The address may be the interface's own.
     if let Some(connection) = interface(&page, &address, make) {
         found.evidence.push("the address itself".to_owned());
+        found.version = told_version(&page);
         if found.try_one(connection, access) {
             return Ok(());
         }
+    }
+
+    if wants_password(&page) {
+        let mut kind = found.software.and_then(Software::kind);
+        if is_file(&address) {
+            kind = Some(Kind::File);
+        }
+        let bare = without_request(&address);
+        let connection = make(kind.unwrap_or_else(|| kind_of_oai(&bare)), &bare);
+        found.connection = Some(connection);
+        found.state = State::NeedsAccount(Account::Password);
+        return Ok(());
+    }
+    if is_file(&address) && page.status == 200 && found.try_one(make(Kind::File, &address), access)
+    {
+        return Ok(());
     }
 
     if found.software.is_none()
@@ -401,6 +417,7 @@ fn remote(
                 continue;
             };
             found.evidence.push(place(&url));
+            found.version = found.version.take().or_else(|| told_version(&answer));
             if found.try_one(connection, access) {
                 return Ok(());
             }
@@ -496,11 +513,26 @@ fn seen(typed: &Url, page: &Answer) -> String {
     out.to_lowercase()
 }
 
-/// What a page says made it: `<meta name="generator" content="Koha 25.11">`.
-fn version(page: &Answer, software: &Software) -> Option<String> {
-    let header = page.header("omeka-s-version");
+/// What an interface says of itself.
+fn told_version(answer: &Answer) -> Option<String> {
+    let header = answer.header("omeka-s-version");
     if !header.is_empty() {
         return Some(header.to_owned());
+    }
+    let body = answer.json().ok()?;
+    [
+        "version.number",
+        "lucene.solr-spec-version",
+        "dspaceVersion",
+    ]
+    .iter()
+    .find_map(|path| text_at(&body, path))
+}
+
+/// What a page says made it: `<meta name="generator" content="Koha 25.11">`.
+fn version(page: &Answer, software: &Software) -> Option<String> {
+    if let Some(told) = told_version(page) {
+        return Some(told);
     }
     let text = page.text();
     let lower = text.to_ascii_lowercase();
@@ -531,6 +563,37 @@ fn lead(page: &Answer) -> Option<Url> {
     })
 }
 
+/// Whether the server itself asks who is there, as for a folder behind a
+/// password.
+fn wants_password(answer: &Answer) -> bool {
+    let asked = answer.headers.get("www-authenticate");
+    answer.status == 401 && asked.is_some_and(|h| h.to_ascii_lowercase().contains("basic"))
+}
+
+/// An export left at an address, by the end of its name.
+fn is_file(address: &Url) -> bool {
+    const ENDS: [&str; 11] = [
+        "csv", "tsv", "txt", "xlsx", "xls", "ods", "xml", "json", "mrc", "marc", "iso2709",
+    ];
+    let end = address.path().rsplit_once('.').map(|(_, end)| end);
+    end.is_some_and(|e| ENDS.contains(&e.to_ascii_lowercase().as_str()))
+}
+
+/// The address of an OAI-PMH server, from the one of an answer it gives. Its
+/// own parameters stay, as PMB's "source_id".
+fn without_request(typed: &Url) -> Url {
+    let mut bare = typed.clone();
+    bare.set_query(None);
+    let own: Vec<_> = typed
+        .query_pairs()
+        .filter(|(k, _)| !["verb", "metadataPrefix", "set"].contains(&k.as_ref()))
+        .collect();
+    if !own.is_empty() {
+        bare.query_pairs_mut().extend_pairs(own);
+    }
+    bare
+}
+
 /// The connection of an address that is an interface already.
 fn interface(
     answer: &Answer,
@@ -541,14 +604,7 @@ fn interface(
     bare.set_query(None);
     if let Ok(root) = answer.xml() {
         if root.name == "OAI-PMH" {
-            // Its own parameters stay, as PMB's "source_id".
-            let own: Vec<_> = typed
-                .query_pairs()
-                .filter(|(k, _)| !["verb", "metadataPrefix", "set"].contains(&k.as_ref()))
-                .collect();
-            if !own.is_empty() {
-                bare.query_pairs_mut().extend_pairs(own);
-            }
+            let bare = without_request(typed);
             return Some(make(kind_of_oai(&bare), &bare));
         }
         let sru = root.name == "searchRetrieveResponse" || sru::explain_of(&root).is_some();

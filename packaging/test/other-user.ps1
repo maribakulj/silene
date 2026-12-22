@@ -19,14 +19,15 @@ trap { "failed: $_"; exit 1 }
 function Check($condition, $text) { if (-not $condition) { throw $text }; "ok: $text" }
 # This process inherits the environment of the account that started it.
 $env:USERNAME = [Environment]::UserName
-$env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
-$env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
-$env:USERPROFILE = [Environment]::GetFolderPath('UserProfile')
+$env:USERPROFILE = [Environment]::GetFolderPath('UserProfile', 'DoNotVerify')
+$env:LOCALAPPDATA = "$env:USERPROFILE\AppData\Local"
+$env:APPDATA = "$env:USERPROFILE\AppData\Roaming"
 $env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 Check (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) "$env:USERNAME is not an administrator"
+New-Item -ItemType Directory $env:TEMP -Force | Out-Null
 $setup = Start-Process C:\silene-visitor-test\silene.exe '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LOG=C:\silene-visitor-test\setup.log' -Wait -PassThru
-if ($setup.ExitCode) { Get-Content C:\silene-visitor-test\setup.log -ErrorAction Continue }
+Get-Content C:\silene-visitor-test\setup.log | Select-String 'Dest filename|Exit|error'
 Check (-not $setup.ExitCode) "the installer ends well ($($setup.ExitCode))"
 $silene = "$env:LOCALAPPDATA\Programs\Silene\silene.exe"
 Check (Test-Path $silene) "installed in $silene"
