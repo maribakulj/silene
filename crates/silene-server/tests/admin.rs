@@ -417,6 +417,23 @@ async fn answers_survive_and_nothing_is_public_before_the_button() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_menu_is_there_before_any_catalogue_and_after_a_failure() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    let menu = "href=\"/admin/maintenance\"";
+    let (_, page) = desk.page("/admin/new").await;
+    assert!(page.contains(menu), "{page}");
+    assert!(page.contains("/admin/maintenance#restore"), "{page}");
+    let (_, page) = desk.page("/admin/maintenance").await;
+    assert!(page.contains("id=\"restore\" open"), "{page}");
+    let (_, page) = desk.upload("/admin/new", "nothing.xml", "<").await;
+    assert!(page.contains("could not"), "{page}");
+    assert!(page.contains(menu), "{page}");
+    let (_, page) = desk.send("/admin/expert", "on=1").await;
+    assert!(page.contains("/admin/expert/log"), "{page}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_draft_changes_nothing_and_what_it_withdraws_goes_at_once() {
     let desk = Desktop::new();
     desk.publish(20).await;

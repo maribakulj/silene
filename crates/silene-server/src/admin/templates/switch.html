@@ -1,0 +1,1 @@
+<form class="switch" method="post" action="/admin/expert">{% include "proof.html" %}{% if not expert %}<input type="hidden" name="on" value="1">{% endif %}<button class="plain">{% if expert %}{{ t("expert.off") }}{% else %}{{ t("expert.on") }}{% endif %}</button> <span class="help">{{ t("expert.text") }}</span></form>

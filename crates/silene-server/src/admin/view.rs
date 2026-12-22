@@ -75,6 +75,7 @@ templates!(
     "review.html",
     "sensitive.html",
     "step.html",
+    "switch.html",
     "targets.html",
     "trade.html",
     "waiting.html",

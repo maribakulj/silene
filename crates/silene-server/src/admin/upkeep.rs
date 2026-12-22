@@ -48,6 +48,7 @@ async fn show(page: Page) -> Response {
                 data => about.data.display().to_string(),
                 icon => about.icon,
                 sent,
+                nothing_yet => page.admin.sources()?.is_empty(),
                 health => page.health()?,
                 replaced => page.replaced(),
                 at_login => about.at_login,
