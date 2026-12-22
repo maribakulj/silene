@@ -136,6 +136,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         store.suggest(typed, 10)?;
         times.push(start.elapsed().as_secs_f64() * 1e3);
     }
+    println!("first suggestion: {:.1} ms", times.remove(0));
     report("suggest", times);
     let start = Instant::now();
     let page = store.changes(None, None, &Among::default(), None, 100)?;

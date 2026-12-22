@@ -10,4 +10,4 @@
 - **Une valeur ne dit jamais plus que sa source** : pas d'auteur tiré d'une attribution qualifiée, pas de date devinée, pas d'identifiant inventé.
 - **Données d'essai** : vraies, de source et de licence nommées dans un `README` à côté d'elles et dans `NOTICE`. Sinon construites, et dites comme telles.
 - **Tests** : `cargo test --workspace` marche hors ligne, sur les trois systèmes, en moins de deux minutes. Ce qui demande un vrai logiciel ou le réseau est `#[ignore]` et lancé par sa propre tâche de CI.
-- **Avant de livrer** : `cargo fmt`, `cargo clippy --workspace --all-targets` sans avertissement, `cargo test --workspace`.
+- **Avant de livrer** : `cargo fmt`, `cargo clippy --workspace --all-targets` sans avertissement, `cargo test --workspace`. Si `crates/silene` a changé, aussi `cargo clippy -p silene --target x86_64-pc-windows-gnu --all-targets` : le code propre à Windows ne se compile pas autrement sous Linux.
