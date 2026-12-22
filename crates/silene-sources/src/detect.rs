@@ -484,6 +484,18 @@ fn remote(
         }
         _ => {}
     }
+    if found.software.is_none() {
+        // This gateway has no page and names nobody: only its address tells.
+        let kind = Kind::Collectionspace;
+        for base in own_addresses(kind, &address, &bases) {
+            found.requests += 1;
+            if found.try_one(make(kind, &base), access) {
+                found.software = of_kind(kind);
+                found.evidence.push(place(&base));
+                return Ok(());
+            }
+        }
+    }
 
     let mut left = probes(&bases, found.software);
     left.truncate(MAX_REQUESTS.saturating_sub(found.requests));

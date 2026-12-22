@@ -102,7 +102,7 @@ impl ResourceSpace {
                 row.push((name, vec![value]));
             }
         }
-        let mut out = self.mapper.keyed(row, &id);
+        let mut out = self.mapper.numbered(row, &id);
         for (key, kind) in [
             ("url_pre", MediaKind::Image),
             ("url_thm", MediaKind::Thumbnail),

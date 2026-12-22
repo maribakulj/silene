@@ -140,9 +140,8 @@ impl Reading {
             Target::Ignore => {}
             Target::Extra => r.extra.entry(label()).or_default().push(text),
             Target::Visibility => {
-                let public = mapping.public_values.iter().any(|v| fold(v) == fold(value));
                 // One value that hides is enough.
-                if !public {
+                if !mapping.opens(column, value) {
                     let why = format!("{path} does not say it is public");
                     self.out.visibility = Visibility::Hidden(why);
                 } else if self.out.visibility == Visibility::Unknown {
