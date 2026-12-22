@@ -160,6 +160,50 @@ fn the_page_opens_with_a_link_that_works_once() {
     silene.quit();
 }
 
+#[test]
+fn the_measurements_have_their_own_address_and_their_own_key() {
+    let free = || {
+        let port = TcpListener::bind("127.0.0.1:0").unwrap();
+        port.local_addr().unwrap().to_string()
+    };
+    let data = tempfile::tempdir().unwrap();
+    let (address, key) = (free(), "0123456789abcdef");
+    let write = |text: String| std::fs::write(data.path().join("config.toml"), text).unwrap();
+    std::fs::write(data.path().join("key"), format!("{key}\n")).unwrap();
+    let file = data.path().join("key");
+    write(format!(
+        "metrics = {address:?}\nmetrics_key_file = {file:?}"
+    ));
+    let ask = |base: &str, key: &str| {
+        let asked = get(&format!("{base}metrics")).bearer_auth(key).send();
+        asked.map(|answer| answer.status().as_u16())
+    };
+    let here = format!("http://{address}/");
+
+    let silene = Silene::start(data.path(), &["serve", "--port", "0"]);
+    let page = silene.link().1;
+    assert_eq!(ask(&here, key).unwrap(), 200);
+    assert_eq!(ask(&here, "another-key-as-long").unwrap(), 404);
+    assert_eq!(get(&here).send().unwrap().status(), StatusCode::NOT_FOUND);
+    assert_ne!(ask(&page, key).unwrap(), 200);
+    silene.quit();
+
+    // Its port refused, or on a desktop, the catalogue is served without it.
+    let taken = TcpListener::bind(&address).unwrap();
+    let silene = Silene::start(data.path(), &["serve", "--port", "0"]);
+    silene.quit();
+    let logs = std::fs::read_dir(data.path().join("logs")).unwrap();
+    let said = logs.map(|log| std::fs::read_to_string(log.unwrap().path()).unwrap());
+    assert!(
+        said.collect::<String>()
+            .contains("the measurements are not served")
+    );
+    drop(taken);
+    let silene = Silene::start(data.path(), &["--background", "--port", "0"]);
+    assert!(ask(&here, key).is_err());
+    silene.quit();
+}
+
 /// On a server, whoever runs the catalogue cannot make a code.
 #[test]
 fn a_browser_keeps_its_access_to_a_server_until_it_is_taken_away() {

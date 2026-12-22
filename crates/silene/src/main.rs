@@ -14,6 +14,7 @@ mod instance;
 mod lang;
 mod login;
 mod logs;
+mod metrics;
 mod notice;
 mod online;
 mod page;
@@ -653,15 +654,40 @@ fn start(
         let _inside = runtime.enter();
         TcpListener::from_std(listener)?
     };
+    // Without them, the catalogue is still served.
+    let wanted = app.settings.metrics.as_ref();
+    let metrics = wanted
+        .filter(|_| app.at_login.is_none())
+        .and_then(|wanted| {
+            let opened = wanted.open();
+            if let Err(error) = &opened {
+                tracing::error!("the measurements are not served: {error:#}");
+            }
+            opened.ok()
+        });
     let store = Store::open(app.settings.data.join(backup::STORE))?;
     let state = AppState::new(
         store,
         silene_server::Settings {
             hosts: host::names_of_computer(),
             trusted_proxies: app.settings.proxies.clone(),
+            metrics_key: metrics.as_ref().map(|(_, key)| key.clone()),
             ..Default::default()
         },
     )?;
+    if let Some((listener, _)) = metrics {
+        let listener = {
+            let _inside = runtime.enter();
+            TcpListener::from_std(listener)?
+        };
+        let (router, app) = (silene_server::metrics_router(state.clone()), app.clone());
+        runtime.spawn(async move {
+            let stop = async { drop(app.stopped().await) };
+            if let Err(error) = silene_server::serve(listener, router, stop).await {
+                tracing::error!(%error, "measurements");
+            }
+        });
+    }
     let public = silene_server::public_router(state.clone());
     let host = Host::new(app.clone(), runtime.handle().clone());
     host.plug(public.clone());

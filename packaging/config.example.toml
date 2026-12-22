@@ -51,6 +51,17 @@
 # This computer, by default.
 #: proxies = "127.0.0.0/8, ::1"
 
+# Sur un serveur, les mesures pour vos outils de surveillance : /metrics, à
+# cette adresse à part, avec cette clé (« Authorization: Bearer … », seize
+# caractères au moins). Plutôt que la clé, on peut donner le fichier qui la
+# contient.
+# On a server, the measurements for your monitoring tools: /metrics, at this
+# separate address, with this key ("Authorization: Bearer …", sixteen
+# characters at least). Instead of the key, the file that holds it can be given.
+#: metrics = "127.0.0.1:9464"
+#: metrics_key = "a-long-secret-of-yours"
+#: metrics_key_file = "/run/credentials/silene.service/metrics"
+
 # Pour servir soi-même une adresse publique, préférez « silene online » : il
 # demande un certificat et le renouvelle. Cette partie sert à autre chose.
 # To serve a public address, prefer "silene online": it asks for a certificate

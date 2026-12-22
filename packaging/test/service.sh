@@ -51,6 +51,28 @@ sudo mv $settings.aside $settings
 sudo systemctl restart silene
 answers
 
+: "The measurements, with a key that the service gets from root"
+key=$(openssl rand -hex 32)
+sudo install -m 600 /dev/stdin /etc/silene/metrics.key <<<"$key"
+unit=/etc/systemd/system/silene.service.d
+sudo mkdir $unit
+printf '[Service]\nLoadCredential=metrics:/etc/silene/metrics.key\n' | sudo tee $unit/metrics.conf
+sudo cp $settings $settings.aside
+printf 'metrics = "127.0.0.1:9464"\nmetrics_key_file = "/run/credentials/silene.service/metrics"\n' |
+    sudo tee -a $settings
+sudo systemctl daemon-reload
+sudo systemctl reset-failed silene
+sudo systemctl restart silene
+answers
+[ "$(page http://127.0.0.1:9464/metrics)" = 404 ]
+[ "$(page -H "Authorization: Bearer $key" http://127.0.0.1:9464/metrics)" = 200 ]
+[ "$(page -H "Authorization: Bearer $key" http://127.0.0.1:7453/metrics)" != 200 ]
+sudo mv $settings.aside $settings
+sudo rm -r $unit /etc/silene/metrics.key
+sudo systemctl daemon-reload
+sudo systemctl restart silene
+answers
+
 : "Restore as root, serve as the service user"
 silene backup "$PWD/backup.zip"
 sudo systemctl stop silene

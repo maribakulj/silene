@@ -134,6 +134,17 @@ sudo silene online --off
 
 The site is no longer served at that address, and the key is erased. The catalogue stays.
 
+## Monitoring
+
+Silene can give its measurements (requests, delays, readings, published records) to a tool such as Prometheus: `metrics = "127.0.0.1:9464"` and `metrics_key_file = "/run/credentials/silene.service/metrics"` in `/etc/silene/config.toml`, then `sudo systemctl restart silene`. They are at `http://127.0.0.1:9464/metrics`, for whoever sends the key (`Authorization: Bearer …`), and never at the public address. Before that, make the key, which only root can read and which systemd hands to the service:
+
+```sh
+openssl rand -hex 32 | sudo install -m 600 /dev/stdin /etc/silene/metrics.key
+sudo mkdir -p /etc/systemd/system/silene.service.d
+printf '[Service]\nLoadCredential=metrics:/etc/silene/metrics.key\n' | sudo tee /etc/systemd/system/silene.service.d/metrics.conf
+sudo systemctl daemon-reload
+```
+
 ## What the outside sees
 
 On ports 80 and 443, the public reaches the public pages and the data interface. The administration needs a session opened by a single-use code, or a browser that kept the access. Port 80 only serves to prove the name and to send visitors to HTTPS. The service is not root: it may open these two ports and write in its own folder, nothing else.
