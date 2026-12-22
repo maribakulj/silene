@@ -249,6 +249,122 @@ fn only_what_was_served_leaves_a_trace() {
 }
 
 #[test]
+fn a_closed_source_shows_nothing_and_tells_no_deletion() {
+    let b = Bench::new();
+    let three = [
+        titled("1", "Zqphare"),
+        titled("2", "Zqquai"),
+        titled("3", "Zqport"),
+    ];
+    b.full("a", &three);
+    b.full("b", &[titled("1", "Autre")]);
+    b.wait(100);
+    let before = b.store.withdrawals();
+    b.store.close_source("a").unwrap();
+    // Again, it changes nothing.
+    b.store.close_source("a").unwrap();
+    b.store.close_source("never").unwrap();
+    assert!(b.store.withdrawals() > before);
+    let state = b.store.source_state("a").unwrap().unwrap();
+    assert_eq!((state.records, state.closed), (0, Some(3)));
+    assert_eq!(state.last_success, Some(rfc3339(NOON)));
+    assert_eq!(state.cursor, None);
+    let traces = |b: &Bench| {
+        let files = std::fs::read_dir(b.folder.path()).unwrap();
+        let bytes = files.flat_map(|f| std::fs::read(f.unwrap().path()).unwrap());
+        let text = String::from_utf8_lossy(&bytes.collect::<Vec<_>>()).to_lowercase();
+        text.contains("zqphare")
+    };
+    assert!(!traces(&b), "nothing of the records stays in the files");
+    assert_eq!(b.found("zqphare"), [""; 0]);
+    assert_eq!(b.store.sources().unwrap(), [("b".to_owned(), 1)]);
+    // Whether there was such a record is not said.
+    for id in ["a_1", "a_99"] {
+        assert!(matches!(b.store.change(id), Err(Error::SourceClosed)));
+        assert_eq!(b.store.get(id).unwrap(), None);
+    }
+    let list = |from: Option<&str>, set: Option<&Set>| {
+        let among = Among {
+            set,
+            ..Among::default()
+        };
+        let page = b.store.changes(from, None, &among, None, 100)?;
+        Ok::<_, Error>(page.changes.iter().map(told).collect::<Vec<_>>())
+    };
+    assert_eq!(list(None, None).unwrap(), ["b_1"]);
+    let alone = Set::Source("a".to_owned());
+    assert!(matches!(list(None, Some(&alone)), Err(Error::SourceClosed)));
+
+    b.wait(100);
+    let since = rfc3339(b.store.now());
+    assert!(matches!(
+        b.store.begin("a", Mode::Incremental, 1),
+        Err(Error::FullNeeded)
+    ));
+    // A list that lost everything asks for a word, and opens nothing.
+    let mut r = b.store.begin("a", Mode::Full, 1).unwrap();
+    let nothing = r.commit(None, false);
+    assert!(matches!(nothing, Err(Error::Shrunk { old: 3, new: 0 })));
+    drop(r);
+    assert!(matches!(b.store.change("a_1"), Err(Error::SourceClosed)));
+
+    // Read again, it opens; only what is really gone is told as deleted.
+    let state = b.full("a", &three[..2]);
+    assert_eq!((state.records, state.closed), (2, None));
+    assert_eq!(b.found("zqphare"), ["1"]);
+    // Whoever listed the changes in the meantime receives them all.
+    assert_eq!(list(Some(&since), None).unwrap(), ["a_1", "a_2", "-a_3"]);
+    assert_eq!(b.store.change("a_99").unwrap(), None);
+}
+
+#[test]
+fn a_store_made_before_sources_could_be_closed_still_opens() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("silene.db");
+    let old = rusqlite::Connection::open(&path).unwrap();
+    old.execute_batch(include_str!("../src/schema.sql"))
+        .unwrap();
+    old.execute_batch(
+        "INSERT INTO sources VALUES ('a', 0, 5, 'here', 1); PRAGMA user_version = 1;",
+    )
+    .unwrap();
+    drop(old);
+    let store = Store::open(&path).unwrap();
+    let state = store.source_state("a").unwrap().unwrap();
+    assert_eq!(
+        (state.closed, state.cursor.as_deref()),
+        (None, Some("here"))
+    );
+    store.close_source("a").unwrap();
+    assert_eq!(store.source_state("a").unwrap().unwrap().closed, Some(0));
+}
+
+#[test]
+fn a_closed_source_that_is_removed_is_told_as_deleted() {
+    let b = Bench::new();
+    b.full("a", &[titled("1", "Un")]);
+    b.store.close_source("a").unwrap();
+    let all = || b.store.changes(None, None, &Among::default(), None, 100);
+    assert!(matches!(all(), Err(Error::SourceClosed)), "nothing is left");
+    // Closed to the public meanwhile, it is still told: the public saw it.
+    b.store.set_serving(false).unwrap();
+    b.full("a", &[titled("1", "Un")]);
+    b.store.close_source("a").unwrap();
+    b.store.forget_source("a").unwrap();
+    assert_eq!(b.store.source_state("a").unwrap(), None);
+    let told: Vec<_> = all().unwrap().changes.iter().map(told).collect();
+    assert_eq!(told, ["-a_1"]);
+}
+
+/// The identifier, after a dash when it is said to be deleted.
+fn told(change: &Change) -> String {
+    match change {
+        Change::Present(item) => item.id.clone(),
+        Change::Deleted { id, .. } => format!("-{id}"),
+    }
+}
+
+#[test]
 fn incremental_readings_add_and_remove() {
     let b = Bench::new();
     b.full(
