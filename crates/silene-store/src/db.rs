@@ -8,7 +8,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, Transactio
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
     collections::{HashSet, VecDeque},
-    fs::File,
+    fs::{File, TryLockError},
     path::{Path, PathBuf},
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
@@ -72,6 +72,13 @@ impl Store {
         Self::open_with_clock(path, system_clock())
     }
 
+    /// Whether a store of this computer, in this program or another, still
+    /// holds the file. It can be neither moved nor erased until then.
+    pub fn is_open(path: impl AsRef<Path>) -> bool {
+        let lock_file = File::open(beside(path.as_ref(), ".lock"));
+        lock_file.is_ok_and(|file| matches!(file.try_lock(), Err(TryLockError::WouldBlock)))
+    }
+
     pub fn open_with_clock(path: impl AsRef<Path>, clock: Clock) -> Result<Self> {
         let path = std::path::absolute(path)?;
         if let Some(folder) = path.parent() {
@@ -79,8 +86,8 @@ impl Store {
         }
         let lock_file = private_file(&beside(&path, ".lock"))?;
         lock_file.try_lock().map_err(|e| match e {
-            std::fs::TryLockError::WouldBlock => Error::InUse,
-            std::fs::TryLockError::Error(e) => Error::Io(e),
+            TryLockError::WouldBlock => Error::InUse,
+            TryLockError::Error(e) => Error::Io(e),
         })?;
         drop(private_file(&path)?);
         staging::clean(&path, clock())?;
