@@ -4,14 +4,19 @@
 //! The total, the page and every facet are then read from the same set.
 
 use crate::{
-    Collection, Entity, EntityKind, Error, Facet, FacetValue, Hit, Page, Query, Result, Sort,
-    Store, Suggestion,
+    Collection, Entity, EntityKind, Error, Facet, Hit, Page, Query, Result, Sort, Store,
+    Suggestion,
     changes::{by_number, hits},
-    index::{entity_code, facet_code, facet_key, passages, unpack},
-    text::{match_expression, passage, prefix_expression},
+    db::lock,
+    facets::{facet_value, last_change},
+    index::{entity_code, facet_code, facet_key, passages},
+    text::{Wanted, fold, passage, prefix_expression, wanted},
 };
 use rusqlite::{OptionalExtension, Transaction, params};
-use std::collections::{BTreeMap, HashMap};
+use std::{
+    collections::{BTreeMap, HashSet},
+    sync::Arc,
+};
 
 /// How far into a result a visitor can go. Harvesting is for the rest.
 pub const MAX_DEPTH: u32 = 10_000;
@@ -45,11 +50,11 @@ impl Bits {
         }
     }
 
-    fn count(&self) -> u64 {
+    pub fn count(&self) -> u64 {
         self.0.iter().map(|w| u64::from(w.count_ones())).sum()
     }
 
-    fn iter(&self) -> impl Iterator<Item = i64> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = i64> + '_ {
         self.0.iter().enumerate().flat_map(|(i, word)| {
             let mut left = *word;
             std::iter::from_fn(move || {
@@ -92,8 +97,48 @@ struct Found {
     base: Option<Bits>,
     /// By facet, in the order asked.
     filters: Vec<(Facet, Bits)>,
-    /// How well each record answers the words, best (lowest) first.
-    scores: Option<Vec<(f64, i64)>>,
+    ranked: Option<Arc<Ranked>>,
+}
+
+/// The records that have the words asked, best answers first: those that have
+/// them as typed, then those that have their singular or their plural.
+pub(crate) struct Ranked {
+    change: i64,
+    expression: String,
+    all: Bits,
+    order: Vec<u32>,
+}
+
+/// Answers worth keeping, for the next page and the next visitor: ranking a
+/// word half the catalogue has takes most of the time of a search.
+const KEPT_FROM: usize = 2_000;
+const KEPT: usize = 32;
+
+fn rank(tx: &Transaction, change: i64, wanted: Wanted) -> Result<Ranked> {
+    // A word of the title weighs three of the rest.
+    let mut query = tx.prepare_cached(
+        "SELECT rowid, bm25(words, 3.0, 1.0, 3.0, 1.0) FROM words WHERE words MATCH ?1",
+    )?;
+    let mut out = Ranked {
+        change,
+        all: Bits::default(),
+        order: Vec::new(),
+        expression: wanted.either,
+    };
+    let others = format!("({}) NOT ({})", out.expression, wanted.exact);
+    for expression in [&wanted.exact, &others] {
+        let mut scores: Vec<(f64, u32)> = Vec::new();
+        let mut rows = query.query([expression])?;
+        while let Some(row) = rows.next()? {
+            scores.push((row.get(1)?, row.get(0)?));
+        }
+        scores.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for (_, doc) in scores {
+            out.all.set(doc.into());
+            out.order.push(doc);
+        }
+    }
+    Ok(out)
 }
 
 impl Found {
@@ -113,94 +158,100 @@ impl Found {
     }
 }
 
-fn find(tx: &Transaction, query: &Query) -> Result<Found> {
-    let mut parts = Vec::new();
-    let mut wordless = false;
-    for (text, column) in [(&query.text, ""), (&query.title, "title : ")] {
-        if let Some(text) = text.as_ref().filter(|t| !t.trim().is_empty()) {
-            match match_expression(text) {
-                Some(e) => parts.push(format!("{column}({e})")),
-                // Punctuation only: nothing can match it.
-                None => wordless = true,
+impl Store {
+    fn ranked(&self, tx: &Transaction, wanted: Wanted) -> Result<Arc<Ranked>> {
+        let change = last_change(tx)?;
+        let known = lock(&self.0.ranked)
+            .iter()
+            .find(|r| r.change == change && r.expression == wanted.either)
+            .cloned();
+        if let Some(known) = known {
+            return Ok(known);
+        }
+        let ranked = Arc::new(rank(tx, change, wanted)?);
+        if ranked.order.len() >= KEPT_FROM {
+            let mut kept = lock(&self.0.ranked);
+            kept.retain(|r| r.change >= change);
+            kept.truncate(KEPT - 1);
+            kept.push_front(ranked.clone());
+        }
+        Ok(ranked)
+    }
+
+    fn find(&self, tx: &Transaction, query: &Query) -> Result<Found> {
+        let mut parts = Vec::new();
+        let mut wordless = false;
+        for (text, title_only) in [(&query.text, false), (&query.title, true)] {
+            if let Some(text) = text.as_ref().filter(|t| !t.trim().is_empty()) {
+                match wanted(text, title_only) {
+                    Some(w) => parts.push(w),
+                    // Punctuation only: nothing can match it.
+                    None => wordless = true,
+                }
             }
         }
-    }
-    let mut scores = None;
-    let mut base = None;
-    if wordless {
-        base = Some(Bits::default());
-    } else if !parts.is_empty() {
-        let expression = parts.join(" AND ");
-        if query.sort == Sort::Relevance {
-            let mut ranked = Vec::new();
-            let mut bits = Bits::default();
-            // A word of the title weighs three of the rest.
-            let mut rows = tx.prepare_cached(
-                "SELECT rowid, bm25(words, 3.0, 1.0) FROM words WHERE words MATCH ?1",
-            )?;
-            let mut rows = rows.query([&expression])?;
-            while let Some(row) = rows.next()? {
-                let doc = row.get(0)?;
-                bits.set(doc);
-                ranked.push((row.get::<_, f64>(1)?, doc));
-            }
-            scores = Some(ranked);
-            base = Some(bits);
-        } else {
-            base = Some(gather(
-                tx,
-                "SELECT rowid FROM words WHERE words MATCH ?1",
-                [&expression],
-            )?);
-        }
-    }
-    if query.from_year.is_some() || query.to_year.is_some() {
-        let years = gather(
-            tx,
-            "SELECT doc FROM docs INDEXED BY docs_first
-             WHERE first_year <= ?2 AND last_year >= ?1",
-            [
-                query.from_year.unwrap_or(i32::MIN),
-                query.to_year.unwrap_or(i32::MAX),
-            ],
-        )?;
-        base = Some(match base {
-            None => years,
-            Some(mut words) => {
-                words.and(&years);
-                words
-            }
+        let asked = parts.into_iter().reduce(|a, b| Wanted {
+            exact: format!("{} AND {}", a.exact, b.exact),
+            either: format!("{} AND {}", a.either, b.either),
         });
+        let mut ranked = None;
+        let mut base = None;
+        if wordless {
+            base = Some(Bits::default());
+        } else if let Some(asked) = asked {
+            base = Some(if query.sort == Sort::Relevance {
+                ranked.insert(self.ranked(tx, asked)?).all.clone()
+            } else {
+                gather(
+                    tx,
+                    "SELECT rowid FROM words WHERE words MATCH ?1",
+                    [&asked.either],
+                )?
+            });
+        }
+        if query.from_year.is_some() || query.to_year.is_some() {
+            let years = gather(
+                tx,
+                "SELECT doc FROM docs INDEXED BY docs_first
+             WHERE first_year <= ?2 AND last_year >= ?1",
+                [
+                    query.from_year.unwrap_or(i32::MIN),
+                    query.to_year.unwrap_or(i32::MAX),
+                ],
+            )?;
+            base = Some(match base {
+                None => years,
+                Some(mut words) => {
+                    words.and(&years);
+                    words
+                }
+            });
+        }
+        let filters = query
+            .filters
+            .iter()
+            .map(|(facet, values)| Ok((*facet, records_with(tx, *facet, values)?)))
+            .collect::<Result<_>>()?;
+        Ok(Found {
+            base,
+            filters,
+            ranked,
+        })
     }
-    let filters = query
-        .filters
-        .iter()
-        .map(|(facet, values)| Ok((*facet, records_with(tx, *facet, values)?)))
-        .collect::<Result<_>>()?;
-    Ok(Found {
-        base,
-        filters,
-        scores,
-    })
 }
 
 /// The numbers of the page asked for.
 fn page(tx: &Transaction, query: &Query, found: &Found, set: Option<&Bits>) -> Result<Vec<i64>> {
     let (offset, limit) = (query.offset as usize, query.limit as usize);
-    if let Some(scores) = &found.scores {
-        let mut kept: Vec<(f64, i64)> = scores
+    if let Some(ranked) = &found.ranked {
+        return Ok(ranked
+            .order
             .iter()
-            .filter(|(_, doc)| set.is_none_or(|s| s.has(*doc)))
-            .copied()
-            .collect();
-        let order = |a: &(f64, i64), b: &(f64, i64)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
-        let end = (offset + limit).min(kept.len());
-        if end < kept.len() {
-            kept.select_nth_unstable_by(end, order);
-            kept.truncate(end);
-        }
-        kept.sort_unstable_by(order);
-        return Ok(kept.into_iter().skip(offset).map(|(_, doc)| doc).collect());
+            .map(|doc| i64::from(*doc))
+            .filter(|doc| set.is_none_or(|s| s.has(*doc)))
+            .skip(offset)
+            .take(limit)
+            .collect());
     }
     // An index holds the order: it is walked until the page is full. What has
     // no title or no date comes last.
@@ -234,105 +285,6 @@ fn page(tx: &Transaction, query: &Query, found: &Found, set: Option<&Bits>) -> R
     Ok(out)
 }
 
-/// How many records of `set` have each value of `facets`.
-fn count(
-    tx: &Transaction,
-    facets: &[Facet],
-    set: Option<&Bits>,
-    size: u32,
-    out: &mut BTreeMap<Facet, Vec<FacetValue>>,
-) -> Result<()> {
-    if facets.is_empty() {
-        return Ok(());
-    }
-    let Some(set) = set else {
-        // Everything: the terms already carry their counts.
-        for facet in facets {
-            let values = tx
-                .prepare_cached(
-                    "SELECT key, label, count FROM terms WHERE kind = ?1
-                     ORDER BY count DESC, label LIMIT ?2",
-                )?
-                .query_map(params![facet_code(*facet), size], |r| {
-                    Ok(facet_value(*facet, r.get(0)?, r.get(1)?, r.get(2)?))
-                })?
-                .collect::<Result<_, _>>()?;
-            out.insert(*facet, values);
-        }
-        return Ok(());
-    };
-    let mut counts: [Option<HashMap<u32, u64>>; Facet::ALL.len()] = Default::default();
-    for facet in facets {
-        counts[usize::from(facet_code(*facet))] = Some(HashMap::new());
-    }
-    let mut tally = |packed: &[u8]| {
-        unpack(packed, |facet, term| {
-            if let Some(Some(c)) = counts.get_mut(usize::from(facet)) {
-                *c.entry(term).or_default() += 1;
-            }
-        });
-    };
-    let found = set.count();
-    let all: u64 = tx.query_row("SELECT coalesce(sum(records), 0) FROM sources", [], |r| {
-        r.get(0)
-    })?;
-    if found * 8 > all {
-        let mut scan = tx.prepare_cached("SELECT doc, terms FROM doc_facets")?;
-        let mut rows = scan.query([])?;
-        while let Some(row) = rows.next()? {
-            if set.has(row.get(0)?) {
-                tally(row.get_ref(1)?.as_blob().unwrap_or_default());
-            }
-        }
-    } else {
-        let mut one = tx.prepare_cached("SELECT terms FROM doc_facets WHERE doc = ?1")?;
-        for doc in set.iter() {
-            one.query_row([doc], |r| {
-                tally(r.get_ref(0)?.as_blob().unwrap_or_default());
-                Ok(())
-            })?;
-        }
-    }
-    let mut name = tx.prepare_cached("SELECT key, label FROM terms WHERE term = ?1")?;
-    for facet in facets {
-        let counted = counts[usize::from(facet_code(*facet))]
-            .take()
-            .unwrap_or_default();
-        let mut ranked: Vec<(u64, u32)> = counted.into_iter().map(|(t, n)| (n, t)).collect();
-        // Every value as frequent as the last one kept is named, so that the
-        // choice between equals is by label and not by chance.
-        let size = size as usize;
-        ranked.sort_unstable_by(|a, b| b.cmp(a));
-        if let Some(least) = size.checked_sub(1).and_then(|i| ranked.get(i)).map(|r| r.0) {
-            let end = ranked.partition_point(|r| r.0 >= least);
-            ranked.truncate(end.min(size + 1000));
-        }
-        let mut values = ranked
-            .into_iter()
-            .map(|(n, term)| {
-                Ok(name.query_row([term], |r| Ok(facet_value(*facet, r.get(0)?, r.get(1)?, n)))?)
-            })
-            .collect::<Result<Vec<_>>>()?;
-        values.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.label.cmp(&b.label)));
-        values.truncate(size);
-        out.insert(*facet, values);
-    }
-    Ok(())
-}
-
-/// A collection is asked for by slug, everything else as it is written.
-fn facet_value(facet: Facet, key: String, label: String, count: u64) -> FacetValue {
-    FacetValue {
-        value: if facet == Facet::Collection {
-            key
-        } else {
-            label.clone()
-        },
-        label,
-        count,
-    }
-}
-
 impl Store {
     pub fn search(&self, query: &Query) -> Result<Page> {
         let bad = |what: &str| Err(Error::BadRequest(what.to_owned()));
@@ -343,7 +295,7 @@ impl Store {
             return bad("offset");
         }
         self.read(|tx| {
-            let found = find(tx, query)?;
+            let found = self.find(tx, query)?;
             let set = found.set(None);
             let total = match &set {
                 Some(set) => set.count(),
@@ -361,7 +313,7 @@ impl Store {
                 .facets
                 .iter()
                 .partition(|f| query.filters.iter().any(|(g, _)| g == *f));
-            count(
+            self.count(
                 tx,
                 &together,
                 set.as_ref(),
@@ -370,7 +322,7 @@ impl Store {
             )?;
             for facet in alone {
                 let set = found.set(Some(facet));
-                count(
+                self.count(
                     tx,
                     &[facet],
                     set.as_ref(),
@@ -387,40 +339,21 @@ impl Store {
         })
     }
 
-    /// Values starting with the words typed, the last one unfinished; the most
-    /// frequent first.
+    /// What the visitor may be typing, the last word unfinished: values, the
+    /// most frequent first, and titles, those that start so first. Neither
+    /// takes more than half the places the other could fill.
     pub fn suggest(&self, typed: &str, limit: u32) -> Result<Vec<Suggestion>> {
         let Some(expression) = prefix_expression(typed) else {
             return Ok(Vec::new());
         };
+        let limit = limit.min(MAX_LIMIT) as usize;
         self.read(|tx| {
-            // Not the closed lists (source, kind…): nobody types those.
-            let mut query = tx.prepare_cached(
-                "SELECT t.kind, t.key, t.label, t.count FROM term_words w
-                 JOIN terms t ON t.term = w.rowid
-                 WHERE term_words MATCH ?1 ORDER BY t.count DESC, t.label",
-            )?;
-            let mut rows = query.query([expression])?;
-            let mut out = Vec::new();
-            while out.len() < limit.min(MAX_LIMIT) as usize
-                && let Some(row) = rows.next()?
-            {
-                let kind: usize = row.get(0)?;
-                let Some(facet) = Facet::ALL.get(kind).copied() else {
-                    continue;
-                };
-                if matches!(
-                    facet,
-                    Facet::Source | Facet::Domain | Facet::Kind | Facet::Language | Facet::HasImage
-                ) {
-                    continue;
-                }
-                out.push(Suggestion {
-                    facet,
-                    value: facet_value(facet, row.get(1)?, row.get(2)?, row.get(3)?),
-                });
-            }
-            Ok(out)
+            let mut values = values(tx, &expression, limit)?;
+            let titles = titles(tx, typed, &expression, limit)?;
+            values.truncate(limit.saturating_sub(titles.len()).max(limit.div_ceil(2)));
+            values.extend(titles);
+            values.truncate(limit);
+            Ok(values)
         })
     }
 
@@ -507,7 +440,7 @@ impl Store {
             let found = Found {
                 base: None,
                 filters: Vec::new(),
-                scores: None,
+                ranked: None,
             };
             let docs = page(tx, &query, &found, Some(&set))?;
             Ok(Page {
@@ -519,9 +452,77 @@ impl Store {
     }
 }
 
+fn values(tx: &Transaction, expression: &str, limit: usize) -> Result<Vec<Suggestion>> {
+    // Not the closed lists (source, kind…): nobody types those.
+    let mut query = tx.prepare_cached(
+        "SELECT t.kind, t.key, t.label, t.count FROM term_words w
+         JOIN terms t ON t.term = w.rowid
+         WHERE term_words MATCH ?1 ORDER BY t.count DESC, t.label",
+    )?;
+    let mut rows = query.query([expression])?;
+    let mut out = Vec::new();
+    while out.len() < limit
+        && let Some(row) = rows.next()?
+    {
+        let kind: usize = row.get(0)?;
+        let Some(facet) = Facet::ALL.get(kind).copied() else {
+            continue;
+        };
+        if matches!(
+            facet,
+            Facet::Source | Facet::Domain | Facet::Kind | Facet::Language | Facet::HasImage
+        ) {
+            continue;
+        }
+        out.push(Suggestion::Value {
+            facet,
+            value: facet_value(facet, row.get(1)?, row.get(2)?, row.get(3)?),
+        });
+    }
+    Ok(out)
+}
+
+fn titles(
+    tx: &Transaction,
+    typed: &str,
+    expression: &str,
+    limit: usize,
+) -> Result<Vec<Suggestion>> {
+    let start = fold(typed);
+    let mut docs: Vec<i64> = tx
+        .prepare_cached(
+            "SELECT min(doc) FROM docs INDEXED BY docs_title
+             WHERE title_key >= ?1 AND title_key < ?1 || char(0x10FFFF)
+             GROUP BY title_key ORDER BY title_key LIMIT ?2",
+        )?
+        .query_map(params![start, limit], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    if docs.len() < limit {
+        let more = tx
+            .prepare_cached("SELECT rowid FROM words WHERE words MATCH ?1 LIMIT ?2")?
+            .query_map(params![format!("title : ({expression})"), limit * 2], |r| {
+                r.get(0)
+            })?
+            .collect::<Result<Vec<i64>, _>>()?;
+        docs.extend(more);
+    }
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for item in by_number(tx, &docs)? {
+        let Some(title) = item.record.title().map(|t| t.value.clone()) else {
+            continue;
+        };
+        if out.len() < limit && seen.insert(fold(&title)) {
+            out.push(Suggestion::Record { id: item.id, title });
+        }
+    }
+    Ok(out)
+}
+
 fn entity_kind(id: &str) -> Option<EntityKind> {
     let (name, _) = id.split_once('-')?;
-    [EntityKind::Agent, EntityKind::Place, EntityKind::Concept]
+    use EntityKind::{Agent, Concept, Event, Place, Set};
+    [Agent, Place, Concept, Event, Set]
         .into_iter()
         .find(|k| k.name() == name)
 }

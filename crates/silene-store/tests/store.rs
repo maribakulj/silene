@@ -1,4 +1,5 @@
 #![allow(clippy::unwrap_used)]
+use silene_formats::names::entity_id;
 use silene_model::*;
 use silene_policy::*;
 use silene_store::*;
@@ -443,7 +444,10 @@ fn suggestions_complete_any_word_of_a_name() {
             .suggest(typed, 10)
             .unwrap()
             .into_iter()
-            .map(|s| (s.facet, s.value.label, s.value.count))
+            .filter_map(|s| match s {
+                Suggestion::Value { facet, value } => Some((facet, value.label, value.count)),
+                Suggestion::Record { .. } => None,
+            })
             .collect()
     };
     assert_eq!(say("BOU"), [(Facet::Maker, "Eugène Boudin".to_owned(), 2)]);
@@ -451,6 +455,147 @@ fn suggestions_complete_any_word_of_a_name() {
     assert_eq!(say("hui"), [(Facet::Material, "huile".to_owned(), 3)]);
     assert_eq!(say("museu"), []);
     assert_eq!(say("*"), []);
+}
+
+#[test]
+fn suggestions_complete_titles() {
+    let b = Bench::new();
+    b.full(
+        "a",
+        &[
+            titled("1", "Vue du port de Brest"),
+            titled("2", "Port de pêche"),
+            titled("3", "PORT DE PÊCHE"),
+            note(titled("4", "Brume"), "Un port"),
+            painting("5", "Barques", "Portail, Jacques", "1740", "sanguine"),
+        ],
+    );
+    let say = |typed: &str, limit| -> Vec<String> {
+        let found = b.store.suggest(typed, limit).unwrap().into_iter();
+        found
+            .map(|s| match s {
+                Suggestion::Value { value, .. } => value.label,
+                Suggestion::Record { id, title } => format!("{id} {title}"),
+            })
+            .collect()
+    };
+    // Those that start so come first, and one title stands for its equals.
+    assert_eq!(
+        say("por", 10),
+        [
+            "Portail, Jacques",
+            "a_2 Port de pêche",
+            "a_1 Vue du port de Brest"
+        ]
+    );
+    assert_eq!(say("por", 2), ["Portail, Jacques", "a_2 Port de pêche"]);
+    assert_eq!(say("brest", 1), ["a_1 Vue du port de Brest"]);
+    assert_eq!(say("port de pe", 10), ["a_2 Port de pêche"]);
+}
+
+#[test]
+fn singular_and_plural_answer_each_other_the_word_typed_first() {
+    let b = Bench::new();
+    b.full(
+        "a",
+        &[
+            titled("1", "Peintures murales"),
+            note(titled("2", "Coupe"), "Fragments de peinture"),
+            titled("3", "Peinture sur verre"),
+            titled("4", "Tableaux flamands"),
+            titled("5", "Un tableau flamand"),
+            titled("6", "Cour de ferme"),
+            titled("7", "Cours de dessin"),
+            titled("8", "Arts-et-métiers"),
+        ],
+    );
+    assert_eq!(b.found("peinture"), ["3", "2", "1"]);
+    assert_eq!(b.found("PEINTURES"), ["1", "3", "2"]);
+    assert_eq!(b.found("tableau flamand"), ["5", "4"]);
+    // Words that both change, or only one of them.
+    assert_eq!(b.found("tableaux flamand").len(), 2);
+    assert_eq!(b.found("cours"), ["7"]);
+    assert_eq!(b.found("cour"), ["6"]);
+    // In one piece, as it is written.
+    assert_eq!(b.found("arts-et-métiers"), ["8"]);
+    assert_eq!(b.found("arts-et-métier"), [""; 0]);
+    let query = |title: bool, sort| Query {
+        text: (!title).then(|| "peintures".to_owned()),
+        title: title.then(|| "peintures".to_owned()),
+        sort,
+        limit: 10,
+        ..Query::default()
+    };
+    assert_eq!(b.ids(query(true, Sort::Relevance)), ["1", "3"]);
+    assert_eq!(b.ids(query(false, Sort::Title)).len(), 3);
+    let page = b.store.search(&query(false, Sort::Relevance)).unwrap();
+    let (text, marks) = page.hits[2].snippet.clone().unwrap();
+    assert_eq!(&text[marks[0].0..marks[0].1], "peinture");
+    // Both forms leave the index with their record.
+    b.full("a", &[titled("9", "Vase")]);
+    assert_eq!(b.found("peinture"), [""; 0]);
+}
+
+/// Many records share a word: what is kept in memory for them must follow the
+/// store, and give what a plain reading gives.
+#[test]
+fn answers_kept_in_memory_follow_every_change() {
+    let b = Bench::new();
+    let many = |maker: &str| -> Vec<Record> {
+        (0..6_000)
+            .map(|n| {
+                let material = if n % 3 == 0 { "huile" } else { "encre" };
+                let title = format!("Vue numéro {n}");
+                painting(&n.to_string(), &title, maker, "1838", material)
+            })
+            .collect()
+    };
+    b.full("a", &many("Hugo"));
+    let ask = |offset| {
+        let page = b.store.search(&Query {
+            text: Some("vues".to_owned()),
+            offset,
+            limit: 100,
+            facets: vec![Facet::Material, Facet::Maker],
+            facet_size: 10,
+            ..Query::default()
+        });
+        page.unwrap()
+    };
+    let values = |page: &Page, facet| -> Vec<(String, u64)> {
+        let values = page.facets[&facet].iter();
+        values.map(|v| (v.label.clone(), v.count)).collect()
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    for offset in (0..6_000).step_by(100) {
+        let page = ask(offset);
+        assert_eq!(page.total, 6_000);
+        seen.extend(page.hits.into_iter().map(|h| h.item.id));
+    }
+    assert_eq!(seen.len(), 6_000);
+    let page = ask(0);
+    assert_eq!(
+        values(&page, Facet::Material),
+        [("encre".to_owned(), 4_000), ("huile".to_owned(), 2_000)]
+    );
+    let mut r = b.store.begin("a", Mode::Incremental, 1).unwrap();
+    r.delete("0").unwrap();
+    r.put(&public(painting("1", "Vue", "Sand", "1838", "huile")))
+        .unwrap();
+    r.commit(None, false).unwrap();
+    drop(r);
+    let page = ask(0);
+    assert_eq!(page.total, 5_999);
+    assert_eq!(
+        values(&page, Facet::Material),
+        [("encre".to_owned(), 3_999), ("huile".to_owned(), 2_000)]
+    );
+    assert_eq!(
+        values(&page, Facet::Maker),
+        [("Hugo".to_owned(), 5_998), ("Sand".to_owned(), 1)]
+    );
+    b.store.forget_source("a").unwrap();
+    assert_eq!(ask(0).total, 0);
 }
 
 fn harvest(b: &Bench, from: Option<&str>, until: Option<&str>, set: Option<&Set>) -> Vec<String> {

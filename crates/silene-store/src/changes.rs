@@ -3,12 +3,13 @@
 use crate::{
     Change, ChangePage, Error, Facet, Hit, Page, Result, Set, Store,
     index::{facet_code, index},
-    names::public_id,
     parse_rfc3339, rfc3339,
     search::{Bits, records_with},
 };
 use rusqlite::{OptionalExtension, Row, Transaction, params, types::Type};
+use silene_formats::names::public_id;
 use silene_policy::{PublicRecord, Published};
+use std::collections::HashSet;
 
 const PUBLISHED: &str = "SELECT d.id, d.source, b.json, c.at, d.changed, d.doc FROM docs d
      JOIN bodies b USING (doc) JOIN commits c ON c.no = d.changed";
@@ -129,6 +130,20 @@ impl Store {
                     }))
                 })
                 .collect()
+        })
+    }
+
+    /// Which of these public identifiers a published record has.
+    pub fn published(&self, ids: &[String]) -> Result<HashSet<String>> {
+        self.read(|tx| {
+            let mut one = tx.prepare_cached("SELECT 1 FROM docs WHERE id = ?1")?;
+            let mut out = HashSet::new();
+            for id in ids {
+                if one.exists([id])? {
+                    out.insert(id.clone());
+                }
+            }
+            Ok(out)
         })
     }
 

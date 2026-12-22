@@ -1,0 +1,139 @@
+# Installer Silene
+
+*[In English](en/install.md)*
+
+Silene s'installe comme n'importe quel programme, sans mot de passe d'administrateur sous Windows. Il fonctionne ensuite sans connexion à Internet, sauf pour lire un catalogue qui se trouve ailleurs.
+
+**Aujourd'hui, Silene est une version d'essai.** Elle s'installe, s'ouvre, se met à jour et se retire. Elle ne publie pas encore de catalogue.
+
+## L'avertissement, au premier lancement
+
+Windows et macOS préviennent quand un programme ne porte pas la signature d'un éditeur qu'ils connaissent. Cette signature s'achète et demande des comptes que le projet n'a pas encore ouverts. **L'avertissement est donc normal pour le moment. Mais il a raison sur un point : rien, sur votre écran, ne prouve que le fichier vient bien de nous.**
+
+Avant de passer outre :
+
+1. téléchargez Silene uniquement depuis [la page des versions du projet](https://github.com/maribakulj/silene-r/releases) ;
+2. si votre établissement a un service informatique, demandez-lui son accord. Il peut comparer l'empreinte SHA-256 du fichier avec celle que publie cette page.
+
+En cas de doute, attendez la version signée.
+
+## Windows 10 et 11
+
+1. Ouvrez le fichier `silene-…-windows-x64.exe`.
+2. Un écran bleu dit « Windows a protégé votre ordinateur ». Cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
+3. Cliquez sur **Installer**, puis sur **Terminer**.
+
+Silene s'ouvre dans votre navigateur. Son icône, une fleur rose sur fond vert, se place près de l'horloge. Windows la range parfois derrière la petite flèche **^**. Pour revenir plus tard : menu Démarrer, **Silene**.
+
+## Mac
+
+Il faut macOS 11 ou plus récent. Le même fichier convient à tous les Mac.
+
+1. Ouvrez le fichier `silene-…-macos-universal.dmg`.
+2. Glissez **Silene** sur le dossier **Applications**, juste à côté. Cette étape compte : ouvert depuis l'image, Silene ne pourrait pas se mettre à jour.
+3. Dans Applications, ouvrez Silene. macOS refuse et ne propose que de fermer.
+4. Ouvrez **Réglages Système**, **Confidentialité et sécurité**. Tout en bas, à côté du nom de Silene, cliquez sur **Ouvrir quand même**, puis confirmez.
+
+Silene s'ouvre dans votre navigateur. Son icône, une fleur, se place dans la barre en haut de l'écran, et non dans le Dock.
+
+## Linux
+
+Prenez le fichier qui correspond à votre système, puis ouvrez-le : la logithèque propose de l'installer.
+
+| Votre système | Fichier |
+|---|---|
+| Debian 12 ou plus récent, Ubuntu 22.04 ou plus récent, Linux Mint | `.deb` |
+| Fedora, Red Hat, Rocky, openSUSE | `.rpm` |
+| Un autre, ou pas de droits d'administrateur | `.AppImage` |
+
+L'AppImage ne s'installe pas. Rangez-le où vous voulez, faites un clic droit, **Propriétés**, autorisez l'exécution, puis ouvrez-le.
+
+Certains bureaux, dont GNOME, n'affichent pas d'icône près de l'horloge. Ce n'est pas gênant : pour revenir à Silene, ouvrez-le à nouveau. Le bouton **Quitter** est dans la page.
+
+## Au quotidien
+
+**La page est protégée.** Elle ne s'ouvre qu'à partir de Silene lui-même. Un marque-page, ou l'adresse copiée dans un autre navigateur, affiche « Cette page est protégée » : ouvrez Silene comme un programme.
+
+**Fermer la page n'arrête pas Silene.** Pour l'arrêter, choisissez **Quitter Silene** dans le menu de l'icône ou dans la page.
+
+**Démarrer avec l'ordinateur.** Cochez la case dans la page ou dans le menu de l'icône. Silene démarre alors sans ouvrir le navigateur.
+
+## Mettre à jour
+
+Silene ne contacte personne sans votre accord. Dans la page, **Chercher une nouvelle version** pose la question une fois. La case **Chercher une fois par jour** la pose à votre place. Rien ne s'installe tant que vous ne cliquez pas sur **Installer cette version**.
+
+Silene vérifie alors que le fichier vient bien du projet, sauvegarde vos données, se ferme, se remplace et se rouvre.
+
+**Si la nouvelle version ne vous convient pas**, le bouton **Revenir à la version…** remet l'ancienne, avec les données telles qu'elles étaient avant la mise à jour. Ce que vous avez fait depuis est gardé dans une sauvegarde, dans le dossier des données.
+
+Avec un `.deb`, un `.rpm` ou le Microsoft Store, Silene ne se remplace pas lui-même. Les deux premiers se mettent à jour en installant le nouveau fichier par-dessus l'ancien ; le Store s'en charge seul.
+
+**Si la nouvelle version ne s'ouvre plus du tout** : réinstallez l'ancienne avec son fichier, puis demandez à votre service informatique de remettre la dernière sauvegarde (voir plus bas).
+
+## Sauvegarder
+
+Le bouton **Télécharger une sauvegarde** donne un seul fichier `.zip`, avec vos réglages et vos données. Gardez-le ailleurs que sur cet ordinateur. Il n'est pas chiffré : rangez-le comme un document interne.
+
+## Retirer Silene
+
+| | Le programme | Les données |
+|---|---|---|
+| Windows | Paramètres, Applications, Silene, **Désinstaller** | la question est posée pendant la désinstallation |
+| Mac | mettez Silene à la corbeille | avant cela, dans la page : **Effacer toutes les données de Silene** |
+| Linux | la logithèque, ou la suppression du fichier AppImage | avant cela, dans la page : **Effacer toutes les données de Silene** |
+
+Si vous gardez les données, Silene les retrouve le jour où vous le réinstallez. Le logiciel de votre collection n'est jamais touché.
+
+---
+
+## Pour un service informatique
+
+### Où sont les choses
+
+| | Données | Programme |
+|---|---|---|
+| Windows | `%LOCALAPPDATA%\Silene` | `%LOCALAPPDATA%\Programs\Silene` |
+| macOS | `~/Library/Application Support/Silene` | `/Applications/Silene.app` |
+| Linux, bureau | `~/.local/share/silene` | `/usr/bin/silene` ou l'AppImage |
+| Linux, service | `/var/lib/silene` | `/usr/bin/silene` |
+
+L'application de bureau n'écoute que sur `127.0.0.1`, port 7453, ou un autre port libre s'il est pris. Les journaux sont dans `logs/`, un fichier par jour, quatorze gardés ; ils ne contiennent ni adresse, ni chemin, ni code, et peuvent être transmis tels quels.
+
+Réglages : `config.toml` dans le dossier des données, ou `/etc/silene/config.toml` pour le service. [Le modèle commenté](../packaging/config.example.toml) donne chaque réglage et sa variable d'environnement.
+
+Installation silencieuse sous Windows : `silene-…-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`. Désinstallation : `unins000.exe /VERYSILENT`, avec `/ERASEDATA` pour effacer aussi les données.
+
+### Commandes
+
+`silene --help` les liste toutes. Sur un Mac, le programme est `/Applications/Silene.app/Contents/MacOS/silene`.
+
+```sh
+silene doctor                 # vérifie l'installation
+silene backup copie.zip       # même pendant que Silene fonctionne
+silene restore copie.zip      # Silene arrêté ; garde ce qu'il remplace
+silene open --print           # une adresse à usage unique, valable 30 minutes
+silene uninstall-data         # efface les données
+```
+
+### Sur un serveur Linux
+
+Le même paquet contient un service, éteint à l'installation.
+
+```sh
+sudo systemctl enable --now silene
+sudo silene --data /var/lib/silene open --print
+```
+
+Il écoute sur `127.0.0.1` : placez devant lui un serveur mandataire HTTPS, et donnez son adresse dans `public_url`. `apt remove` garde les données, `apt purge` les efface.
+
+Pour restaurer une sauvegarde :
+
+```sh
+sudo systemctl stop silene
+sudo silene --data /var/lib/silene restore copie.zip
+sudo systemctl start silene
+```
+
+### En conteneur
+
+L'image n'est pas encore publiée. [`packaging/Containerfile`](../packaging/Containerfile) la construit à partir du programme déjà compilé. Elle tourne sans droits (utilisateur 65532), en lecture seule si on le demande, et garde ses données dans `/data`. Le code d'entrée est dans `docker logs`.

@@ -1,10 +1,13 @@
 //! The file: opening it, its schema, its connections, its backup.
 
-use crate::{Clock, Error, Result, SourceState, rfc3339, staging, system_clock};
+use crate::{
+    Clock, Error, Result, SourceState, facets::Values, rfc3339, search::Ranked, staging,
+    system_clock,
+};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
-    collections::HashSet,
+    collections::{HashSet, VecDeque},
     fs::File,
     path::{Path, PathBuf},
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
@@ -29,6 +32,9 @@ pub(crate) struct Inner {
     writer: Mutex<Connection>,
     readers: Mutex<Readers>,
     returned: Condvar,
+    /// What answers the next question faster (facets.rs, search.rs).
+    pub values: Mutex<Option<Arc<Values>>>,
+    pub ranked: Mutex<VecDeque<Arc<Ranked>>>,
     /// The sources being read now.
     pub busy: Mutex<HashSet<String>>,
     /// Held as long as the store is open: one Silene at a time.
@@ -83,6 +89,8 @@ impl Store {
             clock,
             writer: Mutex::new(db),
             readers: Mutex::default(),
+            values: Mutex::default(),
+            ranked: Mutex::default(),
             returned: Condvar::new(),
             busy: Mutex::default(),
             _lock: lock_file,

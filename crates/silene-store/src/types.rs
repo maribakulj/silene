@@ -147,11 +147,11 @@ pub struct FacetValue {
     pub count: u64,
 }
 
-/// A value visitors can search, starting with what they typed.
+/// Something visitors can search, that holds what they typed.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Suggestion {
-    pub facet: Facet,
-    pub value: FacetValue,
+pub enum Suggestion {
+    Value { facet: Facet, value: FacetValue },
+    Record { id: String, title: String },
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -198,7 +198,7 @@ pub enum Set {
     Collection(String),
 }
 
-/// An agent, a place or a concept, as the published records cite it.
+/// An agent, a place, a concept, an exhibition or a collection, as the published records cite it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entity {
     pub id: String,

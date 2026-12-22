@@ -1,0 +1,254 @@
+//! The program itself, started and used the way a person or a script does.
+#![allow(clippy::unwrap_used)]
+
+use std::net::TcpListener;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+use reqwest::StatusCode;
+use reqwest::blocking::{Client, Response};
+use reqwest::header::{CONTENT_TYPE, COOKIE, HOST, LOCATION, ORIGIN, SET_COOKIE};
+
+const FORM: &str = "application/x-www-form-urlencoded";
+
+struct Silene {
+    process: Child,
+    data: PathBuf,
+}
+
+fn command(data: &Path, arguments: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_silene"));
+    command
+        .args(arguments)
+        .env("SILENE_DATA", data)
+        .env("SILENE_LANGUAGE", "en")
+        // Nor the real session.
+        .env("HOME", data)
+        .env("XDG_CONFIG_HOME", data)
+        // Never the real browser of whoever runs the tests.
+        .env("SILENE_BROWSER", env!("CARGO_BIN_EXE_silene"));
+    command
+}
+
+fn output(data: &Path, arguments: &[&str]) -> (bool, String) {
+    let output = command(data, arguments).output().unwrap();
+    let text = [output.stdout, output.stderr].concat();
+    (output.status.success(), String::from_utf8(text).unwrap())
+}
+
+fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
+    let end = Instant::now() + Duration::from_secs(30);
+    while !done() {
+        assert!(Instant::now() < end, "{what}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+impl Silene {
+    fn start(data: &Path, arguments: &[&str]) -> Self {
+        let process = command(data, arguments)
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let silene = Self {
+            process,
+            data: data.into(),
+        };
+        wait_for("Silene answers", || output(data, &["status"]).0);
+        silene
+    }
+
+    /// The one-time address, and the address of the page.
+    fn link(&self) -> (String, String) {
+        let (ok, link) = output(&self.data, &["open", "--print"]);
+        assert!(ok, "{link}");
+        let link = link.trim().to_owned();
+        let page = link.split_once("enter?").unwrap().0.to_owned();
+        (link, page)
+    }
+
+    /// Follows a new link, and returns the cookie and the page.
+    fn session(&self) -> (String, String) {
+        let (link, page) = self.link();
+        let answer = get(&link).send().unwrap();
+        (cookie(&answer), page)
+    }
+
+    fn quit(mut self) {
+        let (ok, text) = output(&self.data, &["quit"]);
+        assert!(ok, "{text}");
+        assert!(self.process.wait().unwrap().success());
+    }
+}
+
+impl Drop for Silene {
+    fn drop(&mut self) {
+        self.process.kill().ok();
+        self.process.wait().ok();
+    }
+}
+
+fn client() -> Client {
+    Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap()
+}
+
+fn get(url: &str) -> reqwest::blocking::RequestBuilder {
+    client().get(url)
+}
+
+fn cookie(answer: &Response) -> String {
+    let cookie = answer.headers()[SET_COOKIE].to_str().unwrap();
+    assert!(cookie.contains("HttpOnly; SameSite=Strict"));
+    cookie.split(';').next().unwrap().to_owned()
+}
+
+#[test]
+fn the_page_opens_with_a_link_that_works_once() {
+    let data = tempfile::tempdir().unwrap();
+    let silene = Silene::start(data.path(), &["serve", "--port", "0"]);
+    let (link, page) = silene.link();
+
+    let closed = get(&page).send().unwrap();
+    assert_eq!(closed.status(), StatusCode::UNAUTHORIZED);
+    assert!(!closed.text().unwrap().contains("Data folder"));
+
+    let entered = get(&link).send().unwrap();
+    assert_eq!(entered.status(), StatusCode::SEE_OTHER);
+    assert_eq!(entered.headers()[LOCATION], "/");
+    let cookie = cookie(&entered);
+    let open = get(&page).header(COOKIE, &cookie).send().unwrap();
+    assert_eq!(open.status(), StatusCode::OK);
+    assert!(open.text().unwrap().contains("Data folder"));
+
+    assert_eq!(get(&link).send().unwrap().status(), StatusCode::FORBIDDEN);
+    silene.quit();
+}
+
+#[test]
+fn a_backup_downloaded_from_the_page_can_be_restored() {
+    let data = tempfile::tempdir().unwrap();
+    let silene = Silene::start(data.path(), &["serve", "--port", "0"]);
+    let (cookie, page) = silene.session();
+    let post = |path: &str| {
+        client()
+            .post(format!("{page}{path}"))
+            .header(COOKIE, &cookie)
+    };
+    let changed = post("language")
+        .header(CONTENT_TYPE, FORM)
+        .body("language=fr")
+        .send()
+        .unwrap();
+    assert_eq!(changed.status(), StatusCode::SEE_OTHER);
+    let archive = post("backup").send().unwrap().bytes().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let file = elsewhere.path().join("backup.zip");
+    std::fs::write(&file, archive).unwrap();
+
+    let restore = ["restore", file.to_str().unwrap()];
+    let (ok, text) = output(data.path(), &restore);
+    assert!(!ok && text.contains("quit it first"), "{text}");
+    silene.quit();
+
+    let other = tempfile::tempdir().unwrap();
+    let (ok, text) = output(other.path(), &restore);
+    assert!(ok, "{text}");
+    let kept = std::fs::read_to_string(other.path().join("preferences.toml")).unwrap();
+    assert!(kept.contains("language = \"fr\""));
+}
+
+#[test]
+fn another_page_of_this_computer_cannot_act() {
+    let data = tempfile::tempdir().unwrap();
+    let silene = Silene::start(data.path(), &["serve", "--port", "0"]);
+    let (cookie, page) = silene.session();
+    let check = client()
+        .post(format!("{page}language"))
+        .header(COOKIE, &cookie)
+        .header(ORIGIN, "http://127.0.0.1:1")
+        .header(CONTENT_TYPE, FORM)
+        .body("language=fr")
+        .send()
+        .unwrap();
+    assert_eq!(check.status(), StatusCode::FORBIDDEN);
+    let quit = client().post(format!("{page}local/quit")).send().unwrap();
+    assert_eq!(quit.status(), StatusCode::UNAUTHORIZED);
+    silene.quit();
+}
+
+#[test]
+fn the_desktop_runs_once_on_loopback_even_when_its_port_is_taken() {
+    let taken = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = taken.local_addr().unwrap().port().to_string();
+    let data = tempfile::tempdir().unwrap();
+    let silene = Silene::start(data.path(), &["--background", "--port", &port]);
+    let (_, page) = silene.link();
+    assert!(
+        page.starts_with("http://127.0.0.1:") && !page.contains(&port),
+        "{page}"
+    );
+
+    // A name that another site points at this computer.
+    let answer = get(&page).header(HOST, "example.org").send().unwrap();
+    assert_eq!(answer.status(), StatusCode::MISDIRECTED_REQUEST);
+
+    // The second launch hands over and ends.
+    let (ok, text) = output(data.path(), &["--background"]);
+    assert!(ok, "{text}");
+    assert_eq!(silene.link().1, page);
+    silene.quit();
+}
+
+#[test]
+fn erasing_asks_for_a_word_then_leaves_nothing() {
+    let parent = tempfile::tempdir().unwrap();
+    let data = parent.path().join("silene");
+    let mut silene = Silene::start(&data, &["--background", "--port", "0"]);
+    let (cookie, page) = silene.session();
+    let erase = |word: &str| {
+        client()
+            .post(format!("{page}erase"))
+            .header(COOKIE, &cookie)
+            .header(CONTENT_TYPE, FORM)
+            .body(format!("word={word}"))
+            .send()
+            .unwrap()
+            .status()
+    };
+    assert_eq!(erase("yes"), StatusCode::BAD_REQUEST);
+    assert!(data.exists());
+    assert_eq!(erase("erase"), StatusCode::OK);
+    assert!(silene.process.wait().unwrap().success());
+    assert!(!data.exists());
+}
+
+#[test]
+fn doctor_finds_what_is_wrong() {
+    let data = tempfile::tempdir().unwrap();
+    let (ok, text) = output(data.path(), &["doctor"]);
+    assert!(ok && text.contains("FTS5"), "{text}");
+    std::fs::write(data.path().join("config.toml"), "prot = 80").unwrap();
+    let (ok, text) = output(data.path(), &["doctor"]);
+    assert!(!ok && text.contains("unknown setting: prot"), "{text}");
+}
+
+#[test]
+fn logs_hold_no_secret_and_no_path() {
+    let data = tempfile::tempdir().unwrap();
+    let silene = Silene::start(data.path(), &["serve", "--port", "0"]);
+    let (link, _) = silene.link();
+    get(&link).send().unwrap();
+    silene.quit();
+    let log: String = std::fs::read_dir(data.path().join("logs"))
+        .unwrap()
+        .map(|file| std::fs::read_to_string(file.unwrap().path()).unwrap())
+        .collect();
+    assert!(log.contains("session opened"));
+    assert!(!log.contains(link.split_once("code=").unwrap().1));
+    assert!(!log.contains(data.path().to_str().unwrap()));
+}

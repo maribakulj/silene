@@ -1,6 +1,8 @@
 //! Answers of real servers, replayed. Their sources and licences are in
 //! `fixtures/README.md`; what is constructed around them is said here.
 
+#![allow(clippy::unwrap_used)]
+
 mod common;
 use common::{CANARY, Request, Server, json, ok, published, read, status};
 use silene_model::{Domain, MediaKind, Visibility};
