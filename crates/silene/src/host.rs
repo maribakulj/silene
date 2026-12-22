@@ -130,6 +130,11 @@ impl Program for Host {
             .front
             .url()
             .or(self.app.settings.public_url.clone());
+        let reach = match &known {
+            Some(url) if url.starts_with("https://") => Reach::Internet,
+            None if open.is_none() && self.is_desktop() => Reach::Computer,
+            _ => Reach::Network,
+        };
         let public_url = match (known, open) {
             (None, Some(port)) => {
                 let ip = address_on_network().unwrap_or(Ipv4Addr::LOCALHOST.into());
@@ -143,11 +148,7 @@ impl Program for Host {
             desktop: self.is_desktop(),
             icon: self.app.status().icon,
             at_login: self.app.starts_at_login(),
-            reach: match &self.app.settings.public_url {
-                Some(url) if url.starts_with("https://") => Reach::Internet,
-                None if open.is_none() && self.is_desktop() => Reach::Computer,
-                _ => Reach::Network,
-            },
+            reach,
             public_url,
         }
     }
