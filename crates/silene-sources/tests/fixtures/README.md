@@ -16,6 +16,8 @@ itself:
 - `pmb-8.1.1.8-notice.xml`: what PMB 8.1.1.8 itself answers for a record of
   ours, installed by `tools/qualification/pmb.sh`.
 
+`authorities/` has its own README.md.
+
 The tests also replay the LIDO of museum-digital kept by `silene-formats`.
 
 `zeros.gz` is made up: 95 MiB of zeros, compressed.

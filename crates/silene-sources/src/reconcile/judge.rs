@@ -96,6 +96,8 @@ pub enum Reason {
     Within { theirs: String },
     /// Close to the point the catalogue gives.
     Nearby,
+    /// Hundreds of kilometres from it.
+    FarAway,
     /// The AAT keeps it elsewhere: an object for a material.
     OtherBranch { theirs: String },
     /// Silene's own table has this very word.
@@ -326,11 +328,14 @@ fn weigh(slot: Slot, known: &Known, names: &[Vec<String>], entry: Entry) -> Opti
                 });
             }
             if let (Some(ours), Some(theirs)) = (known.point, entry.point) {
-                if (ours.0 - theirs.0).abs() < 0.3 && (ours.1 - theirs.1).abs() < 0.3 {
+                let apart = (ours.0 - theirs.0).abs().max((ours.1 - theirs.1).abs());
+                if apart < 0.3 {
                     exact += 1;
                     reasons.push(Reason::Nearby);
-                } else {
+                } else if apart > 5.0 {
+                    // In between, the middle of a country or of a region.
                     excluded = true;
+                    reasons.push(Reason::FarAway);
                 }
             }
         }

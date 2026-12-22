@@ -53,6 +53,7 @@ fn policy() -> Policy {
     let mut policy = Policy::proposed(Domain::Museum);
     policy.unknown_visibility_is_public = true;
     policy.fields.remove(&Field::Subjects);
+    policy.fields.insert(Field::Coordinates);
     policy
 }
 
@@ -709,12 +710,24 @@ fn geonames_answers_are_read() {
     let bench = empty();
     let mut record = work("1", person("X", None, None));
     record["events"][0]["places"] = serde_json::json!([{"names": [{"value": "Lyon, France"}]}]);
-    fill(&bench, &[record]);
-    let topic = first(&bench, Slot::Place, Authority::Geonames);
-    let found = ask(&bench, &server.url("/"), &topic, Authority::Geonames).unwrap();
-    assert_eq!(found.standing, Standing::Strong);
-    assert_eq!(
-        found.candidates[0].entry.iri,
-        "https://sws.geonames.org/2996944/"
-    );
+    let mut there = work("2", person("X", None, None));
+    there["events"][0]["places"] =
+        serde_json::json!([{"names": [{"value": "Lyon"}], "coordinates": [34.2, -90.5]}]);
+    fill(&bench, &[record, there]);
+    let list = bench
+        .links
+        .list(Slot::Place, Authority::Geonames, Show::Undecided, 0, 9);
+    for item in list.unwrap().items {
+        let found = ask(&bench, &server.url("/"), &item.topic, Authority::Geonames).unwrap();
+        assert_eq!(found.standing, Standing::Strong, "{found:?}");
+        let (want, others) = match item.label.as_str() {
+            "Lyon, France" => ("2996944", 0),
+            _ => ("4435652", 1),
+        };
+        assert_eq!(
+            found.candidates[0].entry.iri,
+            format!("https://sws.geonames.org/{want}/")
+        );
+        assert_eq!(found.excluded.len(), others);
+    }
 }
