@@ -49,6 +49,8 @@ const ONLY_ENCRYPTED: &str = "max-age=2592000";
 const LOOK_AGAIN: Duration = Duration::from_secs(12 * 60 * 60);
 /// Another program may leave the port free, or the network come late.
 const TRY_AGAIN: Duration = Duration::from_secs(60);
+/// For the whole conversation with the authority, which may stop answering.
+const CONVERSATION: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 5 * 60 });
 
 /// What is asked for again at each renewal.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -188,7 +190,10 @@ impl Front {
             tokio::select! {
                 _ = &mut stop => break,
                 () = self.changed.notified() => {}
-                () = tokio::time::sleep(self.until_next_look()) => self.keep_valid().await,
+                () = tokio::time::sleep(self.until_next_look()) => tokio::select! {
+                    _ = &mut stop => break,
+                    () = self.keep_valid() => {}
+                },
             }
         }
         let doors = std::mem::take(&mut *lock(&self.doors));
@@ -377,8 +382,10 @@ impl Front {
     }
 
     async fn ask(&self, about: &About) -> Result<(), Finding> {
-        let (chain, key) =
-            order::certificate(&self.settings, &self.folder, about, &self.answers).await?;
+        let asked = order::certificate(&self.settings, &self.folder, about, &self.answers);
+        let (chain, key) = tokio::time::timeout(CONVERSATION, asked)
+            .await
+            .unwrap_or_else(|ended| Err(order::unreachable(ended.into())))?;
         self.take(about, chain.as_bytes(), key.as_bytes())
     }
 
@@ -580,4 +587,90 @@ async fn to_https(State(plain): State<Plain>, wanted: Uri) -> Response {
     };
     let rest = wanted.path_and_query().map_or("/", |rest| rest.as_str());
     Redirect::permanent(&format!("{base}{rest}")).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use super::*;
+
+    const DAY: i64 = 24 * 60 * 60;
+
+    /// Takes every connection, and says nothing.
+    fn silent_authority() -> (std::net::TcpListener, String) {
+        let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        (listener, format!("https://127.0.0.1:{port}/directory"))
+    }
+
+    fn front(data: &Path, authority: String) -> Arc<Front> {
+        let settings = OnlineSettings {
+            authority,
+            authority_root: None,
+            http_port: 0,
+            https_port: 0,
+        };
+        Front::new(data, &settings)
+    }
+
+    /// A public address whose certificate is to be renewed.
+    fn keep_one(data: &Path) {
+        let folder = data.join(FOLDER);
+        let name = "catalogue.example.org";
+        let mut about = rcgen::CertificateParams::new([name.to_owned()]).unwrap();
+        let day = |after: i64| time::OffsetDateTime::from_unix_timestamp(now() + after * DAY);
+        about.not_before = day(-80).unwrap();
+        about.not_after = day(10).unwrap();
+        let key = rcgen::KeyPair::generate().unwrap();
+        let chain = about.self_signed(&key).unwrap().pem();
+        let about = About {
+            domain: name.to_owned(),
+            contact: None,
+            own: false,
+        };
+        create_private_dir(&folder).unwrap();
+        fs::write(folder.join(CHAIN), chain).unwrap();
+        fs::write(folder.join(KEY), key.serialize_pem()).unwrap();
+        fs::write(folder.join(ABOUT), serde_json::to_vec(&about).unwrap()).unwrap();
+    }
+
+    async fn within<T>(seconds: u64, what: impl Future<Output = T>) -> T {
+        let limit = Duration::from_secs(seconds);
+        let ended = tokio::time::timeout(limit, what).await;
+        ended.expect("it never ends")
+    }
+
+    #[tokio::test]
+    async fn an_authority_that_says_nothing_is_not_waited_for_for_ever() {
+        let data = tempfile::tempdir().unwrap();
+        keep_one(data.path());
+        let (_open, authority) = silent_authority();
+        let front = front(data.path(), authority);
+        *lock(&front.router) = Some(Router::new());
+        front.resume().unwrap();
+        within(30, front.keep_valid()).await;
+        let state = front.state();
+        assert_eq!(state.state, OnlineState::On);
+        assert_eq!(state.trouble.unwrap().code, "authority_unreachable");
+    }
+
+    #[tokio::test]
+    async fn a_renewal_under_way_does_not_keep_silene_from_stopping() {
+        let data = tempfile::tempdir().unwrap();
+        keep_one(data.path());
+        let (listener, authority) = silent_authority();
+        let front = front(data.path(), authority);
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let run = front.run(Router::new(), stopped);
+        let asked = tokio::task::spawn_blocking(move || (listener.accept(), listener));
+        let stopping = async {
+            let silent = asked.await.unwrap();
+            stop.send(()).unwrap();
+            (Instant::now(), silent)
+        };
+        let ((), (since, _silent)) = within(60, async { tokio::join!(run, stopping) }).await;
+        let waited = since.elapsed();
+        assert!(waited < Duration::from_secs(2), "{waited:?}");
+    }
 }
