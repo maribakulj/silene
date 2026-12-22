@@ -33,7 +33,7 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicI64, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -237,8 +237,7 @@ impl Desktop {
             ahead,
         } = self;
         drop((public, private));
-        admin.stop();
-        admin.close();
+        let_go(admin, &data);
         Self::at(ahead, data, desk)
     }
 
@@ -522,8 +521,7 @@ async fn a_personal_computer_makes_the_file_that_moves_the_catalogue() {
         ..
     } = desk;
     drop((public, private));
-    admin.stop();
-    admin.close();
+    let_go(admin, &data);
     let other = tempfile::tempdir().unwrap();
     for entry in std::fs::read_dir(data.path()).unwrap() {
         let entry = entry.unwrap();
@@ -1030,6 +1028,17 @@ async fn every_column_that_may_say_who_sees_a_record_waits_for_an_answer() {
     assert!(page.contains("8 objects"), "{page}");
 }
 
+/// Stops, and waits like the program until nothing holds the store.
+fn let_go(admin: AdminState, data: &TempDir) {
+    admin.stop();
+    admin.close();
+    let end = Instant::now() + Duration::from_secs(5);
+    while Store::is_open(data.path().join("silene.sqlite")) {
+        assert!(Instant::now() < end, "something holds the store");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 /// Puts a copy of the store in its place, as a restored backup does.
 fn restore(desk: Desktop, copy: &Path) -> Desktop {
     put_back(desk, copy, false)
@@ -1038,8 +1047,7 @@ fn restore(desk: Desktop, copy: &Path) -> Desktop {
 fn put_back(desk: Desktop, copy: &Path, agreed: bool) -> Desktop {
     let (current, public) = (desk.data.path().join("silene.sqlite"), desk.public);
     drop((public, desk.private));
-    desk.admin.stop();
-    desk.admin.close();
+    let_go(desk.admin, &desk.data);
     admin::restored::compare(desk.data.path(), &current, copy, agreed).unwrap();
     for beside in ["-wal", "-shm"] {
         std::fs::remove_file(current.with_extension(format!("sqlite{beside}"))).ok();
