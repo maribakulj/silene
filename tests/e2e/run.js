@@ -451,7 +451,13 @@ async function main() {
   // Without a UTF-8 locale, Chromium cannot open a file whose name has accents.
   // The name of the tests is this computer: a proxy could not find it.
   const direct = [process.env.no_proxy, "127.0.0.1", NAME].filter(Boolean).join(",");
-  const browser = await chromium.launch({ env: { ...process.env, LC_ALL: "C.UTF-8", no_proxy: direct, NO_PROXY: direct } });
+  const env = { ...process.env, LC_ALL: "C.UTF-8", no_proxy: direct, NO_PROXY: direct };
+  // In the pictures the browser's own buttons speak the language of the page;
+  // only the whole Chromium has these words.
+  const speaking = (lang) => chromium.launch({ channel: "chromium", env: { ...env, LANGUAGE: lang } });
+  const browser = guide
+    ? { fr: await speaking("fr"), en: await speaking("en") }
+    : await chromium.launch({ env }).then((one) => ({ fr: one, en: one }));
   const figures = [];
   const failures = [];
   for (const [turn, name] of Object.keys(SCENARIOS).entries()) {
@@ -464,7 +470,7 @@ async function main() {
           const one = guide ? js && !phone : js === (lang === "fr") && phone === (js === (turn % 2 === 1));
           if (!all && !one) continue;
           try {
-            const played = await publish(browser, name, { lang, js, phone, guide });
+            const played = await publish(browser[lang], name, { lang, js, phone, guide });
             figures.push(played);
             const { label, clicks, typed, screens, words, seconds } = played;
             console.log(`ok ${label}: ${clicks} clicks, ${typed} typed, ${screens} screens, ${words} words, ${seconds.toFixed(1)} s`);
@@ -480,14 +486,14 @@ async function main() {
     if ((names.length && !names.includes(what)) || (guide && !GUIDE[what])) continue;
     for (const lang of ["fr", "en"]) {
       try {
-        await visit(browser, what, play, lang, lang === "fr" && !guide, guide);
+        await visit(browser[lang], what, play, lang, lang === "fr" && !guide, guide);
       } catch (error) {
         failures.push(error);
         console.error(`FAILED ${error.stack}`);
       }
     }
   }
-  await browser.close();
+  for (const one of new Set(Object.values(browser))) await one.close();
   fs.writeFileSync(path.join(OUT, "figures.json"), JSON.stringify(figures, null, 1));
   if (failures.length) process.exit(1);
 }
