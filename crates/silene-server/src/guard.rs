@@ -40,7 +40,7 @@ const HEADERS: [(header::HeaderName, &str); 5] = [
 
 /// A closed list: figures and logs never hold what a visitor looked for.
 fn route_name(path: &str) -> &'static str {
-    const NAMES: [&str; 15] = [
+    const NAMES: [&str; 17] = [
         "/v1/records",
         "/v1/search",
         "/v1/facets",
@@ -48,6 +48,8 @@ fn route_name(path: &str) -> &'static str {
         "/v1/collections",
         "/v1/entities",
         "/v1/docs",
+        "/v1/export",
+        "/la",
         "/v1/openapi.json",
         "/oai",
         "/records",
@@ -165,9 +167,19 @@ impl Head {
     }
 }
 
-/// What programs read, from any site.
+/// What only programs read.
 fn is_api(path: &str) -> bool {
-    path.starts_with("/v1/") || path == "/oai" || path.starts_with("/media/")
+    path.starts_with("/v1/")
+        || path == "/oai"
+        || path.starts_with("/media/")
+        || path.starts_with("/la/")
+        || path.starts_with("/records/") && path.ends_with("/manifest")
+}
+
+/// What a page of any site may read. The addresses of records and entities
+/// are among them: they also give Linked Art.
+fn is_open(path: &str) -> bool {
+    is_api(path) || path.starts_with("/records/") || path.starts_with("/entities/")
 }
 
 pub(crate) async fn not_found(State(state): State<AppState>, request: Request) -> Response {
@@ -182,19 +194,26 @@ pub(crate) async fn wrong_method() -> Problem {
     )
 }
 
-pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: Next) -> Response {
+pub(crate) async fn gate(
+    State(state): State<AppState>,
+    mut request: Request,
+    next: Next,
+) -> Response {
     let settings = state.settings();
     let head = Head::of(&request);
-    let api = is_api(&head.path);
-    let mut response = if api && request.method() == Method::OPTIONS {
+    let open = is_open(&head.path);
+    let mut response = if open && request.method() == Method::OPTIONS {
         preflight()
     } else {
         match admit(&state, &settings, &request) {
             Err(problem) => head.refuse(&state, problem),
-            Ok(()) => next.run(request).await,
+            Ok(who) => {
+                request.extensions_mut().insert(who);
+                next.run(request).await
+            }
         }
     };
-    if api {
+    if open {
         response.headers_mut().insert(
             header::ACCESS_CONTROL_ALLOW_ORIGIN,
             HeaderValue::from_static("*"),
@@ -227,7 +246,7 @@ fn preflight() -> Response {
             (header::ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD, POST"),
             (
                 header::ACCESS_CONTROL_ALLOW_HEADERS,
-                "authorization, x-api-key, if-none-match, if-modified-since",
+                "accept, authorization, x-api-key, if-none-match, if-modified-since",
             ),
             (header::ACCESS_CONTROL_MAX_AGE, "86400"),
         ],
@@ -235,10 +254,11 @@ fn preflight() -> Response {
         .into_response()
 }
 
-fn admit(state: &AppState, settings: &Settings, request: &Request) -> Result<(), Problem> {
+fn admit(state: &AppState, settings: &Settings, request: &Request) -> Result<Who, Problem> {
     let path = request.uri().path();
+    let address = Who::of(client(settings, request));
     if path.starts_with("/assets/") && is_read(request.method()) {
-        return Ok(());
+        return Ok(address);
     }
     let given = given_key(request.headers());
     let key = given
@@ -246,7 +266,7 @@ fn admit(state: &AppState, settings: &Settings, request: &Request) -> Result<(),
         .and_then(|k| holder(&settings.keys, &hash_key(k)));
     let (who, per_minute) = match key {
         Some((number, key)) => (Who::Key(number), key.per_minute),
-        None => (Who::of(client(settings, request)), settings.per_minute),
+        None => (address, settings.per_minute),
     };
     // A page of results shows twenty pictures, cheap to give: they count apart.
     let pictures = path.starts_with("/media/");
@@ -293,7 +313,7 @@ fn admit(state: &AppState, settings: &Settings, request: &Request) -> Result<(),
             },
         ));
     }
-    Ok(())
+    Ok(who)
 }
 
 /// The key given in `X-Api-Key`, as a bearer token, or as a Basic password.

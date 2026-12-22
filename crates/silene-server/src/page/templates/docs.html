@@ -18,10 +18,10 @@
 </section>
 {% for p in paths %}<section class="route">
 <h2><code>GET {{ p.path }}</code></h2>
-<p lang="en">{{ p.summary }}</p>
+<p>{{ p.summary }}</p>
 {% if p.parameters %}<div class="scroll" tabindex="0" role="region" aria-label="{{ p.path }}"><table>
 <thead><tr><th scope="col">{{ t("docs.name") }}</th><th scope="col">{{ t("docs.type") }}</th><th scope="col">{{ t("docs.meaning") }}</th></tr></thead>
-<tbody>{% for q in p.parameters %}<tr><th scope="row"><code>{{ q.name }}</code>{% if q.required %} ({{ t("docs.required") }}){% endif %}</th><td>{{ q.type }}</td><td lang="en">{{ q.description }}</td></tr>{% endfor %}</tbody>
+<tbody>{% for q in p.parameters %}<tr><th scope="row"><code>{{ q.name }}</code>{% if q.required %} ({{ t("docs.required") }}){% endif %}</th><td>{{ q.type }}</td><td>{{ q.description }}</td></tr>{% endfor %}</tbody>
 </table></div>{% endif %}
 </section>{% endfor %}
 {% endblock %}

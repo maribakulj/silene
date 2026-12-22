@@ -3,20 +3,24 @@
 use crate::{
     AppState, Settings, answer,
     answer::{Problem, ask},
-    openapi,
+    download,
+    formats::{MANIFEST, Writer, checked, outgoing, write_tree},
+    guard::Who,
+    linked_art, openapi,
     params::{self, Params, address, search},
     summary::{cited, first_date, makers, thumbnail, title},
 };
 use axum::{
-    Router,
+    Extension, Router,
     extract::{Path, RawQuery, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::Response,
     routing::get,
 };
 use serde_json::{Map, Value, json};
+use silene_formats::iiif;
 use silene_policy::Published;
-use silene_store::{Change, Facet, FacetValue, Hit, Page, Suggestion};
+use silene_store::{Change, Facet, FacetValue, Hit, Page, Store, Suggestion};
 use std::collections::BTreeMap;
 
 type Answer = Result<Response, Problem>;
@@ -30,6 +34,10 @@ pub(crate) fn router() -> Router<AppState> {
         .route("/v1/records/{id}", get(record))
         .route("/v1/records/{id}/parts", get(parts))
         .route("/v1/entities/{id}", get(entity))
+        .route("/v1/export/{format}", get(export))
+        .route("/v1/collections/{id}/manifest", get(collection_manifest))
+        .route("/records/{id}/manifest", get(manifest))
+        .route("/la/{type}/{id}", get(linked_art_document))
         .route("/v1/openapi.json", get(openapi::document))
         .route("/v1/docs", get(crate::page::docs))
 }
@@ -75,8 +83,7 @@ fn summary(settings: &Settings, item: &Published, whole: bool) -> Value {
 }
 
 fn hit_value(settings: &Settings, hit: &Hit, whole: bool) -> Value {
-    let item = hit.item.absolute(&settings.site.base_url);
-    let mut out = summary(settings, &item, whole);
+    let mut out = summary(settings, &hit.item, whole);
     if let Some((text, marks)) = &hit.snippet {
         // Offsets in characters, which every language can count.
         let chars = |byte: usize| text.get(..byte).map_or(0, |t| t.chars().count());
@@ -171,11 +178,23 @@ fn list(
 }
 
 /// `include=record` gives the whole records in a list.
-fn check_include(params: &Params) -> Result<(), Problem> {
+fn whole(params: &Params) -> Result<bool, Problem> {
     match params.one("include")? {
-        None | Some("record") => Ok(()),
+        None => Ok(false),
+        Some("record") => Ok(true),
         Some(_) => Err(Problem::parameter("include", "Only `record`.")),
     }
+}
+
+/// The records of a page as others receive them.
+fn ready(store: &Store, settings: &Settings, whole: bool, mut page: Page) -> Result<Page, Problem> {
+    for hit in &mut page.hits {
+        hit.item = match whole {
+            true => outgoing(store, settings, &hit.item)?,
+            false => hit.item.absolute(&settings.site.base_url),
+        };
+    }
+    Ok(page)
 }
 
 async fn search_records(
@@ -186,10 +205,11 @@ async fn search_records(
     let settings = state.settings();
     let allowed: Vec<&str> = params::SEARCH.into_iter().chain(["include"]).collect();
     let params = Params::read(&query.unwrap_or_default(), &allowed)?;
-    check_include(&params)?;
+    let whole = whole(&params)?;
     let query = search(&params)?;
     let page = params.page()?;
-    let found = ask(&state, move |s| Ok(s.search(&query)?)).await?;
+    let given = settings.clone();
+    let found = ask(&state, move |s| ready(s, &given, whole, s.search(&query)?)).await?;
     let facets = facets_value(&settings, &found.facets);
     Ok(list(
         &settings,
@@ -236,11 +256,23 @@ async fn suggest(
         .ok_or_else(|| Problem::parameter("q", "Needed."))?
         .to_owned();
     let limit = params.number("limit", 1..=50)?.unwrap_or(10);
+    let settings = state.settings();
     let found = ask(&state, move |s| Ok(s.suggest(&typed, limit)?)).await?;
     let suggestions: Vec<Value> = found
         .into_iter()
-        .map(|Suggestion { facet, value }| {
-            json!({"facet": facet.name(), "value": value.value, "label": value.label, "count": value.count})
+        .map(|s| match s {
+            Suggestion::Value { facet, value } => json!({
+                "label": value.label,
+                "url": settings.url(&address("/", &[(facet.name().to_owned(), value.value.clone())])),
+                "facet": facet.name(),
+                "value": value.value,
+                "count": value.count,
+            }),
+            Suggestion::Record { id, title } => json!({
+                "label": title,
+                "url": settings.url(&format!("/records/{id}")),
+                "record": id,
+            }),
         })
         .collect();
     Ok(answer::json(
@@ -257,6 +289,7 @@ async fn collections(
 ) -> Answer {
     Params::read(&query.unwrap_or_default(), &[])?;
     let settings = state.settings();
+    let viewed = settings.formats.iter().any(|f| f.name == MANIFEST);
     let (collections, sources) = ask(&state, |s| Ok((s.collections()?, s.sources()?))).await?;
     let body = json!({
         "collections": collections
@@ -266,6 +299,7 @@ async fn collections(
                 "label": c.label,
                 "count": c.count,
                 "url": settings.url(&address("/", &[("collection".to_owned(), c.slug.clone())])),
+                "manifest": viewed.then(|| settings.url(&format!("/v1/collections/{}/manifest", c.slug))),
             }))
             .collect::<Vec<_>>(),
         "sources": sources
@@ -292,41 +326,22 @@ pub(crate) fn gone() -> Problem {
 /// dot.
 async fn record(
     State(state): State<AppState>,
+    Extension(who): Extension<Who>,
     Path(name): Path<String>,
     RawQuery(query): RawQuery,
     asked: HeaderMap,
 ) -> Answer {
     Params::read(&query.unwrap_or_default(), &[])?;
+    if let Some((id, form)) = name.split_once('.') {
+        return in_form(&state, who, id, form, &asked).await;
+    }
     let settings = state.settings();
-    let (id, extension) = name.split_once('.').unwrap_or((&name, "json"));
-    let format = settings
-        .formats
-        .iter()
-        .find(|f| f.name == extension)
-        .copied()
-        .ok_or_else(Problem::not_found)?;
-    let id = id.to_owned();
-    let item = match ask(&state, move |s| Ok(s.change(&id)?)).await? {
-        None => return Err(Problem::not_found()),
-        Some(Change::Deleted { .. }) => return Err(gone()),
-        Some(Change::Present(item)) => item,
-    };
-    if !(format.applies)(&item) {
-        return Err(Problem::new(
-            StatusCode::NOT_FOUND,
-            "No such form",
-            format!("This record is not given in {}.", format.label),
-        ));
-    }
-    if name.contains('.') {
-        let text = format.give(&item, &settings.site);
-        return Ok(answer::body(&asked, format.mime, text, Some(&item.updated)));
-    }
-    let mut body = record_value(&item.absolute(&settings.site.base_url));
+    let given = settings.clone();
+    let item = ask(&state, move |s| present(s, &given, &name)).await?;
+    let mut body = record_value(&item);
     let mut formats = Map::new();
-    for f in settings.formats.iter().filter(|f| (f.applies)(&item)) {
-        let url = settings.url(&format!("/v1/records/{}.{}", item.id, f.name));
-        formats.insert(f.name.to_owned(), url.into());
+    for f in settings.formats.iter().filter(|f| f.fits(&item)) {
+        formats.insert(f.name.to_owned(), settings.url(&f.path(&item.id)).into());
     }
     body["links"] = json!({
         "self": settings.url(&format!("/v1/records/{}", item.id)),
@@ -335,6 +350,137 @@ async fn record(
         "formats": formats,
     });
     Ok(answer::json(&asked, &body, Some(&item.updated)))
+}
+
+/// A record as others receive it.
+fn present(store: &Store, settings: &Settings, id: &str) -> Result<Published, Problem> {
+    match store.change(id)? {
+        None => Err(Problem::not_found()),
+        Some(Change::Deleted { .. }) => Err(gone()),
+        Some(Change::Present(item)) => Ok(outgoing(store, settings, &item)?),
+    }
+}
+
+/// A record in the form of that name.
+pub(crate) async fn in_form(
+    state: &AppState,
+    who: Who,
+    id: &str,
+    form: &str,
+    asked: &HeaderMap,
+) -> Answer {
+    let settings = state.settings();
+    let format = settings
+        .formats
+        .iter()
+        .find(|f| f.name == form)
+        .copied()
+        .ok_or_else(Problem::not_found)?;
+    let (id, given) = (id.to_owned(), settings.clone());
+    let (item, text) = ask(state, move |s| {
+        let item = present(s, &given, &id)?;
+        if !format.fits(&item) {
+            return Err(Problem::new(
+                StatusCode::NOT_FOUND,
+                "No such form",
+                format!("This record is not given in {}.", format.label),
+            ));
+        }
+        let text = match format.writer {
+            Writer::One(write) => write(&item, &given.site),
+            Writer::Tree(_) => String::new(),
+        };
+        Ok((item, text))
+    })
+    .await?;
+    match format.writer {
+        Writer::One(_) => Ok(answer::body(asked, format.mime, text, Some(&item.updated))),
+        Writer::Tree(write) => {
+            let store = state.store().clone();
+            download::stream(state, who, format.mime, move |out| {
+                write_tree(write, store.tree(item), &store, &settings, out)
+            })
+        }
+    }
+}
+
+/// `/records/{id}/manifest`: the pictures of a record, for IIIF viewers.
+async fn manifest(
+    State(state): State<AppState>,
+    Extension(who): Extension<Who>,
+    Path(id): Path<String>,
+    RawQuery(query): RawQuery,
+    asked: HeaderMap,
+) -> Answer {
+    Params::read(&query.unwrap_or_default(), &[])?;
+    in_form(&state, who, &id, MANIFEST, &asked).await
+}
+
+/// The manifests of all the records of a collection that have pictures.
+async fn collection_manifest(
+    State(state): State<AppState>,
+    Extension(who): Extension<Who>,
+    Path(id): Path<String>,
+    RawQuery(query): RawQuery,
+) -> Answer {
+    Params::read(&query.unwrap_or_default(), &[])?;
+    let settings = state.settings();
+    let format = settings.formats.iter().find(|f| f.name == MANIFEST);
+    let mime = format.ok_or_else(Problem::not_found)?.mime;
+    let slug = id.clone();
+    let label = ask(&state, move |s| {
+        let all = s.collections()?.into_iter();
+        all.into_iter()
+            .find(|c| c.slug == slug)
+            .map(|c| c.label)
+            .ok_or_else(Problem::not_found)
+    })
+    .await?;
+    let store = state.store().clone();
+    let address = settings.url(&format!("/v1/collections/{id}/manifest"));
+    download::stream(&state, who, mime, move |out| {
+        let items = store.records_in(&id);
+        checked(
+            items.map(|i| Ok(i?.absolute(&settings.site.base_url))),
+            |items| iiif::collection(&address, &label, items, &settings.site, out),
+        )
+    })
+}
+
+/// `/v1/export/{format}`: every record, in one file.
+async fn export(
+    State(state): State<AppState>,
+    Extension(who): Extension<Who>,
+    Path(name): Path<String>,
+    RawQuery(query): RawQuery,
+) -> Answer {
+    Params::read(&query.unwrap_or_default(), &[])?;
+    let settings = state.settings();
+    let (format, export) = settings
+        .formats
+        .iter()
+        .find_map(|f| Some((*f, f.export.filter(|e| e.name == name)?)))
+        .ok_or_else(Problem::not_found)?;
+    let store = state.store().clone();
+    let mut out = download::stream(&state, who, export.mime, move |out| {
+        let items = store.records().map(|i| outgoing(&store, &settings, &i?));
+        let items = items.filter(|i| i.as_ref().map_or(true, |i| format.fits(i)));
+        checked(items, |items| (export.write)(items, &settings.site, out))
+    })?;
+    if let Ok(value) = HeaderValue::from_str(&format!("attachment; filename=\"records.{name}\"")) {
+        out.headers_mut().insert(header::CONTENT_DISPOSITION, value);
+    }
+    Ok(out)
+}
+
+async fn linked_art_document(
+    State(state): State<AppState>,
+    Path(of): Path<(String, String)>,
+    RawQuery(query): RawQuery,
+    asked: HeaderMap,
+) -> Answer {
+    Params::read(&query.unwrap_or_default(), &[])?;
+    linked_art::typed(&state, of, &asked).await
 }
 
 const PAGING: [&str; 3] = ["page", "page_size", "include"];
@@ -348,16 +494,19 @@ async fn parts(
 ) -> Answer {
     let params = Params::read(&query.unwrap_or_default(), &PAGING)?;
     let (page, size) = params.page()?;
-    check_include(&params)?;
-    let of = id.clone();
+    let whole = whole(&params)?;
+    let (of, settings) = (id.clone(), state.settings());
+    let given = settings.clone();
     let found = ask(&state, move |s| match s.change(&of)? {
-        Some(Change::Present(_)) => Ok(s.children(&of, (page - 1) * size, size)?),
+        Some(Change::Present(_)) => {
+            ready(s, &given, whole, s.children(&of, (page - 1) * size, size)?)
+        }
         Some(Change::Deleted { .. }) => Err(gone()),
         None => Err(Problem::not_found()),
     })
     .await?;
     Ok(list(
-        &state.settings(),
+        &settings,
         &asked,
         &format!("/v1/records/{id}/parts"),
         &params,
@@ -375,15 +524,17 @@ async fn entity(
 ) -> Answer {
     let params = Params::read(&query.unwrap_or_default(), &PAGING)?;
     let (page, size) = params.page()?;
-    check_include(&params)?;
-    let of = id.clone();
+    let whole = whole(&params)?;
+    let (of, settings) = (id.clone(), state.settings());
+    let given = settings.clone();
     let (entity, found) = ask(&state, move |s| {
         let entity = s.entity(&of)?.ok_or_else(Problem::not_found)?;
-        Ok((entity, s.citing(&of, (page - 1) * size, size)?))
+        let found = s.citing(&of, (page - 1) * size, size)?;
+        Ok((entity, ready(s, &given, whole, found)?))
     })
     .await?;
     Ok(list(
-        &state.settings(),
+        &settings,
         &asked,
         &format!("/v1/entities/{id}"),
         &params,

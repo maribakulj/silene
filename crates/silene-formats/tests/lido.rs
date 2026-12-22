@@ -1,7 +1,6 @@
 //! What the LIDO reader and writer promise, on real records.
 #![allow(clippy::unwrap_used)]
 
-#[path = "lido_samples/mod.rs"]
 mod common;
 
 use common::{Sample, everything, publish, samples, samples_of, site, split, words, yale};
