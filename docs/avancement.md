@@ -7,7 +7,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | Lot | État |
 |---|---|
 | R0 Preuves | fait ([rapport](essais/r0-2026-12-22.md)) |
-| R1 Produit vide installable | installation, retour en arrière et effacement réussis sur GitHub ([rapport](essais/r1-2026-12-22.md)) : six distributions Linux serveur, le bureau Ubuntu (.deb et AppImage), Windows Server 2022 et 2025, Windows 11 ARM, macOS 15 et 26 sur Intel, macOS 15 sur puce Apple, dans un même passage. macOS 26 sur puce Apple non prouvé, faute de machine |
+| R1 Produit vide installable | installation, retour en arrière et effacement réussis sur GitHub ([rapport](essais/r1-2026-12-22.md)) : six distributions Linux serveur, le bureau Ubuntu (.deb et AppImage), Windows Server 2022 et 2025, Windows 11 ARM, macOS 15 et 26 sur Intel et sur puce Apple, tous verts dans un même passage |
 | R2 Modèle, dates, politique | fait : sur des dates jamais vues, 155 justes, 1 fausse, 12,4 % d'abstentions ([rapport](essais/r2-dates-2026-12-22.md)) |
 | R3 LIDO, CRM, Linked Art, vocabulaires | fait : aucune perte non signalée, aucune fausse attribution, 489 auteurs sur 499 et toutes les matières face à Yale ([rapport](essais/r3-2026-12-22.md)). LIDO-MC n'a été relu par aucune équipe du ministère |
 | R4 Magasin, recherche, API | fait ([rapport](essais/r4-2026-12-22.md)) : tous les formats servis ; à 250 000 notices, recherche simple en moins de 304 ms et avec filtres en moins de 486 ms (95 % des cas) |
@@ -17,7 +17,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | R10 Moteurs de recherche | lecture des index et recherche directe certifiées sur six versions d'Elasticsearch, OpenSearch et Solr |
 | R11 Mode expert, rapprochements | fait, mesuré sur 1 824 notices réelles ([rapport](essais/r11-rapprochements-2026-12-22.md)) ; IdRef mesuré depuis GitHub sur 385 notices françaises ; data.bnf.fr non éprouvé |
 | R12 Mise en ligne | écrans joués dans un navigateur ; sous le vrai service Linux, ports 80 et 443, certificat d'une autorité d'essai (Pebble), HTTPS, renouvellement et charge prouvés jusqu'au bout sur Ubuntu 22.04 et 24.04 ([rapport](essais/r12-2026-12-22.md)). Jamais essayé avec un vrai nom et Let's Encrypt |
-| R13 Recette | mesure d'adresses faite ; relecture de sécurité faite, défauts corrigés et essayés ([rapport](essais/r13-securite-2026-12-22.md)) ; comparaison avec l'ancien Silene faite, 87 exigences tenues sur 114, 14 autrement, 8 en partie, 2 non, 3 qui demandent des personnes ([rapport](essais/r13-exigences-2026-12-22.md)). Il ne reste rien qu'un programme puisse prouver ici, sauf macOS 26 sur puce Apple |
+| R13 Recette | mesure d'adresses faite ; relecture de sécurité faite, défauts corrigés et essayés ([rapport](essais/r13-securite-2026-12-22.md)) ; comparaison avec l'ancien Silene faite, 87 exigences tenues sur 114, 14 autrement, 8 en partie, 2 non, 3 qui demandent des personnes ([rapport](essais/r13-exigences-2026-12-22.md)). Ce qui reste demande des personnes |
 
 ## Arbitrages
 
