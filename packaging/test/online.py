@@ -238,12 +238,22 @@ class Visitor:
         link.sock = self.connect()
         return self.ask(link, path, headers)
 
-    def get_plain(self, path):
-        return self.ask(http.client.HTTPConnection(self.address, 80, timeout=10), path, {"Host": NAME})
+    def get_plain(self, path, **headers):
+        link = http.client.HTTPConnection(self.address, 80, timeout=10)
+        return self.ask(link, path, {"Host": NAME, **headers})
+
+    def post(self, path, session, **fields):
+        """As the forms of the private pages do."""
+        page = self.get("/admin/language", Cookie=session).body.decode()
+        proof = re.search('name="proof" value="([^"]+)"', page)[1]
+        link = http.client.HTTPSConnection(NAME)
+        link.sock = self.connect()
+        headers = {"Cookie": session, "Content-Type": "application/x-www-form-urlencoded"}
+        return self.ask(link, path, headers, urllib.parse.urlencode({"proof": proof, **fields}))
 
     @staticmethod
-    def ask(link, path, headers):
-        link.request("GET", path, headers=headers)
+    def ask(link, path, headers, body=None):
+        link.request("POST" if body else "GET", path, body, headers)
         answer = link.getresponse()
         answer.body = answer.read()
         link.close()
@@ -305,7 +315,12 @@ def first_steps(server, authority, visitor, other):
     entered = visitor.get(f"{link.path}?{link.query}")
     cookie = entered.headers["Set-Cookie"]
     check(entered.status == 303 and "Secure" in cookie and "HttpOnly" in cookie, "the code opens")
-    check(visitor.get("/admin/maintenance", Cookie=cookie.split(";")[0]).status == 200, "the administration")
+    visitor.session = cookie.split(";")[0]
+    check(visitor.get("/admin/maintenance", Cookie=visitor.session).status == 200, "the administration")
+    asked = visitor.post("/admin/browsers/keep", visitor.session, name="office")
+    cookie = asked.headers["Set-Cookie"] or ""
+    check(asked.status == 303 and "Secure" in cookie and "HttpOnly" in cookie, "a browser keeps its access")
+    visitor.kept = cookie.split(";")[0]
     check(visitor.get("/admin").status == 401, "closed to everyone else")
     # 401 would say that the door is there.
     check(visitor.get("/local/quit").status in (404, 503), "the command line stays on the server")
@@ -322,6 +337,9 @@ def a_long_life(server, authority, visitor):
     server.crash()
     wait("Silene serves again", visitor.answers)
     check(visitor.serial() == first, "with the same certificate")
+    check(visitor.get("/admin/maintenance", Cookie=visitor.session).status == 401, "a session ends there")
+    check(visitor.get("/admin/maintenance", Cookie=visitor.kept).status == 200, "a kept access does not")
+    check(visitor.get_plain("/admin/maintenance", Cookie=visitor.kept).status == 308, "nor serves without HTTPS")
 
     say("Visitors who say nothing")
     idle = [socket.create_connection((visitor.address, 443), timeout=30) for _ in range(300)]
