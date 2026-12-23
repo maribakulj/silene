@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ t("hide.title") }}{% endblock %}
+{% block content %}
+<p class="where"><a href="/admin/hidden">{{ t("back") }}</a></p>
+<h1>{% if meant | length > 1 %}{{ t("hide.choose") }}{% else %}{{ t("hide.title") }}{% endif %}</h1>
+{% for m in meant %}
+<section class="card" aria-labelledby="m-{{ loop.index }}">
+<h2 id="m-{{ loop.index }}">{{ m.title or m.record }}</h2>
+<p class="kind">{{ m.source }}{% if m.title %} · {{ m.record }}{% endif %}</p>
+{% if not m.title %}<p>{{ t("hide.ahead") }}</p>{% endif %}
+<form method="post" action="/admin/hidden/add">{% include "proof.html" %}<input type="hidden" name="source" value="{{ m.key }}"><input type="hidden" name="record" value="{{ m.record }}">
+<p class="field"><label for="reason-{{ loop.index }}">{{ t("hide.reason") }}</label><input id="reason-{{ loop.index }}" name="reason" maxlength="500" autocomplete="off" aria-describedby="reason-help-{{ loop.index }}"><span class="help" id="reason-help-{{ loop.index }}">{{ t("hide.reason_help") }}</span></p>
+<div class="actions"><button>{{ t("hide.yes") }}</button><a class="button second" href="/admin/hidden">{{ t("cancel") }}</a></div></form>
+</section>
+{% endfor %}
+{% endblock %}

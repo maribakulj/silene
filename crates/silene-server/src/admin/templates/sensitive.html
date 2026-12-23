@@ -1,0 +1,16 @@
+{% extends "step.html" %}
+{% block title %}{{ t("sensitive.title") }}{% endblock %}
+{% block question %}
+<h1>{{ t("sensitive.title") }}</h1>
+<p class="lead">{{ t("sensitive.text") }}</p>
+<form method="post">
+{% include "proof.html" %}
+{% for f in fields %}<fieldset class="boxes careful"><legend>{{ f.label }}</legend>
+<p>{{ f.why }}</p>
+{% for e in f.examples %}<p class="example">{{ e }}</p>{% endfor %}
+<label class="box"><input type="checkbox" name="field" value="{{ f.name }}"{% if confirmed %} checked{% endif %}><span>{{ t("sensitive.yes", field=f.label) }}</span></label></fieldset>
+{% endfor %}
+<p>{{ t("sensitive.else") }}</p>
+<div class="actions"><button data-busy="{{ t('busy.short') }}">{{ t("continue") }}</button></div>
+</form>
+{% endblock %}

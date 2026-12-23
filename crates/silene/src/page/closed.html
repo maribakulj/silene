@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% block title %}{{ say("Page protégée", "Protected page") }} - Silene{% endblock %}
+{% block main %}
+<h1>{{ say("Cette page est protégée", "This page is protected") }}</h1>
+{% if refused %}
+<p class="notice" role="alert">{{ say("Ce code est faux, déjà utilisé ou trop ancien.", "This code is wrong, already used or too old.") }}</p>
+{% endif %}
+{% if server %}
+{% if from_a_link and not refused %}<p>{{ say("Si ce navigateur garde l'accès :", "If this browser keeps its access:") }} <a href="/admin">{{ say("ouvrir l'administration", "open the administration") }}</a>.</p>{% endif %}
+<p>{{ say("Silene tourne ici sur un serveur. Pour entrer, demandez une adresse d'entrée à la personne qui s'occupe de ce serveur. Elle sert une fois, dans les trente minutes, et vous pourrez ensuite garder l'accès sur votre navigateur.", "Silene runs here on a server. To come in, ask whoever looks after this server for a way in. It works once, within thirty minutes, and you can then keep the access on your browser.") }}</p>
+<p>{{ say("Pour cette personne, la commande sur le serveur :", "For that person, the command on the server:") }} <code>sudo silene open --print</code></p>
+{% else %}
+<p>{{ say("Sur votre ordinateur, ouvrez Silene comme un programme : depuis le menu des applications, ou par son icône. Il ouvre lui-même la bonne page.", "On your computer, open Silene as a program: from the applications menu, or with its icon. It opens the right page by itself.") }}</p>
+{% endif %}
+<h2>{{ say("Vous avez un code ?", "Do you have a code?") }}</h2>
+<form method="post" action="/enter">
+<label for="code">{{ say("Code affiché par Silene", "Code shown by Silene") }}</label>
+<input id="code" name="code" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+<button>{{ say("Entrer", "Enter") }}</button>
+</form>
+{% endblock %}

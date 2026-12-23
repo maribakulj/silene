@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ t("x.access") }}{% endblock %}
+{% block content %}
+<p class="where"><a href="/admin/expert">{{ t("back") }}</a></p>
+<h1>{{ t("x.access") }}</h1>
+{% if made %}<div class="notice good" role="status"><p>{{ t("x.key.made") }}</p><p class="address" data-copy="{{ t('copy') }}" data-copied="{{ t('copied') }}"><code>{{ made }}</code></p></div>{% endif %}
+<form method="post" action="/admin/expert/access">
+{% include "proof.html" %}<input type="hidden" name="seen" value="{{ seen }}">
+<p class="field"><label for="site">{{ t("reach.name") }}</label><input id="site" name="site" value="{{ site }}" maxlength="200"></p>
+<p class="field"><label for="contact">{{ t("x.contact") }}</label><input id="contact" name="contact" type="email" value="{{ contact or '' }}" autocomplete="email"></p>
+<p class="field"><label for="per_minute">{{ t("x.per_minute") }}</label><input id="per_minute" name="per_minute" type="number" min="1" max="100000" value="{{ per_minute }}" required></p>
+<label class="box"><input type="checkbox" name="keys_only" value="1"{% if keys_only %} checked{% endif %}><span>{{ t("x.keys_only") }}</span></label>
+<fieldset class="boxes tight"><legend>{{ t("x.formats") }}</legend>
+{% for f in formats %}<label class="box"><input type="checkbox" name="format" value="{{ f.name }}"{% if f.on %} checked{% endif %}><span>{{ f.label }}</span></label>{% endfor %}</fieldset>
+<div class="actions"><button>{{ t("save") }}</button></div>
+</form>
+<h2>{{ t("x.keys") }}</h2>
+{% if keys %}<div class="scroll"><table><thead><tr><th>{{ t("x.key.name") }}</th><th>{{ t("x.key.quota") }}</th><th>{{ t("x.key.used") }}</th><th>{{ t("x.key.last") }}</th><td></td></tr></thead><tbody>
+{% for k in keys %}<tr><th scope="row">{{ k.name }}</th><td>{{ k.per_minute }}</td><td>{{ number(k.used) }}</td><td>{{ k.last or "–" }}</td><td><form method="post" action="/admin/expert/key/remove">{% include "proof.html" %}<input type="hidden" name="key" value="{{ k.hash }}"><button class="plain">{{ t("x.key.remove") }}<span class="unseen"> {{ k.name }}</span></button></form></td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+<form class="pair" method="post" action="/admin/expert/key">
+{% include "proof.html" %}
+<p class="field"><label for="key-name">{{ t("x.key.name") }}</label><input id="key-name" name="name" required maxlength="100"></p>
+<p class="field"><label for="key-quota">{{ t("x.key.quota") }}</label><input id="key-quota" name="per_minute" type="number" min="1" max="100000" value="600" required></p>
+<p><button class="second">{{ t("x.key.add") }}</button></p>
+</form>
+{% endblock %}

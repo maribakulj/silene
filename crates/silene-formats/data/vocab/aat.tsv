@@ -1,0 +1,577 @@
+# Common words of French, English and German catalogues, and their concept in the
+# Art & Architecture Thesaurus of the J. Paul Getty Trust (ODC-By 1.0).
+# facet<TAB>AAT id<TAB>AAT label<TAB>English<TAB>French<TAB>German, words separated by |
+# Each id was read back from vocab.getty.edu on 2026-12-22: its English label and its
+# place in the hierarchy are the ones meant here. The French and German words are ours
+# where the AAT has none.
+type	300026690	albums (books)	album	album	Album
+type	300127121	albumen prints	albumen print	tirage sur papier albuminé|épreuve sur papier albuminé	Albuminabzug|Albuminpapierabzug
+type	300003725	altars (religious fixtures)	altar	autel	Altar
+type	300075940	altarpieces	altarpiece	retable	Altarbild|Retabel|Altarretabel
+type	300127186	ambrotypes (photographs)	ambrotype	ambrotype	Ambrotypie
+type	300148696	amphorae (storage vessels)	amphora	amphore	Amphore|Amphora
+type	300266585	amulets	amulet	amulette	Amulett
+type	300041366	aquatints (prints)	aquatint	aquatinte	Aquatinta
+type	300034787	architectural drawings (visual works)	architectural drawing	dessin d'architecture	Architekturzeichnung
+type	300379809	architectural models	architectural model	maquette d'architecture	Architekturmodell
+type	300037776	armchairs	armchair	fauteuil	Armlehnstuhl|Sessel
+type	300036745	armor	armor	armure	Rüstung
+type	300024861	arrowheads	arrowhead	pointe de flèche	Pfeilspitze
+type	300123016	artists' books (books)	artist's book	livre d'artiste	Künstlerbuch
+type	300198885	aryballoi (Greek vessels)	aryballos	aryballe	Aryballos
+type	300047194	assemblages (sculpture)	assemblage	assemblage	Assemblage
+type	300195790	astrolabes	astrolabe	astrolabe	Astrolabium
+type	300028053	atlases	atlas	atlas	Atlas
+type	300138292	Autochromes (photographs)	autochrome	autochrome	Autochrom
+type	300178739	automobiles	automobile	automobile|voiture	Automobil
+type	300024664	axes (tools)	axe	hache	Axt|Beil
+type	300191324	paper money	banknote	billet de banque	Banknote|Geldschein
+type	300195679	banners	banner	bannière	Banner
+type	300080617	baptismal fonts	baptismal font	fonts baptismaux	Taufbecken
+type	300194498	baskets (containers)	basket	panier	Korb
+type	300234006	beads (pierced objects)	bead	perle	Perle
+type	300038697	beds (furniture)	bed	lit	Bett
+type	300041872	bells (idiophones)	bell	cloche	Glocke
+type	300038494	benches (furniture)	bench	banc	
+type	300212636	bicycles	bicycle	bicyclette|vélo	Fahrrad
+type	300178749	boats	boat	bateau	Boot
+type	300028051	books	book	livre	Buch
+type	300026457	books of hours	book of hours	livre d'heures	Stundenbuch
+type	300028731	bookplates	bookplate	ex-libris	Exlibris
+type	300045627	bottles	bottle	bouteille	Flasche
+type	300203596	bowls (vessels)	bowl	bol	Schale|Schüssel
+type	300045643	boxes (containers)	box	boîte	Schachtel
+type	300045991	bracelets (jewelry)	bracelet	bracelet	Armband|Armreif
+type	300410346	bricks (visual works)	brick	brique	Ziegel|Backstein
+type	300026739	broadsides (notices)	broadside	placard	Einblattdruck
+type	300045995	brooches	brooch	broche	Brosche
+type	300239260	buckles (strap accessories)	buckle	boucle	Schnalle
+type	300047457	busts (general, figures)	bust	buste	Büste
+type	300239261	buttons (fasteners)	button	bouton	Knopf
+type	300038888	cabinets (case furniture)	cabinet	cabinet	Kabinettschrank
+type	300127190	calotypes (negatives)	calotype	calotype	Kalotypie
+type	300022636	cameras (photographic equipment)	camera	appareil photographique|appareil photo	Kamera|Fotoapparat
+type	300037588	candlesticks	candlestick	bougeoir|chandelier	Kerzenleuchter
+type	300036936	cannons (artillery)	cannon	canon	Kanone
+type	300212688	canoes	canoe	canoë	Kanu
+type	300001662	capitals (column components)	capital	chapiteau	Kapitell
+type	300015634	caricatures	caricature	caricature	Karikatur
+type	300185756	carpets	carpet	tapis	Teppich
+type	300185335	carriages (vehicles)	carriage	carrosse	Kutsche
+type	300127141	cartes-de-visite (card photographs)	carte-de-visite	carte de visite	
+type	300039006	caskets (personal gear)	casket	coffret	Kästchen
+type	300209202	violoncellos	cello	violoncelle	Violoncello
+type	300198814	censers	censer	encensoir	Weihrauchfass
+type	300037772	chairs (furniture forms)	chair	chaise	Stuhl
+type	300194762	chalices (liturgical vessels)	chalice	calice	Kelch
+type	300027621	charters	charter	charte	
+type	300210424	chasubles (liturgical vestments)	chasuble	chasuble	Kasel
+type	300038992	chests (case furniture)	chest	coffre	Truhe
+type	300039009	chests of drawers	chest of drawers	commode	Kommode
+type	300041384	chromolithographs	chromolithograph	chromolithographie	Chromolithographie|Chromolithografie
+type	300198813	ciboria (liturgical vessels)	ciborium	ciboire	Ziborium
+type	300124808	cremation urns	cinerary urn	urne cinéraire	Graburne
+type	300041575	clocks	clock	horloge|pendule	Uhr
+type	300266639	clothing	clothing	vêtement	Kleidung
+type	300046143	coats (garments)	coat	manteau	Mantel
+type	300072215	coffeepots	coffeepot	cafetière	Kaffeekanne
+type	300197585	coffins	coffin	cercueil	Sarg
+type	300037222	coins (money)	coin	monnaie|pièce de monnaie	Münze
+type	300033963	collages (visual works)	collage	collage	Collage
+type	300236397	combs (grooming tools)	comb	peigne	Kamm
+type	300127183	contact sheets	contact sheet	planche contact	Kontaktabzug
+type	300210429	copes	cope	chape	Pluviale|Chormantel
+type	300178802	costume (mode of fashion)	costume	costume	Kostüm
+type	300038847	cradles (children's beds)	cradle	berceau	Wiege
+type	300248835	crucifixes	crucifix	crucifix	Kruzifix
+type	300043202	cups (drinking vessels)	cup	tasse	Tasse
+type	300134811	cyanotypes (photographic prints)	cyanotype	cyanotype	Cyanotypie
+type	300195841	cylinder seals	cylinder seal	sceau-cylindre	Rollsiegel
+type	300037058	daggers (weapons)	dagger	poignard|dague	Dolch
+type	300127181	daguerreotypes (photographs)	daguerreotype	daguerréotype	Daguerreotypie
+type	300047724	death masks	death mask	masque mortuaire	Totenmaske
+type	300039338	desks	desk	bureau	Schreibtisch
+type	300027112	diaries	diary	journal intime	Tagebuch
+type	300215302	digital images	digital image	image numérique	digitales Bild
+type	300178228	diptychs	diptych	diptyque	Diptychon
+type	300211087	dolls (figurines)	doll	poupée	Puppe
+type	300136025	dollhouses	dollhouse	maison de poupée	Puppenhaus
+type	300002803	doors	door	porte	Tür
+type	300033973	drawings (visual works)	drawing	dessin	Zeichnung|Handzeichnung
+type	300046159	dresses (garments)	dress	robe	Kleid
+type	300043230	drinking glasses	drinking glass	verre à boire	Trinkglas
+type	300041729	drums (membranophones)	drum	tambour	Trommel
+type	300041349	drypoints (prints)	drypoint	pointe sèche	Kaltnadelradierung
+type	300045998	earrings (jewelry)	earring	boucle d'oreille	Ohrring
+type	300264024	embroidery (visual works)	embroidery	broderie	Stickerei
+type	300041340	engravings (prints)	engraving	gravure|gravure au burin	Kupferstich|Stich
+type	300041365	etchings (prints)	etching	eau-forte	Radierung
+type	300045666	ewers (vessels)	ewer	aiguière	
+type	300178243	ex-votos (religious visual works)	ex-voto	ex-voto	Votivgabe
+type	300258857	fans (costume accessories)	fan	éventail	Fächer
+type	300209303	fibulae	fibula	fibule	Fibel
+type	300047455	figurines	figurine	figurine	Figurine
+type	300195678	flags	flag	drapeau	Flagge|Fahne
+type	300042513	flutes (aerophones)	flute	flûte	Flöte
+type	300265156	folding screens	folding screen	paravent	Paravent
+type	300043099	forks (flatware)	fork	fourchette	Gabel
+type	300006179	fountains	fountain	fontaine	Brunnen
+type	300177433	frescoes (paintings)	fresco	fresque	Fresko
+type	300037680	furniture	furniture	meuble|mobilier	Möbel
+type	300002330	gargoyles	gargoyle	gargouille	Wasserspeier
+type	300128695	gelatin silver prints	gelatin silver print	tirage gélatino-argentique|épreuve gélatino-argentique	Silbergelatineabzug
+type	300393160	glass plate negatives	glass negative	négatif sur verre|négatif sur plaque de verre	Glasnegativ
+type	300028089	globes (cartographic spheres)	globe	globe	Globus
+type	300148821	gloves	glove	gant	Handschuh
+type	300043236	goblets	goblet	gobelet	Pokal
+type	300078928	gouaches (paintings)	gouache	gouache	Gouache
+type	300042025	guitars	guitar	guitare	Gitarre
+type	300037010	halberds	halberd	hallebarde	Hellebarde
+type	300024823	hammers (tools)	hammer	marteau	Hammer
+type	300312361	handbags	handbag	sac à main	Handtasche
+type	300042047	harps (chordophones)	harp	harpe	Harfe
+type	300041678	harpsichords	harpsichord	clavecin	Cembalo
+type	300046106	hats	hat	chapeau	Hut
+type	300036794	helmets (protective wear)	helmet	casque|heaume	Helm
+type	300198844	hydriae	hydria	hydrie	Hydria
+type	300033945	icons (devotional images)	icon	icône	Ikone
+type	300265483	illuminated manuscripts	illuminated manuscript	manuscrit enluminé	
+type	300028702	inscriptions	inscription	inscription	Inschrift
+type	300047896	installations (visual works)	installation	installation	Installation
+type	300195347	jars	jar	jarre	
+type	300209286	jewelry	jewelry	bijou	Schmuck
+type	300045685	jugs (vessels)	jug	cruche	Krug
+type	300033579	keys (hardware)	key	clé|clef	Schlüssel
+type	300046171	kimonos	kimono	kimono	Kimono
+type	300024668	knives	knife	couteau	Messer
+type	300198855	kraters	krater	cratère	Krater
+type	300198842	kylikes	kylix	kylix	Kylix
+type	300132861	lace (needlework)	lace	dentelle	Spitze
+type	300037592	lamps (lighting devices)	lamp	lampe	Lampe
+type	300264937	lekythoi	lekythos	lécythe	Lekythos
+type	300026879	letters (correspondence)	letter	lettre	Brief
+type	300041393	linocuts (prints)	linocut	linogravure	Linolschnitt
+type	300041379	lithographs	lithograph	lithographie	Lithographie|Lithografie
+type	300033407	locks (securing devices)	lock	serrure	
+type	300113388	locomotives	locomotive	locomotive	Lokomotive
+type	300247546	looms (textile tools)	loom	métier à tisser	Webstuhl
+type	300248042	loom weights	loom weight	peson	Webgewicht
+type	300042101	lutes (chordophones)	lute	luth	Laute
+type	300028569	manuscripts (documents)	manuscript	manuscrit	Handschrift|Manuskript
+type	300028094	maps (documents)	map	carte géographique	Landkarte
+type	300138758	masks (costume)	mask	masque	Maske
+type	300046025	medals	medal	médaille	Medaille
+type	300041356	mezzotints (prints)	mezzotint	manière noire|mezzotinte	Mezzotinto|Schabkunstblatt
+type	300024594	microscopes	microscope	microscope	Mikroskop
+type	300185256	millstones (equipment components)	millstone	meule	Mühlstein
+type	300033936	miniatures (paintings)	miniature	miniature	Miniatur
+type	300037682	mirrors	mirror	miroir	Spiegel
+type	300047098	mobiles	mobile	mobile	Mobile
+type	300041538	monotypes (planographic prints)	monotype	monotype	Monotypie
+type	300083005	monstrances	monstrance	ostensoir	Monstranz
+type	300015342	mosaics (visual works)	mosaic	mosaïque	Mosaik
+type	300262951	mummies (bodies)	mummy	momie	Mumie
+type	300033644	mural paintings (visual works)	mural painting	peinture murale	Wandgemälde
+type	300041620	musical instruments	musical instrument	instrument de musique	Musikinstrument
+type	300046001	necklaces	necklace	collier	Halskette
+type	300127173	negatives (photographs)	negative	négatif	Negativ
+type	300184865	netsukes	netsuke	netsuke	Netsuke
+type	300026656	newspapers	newspaper	journal	Zeitung
+type	300037630	oil lamps	oil lamp	lampe à huile	Öllampe
+type	300033799	oil paintings (visual works)	oil painting	peinture à l'huile	Ölgemälde
+type	300198866	oinochoai	oinochoe	œnochoé	Oinochoe
+type	300185396	ostraka	ostracon	ostracon	Ostrakon
+type	300033618	paintings (visual works)	painting	peinture|tableau	Gemälde|Malerei
+type	300248280	brochures	brochure	brochure	Broschüre
+type	300220572	pamphlets	pamphlet		
+type	300033656	panel paintings (paintings by form)	panel painting	peinture sur panneau|peinture sur bois	Tafelbild|Tafelgemälde
+type	300055047	papyri (manuscripts)	papyrus	papyrus	Papyrus
+type	300076922	pastels (visual works)	pastel	pastel	Pastellgemälde
+type	300198942	patens (liturgical vessels)	paten	patène	Patene
+type	300046002	pendants (jewelry)	pendant	pendentif	Anhänger
+type	300026657	periodicals	periodical	périodique	Zeitschrift
+type	300046300	photographs	photograph	photographie	Fotografie|Photographie|Foto
+type	300026695	photograph albums	photograph album	album de photographies|album photo	Fotoalbum
+type	300134699	photomontages (visual works)	photomontage	photomontage	Fotomontage
+type	300042909	pianos	piano	piano	Klavier
+type	300404391	picture frames	picture frame	cadre	Bilderrahmen
+type	300037160	pistols	pistol	pistolet	Pistole
+type	300194765	pitchers (vessels)	pitcher	pichet	
+type	300034104	plans (orthographic projections)	plan	plan	Plan
+type	300010262	plaques (flat objects)	plaque	plaque	Plakette
+type	300042991	plates (general, dishes)	plate	assiette	Teller
+type	300211294	playing cards	playing card	carte à jouer	Spielkarte
+type	300233317	plows (agricultural equipment)	plow	charrue	Pflug
+type	300178235	polyptychs	polyptych	polyptyque	Polyptychon
+type	300179434	portfolios (groups of works)	portfolio	portfolio	Mappenwerk
+type	300037321	postage stamps	postage stamp	timbre-poste	Briefmarke
+type	300026816	postcards	postcard	carte postale	Postkarte
+type	300026819	picture postcards	picture postcard	carte postale illustrée	Ansichtskarte|Bildpostkarte
+type	300027221	posters	poster	affiche	Plakat
+type	300034430	preliminary drawings (drawings)	preliminary drawing	dessin préparatoire	Vorzeichnung
+type	300041273	prints (visual works)	print	estampe	Druckgrafik|Druckgraphik
+type	300138750	puppets (recreational artifacts)	puppet	marionnette	Marionette
+type	300197990	quilts	quilt	courtepointe	Quilt
+type	300047230	reliefs (sculptures)	relief	relief	Relief
+type	300187549	reliquaries	reliquary	reliquaire	Reliquiar
+type	300015643	reproductions (derivative objects)	reproduction	reproduction	Reproduktion
+type	300037181	rifles (long guns)	rifle	fusil	Gewehr
+type	300046012	rings (finger jewelry)	ring	bague	Fingerring
+type	300262831	rosaries	rosary	chapelet|rosaire	Rosenkranz
+type	300037086	sabers	saber	sabre	Säbel
+type	300005947	sarcophagi (coffins)	sarcophagus	sarcophage	Sarkophag
+type	300195535	saucers (plates)	saucer	soucoupe	Untertasse
+type	300024671	saws	saw	scie	Säge
+type	300266034	scale models	scale model	maquette	
+type	300230813	scarabs (carvings)	scarab	scarabée	Skarabäus
+type	300178688	screen prints	screen print	sérigraphie	Siebdruck|Serigrafie|Serigraphie
+type	300028629	scrolls (information artifacts)	scroll	rouleau	Schriftrolle
+type	300047090	sculpture (visual works)	sculpture	sculpture	Skulptur|Plastik
+type	300028877	seals (artifacts)	seal	sceau	Siegel
+type	300266668	sewing machines (equipment)	sewing machine	machine à coudre	Nähmaschine
+type	300209991	shawls	shawl	châle	
+type	300026430	sheet music	sheet music	partition|partition musicale	Noten
+type	300036869	shields (armor)	shield	bouclier	Schild
+type	300046065	shoes (footwear)	shoe	chaussure	Schuh
+type	300264860	sickles	sickle	faucille	Sichel
+type	300015617	sketches	sketch	esquisse|croquis	Skizze
+type	300027354	sketchbooks	sketchbook	carnet de croquis|carnet de dessins	Skizzenbuch
+type	300265001	skyphoi	skyphos	skyphos	Skyphos
+type	300216402	sleds	sled	traîneau	Schlitten
+type	300128371	slides (photographs)	slide	diapositive	Diapositiv|Dia
+type	300196983	snuffboxes	snuffbox	tabatière	Schnupftabakdose|Tabatiere
+type	300038634	sofas	sofa	canapé	Sofa
+type	300028633	sound recordings	sound recording	enregistrement sonore	Tonaufnahme
+type	300037038	spears (weapons)	spear	lance	Speer
+type	300263796	whorls (spindle flywheels)	spindle whorl	fusaïole	Spinnwirtel
+type	300263278	spinning wheels	spinning wheel	rouet	Spinnrad
+type	300043149	spoons	spoon	cuillère|cuiller	Löffel
+type	300263722	stained glass (visual works)	stained glass	vitrail	Glasmalerei
+type	300047600	statues	statue	statue	Statue
+type	300312262	statuettes (free-standing sculpture)	statuette	statuette	Statuette
+type	300007023	stelae	stele	stèle	Stele
+type	300127197	stereographs	stereograph	vue stéréoscopique	Stereofotografie|Stereoaufnahme
+type	300038418	stools (seating furniture)	stool	tabouret	Hocker
+type	300081053	studies (visual works)	study	étude	Studie
+type	300041614	sundials	sundial	cadran solaire	Sonnenuhr
+type	300037048	swords	sword	épée	Schwert
+type	300039548	tables (support furniture)	table	table	Tisch
+type	300205002	tapestries	tapestry	tapisserie	Wandteppich|Tapisserie|Bildteppich
+type	300043022	teapots	teapot	théière	Teekanne
+type	300150833	telescopes	telescope	télescope	Teleskop
+type	300014063	textiles (visual works)	textile	textile	Textilie
+type	300410344	tiles (visual works)	tile	carreau|carreau de céramique	Fliese|Kachel
+type	300134759	tintypes (photographs)	tintype	ferrotype	Ferrotypie
+type	300037334	tokens (exchange media)	token	jeton	Jeton
+type	300005923	tombstones (sepulchral monuments)	tombstone	pierre tombale	Grabstein
+type	300024841	tools	tool	outil	Werkzeug
+type	300184947	totem poles	totem pole	mât totémique	Totempfahl
+type	300211037	toys (recreational artifacts)	toy	jouet	Spielzeug
+type	300178234	triptychs	triptych	triptyque	Triptychon
+type	300042339	trumpets (aerophones)	trumpet	trompette	Trompete
+type	300199769	tureens	tureen	soupière	Terrine
+type	300189134	typewriters	typewriter	machine à écrire	Schreibmaschine
+type	300046227	umbrellas	umbrella	parapluie	Regenschirm
+type	300212393	uniforms	uniform	uniforme	Uniform
+type	300184956	ushabti	ushabti	oushebti|ouchebti	Uschebti
+type	300132254	vases	vase	vase	Vase
+type	300042215	violins	violin	violon	Violine|Geige
+type	300037366	wallpapers	wallpaper	papier peint	Tapete
+type	300039237	wardrobes (case furniture)	wardrobe	armoire	Kleiderschrank
+type	300041615	watches	watch	montre	Taschenuhr
+type	300078925	watercolors (paintings)	watercolor	aquarelle	Aquarell
+type	300036926	weapons	weapon	arme	Waffe
+type	300041402	wood engravings (prints)	wood engraving	gravure sur bois de bout	Holzstich
+type	300041405	woodcuts (prints)	woodcut	gravure sur bois|bois gravé	Holzschnitt
+material	300015058	acrylic paint	acrylic paint	peinture acrylique|acrylique	Acrylfarbe|Acryl
+material	300011135	agate (chalcedony)	agate	agate	Achat
+material	300011101	alabaster (mineral)	alabaster	albâtre	Alabaster
+material	300011802	albumen (egg white protein)	albumen	albumine	Albumin
+material	300011015	aluminum (metal)	aluminum	aluminium	Aluminium
+material	300012934	amber (fossil resin)	amber	ambre	Bernstein
+material	300011133	amethyst (mineral)	amethyst	améthyste	Amethyst
+material	300011796	antler (material)	antler	bois de cerf	Geweih
+material	300014544	Bakelite (TM)	Bakelite	bakélite	Bakelit
+material	300011873	bamboo (material)	bamboo	bambou	Bambus
+material	300011860	bark (plant material)	bark	écorce	Rinde
+material	300011222	basalt (basic igneous rock)	basalt	basalte	Basalt
+material	300011948	beech (wood)	beech	hêtre|bois de hêtre	Buchenholz
+material	300194590	billon	billon	billon	Billon
+material	300011973	birch (wood)	birch	bouleau	Birkenholz
+material	300013351	bister (pigment)	bistre	bistre	Bister
+material	300080058	black chalk	black chalk	pierre noire	schwarze Kreide
+material	300011798	bone (material)	bone	os	Knochen
+material	300233473	bone china (material)	bone china		Knochenporzellan
+material	300012002	boxwood (wood)	boxwood	buis	Buchsbaumholz
+material	300010946	brass (alloy)	brass	laiton	Messing
+material	300227779	brocade (textile)	brocade	brocart	Brokat
+material	300010957	bronze (metal)	bronze	bronze	Bronze
+material	300014078	canvas (textile material)	canvas	toile	Leinwand
+material	300014224	cardboard	cardboard	carton	Karton|Pappe
+material	300133223	carnelian	carnelian	cornaline	Karneol
+material	300011004	cast iron	cast iron	fonte de fer	Gusseisen
+material	300012514	cedar (wood)	cedar	cèdre	Zedernholz
+material	300014447	celluloid (cellulosic)	celluloid	celluloïd	Zelluloid
+material	300010362	cement (construction material)	cement	ciment	Zement
+material	300011727	chalk	chalk	craie	Kreide
+material	300012862	charcoal (material)	charcoal	fusain	Zeichenkohle
+material	300183651	China paper	China paper	papier de Chine	Chinapapier
+material	300010439	clay	clay	argile	Ton
+material	300127347	collodion	collodion	collodion	Kollodium
+material	300010737	concrete	concrete	béton	Beton
+material	300011020	copper (metal)	copper	cuivre	Kupfer
+material	300011800	coral (material)	coral	corail	Koralle
+material	300011862	cork (bark)	cork	liège	Kork
+material	300014067	cotton (textile)	cotton	coton	Baumwolle
+material	300012540	cypress (wood)	cypress	cyprès	Zypressenholz
+material	300163295	damask	damask	damas	Damast
+material	300011084	diamond (mineral)	diamond	diamant	Diamant
+material	300140803	earthenware	earthenware	terre vernissée	Irdenware
+material	300012055	ebony (wood)	ebony	ébène	Ebenholz
+material	300015064	egg tempera	egg tempera	tempera à l'œuf	Eitempera
+material	300265183	faience (composite material)	Egyptian faience	faïence égyptienne	ägyptische Fayence
+material	300010965	electrum	electrum	électrum	Elektrum
+material	300011074	emerald (mineral)	emerald	émeraude	Smaragd
+material	300014910	enamel (fused coating)	enamel	émail	Email
+material	300010668	faience (earthenware)	faience	faïence	Fayence
+material	300011809	feather (material)	feather	plume	Feder
+material	300014107	felt (textile)	felt	feutre	Filz
+material	300183781	fiberglass (composite material)	fiberglass	fibre de verre	Glasfaser
+material	300012558	fir (wood)	fir	sapin	Tannenholz
+material	300011143	flint (rock)	flint	silex	Feuerstein
+material	300011811	fur (hair material)	fur	fourrure	Pelz
+material	300011097	garnet (mineral)	garnet	grenat	Granat
+material	300011812	gelatin	gelatin	gélatine	Gelatine
+material	300014952	gesso	gesso	gesso	Gesso
+material	300010797	glass (material)	glass	verre	Glas
+material	300015092	ceramic glaze	glaze	glaçure	Glasur
+material	300011021	gold (metal)	gold	or	Gold
+material	300264831	gold leaf	gold leaf	feuille d'or	Blattgold
+material	300070114	gouache (paint)	gouache	gouache	Gouache|Deckfarbe
+material	300011183	granite (rock)	granite	granit|granite	Granit
+material	300011098	graphite (mineral)	graphite	graphite|mine de plomb|mine graphite	Graphit|Grafit
+material	300411543	handmade paper	handmade paper	papier fait main	Büttenpapier
+material	300014043	hemp (fiber)	hemp	chanvre	Hanf
+material	300011826	horn (animal material)	horn	corne	Horn
+material	300011819	horsehair	horsehair	crin de cheval	Rosshaar
+material	300011820	human hair	human hair	cheveux	Menschenhaar
+material	300015018	India ink (ink)	India ink	encre de Chine	Tusche
+material	300015012	ink	ink	encre	Tinte
+material	300011002	iron (metal)	iron	fer	Eisen
+material	300081023	iron-gall ink	iron gall ink	encre ferro-gallique|encre métallogallique	Eisengallustinte
+material	300011857	ivory (material)	ivory	ivoire	Elfenbein
+material	300011119	jade (rock)	jade	jade	Jade
+material	300014143	Japanese paper (handmade paper)	Japanese paper	papier japon|papier japonais	Japanpapier
+material	300011151	jasper	jasper	jaspe	Jaspis
+material	300045514	jet (coal)	jet	jais	Gagat
+material	300014045	jute (fiber)	jute	jute	Jute
+material	300014916	lacquer (material)	lacquer	laque	Lack
+material	300014184	laid paper	laid paper	papier vergé	Vergépapier
+material	300011122	lapis lazuli (rock)	lapis lazuli	lapis-lazuli	Lapislazuli
+material	300011022	lead (metal)	lead	plomb	Blei
+material	300011845	leather	leather	cuir	Leder
+material	300011286	limestone	limestone	calcaire|pierre calcaire	Kalkstein
+material	300014069	linen (material)	linen	lin	Leinen
+material	300012221	mahogany (wood)	mahogany	acajou	Mahagoni|Mahagoniholz
+material	300011123	malachite (mineral)	malachite	malachite	Malachit
+material	300012236	maple (wood)	maple	érable	Ahornholz
+material	300011443	marble (rock)	marble	marbre	Marmor
+material	300010900	metal	metal	métal	Metall
+material	300011835	mother of pearl	mother-of-pearl	nacre	Perlmutt|Perlmutter
+material	300011028	nickel (metal)	nickel	nickel	Nickel
+material	300014462	nylon	nylon	nylon	Nylon
+material	300012264	oak (wood)	oak	chêne|bois de chêne	Eichenholz
+material	300011254	obsidian	obsidian	obsidienne	Obsidian
+material	300015050	oil paint (paint)	oil paint	peinture à l'huile|huile	Ölfarbe|Öl
+material	300011136	onyx (mineral)	onyx	onyx	Onyx
+material	300014109	paper (fiber product)	paper	papier	Papier
+material	300014245	papier mâché	papier-mâché	papier mâché	Pappmaché|Papiermaché
+material	300014127	papyrus (fiber product)	papyrus	papyrus	Papyrus
+material	300011851	parchment (animal material)	parchment	parchemin	Pergament
+material	300404632	pastel (material)	pastel	pastel	Pastell|Pastellkreide
+material	300011827	pearl (animal material)	pearl	perle	Perle
+material	300010979	pewter (tin alloy)	pewter		Hartzinn
+material	300014190	photographic paper	photographic paper	papier photographique	Fotopapier
+material	300013109	pigments	pigment	pigment	Pigment
+material	300012620	pine (wood)	pine	pin|bois de pin	Kiefernholz
+material	300014922	plaster (composite coating)	plaster	plâtre	Gips
+material	300014570	plastic (material)	plastic	matière plastique|plastique	Kunststoff|Plastik
+material	300011031	platinum (metal)	platinum	platine	Platin
+material	300012849	plywood	plywood	contreplaqué	Sperrholz
+material	300014546	polyester (resin)	polyester	polyester	Polyester
+material	300012363	poplar (wood)	poplar	peuplier|bois de peuplier	Pappelholz
+material	300010662	porcelain (material)	porcelain	porcelaine	Porzellan
+material	300011232	porphyry	porphyry	porphyre	Porphyr
+material	300011132	quartz (mineral)	quartz	quartz	Quarz
+material	300011865	rattan	rattan	rotin	Rattan
+material	300080064	red chalk	red chalk	sanguine	Rötel
+material	300012882	resin (organic material)	resin	résine	Harz
+material	300011152	quartz crystal	rock crystal	cristal de roche	Bergkristall
+material	300012424	rosewood (wood)	rosewood	palissandre	Palisander
+material	300012941	rubber (material)	rubber	caoutchouc	Gummi|Kautschuk
+material	300011082	ruby (mineral)	ruby	rubis	Rubin
+material	300011376	sandstone	sandstone		Sandstein
+material	300011083	sapphire (mineral)	sapphire	saphir	Saphir
+material	300132902	satin	satin	satin	Satin
+material	300015025	sepia (ink)	sepia	sépia	Sepia
+material	300011627	serpentine (mineral)	serpentine	serpentine	Serpentin
+material	300011829	shell (animal material)	shell	coquillage|coquille	Muschelschale
+material	300243428	silk (textile)	silk	soie	Seide
+material	300011029	silver (metal)	silver	argent	Silber
+material	300380110	silver gilding	silver gilt	vermeil|argent doré	vergoldetes Silber
+material	300265199	silver leaf	silver leaf	feuille d'argent	Blattsilber
+material	300011646	slate (rock)	slate	ardoise	Schiefer
+material	300011665	soapstone (metamorphic rock)	soapstone	stéatite	Speckstein|Steatit
+material	300012726	spruce (wood)	spruce	épicéa	Fichtenholz
+material	300010920	stainless steel	stainless steel	acier inoxydable	Edelstahl
+material	300133751	steel (alloy)	steel	acier	Stahl
+material	300011176	stone (worked rock)	stone	pierre	Stein
+material	300010672	stoneware (pottery)	stoneware	grès cérame	Steinzeug
+material	300011908	straw (plant material)	straw	paille	Stroh
+material	300014966	stucco (plaster)	stucco	stuc	Stuck
+material	300249434	taffeta	taffeta	taffetas	Taft
+material	300012453	teak (wood)	teak	teck	Teakholz
+material	300015062	tempera	tempera	tempera|détrempe	Tempera|Temperafarbe
+material	300010669	terracotta (clay material)	terracotta	terre cuite	Terrakotta
+material	300231565	textile materials	textile	textile|tissu|étoffe	Textil|Gewebe
+material	300133748	tin (metal)	tin		Zinn
+material	300011837	tortoise shell	tortoiseshell	écaille de tortue	Schildpatt
+material	300014161	tracing paper	tracing paper	papier calque	Transparentpapier|Pauspapier
+material	300011329	travertine	travertine	travertin	Travertin
+material	300011164	turquoise (mineral)	turquoise	turquoise	Türkis
+material	300014974	varnish	varnish	vernis	Firnis
+material	300133711	velvet (fabric weave)	velvet	velours	Samt
+material	300012476	walnut (wood)	walnut	noyer|bois de noyer	Nussbaumholz
+material	300015045	watercolor (paint)	watercolor	aquarelle	Aquarellfarbe
+material	300014585	wax	wax	cire	Wachs
+material	300011914	wood (plant material)	wood	bois	Holz
+material	300243430	wool (textile)	wool	laine	Wolle
+material	300014187	wove paper	wove paper	papier vélin	Velinpapier
+material	300011012	wrought iron (iron alloy)	wrought iron	fer forgé	Schmiedeeisen
+material	300011037	zinc	zinc	zinc	Zink
+technique	300053646	appliqué (technique)	appliqué	appliqué	Applikation
+technique	300053242	aquatint (printing process)	aquatint	aquatinte	Aquatinta
+technique	300053590	basketmaking	basket weaving	vannerie	
+technique	300053050	batik	batik	batik	Batik
+technique	300387209	black-figure vase painting (image-making)	black-figure	figures noires|à figures noires	schwarzfigurig
+technique	300053592	bookbinding (process)	bookbinding	reliure	Buchbinden
+technique	300053162	calligraphy (process)	calligraphy	calligraphie	Kalligraphie|Kalligrafie
+technique	300053149	carving (processes)	carving		Schnitzen|Schnitzerei
+technique	300053104	casting (process)	casting		Gießen
+technique	300053777	champlevé	champlevé	champlevé	
+technique	300054016	chasing (metalworking)	chasing	ciselure	Ziselieren
+technique	300053414	chiaroscuro	chiaroscuro	clair-obscur	Chiaroscuro
+technique	300053272	chromolithography	chromolithography	chromolithographie	Chromolithografie|Chromolithographie
+technique	300053778	cloisonné	cloisonné	cloisonné	Cloisonné
+technique	300138699	collage (technique)	collage	collage	Collage
+technique	300053204	collotype (process)	collotype	phototypie	Lichtdruck
+technique	300053632	crocheting	crocheting	crochet	Häkeln
+technique	300054019	damascening	damascening	damasquinage	Tauschierung
+technique	300054196	drawing (image-making)	drawing	dessin	Zeichnen
+technique	300053228	drypoint (printing process)	drypoint	pointe sèche	Kaltnadel
+technique	300053049	dyeing	dyeing	teinture	Färben
+technique	300054000	electroplating	electroplating		Galvanisierung
+technique	300053826	embossing (technique)	embossing	gaufrage	Prägung
+technique	300053653	embroidering	embroidering	broderie	Sticken|Stickerei
+technique	300053773	enameling	enameling	émaillage	Emaillieren
+technique	300053225	engraving (printing process)	engraving	gravure au burin|burin|taille-douce	Kupferstich
+technique	300053241	etching (printing process)	etching	eau-forte	Radierung
+technique	300232049	felting	felting	feutrage	Filzen
+technique	300053790	amalgam gilding	fire gilding	dorure au mercure|dorure au feu	Feuervergoldung
+technique	300053887	firing (technique)	firing	cuisson	
+technique	300054033	forging (metal forming)	forging	forgeage	Schmieden
+technique	300053357	fresco painting (technique)	fresco painting	peinture à fresque|fresque	Freskomalerei
+technique	300053430	frottage	frottage	frottage	Frottage
+technique	300053789	gilding (technique)	gilding	dorure	Vergoldung|Vergolden
+technique	300263757	glass painting (image-making)	glass painting	peinture sur verre	Glasmalerei
+technique	300053932	glassblowing	glassblowing	soufflage du verre|verre soufflé	Glasblasen
+technique	300053914	glazing (coating process)	glazing	glaçage	Glasieren
+technique	300054021	granulation	granulation	granulation	Granulation
+technique	300053386	grisaille	grisaille	grisaille	Grisaille
+technique	300133555	hand coloring	hand coloring	coloriage à la main	Handkolorierung
+technique	300101921	hatching	hatching	hachures	Schraffur
+technique	300053418	heightening	heightening	rehaut|rehauts	
+technique	300249861	ikat	ikat	ikat	Ikat
+technique	300220539	illumination (image-making process)	illumination	enluminure	Buchmalerei
+technique	300053368	impasto	impasto	empâtement	Impasto
+technique	300053847	incising	incising	incision	Ritzung
+technique	300235748	inkjet printing	inkjet printing	impression jet d'encre	Tintenstrahldruck
+technique	300053850	inlay (process)	inlay	incrustation	Einlegearbeit
+technique	300053634	knitting (process)	knitting	tricot	Stricken
+technique	300053796	lacquering	lacquering	laquage	Lackieren
+technique	300178926	letterpress printing	letterpress printing	impression typographique|typographie	Buchdruck
+technique	300060720	linoleum block printing	linocut	linogravure	Linolschnitt
+technique	300053271	lithography	lithography	lithographie	Lithografie|Lithographie
+technique	300053113	lost-wax process	lost-wax process	fonte à la cire perdue|cire perdue	Wachsausschmelzverfahren
+technique	300053812	marbling	marbling	marbrure	Marmorieren
+technique	300053853	marquetry (process or technique)	marquetry	marqueterie	Marketerie
+technique	300053233	mezzotint (process)	mezzotint	manière noire	Mezzotinto|Schabkunst
+technique	300053130	modeling (forming)	modeling	modelage	Modellieren
+technique	300138684	mosaic (process)	mosaic	mosaïque	Mosaik
+technique	300054022	niello (technique)	niello	nielle	Niello
+technique	300192900	offset lithography	offset lithography	impression offset	Offsetdruck
+technique	300178684	oil painting (technique)	oil painting	peinture à l'huile	Ölmalerei
+technique	300054216	painting (image-making)	painting	peinture	Malerei
+technique	300178675	panel painting (image-making)	panel painting	peinture sur panneau	Tafelmalerei
+technique	300054060	papermaking	papermaking	fabrication du papier	Papierherstellung
+technique	300379761	patination	patination		Patinierung
+technique	300054225	photography (process)	photography	photographie	Fotografie|Photographie
+technique	300053207	photogravure (process)	photogravure	héliogravure	Heliogravüre
+technique	300053867	polishing	polishing	polissage	Polieren
+technique	300053319	printing (process)	printing	impression	
+technique	300131119	printmaking	printmaking		
+technique	300053656	quilting	quilting	matelassage	
+technique	300387208	red-figure vase painting (image-making)	red-figure	figures rouges|à figures rouges	rotfigurig
+technique	300054023	repoussé	repoussé	repoussé	Treibarbeit
+technique	300053019	riveting	riveting	rivetage	Nieten
+technique	300053119	sand casting	sand casting	fonte au sable	Sandguss
+technique	300053281	screen printing	screen printing	sérigraphie	Siebdruck
+technique	300053658	sewing (needleworking technique)	sewing	couture	Nähen
+technique	300053421	sfumato	sfumato	sfumato	Sfumato
+technique	300266416	sgraffito (technique)	sgraffito	sgraffite|sgraffito	Sgraffito
+technique	300053989	silvering	silvering	argenture	Versilberung
+technique	300053907	slip casting	slip casting	coulage en barbotine	
+technique	300053251	soft-ground etching (process)	soft-ground etching	vernis mou	Vernis mou
+technique	300053949	soldering	soldering	brasage	Löten
+technique	300053433	stenciling (process)	stenciling	pochoir	Schablonieren
+technique	300053239	stipple engraving (printing process)	stipple engraving	gravure au pointillé	Punktiermanier
+technique	300053378	stippling	stippling	pointillé	
+technique	300053158	turning (shaping process)	turning	tournage	Drechseln
+technique	300048642	underglazing	underglaze	décor sous glaçure	
+technique	300053825	varnishing	varnishing	vernissage	
+technique	300053878	veneering (process)	veneering	placage	Furnieren
+technique	300182748	wash technique	wash	lavis	Lavierung
+technique	300389895	watercolor painting (technique)	watercolor painting	aquarelle	Aquarellmalerei
+technique	300053642	weaving	weaving	tissage	Weben
+technique	300053958	welding	welding	soudure	Schweißen
+technique	300053303	wood engraving (process)	wood engraving	gravure sur bois de bout	Holzstich
+technique	300053296	woodcut (process)	woodcut	xylographie|gravure sur bois	Holzschnitt
+dimension	300055644	height	height|h	hauteur|haut	Höhe
+dimension	300055647	width	width|w	largeur|larg|l	Breite|B
+dimension	300072633	depth (size/dimension)	depth|d	profondeur|prof	Tiefe|T
+dimension	300055645	length	length	longueur|long	Länge
+dimension	300055624	diameter	diameter|diam	diamètre|diam|d	Durchmesser|Dm
+dimension	300055646	thickness	thickness	épaisseur|ép	Dicke|Stärke
+dimension	300056240	weight (heaviness attribute)	weight	poids	Gewicht
+dimension	300055623	circumference	circumference	circonférence	Umfang
+dimension	300055621	area (measurement)	area|surface area	superficie|surface	Fläche
+dimension	300055649	volume (quantity or mass)	volume|capacity	volume|contenance|capacité	Volumen|Rauminhalt
+dimension	300404165	running time (performance or film attribute)	running time|duration	durée	Dauer|Spieldauer|Laufzeit
+unit	300379097	millimeters	mm|millimeter|millimeters|millimetre|millimetres	mm|millimètre|millimètres	mm|Millimeter
+unit	300379098	centimeters	cm|centimeter|centimeters|centimetre|centimetres	cm|centimètre|centimètres	cm|Zentimeter
+unit	300379099	meters (units for distance)	m|meter|meters|metre|metres	m|mètre|mètres	m|Meter
+unit	300379100	inches	in|inch|inches|[in_i]	pouce|pouces	Zoll
+unit	300379225	grams (measurements)	g|gram|grams	g|gramme|grammes	g|Gramm
+unit	300379226	kilograms	kg|kilogram|kilograms	kg|kilogramme|kilogrammes	kg|Kilogramm
+unit	300379237	metric tons	t|metric ton|metric tons	t|tonne|tonnes	t|Tonne|Tonnen
+unit	300266190	pixels	px|pixel|pixels	px|pixel|pixels	px|Pixel
+unit	300379239	seconds (units for duration)	s|sec|second|seconds	s|seconde|secondes	s|Sekunde|Sekunden
+unit	300379240	minutes (units for duration)	min|minute|minutes	min|minute|minutes	min|Minute|Minuten
+language	300388277	English (language)	en|eng|English	anglais	Englisch
+language	300388306	French (language)	fr|fra|fre|French	français	Französisch
+language	300388344	German (language)	de|deu|ger|German	allemand	Deutsch
+language	300388474	Italian (language)	it|ita|Italian	italien	Italienisch
+language	300388256	Dutch (language)	nl|nld|dut|Dutch	néerlandais	Niederländisch
+language	300389311	Spanish (language)	es|spa|Spanish	espagnol	Spanisch
+language	300389115	Portuguese (language)	pt|por|Portuguese	portugais	Portugiesisch
+language	300388693	Latin (language)	la|lat|Latin	latin	Latein|Lateinisch

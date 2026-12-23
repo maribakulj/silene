@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ heading }} · {{ site }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex, follow">{% endblock %}
+{% block content %}
+{{ m.search_form(form) }}
+<div class="with-side">
+<section aria-labelledby="found">
+<h1 id="found" class="found">{{ heading }}</h1>
+{% if chosen %}<ul class="chips" aria-label="{{ t('results.chosen') }}">{% for c in chosen %}<li><a href="{{ c.href }}"><span class="unseen">{{ t("results.remove") }} </span>{{ c.facet }}{{ t("colon") }} {{ c.label }} <span aria-hidden="true">×</span></a></li>{% endfor %}</ul>{% endif %}
+{% if items %}
+{% if facets %}<p class="jump"><a href="#filters">{{ t("results.filter") }}</a></p>{% endif %}
+<ul class="items">{% for i in items %}{{ m.item(i, 2) }}{% endfor %}</ul>
+{{ m.pager(pager) }}
+{% if table %}<p class="as-table"><a href="{{ table }}" rel="nofollow">{{ t("results.table") }}</a></p>{% endif %}
+{% else %}
+<p>{{ t("results.none") }}</p>
+{% endif %}
+</section>
+{% if facets %}<aside id="filters" aria-labelledby="filters-title">
+<h2 id="filters-title">{{ t("results.filter") }}</h2>
+{% for f in facets %}<section>
+<h3>{{ f.label }}</h3>
+<ul class="facet">{% for v in f.values %}<li><a href="{{ v.href }}" rel="nofollow"{% if v.chosen %} class="chosen"{% endif %}>{% if v.chosen %}<span class="unseen">{{ t("results.remove") }} </span>{% endif %}{{ v.label }}</a> <span class="count">{{ v.count }}</span></li>{% endfor %}</ul>
+{% if f.more %}<p class="more"><a href="{{ f.more }}" rel="nofollow">{{ t("results.more") }}<span class="unseen">{{ t("colon") }} {{ f.label }}</span></a></p>{% endif %}
+</section>{% endfor %}
+</aside>{% endif %}
+</div>
+{% endblock %}

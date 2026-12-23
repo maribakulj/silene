@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ t("menu.expert") }}{% endblock %}
+{% block content %}
+<h1>{{ t("menu.expert") }}</h1>
+<p class="lead">{{ t("x.intro") }}</p>
+<h2>{{ t("x.sources") }}</h2>
+<ul class="lines">{% for s in sources %}<li><a href="/admin/expert/s/{{ s.key }}">{{ s.name or s.key }}</a> · <a href="/admin/expert/s/{{ s.key }}/report">{{ t("x.report") }}</a></li>{% endfor %}
+<li><a href="/admin/new">{{ t("dashboard.add") }}</a></li></ul>
+<h2>{{ t("x.settings") }}</h2>
+<ul class="lines">
+<li><a href="/admin/expert/access">{{ t("x.access") }}</a></li>
+<li><a href="/admin/expert/network">{{ t("x.network") }}</a></li>
+<li><a href="/admin/expert/configuration">{{ t("x.configuration") }}</a></li>
+<li><a href="/admin/expert/log">{{ t("x.log") }}</a></li>
+</ul>
+<form class="switch" method="post" action="/admin/expert">{% include "proof.html" %}<button class="second">{{ t("expert.off") }}</button></form>
+{% endblock %}

@@ -1,0 +1,121 @@
+name: CI
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # GitHub often has no Apple silicon to lend: the packages are tried on it.
+        os: [ubuntu-24.04, windows-2025, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - run: cargo test --workspace --locked --no-fail-fast
+  # What Silene writes, against the schemas of those who read it.
+  schemas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - run: sudo apt-get install -y --no-install-recommends libxml2-utils python3-jsonschema
+      - run: sh tools/schemas/fetch.sh "$RUNNER_TEMP/schemas"
+      - run: cargo test -p silene-formats --test archive --test library --test viewers --locked -- --ignored valid
+        env:
+          SILENE_SCHEMAS: ${{ runner.temp }}/schemas
+  # People who publish their catalogue, in a browser.
+  people:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - run: cargo build -p silene --locked
+      - run: npm ci && npx playwright install --with-deps chromium
+        working-directory: tests/e2e
+      # A public name that leads to this computer.
+      - run: echo "127.0.0.1 catalogue.example.org" | sudo tee -a /etc/hosts
+      - run: node run.js
+        working-directory: tests/e2e
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: people
+          path: tests/e2e/out
+          retention-days: 7
+  # The public pages in a real browser, with axe-core.
+  public-pages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - run: cargo build -p silene-server --example demo --locked
+      - run: npm ci --ignore-scripts
+        working-directory: tests/e2e/public
+      - run: npx playwright install --with-deps chromium
+        working-directory: tests/e2e/public
+      - run: node run.js
+        working-directory: tests/e2e/public
+  # Steady visits, a crowd, a stop and a crash, in short. The figures that
+  # count are those of a real corpus: docs/essais/r4-2026-12-22.md.
+  load:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - run: cargo build -p silene-server --example load --locked
+      - run: |
+          mkdir "$RUNNER_TEMP/load"
+          target/debug/examples/load trial "$RUNNER_TEMP/load" 5000 60
+  # Harvesters, readers of IIIF, Linked Art and RDF, and an OpenAPI validator,
+  # written by others.
+  interop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - run: cargo build -p silene-server --example demo --locked
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -r tests/interop/requirements.txt
+          GOBIN="$RUNNER_TEMP/venv/bin" go install github.com/miku/metha/cmd/metha-sync@v0.7.5
+          GOBIN="$RUNNER_TEMP/venv/bin" go install github.com/miku/metha/cmd/metha-cat@v0.7.5
+      - run: PATH="$RUNNER_TEMP/venv/bin:$PATH" python tests/interop/run.py target/debug/examples/demo

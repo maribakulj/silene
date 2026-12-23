@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ t("dashboard.replace") }}{% endblock %}
+{% block content %}
+<p class="where"><a href="/admin">{{ t("back") }}</a></p>
+<h1>{% if lacks_file %}{{ t("replace.again") }}{% else %}{{ t("dashboard.replace") }}{% endif %}</h1>
+<p class="lead">{% if lacks_file %}{{ t("replace.again_text", file=file) }}{% else %}{{ t("replace.text", file=file) }}{% endif %}</p>
+{% if missing %}<p class="notice bad" role="alert">{{ t("replace.missing") }}</p>{% endif %}
+<form method="post" enctype="multipart/form-data" data-upload>
+{% include "proof.html" %}
+{% if change %}<input type="hidden" name="change" value="1">{% endif %}
+<div class="way drop" data-drop><label class="big" for="file">{% if lacks_file %}{{ t("replace.this_file") }}{% else %}{{ t("replace.file") }}{% endif %}</label><input type="file" id="file" name="file" required><p class="dropping" hidden>{{ t("where.drop") }}</p></div>
+<div class="actions"><button data-busy="{{ t('busy.read') }}">{{ t("replace.send") }}</button></div>
+</form>
+{% endblock %}

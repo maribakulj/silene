@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ t("former.title") }}{% endblock %}
+{% block content %}
+<p class="where"><a href="/admin/history">{{ t("back") }}</a></p>
+<h1>{{ t("former.title") }}</h1>
+<p class="when kind">{{ when }}</p>
+{% if changes %}<p class="lead">{{ t("former.text") }}</p>
+<ul class="lines">{% for c in changes %}<li>{{ c }}</li>{% endfor %}</ul>
+{% else %}<p class="lead">{{ t("former.same") }}</p>{% endif %}
+{% if shows or opens %}<section class="notice"><h2>{{ t("former.shows") }}</h2>
+{% for s in shows %}<h3>{{ s.name }}</h3>
+{% if s.address != s.name %}<p class="kind">{{ s.address }}</p>{% endif %}
+{% if s.fields %}<p>{{ s.fields | join(", ") }}</p>{% endif %}
+{% if s.looser %}<p>{{ t("restored.looser") }}</p>{% endif %}
+{% endfor %}{% if opens %}<p>{{ t("former.opens") }}</p>{% endif %}</section>{% endif %}
+{% if lost %}<p>{{ t("former.lost", names=lost) }}</p>{% endif %}
+{% if newer %}<p>{{ t("former.newer", names=newer) }}</p>{% endif %}
+{% if changes %}<form class="actions" method="post">{% include "proof.html" %}<input type="hidden" name="seen" value="{{ seen }}"><button data-busy="{{ t('busy.read') }}">{% if shows or opens %}{{ t("former.go_public") }}{% else %}{{ t("former.go") }}{% endif %}</button></form>{% endif %}
+<p class="aside">{{ t("former.left") }}</p>
+{% endblock %}

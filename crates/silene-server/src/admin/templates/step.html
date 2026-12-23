@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="where">{% if position %}<a href="{{ position.back }}">{{ t("back") }}</a> <span>{{ t("step.position", at=position.at, of=position.of) }}</span>{% endif %}</p>
+{% if wrong %}<p class="notice bad" role="alert">{{ wrong }}</p>{% endif %}
+{% block question %}{% endblock %}
+{% if position and not changing %}<p class="aside">{{ t("step.saved") }}</p>{% endif %}
+{% endblock %}

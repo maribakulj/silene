@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.maribakulj.silene</id>
+  <name>Silene</name>
+  <summary>Publish the catalogue of a library, an archive, a museum or a photo library</summary>
+  <summary xml:lang="fr">Publier le catalogue d'une bibliothèque, d'archives, d'un musée ou d'une photothèque</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <developer id="io.github.maribakulj"><name>Silene</name></developer>
+  <description>
+    <p>Silene connects to a collection, shows what will be public, and publishes it as a documented API.</p>
+    <p xml:lang="fr">Silene se connecte à une collection, montre ce qui sera public, et le publie sous forme d'API documentée.</p>
+  </description>
+  <launchable type="desktop-id">io.github.maribakulj.silene.desktop</launchable>
+  <url type="homepage">https://github.com/maribakulj/silene-r</url>
+  <content_rating type="oars-1.1"/>
+</component>

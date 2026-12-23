@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ t("done.title") }}{% endblock %}
+{% block content %}
+<h1>{% if open %}{{ t("open." ~ reach) }}{% else %}{{ t("done.closed") }}{% endif %}</h1>
+<p class="lead">{% if direct %}{{ t("dashboard.direct") }}{% else %}{{ t("things." ~ trade, n=records) }}{{ t("done.count") }}{% endif %}</p>
+{% if failed %}<p class="notice">{{ t("dashboard.failed", n=failed) }}</p>{% endif %}
+<p class="address" data-copy="{{ t('copy') }}" data-copied="{{ t('copied') }}"><a href="{{ url }}/">{{ url }}/</a></p>
+<div class="actions"><a class="button large" href="{{ url }}/">{{ t("done.see") }}</a><a class="button second" href="/admin">{{ t("done.home") }}</a></div>
+{% if desktop and not at_login %}{% include "at_login.html" %}{% endif %}
+<details><summary>{{ t("done.portals") }}</summary>
+<p>{{ t("done.portals_text") }}</p>
+<dl>
+<div><dt>{{ t("done.harvest") }}</dt><dd><code>{{ url }}/oai</code></dd></div>
+<div><dt>{{ t("done.programs") }}</dt><dd><a href="{{ url }}/v1/docs"><code>{{ url }}/v1/docs</code></a></dd></div>
+<div><dt>{{ t("done.formats") }}</dt><dd>{{ formats|join(", ") }}</dd></div>
+</dl>
+{% if reach != "internet" %}<p>{{ t("done.portals_reach") }}</p>{% endif %}
+</details>
+{% endblock %}

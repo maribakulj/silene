@@ -1,0 +1,20 @@
+{% import "values.html" as v %}
+<article class="record{% if picture %} pictured{% endif %}">
+<header>
+<p class="kind">{{ kind }}</p>
+<h1 dir="auto"{% if title_lang %} lang="{{ title_lang }}"{% endif %}>{{ title }}</h1>
+{% for o in other_titles %}<p class="other-title" dir="auto">{{ v.value(o) }}</p>{% endfor %}
+{% if line %}<p class="line">{{ line }}</p>{% endif %}
+</header>
+{% if picture %}<figure>
+<img src="{{ picture.src }}" alt="{{ picture.alt }}" decoding="async" referrerpolicy="no-referrer">
+{% if picture.credit %}<figcaption>{{ picture.credit }}</figcaption>{% endif %}
+</figure>{% endif %}
+<div class="body">
+{% for s in sections %}<section>
+<h2>{{ s.label }}</h2>
+{% for p in s.texts %}{% if p.label %}<h3>{{ p.label }}</h3>{% endif %}<p class="prose" dir="auto"{% if p.lang %} lang="{{ p.lang }}"{% endif %}>{{ p.text }}</p>{% endfor %}
+{% if s.rows %}{{ v.rows(s.rows) }}{% endif %}
+</section>{% endfor %}
+</div>
+</article>

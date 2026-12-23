@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ t("links.kind." ~ slot) }}{% endblock %}
+{% block head %}{% if publishing or asking.running %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endif %}{% endblock %}
+{% block content %}
+{% set here = ("/admin/links/" ~ slot)|safe %}
+<p class="where"><a href="/admin/links">{{ t("back") }}</a></p>
+<h1>{{ t("links.kind." ~ slot) }}</h1>
+{% include "links_pending.html" %}
+<nav class="tabs" aria-label="{{ t('links.where') }}">{% for a in authorities %}<a href="{{ here }}?with={{ a.name }}"{% if a.name == with %} aria-current="page"{% endif %}>{{ a.title }}</a>{% endfor %}</nav>
+{% if asking.running %}<div class="notice" role="status" data-refresh><p>{{ t("links.asking", asked=asking.asked, of=asking.of, sure=asking.sure) }}</p>
+<form method="post" action="{{ here }}/stop">{% include "proof.html" %}<input type="hidden" name="with" value="{{ with }}"><button class="second">{{ t("links.stop") }}</button></form></div>
+{% elif asking.failed %}<p class="notice bad" role="alert">{{ asking.failed }}</p>{% endif %}
+{% if not allowed %}<details{% if show == "undecided" and to_ask %} open{% endif %}><summary>{{ t("links.allow_title", host=host) }}</summary>
+<form method="post" action="{{ here }}/allow">{% include "proof.html" %}<input type="hidden" name="with" value="{{ with }}"><input type="hidden" name="on" value="1">
+<p>{{ t("links.allow_text." ~ ("agent" if slot == "agent" else "other"), host=host) }}</p>
+{% if account %}<p class="field"><label for="account">{{ t("links.account") }}</label><input id="account" name="account" required autocomplete="off" aria-describedby="account-help"><span class="help" id="account-help">{{ t("links.account_text") }}</span></p>{% endif %}
+<button class="second">{{ t("links.allow") }}</button></form></details>
+{% elif not asking.running and show == "undecided" and to_ask %}<form class="actions" method="post" action="{{ here }}/ask">{% include "proof.html" %}<input type="hidden" name="with" value="{{ with }}"><button>{{ t("links.ask_many") }}</button> <span class="help">{{ t("links.ask_many_text", host=host) }}</span></form>{% endif %}
+<nav class="tabs" aria-label="{{ t('links.show') }}">{% for s in ["undecided", "accepted", "refused", "postponed"] %}<a href="{{ here }}?with={{ with }}&amp;show={{ s }}"{% if s == show %} aria-current="page"{% endif %}>{{ t("links.show." ~ s) }}</a>{% endfor %}</nav>
+{% if items %}<ul class="terms">
+{% for i in items %}<li><div><a href="{{ here }}/{{ i.term }}?with={{ with }}"><strong>{{ i.label }}</strong></a> <span class="why">{{ t("things.general", n=i.records) }}{% if show == "undecided" %} · {{ t("links.standing." ~ (i.standing or "unasked")) }}{% endif %}</span>
+{% if i.sure %}<p class="linked">→ {{ i.sure.label }}{% if i.sure.life %} <span class="why">{{ i.sure.life }}</span>{% endif %}</p>{% elif i.linked %}<p class="linked">→ {{ i.linked }}</p>{% endif %}</div>
+{% if i.sure or show != "undecided" %}<form method="post" action="{{ here }}/{{ i.term }}/decide">{% include "proof.html" %}<input type="hidden" name="with" value="{{ with }}"><input type="hidden" name="list" value="1"><input type="hidden" name="show" value="{{ show }}">
+{% if i.sure %}<button class="second" name="say" value="{{ i.sure.address }}" aria-label="{{ t('links.yes_to', label=i.label, found=i.sure.label) }}">{{ t("links.yes") }}</button>{% else %}<button class="plain" name="say" value="undo" aria-label="{{ t('links.undo_of', label=i.label) }}">{{ t("links.undo") }}</button>{% endif %}</form>{% endif %}</li>
+{% endfor %}</ul>
+{% if next %}<p><a class="button second" href="{{ here }}?with={{ with }}&amp;show={{ show }}&amp;from={{ next }}">{{ t("links.more") }}</a></p>{% endif %}
+{% else %}<p>{{ t("links.empty." ~ show) }}</p>{% endif %}
+{% if allowed %}<form method="post" action="{{ here }}/allow">{% include "proof.html" %}<input type="hidden" name="with" value="{{ with }}"><button class="plain">{{ t("links.forbid", host=host) }}</button></form>{% endif %}
+{% endblock %}

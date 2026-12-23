@@ -1,0 +1,2 @@
+{% if publishing %}<p class="notice" role="status" data-refresh>{{ t("links.publishing") }}</p>
+{% elif pending %}<form class="notice row" method="post" action="/admin/links/publish">{% include "proof.html" %}<p>{{ t("links.pending") }}</p><button>{{ t("links.publish") }}</button></form>{% endif %}

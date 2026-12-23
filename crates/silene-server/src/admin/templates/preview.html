@@ -1,0 +1,52 @@
+{% extends "step.html" %}
+{% block title %}{{ t("preview.title") }}{% endblock %}
+{% block question %}
+<h1>{{ t("preview.title") }}</h1>
+{% if published == 0 %}<p class="notice bad" role="alert">{{ t("preview.none") }}</p>
+{% else %}<p class="lead">{% if looked < records %}{{ t("preview.sample", n=looked) }}{% else %}{{ t("things." ~ trade, n=published) }}{{ t("preview.all") }}{% endif %}</p>{% endif %}
+{% if estimate %}<p>{{ estimate }}</p>{% endif %}
+{% if changes %}<div class="notice">
+<p>{{ t("preview.changes") }}</p>
+{% if changes.removed %}<p>{{ t("preview.removed") }} <strong>{{ changes.removed|join(", ") }}</strong></p>{% endif %}
+{% if changes.added %}<p>{{ t("preview.added") }} <strong>{{ changes.added|join(", ") }}</strong></p>{% endif %}
+{% if changes.widened %}<p><strong>{{ t("preview.widened") }}</strong></p>{% endif %}
+{% if changes.moved %}<p>{{ t("preview.moved." ~ changes.moved.how, n=changes.moved.same, of=changes.moved.of) }}</p>{% endif %}
+{% if changes.closes %}<p>{{ t("preview.closes") }}</p>{% endif %}</div>{% endif %}
+{% if patrons %}<p class="notice bad">{{ t("columns.patron") }}</p>{% endif %}
+{% set publish_label = "preview.apply" if changing else "preview.publish" %}
+{% if lost %}<div class="notice bad"><h2>{{ t("lost.title", n=lost|length) }}</h2>
+{% include "lost.html" %}</div>{% endif %}
+{% if published %}<form class="actions" method="post" action="/admin/s/{{ key }}/publish">{% include "proof.html" %}<input type="hidden" name="seen" value="{{ seen }}">{% if lost %}{% include "looked.html" %}{% endif %}<button class="large" data-busy="{{ t('busy.publish') }}">{{ t(publish_label) }}</button><a class="button second" href="/admin/s/{{ key }}/{{ 'review' if changing else 'fields' }}">{{ t("preview.change") }}</a></form>
+{% else %}<div class="actions"><a class="button" href="/admin/s/{{ key }}/{{ 'review' if changing else 'fields' }}">{{ t("preview.change") }}</a></div>{% endif %}
+
+<div class="sides">
+<section class="before" aria-labelledby="before">
+<h2 id="before">{{ t("preview.before") }}</h2>
+<table><tbody>
+{% for row in before.rows %}<tr{% if not row.shown %} class="held"{% endif %}><th scope="row">{{ row.label }}</th><td>
+{% if row.photograph and picture is not none %}{% if row.shown %}<img src="/admin/s/{{ key }}/picture/{{ picture }}" alt="{{ row.label }}">{% else %}<details><summary>{{ t("preview.held") }}</summary><img src="/admin/s/{{ key }}/picture/{{ picture }}" alt="{{ row.label }}"></details>{% endif %}
+{% elif row.shown %}{% for v in row["values"] %}<p>{{ v }}</p>{% endfor %}{% if row.more %}<p class="count">{{ t("preview.more", n=row.more) }}</p>{% endif %}
+{% else %}<details><summary>{{ t("preview.held") }}</summary>{% for v in row["values"] %}<p>{{ v }}</p>{% endfor %}</details>{% endif %}</td></tr>
+{% endfor %}
+{% for label in before.never %}<tr class="held"><th scope="row">{{ label }}</th><td>{{ t("preview.never") }}</td></tr>{% endfor %}
+</tbody></table>
+</section>
+<section class="after-side" aria-labelledby="after">
+<h2 id="after">{{ t("preview.after") }}</h2>
+{% if after.html %}<div class="sheet">{% if pictured and picture is not none %}<img src="/admin/s/{{ key }}/picture/{{ picture }}" alt="">{% endif %}{{ after.html }}</div>{% else %}<p class="notice">{{ t("refused." ~ after.refused ~ ".this") }}</p>{% endif %}
+</section>
+</div>
+{% if of > 1 %}<nav class="examples-nav" aria-label="{{ t('preview.examples') }}">
+{% if n > 1 %}<a href="?n={{ n - 2 }}#before">{{ t("preview.previous") }}</a>{% endif %}
+<span>{{ t("preview.example", at=n, of=of) }}</span>
+{% if n < of %}<a href="?n={{ n }}#before">{{ t("preview.next") }}</a>{% endif %}</nav>{% endif %}
+
+{% if withheld or never or refused or unread %}
+<h2>{{ t("preview.left_out") }}</h2>
+<ul class="lines">
+{% for r in refused %}<li>{{ t("refused." ~ r.why, n=r.count) }}</li>{% endfor %}
+{% if withheld %}<li><details><summary>{{ t("preview.withheld", n=withheld|length) }}</summary><ul>{% for w in withheld %}<li>{{ w.label }} <span class="count">{{ t("things." ~ trade, n=w.count) }}</span></li>{% endfor %}</ul></details></li>{% endif %}
+{% for v in never %}<li>{{ v.label }} <span class="count">{{ t("things." ~ trade, n=v.count) }}</span> {{ t("preview.never_text") }}</li>{% endfor %}
+{% if unread %}<li><details><summary>{{ t("preview.unread", n=unread|length) }}</summary><p>{{ t("preview.unread_text") }}{% if mapped %} <a href="/admin/s/{{ key }}/columns">{{ t("preview.columns") }}</a>{% endif %}</p><ul>{% for u in unread %}<li>{{ u.path }} <span class="count">{{ number(u.count) }}</span>{% if expert %} {{ u.reason }}{% endif %}</li>{% endfor %}</ul></details></li>{% endif %}
+</ul>{% endif %}
+{% endblock %}

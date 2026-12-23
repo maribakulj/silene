@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ name or key }}{% endblock %}
+{% block content %}
+<p class="where"><a href="/admin/expert">{{ t("back") }}</a></p>
+<h1>{{ name or key }}</h1>
+<p class="lead">{{ t("x.source.text") }}</p>
+<form method="post">
+{% include "proof.html" %}
+<fieldset><legend>{{ t("x.source.connection") }}</legend>
+<p class="field"><label for="name">{{ t("x.source.name") }}</label><input id="name" name="name" value="{{ name }}"></p>
+<p class="field"><label for="address">{{ t("x.source.address") }} (<code>{{ kind }}</code>)</label><input id="address" name="address" value="{{ address }}" spellcheck="false"></p>
+<div class="pair">
+<p class="field"><label for="format">{{ t("x.source.format") }}</label><input id="format" name="format" value="{{ format or '' }}" spellcheck="false"></p>
+<p class="field"><label for="split">{{ t("x.source.split") }}</label><input id="split" name="split" value="{{ split or '' }}" spellcheck="false"></p>
+</div>
+<p class="field"><label for="query">{{ t("x.source.query") }}</label><input id="query" name="query" value="{{ query or '' }}" spellcheck="false"></p>
+<div class="pair">
+<p class="field"><label for="sets">{{ t("x.source.sets") }}</label><textarea id="sets" name="sets" rows="3" spellcheck="false">{{ sets }}</textarea></p>
+<p class="field"><label for="fields">{{ t("x.source.fields") }}</label><textarea id="fields" name="fields" rows="3" spellcheck="false">{{ fields }}</textarea></p>
+<p class="field"><label for="public_field">{{ t("x.source.public_field") }}</label><input id="public_field" name="public_field" value="{{ public_field or '' }}" spellcheck="false"></p>
+<p class="field"><label for="public_values">{{ t("x.source.public_values") }}</label><textarea id="public_values" name="public_values" rows="2" spellcheck="false">{{ public_values or '' }}</textarea></p>
+</div>
+<div class="pair">
+<p class="field"><label for="sheet">{{ t("x.table.sheet") }}</label><input id="sheet" name="sheet" value="{{ table.sheet or '' }}"></p>
+<p class="field"><label for="header_row">{{ t("x.table.header_row") }}</label><input id="header_row" name="header_row" type="number" min="1" value="{{ table.header_row or '' }}"></p>
+<p class="field"><label for="delimiter">{{ t("x.table.delimiter") }}</label><input id="delimiter" name="delimiter" maxlength="2" value="{{ table.delimiter or '' }}"></p>
+<p class="field"><label for="encoding">{{ t("x.table.encoding") }}</label><input id="encoding" name="encoding" value="{{ table.encoding or '' }}"></p>
+<p class="field"><label for="path">{{ t("x.table.path") }}</label><input id="path" name="path" value="{{ table.path or '' }}"></p>
+</div>
+<label class="box"><input type="checkbox" name="newest_only" value="1"{% if newest_only %} checked{% endif %}><span>{{ t("x.source.newest_only") }}</span></label>
+<label class="box"><input type="checkbox" name="check_pages" value="1"{% if check_pages %} checked{% endif %}><span>{{ t("x.source.check_pages") }}</span></label>
+{% if direct is not none %}<label class="box"><input type="checkbox" name="direct" value="1"{% if direct %} checked{% endif %} aria-describedby="direct-help"><span>{{ t("x.source.direct") }}<span class="help" id="direct-help">{{ t("x.source.direct_text") }}</span></span></label>{% endif %}
+</fieldset>
+<fieldset><legend>{{ t("x.source.schedule") }}</legend><div class="pair">
+<p class="field"><label for="every">{{ t("x.source.every") }}</label><input id="every" name="every" type="number" min="1" value="{{ every }}" required></p>
+<p class="field"><label for="full">{{ t("x.source.full") }}</label><input id="full" name="full" type="number" min="1" value="{{ full }}" required></p>
+<p class="field"><label for="shown_for">{{ t("x.source.shown_for") }}</label><select id="shown_for" name="shown_for">{% for n in [1, 7, 30, 0] %}<option value="{{ n }}"{% if n == shown_for %} selected{% endif %}>{% if n %}{{ t("x.source.days", n=n) }}{% else %}{{ t("x.source.for_ever") }}{% endif %}</option>{% endfor %}</select></p>
+</div></fieldset>
+<fieldset><legend>{{ t("x.rules") }}</legend>
+<p>{{ t("x.rules.text") }}</p>
+{% for r in exclusions %}<div class="pair rule">
+<p class="field"><label for="on{{ loop.index }}">{{ t("x.rules.on") }}</label><select id="on{{ loop.index }}" name="rule_on">
+{% for v in ["", "type", "collection", "extra"] %}<option value="{{ v }}"{% if v == r.on %} selected{% endif %}>{% if v %}{{ t("x.rules.on." ~ v) }}{% endif %}</option>{% endfor %}</select></p>
+<p class="field"><label for="rn{{ loop.index }}">{{ t("x.rules.name") }}</label><input id="rn{{ loop.index }}" name="rule_name" value="{{ r.name }}"></p>
+<p class="field"><label for="rv{{ loop.index }}">{{ t("x.rules.values") }}</label><textarea id="rv{{ loop.index }}" name="rule_values" rows="2">{{ r["values"] }}</textarea></p>
+</div>{% endfor %}</fieldset>
+{% if columns %}<fieldset><legend>{{ t("x.columns") }}</legend>
+{% for c in columns %}<div class="column-row five"><p class="big">{{ c.column }}</p>
+<p class="field"><label for="t{{ loop.index }}">{{ t("x.columns.target") }}</label><select id="t{{ loop.index }}" name="column:{{ c.column }}">{% include "targets.html" %}</select></p>
+<p class="field"><label for="s{{ loop.index }}">{{ t("x.columns.separator") }}</label><input id="s{{ loop.index }}" name="separator:{{ c.column }}" value="{{ c.separator or '' }}"></p>
+<p class="field"><label for="l{{ loop.index }}">{{ t("x.columns.language") }}</label><input id="l{{ loop.index }}" name="language:{{ c.column }}" value="{{ c.language or '' }}"></p>
+<p class="field"><label for="u{{ loop.index }}">{{ t("x.columns.unit") }}</label><input id="u{{ loop.index }}" name="unit:{{ c.column }}" value="{{ c.unit or '' }}"></p>
+<p class="field"><label for="n{{ loop.index }}">{{ t("x.columns.label") }}</label><input id="n{{ loop.index }}" name="label:{{ c.column }}" value="{{ c.label or '' }}"></p>{% for v in c.public or [] %}<label class="box"><input type="checkbox" name="public_value:{{ c.column }}" value="{{ v }}" checked><span>{{ t("columns.opens", value=v) }}</span></label>{% endfor %}</div>
+{% endfor %}</fieldset>{% endif %}
+<div class="actions"><button>{{ t("x.source.save") }}</button></div>
+</form>
+{% endblock %}

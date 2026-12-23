@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ t("links.title") }}{% endblock %}
+{% block head %}{% if publishing %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endif %}{% endblock %}
+{% block content %}
+<p class="where"><a href="/admin">{{ t("back") }}</a></p>
+<h1>{{ t("links.title") }}</h1>
+<p class="lead">{{ t("links.lead") }}</p>
+{% include "links_pending.html" %}
+{% if kinds %}<div class="choices">
+{% for k in kinds %}<a class="button choice" href="/admin/links/{{ k.name }}"><strong>{{ t("links.kind." ~ k.name) }}</strong> <span>{{ t("links.count", all=number(k.terms), linked=number(k.linked)) }}</span></a>
+{% endfor %}</div>
+{% else %}<p>{{ t("links.none") }}</p>{% endif %}
+<details><summary>{{ t("links.keep") }}</summary>
+<p>{{ t("links.keep_text") }}</p>
+<p><a class="button second" href="/admin/links/decisions.csv">{{ t("links.export") }}</a></p>
+{% if expert %}<form method="post" action="/admin/links/import">{% include "proof.html" %}<p class="field"><label for="decisions">{{ t("links.import_label") }}</label><textarea class="code" id="decisions" name="decisions" rows="6" required></textarea></p><button class="second">{{ t("links.import") }}</button></form>{% endif %}
+</details>
+{% endblock %}
