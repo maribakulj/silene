@@ -85,6 +85,6 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 - Une institution pilote par métier.
 - Un panel d'au moins dix personnes non informaticiennes.
 - Un audit de sécurité indépendant.
-- La fusion vers `main` (les contrôles planifiés ne partent que de là), les publications de versions et le changement de nom des dépôts.
+- Les publications de versions et le changement de nom des dépôts. Les contrôles planifiés partent de `main` depuis le 23 décembre 2026.
 - Le signalement privé des failles et les versions figées, à activer dans les réglages du dépôt.
 - La relecture des correspondances et des libellés par un documentaliste, et l'essai avec un lecteur d'écran.
