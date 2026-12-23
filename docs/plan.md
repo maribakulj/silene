@@ -42,7 +42,7 @@ La V1 promet autre chose, qui se vérifie : **aucune collection exportable n'est
 | Structure propre | auteurs, éditeur, ISBN | fonds, séries, cotes | production, acquisition, découverte, restauration | commissariat, dates, lieu, œuvres prêtées | photographe, sujet, personnes montrées, œuvre reproduite, tirages et négatifs |
 | Difficultés | exemplaires masqués | délais de communicabilité | attributions douteuses, dates avant notre ère, mesures par partie | artistes vivants, multiples, dimensions variables | photo et objet photographié confondus, droits multiples, métadonnées dans le fichier |
 | Retenu par défaut | données d'usagers | documents non communicables | assurance, prix, réserve, donateur, lieu de fouille | prix, acheteur, prêteur, conditions de prêt | position GPS, personnes identifiables, contact, licence expirée, usage interdit |
-| Entrées propres | MARC21, UNIMARC | EAD 2002, EAD3 | LIDO | LIDO, CSV, Excel | IPTC, XMP, EXIF, dossier d'images |
+| Entrées propres | MARC21, UNIMARC | EAD 2002, EAD3 | LIDO, export vers Joconde | LIDO, CSV, Excel | IPTC, XMP, EXIF, dossier d'images |
 | Sorties propres | Dublin Core, schema.org | EAD 2002, Dublin Core | LIDO, LIDO-MC, Linked Art, CIDOC CRM | Linked Art, LIDO | Dublin Core, Linked Art, manifeste IIIF |
 
 Une institution peut cumuler les métiers : un musée a souvent une bibliothèque, des archives et une photothèque. Une instance accepte plusieurs sources de métiers différents, pour une seule institution.
@@ -62,7 +62,7 @@ Une date garde son texte et des bornes en années signées, donc avant notre èr
 | **1. Logiciel reconnu** | colle l'adresse de son catalogue | reconnaît le logiciel et sa version, trouve l'interface, applique le profil |
 | **2. Logiciel reconnu, accès protégé** | colle l'adresse, puis saisit un compte en lecture seule | explique quel compte demander, avec quels droits, et rédige la demande |
 | **3. Protocole ou API inconnue** | colle l'adresse | essaie OAI-PMH et SRU ; pour une API JSON ou XML, lit un exemple et propose une correspondance que la personne confirme |
-| **4. Fichier** | dépose un export, ou désigne un dossier que Silene surveille | lit CSV, Excel, OpenDocument, XML, JSON, MARC, EAD, LIDO, Dublin Core, images avec métadonnées |
+| **4. Fichier** | dépose un export, ou désigne un dossier que Silene surveille | lit CSV, Excel, OpenDocument, XML, JSON, MARC, EAD, LIDO, Dublin Core, l'export vers Joconde, images avec métadonnées |
 
 Le quatrième chemin rend la promesse tenable. FileMaker, Access et les logiciels fermés ne se connectent pas, mais exportent. Le dossier surveillé évite de recommencer à la main : un export planifié suffit à tenir l'API à jour.
 
@@ -87,7 +87,7 @@ Règle : **certifié veut dire installé en CI, dans une version nommée, et lu 
 
 museum-digital est un service et non un logiciel à installer : sa certification porte sur son interface publique.
 
-**Logiciels commerciaux** (TMS et eMuseum, MuseumPlus, Axiell, Micromusée, Syracuse, Decalog, Orphée, Ligeo, Mnesys, Ajaris, Keepeek…) : ils entrent par les chemins 2, 3 ou 4 dès la V1, sans étiquette « certifié ». Un profil certifié demande un accès de test accordé par l'éditeur ou par une institution cliente. Chaque accès obtenu ajoute un profil, sans changer le produit.
+**Logiciels commerciaux** (TMS et eMuseum, MuseumPlus, Axiell, EMu, Micromusée, Flora musées, S-Museum, Webmuseo, Actimuseo, Supremia, Modus Museum, GColl, Armadillo muse, Syracuse, Decalog, Orphée, Ligeo, Mnesys, Ajaris, Keepeek…) : ils entrent par les chemins 2, 3 ou 4 dès la V1, sans étiquette « certifié ». Un profil certifié demande un accès de test accordé par l'éditeur ou par une institution cliente. Chaque accès obtenu ajoute un profil, sans changer le produit.
 
 **Mesure.** Avant la V1, la reconnaissance est essayée sur au moins cent adresses publiques réelles, réparties entre les métiers. On publie le taux de chaque chemin et la liste des échecs.
 

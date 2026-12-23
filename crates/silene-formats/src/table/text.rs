@@ -15,7 +15,7 @@ const PREFIX: usize = 256 * 1024;
 
 /// How the letters of a file are written.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Charset {
+pub(crate) enum Charset {
     Known(&'static Encoding),
     /// Code page 850, that of DOS in Western Europe: old software still writes
     /// it. The letters of page 437 are at the same places.
@@ -209,7 +209,7 @@ fn commonest(text: &str) -> u8 {
 }
 
 /// Turns any encoding into UTF-8 as it is read.
-pub(super) struct Decoded<R> {
+pub(crate) struct Decoded<R> {
     inner: R,
     /// None: [`Charset::Dos`].
     decoder: Option<Decoder>,
@@ -283,7 +283,7 @@ fn is_utf8(mut input: impl Read) -> std::io::Result<bool> {
     }
 }
 
-pub(super) fn encoding_for(
+pub(crate) fn encoding_for(
     input: &mut (impl Read + Seek),
     options: &Options,
 ) -> Result<Charset, ReadError> {

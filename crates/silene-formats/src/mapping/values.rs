@@ -141,6 +141,15 @@ pub(super) fn attribution(text: &str) -> (Attribution, Certainty) {
     }
 }
 
+/// The same, for words that may be a role: `None` when they hold no reserve.
+pub(crate) fn reserve(text: &str) -> Option<(Attribution, Certainty)> {
+    let folded = fold(text);
+    match folded.trim_matches(['(', ')', ' ']) {
+        "?" | "incertain" => Some((Attribution::Direct, Certainty::Uncertain)),
+        text => known(text).map(|kind| (kind, Certainty::Stated)),
+    }
+}
+
 fn known(folded: &str) -> Option<Attribution> {
     let mut all = QUALIFIERS.iter();
     all.find(|(_, words)| words.contains(&folded))
@@ -149,7 +158,7 @@ fn known(folded: &str) -> Option<Attribution> {
 
 /// "Attribué à Guido Reni", "RENI, Guido (d'après)", "Reni ?": the name, and
 /// what stands with it.
-pub(super) fn qualified(name: &str) -> (String, Option<(Attribution, Certainty, String)>) {
+pub(crate) fn qualified(name: &str) -> (String, Option<(Attribution, Certainty, String)>) {
     let words: Vec<&str> = name.split_whitespace().collect();
     // "Atelier Nadar" is a name: one word alone must leave no doubt.
     for n in (1..=4.min(words.len().saturating_sub(1))).rev() {
