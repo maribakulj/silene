@@ -10,6 +10,7 @@ pub mod detect;
 pub mod ead;
 pub mod ids;
 pub mod iiif;
+pub mod joconde;
 pub mod lang;
 pub mod lido;
 pub mod linked_art;

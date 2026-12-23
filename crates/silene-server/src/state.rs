@@ -120,6 +120,9 @@ pub struct Settings {
     pub site: Site,
     /// Of the consultation page, when the visitor asks for none.
     pub language: Language,
+    /// Whether visitors may search the catalogue in a page. Without it, a
+    /// record keeps a page of its own: portals lead to it.
+    pub search_page: bool,
     /// The address OAI-PMH must give to harvesters.
     pub contact: Option<String>,
     /// How each source is named to the public, by key.
@@ -154,6 +157,7 @@ impl Default for Settings {
                 name: "Silene".to_owned(),
             },
             language: Language::default(),
+            search_page: false,
             contact: None,
             sources: BTreeMap::new(),
             hosts: Vec::new(),
@@ -172,6 +176,15 @@ impl Default for Settings {
 impl Settings {
     pub(crate) fn source_label<'a>(&'a self, key: &'a str) -> &'a str {
         self.sources.get(key).map_or(key, String::as_str)
+    }
+
+    /// Where the records of one value are: the search page, or the API.
+    pub(crate) fn narrowed(&self, name: &str, value: &str) -> String {
+        let path = if self.search_page { "/" } else { "/v1/search" };
+        self.url(&crate::params::address(
+            path,
+            &[(name.to_owned(), value.to_owned())],
+        ))
     }
 
     pub(crate) fn url(&self, path: &str) -> String {

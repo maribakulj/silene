@@ -10,7 +10,7 @@ mod text;
 mod tree;
 
 pub use json::row;
-pub(crate) use text::{decode_prefix, looks_tabular};
+pub(crate) use text::{Decoded, decode_prefix, encoding_for, looks_tabular};
 
 use crate::{FileKind, ReadError, ReadSummary};
 use serde::{Deserialize, Serialize};
@@ -241,18 +241,18 @@ fn row_of(columns: &[String], cells: impl IntoIterator<Item = (usize, String)>) 
 /// Stops a reader that would hand over too much between two rows: a quote or
 /// a bracket never closed makes one row of a whole file.
 #[derive(Clone)]
-struct Allowance(Rc<Cell<usize>>);
+pub(crate) struct Allowance(Rc<Cell<usize>>);
 
 impl Allowance {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self(Rc::new(Cell::new(MAX_ROW_BYTES)))
     }
 
-    fn renew(&self) {
+    pub(crate) fn renew(&self) {
         self.0.set(MAX_ROW_BYTES);
     }
 
-    fn over<R>(&self, inner: R) -> Bounded<R> {
+    pub(crate) fn over<R>(&self, inner: R) -> Bounded<R> {
         Bounded {
             inner,
             left: self.clone(),
@@ -260,7 +260,7 @@ impl Allowance {
     }
 }
 
-struct Bounded<R> {
+pub(crate) struct Bounded<R> {
     inner: R,
     left: Allowance,
 }

@@ -27,6 +27,9 @@
 <form method="post" action="/admin/browsers/forget">{% include "proof.html" %}<input type="hidden" name="all" value="1"><button class="second">{{ t("browsers.forget_all") }}</button></form></details>
 </section>
 {% endif %}
+<section id="search-page"><h2>{{ t("search_page.title") }}</h2>
+<p>{% if search_page %}{{ t("search_page.is_on") }} <a href="{{ url }}/">{{ url }}/</a>{% else %}{{ t("search_page.offer") }}{% endif %}</p>
+<form method="post" action="/admin/search-page">{% include "proof.html" %}{% if not search_page %}<input type="hidden" name="on" value="1">{% endif %}<button class="second">{% if search_page %}{{ t("search_page.off") }}{% else %}{{ t("search_page.on") }}{% endif %}</button></form></section>
 <section id="update"><h2>{{ t("update.title") }}</h2>
 <p>{{ t("update.version", version=program_version) }} <a href="/licences.txt">{{ t("licences") }}</a></p>
 {% if update.store %}<p>{{ t("update.store") }}</p>

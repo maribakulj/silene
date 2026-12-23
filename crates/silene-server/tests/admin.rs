@@ -2132,7 +2132,44 @@ async fn from_index(address: &str) -> Desktop {
     desk.import(&index_source(address, false, &whole)).await;
     let (at, page) = desk.send("/admin/s/objects/publish", "").await;
     assert_eq!(at, "/admin/s/objects/done", "{page}");
+    desk.send("/admin/search-page", "on=1").await;
     desk
+}
+
+/// The page where visitors search is a choice, made in one place.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_search_page_is_opened_and_closed_by_the_institution() {
+    let (address, _, _) = index_that_stops().await;
+    let desk = from_index(&address).await;
+    let searches = async |desk: &Desktop| {
+        let page = desk.public("/").await.text;
+        assert!(page.contains("</html>"), "{page}");
+        page.contains("name=\"q\"")
+    };
+    assert!(searches(&desk).await);
+    let (_, page) = desk.page("/admin/maintenance").await;
+    assert!(page.contains("Close the search page"), "{page}");
+
+    let (at, page) = desk.send("/admin/search-page", "").await;
+    assert!(at.starts_with("/admin/maintenance"), "{at}");
+    assert!(page.contains("Open the search page"), "{page}");
+    assert!(!searches(&desk).await);
+    let (_, page) = desk.page("/admin/s/objects/done").await;
+    assert!(page.contains("/admin/maintenance#search-page"), "{page}");
+    let (_, page) = desk.page("/admin/history").await;
+    assert!(page.contains("Search page for visitors"), "{page}");
+    // The data stay where programs take them.
+    let found = desk.public("/v1/search?q=teapot").await;
+    assert!(found.text.contains("Teapot"), "{}", found.text);
+}
+
+/// Nothing is asked of whoever only publishes data.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_installation_has_no_search_page() {
+    let desk = Desktop::new();
+    desk.send("/admin/language", "language=en").await;
+    let (_, page) = desk.page("/admin/maintenance").await;
+    assert!(page.contains("Open the search page"), "{page}");
 }
 
 /// By every public way, the record is there or it is not. The canary never is.

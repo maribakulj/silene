@@ -2,7 +2,11 @@
 
 *[En français plus bas](#silene-en-français)*
 
-Silene publishes the catalogue of a library, an archive, a museum or a photo library. It reads the software you already use, shows you what the public would see, and publishes only what you approve: a search page, an API, and the formats that portals harvest. It never writes to your software.
+**A safe public API for the collections of small heritage institutions: libraries, archives, museums and photo libraries.**
+
+Small institutions have data: a catalogue, a collections database, a spreadsheet, folders of pictures. They rarely have a software team. Silene lets them publish these data in a clean, stable and protected form, without hiring a developer and without changing the software they already run.
+
+It stands between that software and the outside world. It reads your catalogue, shows you what the public would see, and publishes only what you approve: an API for websites and applications, and the formats that portals harvest. It never writes to your software.
 
 It is one program, with nothing else to install: no database, no web server, no account to open. It runs on Windows, macOS and Linux, on an ordinary computer to prepare the catalogue, and on a Linux server to open it to everyone.
 
@@ -10,7 +14,19 @@ It is one program, with nothing else to install: no database, no web server, no 
 
 > **Where things stand.** Silene is complete but not released yet: there is no version to download, the installers are not signed by Apple or Microsoft, and no institution has used it so far. See [what is not proven](#what-silene-does-not-do) and [how to try it today](#try-it-today).
 
-**On this page:** [How it works](#how-it-works) · [What it reads](#what-it-reads) · [What it publishes](#what-it-publishes) · [What never leaves](#what-never-leaves) · [Try it today](#try-it-today) · [On a server](#on-a-server) · [The API](#the-api) · [Limits](#what-silene-does-not-do) · [Developing](#developing)
+**On this page:** [Who it is for](#who-it-is-for) · [How it works](#how-it-works) · [What it reads](#what-it-reads) · [What it publishes](#what-it-publishes) · [What never leaves](#what-never-leaves) · [Try it today](#try-it-today) · [On a server](#on-a-server) · [The API](#the-api) · [Limits](#what-silene-does-not-do) · [Developing](#developing)
+
+## Who it is for
+
+- **Small libraries, archives, museums and photo libraries** that hold their own data and have no IT staff at hand.
+- **Librarians, archivists, documentalists and curators** who must give their holdings to a portal, a partner or a website, and want to do it safely.
+- **Networks and portals** that want the same dependable output from every member, whatever software each one runs.
+
+If you can fill in a form, you can run Silene. There is no code to write and no query language to learn.
+
+**It replaces nothing.** Your library system, your collections software and your website stay as they are: Silene is the layer of data beneath them. It is not one more discovery portal. If you have no website to show your collections, it can open a simple search page, which is off until you ask for it.
+
+**"But I don't have anything yet."** Silene publishes a catalogue, it does not help you write one. If yours is still on paper, start with a spreadsheet, or with free software such as [Omeka S](https://omeka.org/s/), then point Silene at it.
 
 ## How it works
 
@@ -32,27 +48,40 @@ The [guide](docs/en/guide/README.md) takes each trade step by step: [library](do
 |---|---|
 | **Library software** | Koha, PMB |
 | **Archives** | AtoM, ArchivesSpace |
-| **Museums and collections** | CollectiveAccess, CollectionSpace, Omeka S, Omeka Classic |
+| **Museums and collections** | CollectiveAccess, CollectionSpace, Omeka S, Omeka Classic; many others through their exports, [see below](#museum-software) |
 | **Photo libraries** | ResourceSpace, Phraseanet, Piwigo |
 | **Repositories** | DSpace |
 | **Search engines** | Elasticsearch, OpenSearch, Solr |
 | **Protocols** | OAI-PMH, SRU |
-| **Files** | LIDO, MARC and MARCXML, EAD, Dublin Core, MODS, CSV, Excel, OpenDocument, JSON, XML |
+| **Files** | LIDO, the French museums' export to Joconde, MARC and MARCXML, EAD, Dublin Core, MODS, CSV, Excel, OpenDocument, JSON, XML |
 | **Photographs** | a folder of pictures, with the captions, credits and dates written inside them |
 
-The software named here is **certified**: a program installs the real thing on GitHub's machines, fills it, and checks that Silene reads what is public and nothing else. The exact versions, and what each test proves, are in the [certified list](docs/certification.md) (in French). For other software, the [software guide](docs/en/guide/software.md) says how to open an interface or export a file. When a program drops its exports in a folder, Silene reads them again by itself.
+The software named in this table is **certified**: a program installs the real thing on GitHub's machines, fills it, and checks that Silene reads what is public and nothing else. The exact versions, and what each test proves, are in the [certified list](docs/certification.md) (in French). For other software, the [software guide](docs/en/guide/software.md) says how to open an interface or export a file. When a program drops its exports in a folder, Silene reads them again by itself.
 
-Several sources can feed one catalogue: a museum's objects, its library and its photographs can be searched together.
+Several sources can feed one catalogue: a museum's objects, its library and its photographs then answer the same request.
+
+### Museum software
+
+Most commercial museum software opens no interface to the public by itself. Silene reads it through the files it exports, or through an access that the vendor opens; the assistant gives the steps and writes the letter. None of the software below is certified: Silene has not been tried on it from end to end.
+
+| How it gets in | Software |
+|---|---|
+| **The export to Joconde**, validated by the French ministry of culture | Actimuseo, Flora musées, Micromusée, Modus Museum, S-Museum (SKINsoft), Supremia, Webmuseo |
+| **An export in LIDO, or OAI-PMH** opened by the vendor | Armadillo muse, Axiell Collections, EMu, GColl and Navigart (Videomuseum), MuseumPlus, TMS and eMuseum |
+| **Its public interface** | museum-digital |
+
+Silene knows the fields of the export to Joconde, so there is no column to explain. Exports that only hold what has changed complete the earlier ones left in the same folder.
 
 ## What it publishes
 
-- **A search page** for the public, with filters, pictures and a page for each record, person, place and term.
-- **A JSON API**, described in OpenAPI.
+- **A JSON API**, described in OpenAPI: search, filters, records, suggestions.
 - **OAI-PMH** for portals, in Dublin Core, LIDO and EAD.
 - **LIDO** for museum objects and pictures, **EAD** for archives.
 - **CIDOC CRM** as linked data (JSON-LD, Turtle, N-Triples), and **Linked Art**.
 - **IIIF** manifests for pictures.
 - **CSV**, for any search or for the whole catalogue.
+- **A page for each record**, person, place and term, at a lasting address that portals can link to.
+- **A search page** for visitors, if you turn it on.
 
 Names, places and terms can be linked to shared authorities: Getty AAT and ULAN, IdRef, VIAF, GND, Wikidata, GeoNames. Silene suggests, a person decides each link, and the words sent to a site are shown before they leave.
 
@@ -156,7 +185,7 @@ The tests run offline. The code is split so that nothing reaches the public with
 | [`silene-sources`](crates/silene-sources) | finds, reads and follows the software and the authorities |
 | [`silene-policy`](crates/silene-policy) | the only door between a source and the public |
 | [`silene-store`](crates/silene-store) | the copy of what is published, and the search (SQLite) |
-| [`silene-server`](crates/silene-server) | the API, the outputs, the public page and the assistant |
+| [`silene-server`](crates/silene-server) | the API, the outputs, the public pages and the assistant |
 | [`silene`](crates/silene) | the program: installation, icon, service, updates, HTTPS |
 
 The project's documents are in French: [conventions](docs/dev/conventions.md), [plan](docs/plan.md), [progress and decisions](docs/avancement.md), [releasing](docs/dev/publier.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
@@ -171,7 +200,11 @@ The project's documents are in French: [conventions](docs/dev/conventions.md), [
 
 *[In English above](#silene)*
 
-Silene publie le catalogue d'une bibliothèque, d'un service d'archives, d'un musée ou d'une photothèque. Il lit le logiciel que vous utilisez déjà, vous montre ce que le public verrait, et ne publie que ce que vous approuvez : une page de recherche, une API et les formats que les portails moissonnent. Il n'écrit jamais dans votre logiciel.
+**Une API publique et sûre pour les collections des petits établissements patrimoniaux : bibliothèques, archives, musées et photothèques.**
+
+Les petits établissements ont des données : un catalogue, une base de collections, un tableur, des dossiers d'images. Ils ont rarement une équipe informatique. Silene leur permet de publier ces données sous une forme propre, stable et protégée, sans embaucher de développeur et sans changer le logiciel qu'ils utilisent déjà.
+
+Il se place entre ce logiciel et l'extérieur. Il lit votre catalogue, vous montre ce que le public verrait, et ne publie que ce que vous approuvez : une API pour les sites et les applications, et les formats que les portails moissonnent. Il n'écrit jamais dans votre logiciel.
 
 C'est un seul programme, sans rien d'autre à installer : ni base de données, ni serveur web, ni compte à ouvrir. Il fonctionne sous Windows, macOS et Linux, sur un ordinateur ordinaire pour préparer le catalogue, et sur un serveur Linux pour l'ouvrir à tous.
 
@@ -179,7 +212,19 @@ C'est un seul programme, sans rien d'autre à installer : ni base de données, n
 
 > **Où en est le projet.** Silene est complet mais pas encore publié : il n'y a pas de version à télécharger, les installateurs ne sont signés ni par Apple ni par Microsoft, et aucun établissement ne s'en est encore servi. Voir [ce qui n'est pas prouvé](#ce-que-silene-ne-fait-pas) et [comment l'essayer aujourd'hui](#lessayer-aujourdhui).
 
-**Dans cette partie :** [Comment ça marche](#comment-ça-marche) · [Ce qu'il lit](#ce-quil-lit) · [Ce qu'il publie](#ce-quil-publie) · [Ce qui ne sort jamais](#ce-qui-ne-sort-jamais) · [L'essayer aujourd'hui](#lessayer-aujourdhui) · [Sur un serveur](#sur-un-serveur) · [L'API](#lapi) · [Limites](#ce-que-silene-ne-fait-pas) · [Développer](#développer)
+**Dans cette partie :** [À qui il s'adresse](#à-qui-il-sadresse) · [Comment ça marche](#comment-ça-marche) · [Ce qu'il lit](#ce-quil-lit) · [Ce qu'il publie](#ce-quil-publie) · [Ce qui ne sort jamais](#ce-qui-ne-sort-jamais) · [L'essayer aujourd'hui](#lessayer-aujourdhui) · [Sur un serveur](#sur-un-serveur) · [L'API](#lapi) · [Limites](#ce-que-silene-ne-fait-pas) · [Développer](#développer)
+
+## À qui il s'adresse
+
+- **Les petites bibliothèques, archives, musées et photothèques** qui tiennent leurs propres données et n'ont pas d'informaticien sous la main.
+- **Les bibliothécaires, archivistes, documentalistes et conservateurs** qui doivent donner leurs fonds à un portail, à un partenaire ou à un site, et veulent le faire sans risque.
+- **Les réseaux et les portails** qui attendent de chaque membre la même sortie fiable, quel que soit son logiciel.
+
+Si vous savez remplir un formulaire, vous savez utiliser Silene. Il n'y a pas de code à écrire ni de langage de requête à apprendre.
+
+**Il ne remplace rien.** Votre SIGB, votre logiciel de collections et votre site restent ce qu'ils sont : Silene est la couche de données placée en dessous. Ce n'est pas un portail de découverte de plus. Si vous n'avez pas de site où montrer vos collections, il peut ouvrir une page de recherche simple, éteinte tant que vous ne la demandez pas.
+
+**« Mais je n'ai encore rien. »** Silene publie un catalogue, il n'aide pas à l'écrire. Si le vôtre est encore sur papier, commencez par un tableur, ou par un logiciel gratuit comme [Omeka S](https://omeka.org/s/), puis montrez-le à Silene.
 
 ## Comment ça marche
 
@@ -201,27 +246,40 @@ Le [guide](docs/guide/README.md) accompagne chaque métier pas à pas : [bibliot
 |---|---|
 | **Logiciels de bibliothèque** | Koha, PMB |
 | **Archives** | AtoM, ArchivesSpace |
-| **Musées et collections** | CollectiveAccess, CollectionSpace, Omeka S, Omeka Classic |
+| **Musées et collections** | CollectiveAccess, CollectionSpace, Omeka S, Omeka Classic ; beaucoup d'autres par leurs exports, [voir plus bas](#logiciels-de-musées) |
 | **Photothèques** | ResourceSpace, Phraseanet, Piwigo |
 | **Entrepôts de documents** | DSpace |
 | **Moteurs de recherche** | Elasticsearch, OpenSearch, Solr |
 | **Protocoles** | OAI-PMH, SRU |
-| **Fichiers** | LIDO, MARC et MARCXML, EAD, Dublin Core, MODS, CSV, Excel, OpenDocument, JSON, XML |
+| **Fichiers** | LIDO, export des musées de France vers Joconde, MARC et MARCXML, EAD, Dublin Core, MODS, CSV, Excel, OpenDocument, JSON, XML |
 | **Photographies** | un dossier d'images, avec les légendes, crédits et dates écrits dedans |
 
-Les logiciels nommés ici sont **certifiés** : un programme installe le vrai logiciel sur les machines de GitHub, le remplit, et vérifie que Silene lit ce qui est public et rien d'autre. Les versions exactes, et ce que chaque essai prouve, sont dans la [liste des logiciels certifiés](docs/certification.md). Pour les autres, le [guide des logiciels](docs/guide/logiciels.md) dit comment ouvrir une interface ou exporter un fichier. Quand un logiciel dépose ses exports dans un dossier, Silene les relit de lui-même.
+Les logiciels nommés dans ce tableau sont **certifiés** : un programme installe le vrai logiciel sur les machines de GitHub, le remplit, et vérifie que Silene lit ce qui est public et rien d'autre. Les versions exactes, et ce que chaque essai prouve, sont dans la [liste des logiciels certifiés](docs/certification.md). Pour les autres, le [guide des logiciels](docs/guide/logiciels.md) dit comment ouvrir une interface ou exporter un fichier. Quand un logiciel dépose ses exports dans un dossier, Silene les relit de lui-même.
 
-Plusieurs sources peuvent nourrir un même catalogue : les objets d'un musée, sa bibliothèque et ses photographies se cherchent alors ensemble.
+Plusieurs sources peuvent nourrir un même catalogue : les objets d'un musée, sa bibliothèque et ses photographies répondent alors à la même demande.
+
+### Logiciels de musées
+
+La plupart des logiciels commerciaux de musées n'ouvrent pas d'interface au public d'eux-mêmes. Silene les lit par les fichiers qu'ils exportent, ou par un accès que l'éditeur ouvre ; l'assistant donne les étapes et écrit la lettre. Aucun des logiciels ci-dessous n'est certifié : Silene n'a été essayé sur aucun d'eux de bout en bout.
+
+| Par où il entre | Logiciels |
+|---|---|
+| **L'export vers Joconde**, validé par le ministère de la Culture | Actimuseo, Flora musées, Micromusée, Modus Museum, S-Museum (SKINsoft), Supremia, Webmuseo |
+| **Un export LIDO, ou OAI-PMH** ouvert par l'éditeur | Armadillo muse, Axiell Collections, EMu, GColl et Navigart (Videomuseum), MuseumPlus, TMS et eMuseum |
+| **Son interface publique** | museum-digital |
+
+Silene connaît les champs de l'export vers Joconde : il n'y a aucune colonne à expliquer. Les exports qui ne contiennent que les changements complètent les précédents, laissés dans le même dossier.
 
 ## Ce qu'il publie
 
-- **Une page de recherche** pour le public, avec des filtres, des images et une page pour chaque notice, personne, lieu et terme.
-- **Une API JSON**, décrite en OpenAPI.
+- **Une API JSON**, décrite en OpenAPI : recherche, filtres, notices, suggestions.
 - **OAI-PMH** pour les portails, en Dublin Core, LIDO et EAD.
 - **LIDO** pour les objets de musée et les images, **EAD** pour les archives.
 - **CIDOC CRM** en données liées (JSON-LD, Turtle, N-Triples), et **Linked Art**.
 - Des manifestes **IIIF** pour les images.
 - **CSV**, pour toute recherche ou pour le catalogue entier.
+- **Une page pour chaque notice**, personne, lieu et terme, à une adresse durable où les portails peuvent renvoyer.
+- **Une page de recherche** pour les visiteurs, si vous l'ouvrez.
 
 Les noms, les lieux et les termes peuvent être reliés à des référentiels communs : AAT et ULAN du Getty, IdRef, VIAF, GND, Wikidata, GeoNames. Silene propose, une personne décide de chaque lien, et les mots envoyés à un site sont montrés avant de partir.
 
@@ -325,7 +383,7 @@ Les tests marchent hors ligne. Le code est découpé pour que rien n'arrive au p
 | [`silene-sources`](crates/silene-sources) | trouve, lit et suit les logiciels et les référentiels |
 | [`silene-policy`](crates/silene-policy) | la seule porte entre une source et le public |
 | [`silene-store`](crates/silene-store) | la copie de ce qui est publié, et la recherche (SQLite) |
-| [`silene-server`](crates/silene-server) | l'API, les sorties, la page publique et l'assistant |
+| [`silene-server`](crates/silene-server) | l'API, les sorties, les pages publiques et l'assistant |
 | [`silene`](crates/silene) | le programme : installation, icône, service, mises à jour, HTTPS |
 
 Les documents du projet : [conventions](docs/dev/conventions.md), [plan](docs/plan.md), [avancement et décisions](docs/avancement.md), [publier une version](docs/dev/publier.md). Les changements sont dans [CHANGELOG.md](CHANGELOG.md).

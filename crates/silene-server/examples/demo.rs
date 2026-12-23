@@ -2,7 +2,8 @@
 //!
 //! `cargo run -p silene-server --example demo -- [port] [more]`; port 0 is any
 //! free one. `more` short records are added, and fifty others are published
-//! then withdrawn: enough for a harvester to turn pages.
+//! then withdrawn: enough for a harvester to turn pages. With `SILENE_FRONT` in
+//! the environment it has no search page, as an installation at first.
 
 #[path = "../tests/public/catalogue.rs"]
 mod catalogue;
@@ -17,6 +18,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let store = Store::open(folder.path().join("silene.db"))?;
     let mut settings = Settings {
         per_minute: 0,
+        search_page: std::env::var_os("SILENE_FRONT").is_none(),
         ..Settings::default()
     };
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;

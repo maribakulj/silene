@@ -99,6 +99,7 @@ fn differences<'a>(old: &'a Version, new: &'a Version) -> Vec<Change<'a>> {
     for (is_other, what) in [
         (a.name != b.name, "site"),
         (a.contact != b.contact, "contact"),
+        (a.search_page != b.search_page, "search_page"),
         (
             (a.keys_only, a.per_minute) != (b.keys_only, b.per_minute),
             "access",

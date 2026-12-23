@@ -11,6 +11,8 @@ pub enum FileKind {
     Ead,
     /// Dublin Core or MODS, alone or in an OAI-PMH answer.
     DublinCore,
+    /// The export of the museums of France to Joconde, tagged or delimited.
+    Joconde,
     Csv,
     Xlsx,
     Xls,
@@ -64,6 +66,7 @@ pub fn detect(prefix: &[u8], filename: &str) -> Option<FileKind> {
     match text.chars().next()? {
         '<' => xml(text),
         '{' | '[' => Some(FileKind::Json),
+        _ if crate::joconde::begins(text) => Some(FileKind::Joconde),
         _ => {
             let named = matches!(extension, "csv" | "tsv" | "tab");
             let unsaid = matches!(extension, "txt" | "");
@@ -173,6 +176,17 @@ mod tests {
             (b"  [{\"a\":1}]", "a.csv", Some(FileKind::Json)),
             (b"Titre;Auteur\nA;B\nC;D\n", "a.csv", Some(FileKind::Csv)),
             (b"Titre\tAuteur\nA\tB\n", "a.txt", Some(FileKind::Csv)),
+            (
+                b"REF\r\n01620000123\r\nINV\r\n2015.2.3\r\nDOMN\r\nsculpture\r\n//\r\n",
+                "J_M0401-0001_2009-05-19.TXT",
+                Some(FileKind::Joconde),
+            ),
+            (
+                b"REF|MUSEO|DOMN|INV|STAT\n1|M0162|sculpture|2|don\n",
+                "a.csv",
+                Some(FileKind::Joconde),
+            ),
+            (b"REF\n12\nREF\n13\n", "a.txt", None),
             (b"Dear all, here is a letter.\n\nYours\n", "a.txt", None),
             (
                 b"PK\x03\x04......[Content_Types].xml...xl/workbook.xml",

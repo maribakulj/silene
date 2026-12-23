@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use silene_formats::mapping::Mapping;
 use silene_formats::table::{self, Row};
-use silene_formats::{FileKind, ReadSummary, dc, detect, ead, lido, marc, photo};
+use silene_formats::{FileKind, ReadSummary, dc, detect, ead, joconde, lido, marc, photo};
 use silene_model::{MediaKind, Point, SourceRecord};
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
@@ -49,6 +49,8 @@ pub struct Files {
     /// The files of the folder that can be a photograph: by their place, in
     /// lower case.
     places: OnceCell<BTreeMap<String, PathBuf>>,
+    /// What the exports to Joconde of the folder say together.
+    joconde: RefCell<joconde::Exports>,
     /// The photographs a record already names.
     cited: RefCell<BTreeSet<PathBuf>>,
 }
@@ -88,6 +90,7 @@ fn form_name(kind: FileKind) -> &'static str {
         FileKind::Marc | FileKind::MarcXml => "MARC",
         FileKind::Ead => "EAD",
         FileKind::DublinCore => "Dublin Core",
+        FileKind::Joconde => "Joconde",
         FileKind::Csv => "CSV",
         FileKind::Xlsx | FileKind::Xls => "Excel",
         FileKind::Ods => "OpenDocument",
@@ -119,6 +122,7 @@ impl Files {
             table: connection.options.table.clone().unwrap_or_default(),
             mapper: Mapper::new(mapping),
             places: OnceCell::new(),
+            joconde: RefCell::default(),
             cited: RefCell::default(),
         })
     }
@@ -175,6 +179,30 @@ impl Files {
             return Err(Code::FileChanging.into());
         }
         Ok(second)
+    }
+
+    /// What the exports to Joconde complete of one another.
+    fn exports(&self, files: &[(PathBuf, Seen)]) -> Result<joconde::Exports, Failure> {
+        let mut exports = joconde::Exports::default();
+        let is_text = |path: &Path| {
+            let ending = path.extension().map(|e| e.to_string_lossy().to_lowercase());
+            ending.is_none_or(|e| matches!(e.as_str(), "txt" | "csv" | "tsv" | "asc"))
+        };
+        let texts = files.iter().filter(|(path, _)| is_text(path));
+        if texts.clone().count() < 2 {
+            return Ok(exports);
+        }
+        for (path, seen) in texts {
+            self.cancel.check()?;
+            let mut file = std::fs::File::open(path).map_err(failure_of_io)?;
+            let mut start = Vec::new();
+            let head = (&mut file).take(START as u64).read_to_end(&mut start);
+            head.map_err(failure_of_io)?;
+            if detect(&start, &seen.name) == Some(FileKind::Joconde) {
+                exports.look(file)?;
+            }
+        }
+        Ok(exports)
     }
 
     /// The photograph a record names: by its place in the folder, or by its
@@ -270,7 +298,8 @@ impl Files {
                 };
                 ead::read(from, &options, &mut give)
             }
-            FileKind::Csv
+            FileKind::Joconde
+            | FileKind::Csv
             | FileKind::Xlsx
             | FileKind::Xls
             | FileKind::Ods
@@ -285,10 +314,14 @@ impl Files {
                     return Err(Failure::new(Code::TooLarge, name));
                 }
                 let mut table = Cursor::new(bytes);
-                let layout = table::inspect(&mut table, kind, &self.table)?;
-                table::read(&mut table, &layout, &mut |row| {
-                    give(self.mapper.record(row))
-                })
+                if kind == FileKind::Joconde {
+                    joconde::read(table, &mut self.joconde.borrow_mut(), &mut give)
+                } else {
+                    let layout = table::inspect(&mut table, kind, &self.table)?;
+                    table::read(&mut table, &layout, &mut |row| {
+                        give(self.mapper.record(row))
+                    })
+                }
             }
             FileKind::Image | FileKind::Sidecar | FileKind::Zip => return Ok(false),
         };
@@ -436,6 +469,7 @@ impl Connector for Files {
                 self.connection.address.clone(),
             ));
         }
+        self.joconde.replace(self.exports(&files)?);
         let (mut unknown, mut photographs) = (Vec::new(), Vec::new());
         let mut described = false;
         for (path, seen) in &files {

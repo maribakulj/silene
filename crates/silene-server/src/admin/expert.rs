@@ -317,6 +317,7 @@ impl Page {
             keys_only,
             per_minute,
             without,
+            search_page: _,
         } = site;
         let formats: Vec<Value> = default_formats()
             .iter()

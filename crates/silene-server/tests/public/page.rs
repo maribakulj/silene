@@ -34,6 +34,70 @@ async fn every_link_leads_somewhere_and_nothing_comes_from_outside() {
     assert!(seen.len() > 100, "{} pages", seen.len());
 }
 
+/// Silene publishes data; the page to search them is a choice.
+#[tokio::test]
+async fn without_a_search_page_the_records_keep_theirs() {
+    assert!(!Settings::default().search_page);
+    let app = App::full();
+    app.state.set_settings(Settings {
+        search_page: false,
+        ..settings()
+    });
+    let front = app.get("/").await;
+    assert_eq!(front.status, StatusCode::OK);
+    let page = read(front.text());
+    for text in ["/v1/search</code>", "/oai</code>", "/docs", "noindex"] {
+        assert!(page.contains(text), "{text}: {page}");
+    }
+    // Nothing is searched, whatever the address asks.
+    let asked = read(app.get("/?q=port&creator=x&page=2").await.text());
+    let examples = |page: &str| {
+        links(page)
+            .into_iter()
+            .filter(|l| l.starts_with("/records/"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(examples(&asked), examples(&page));
+    assert_eq!(examples(&page).len(), 3);
+
+    let painting = format!("/records/{}", public_id("musee", "1987.12.3"));
+    let mut waiting = vec!["/".to_owned(), "/?lang=en".to_owned(), painting];
+    let mut seen = std::collections::BTreeSet::new();
+    while let Some(path) = waiting.pop() {
+        if seen.len() >= 200 || !seen.insert(path.clone()) {
+            continue;
+        }
+        let reply = app.get(&path).await;
+        assert_eq!(reply.status, StatusCode::OK, "{path}");
+        if !reply.header("content-type").starts_with("text/html") {
+            continue;
+        }
+        let html = read(reply.text());
+        assert!(!html.contains("<form"), "{path}");
+        assert_eq!(html.matches("noindex").count(), 1, "{path}");
+        for link in links(&html) {
+            // To the front page, never to a search it does not make.
+            assert!(
+                !link.starts_with("/?") || link.starts_with("/?lang="),
+                "{path}: {link}"
+            );
+            waiting.push(link);
+        }
+    }
+    assert!(seen.iter().any(|p| p.starts_with("/entities/")));
+
+    let missing = app.get("/records/none").await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+    assert_eq!(missing.text().matches("noindex").count(), 1);
+
+    // What the API gives as an address leads to the records all the same.
+    let known = app.get("/v1/collections").await.json();
+    let url = known["collections"][0]["url"].as_str().unwrap().to_owned();
+    let path = url.strip_prefix(BASE).unwrap();
+    assert!(path.starts_with("/v1/search?collection="), "{url}");
+    assert!(app.get(path).await.json()["total"].as_u64().unwrap() > 0);
+}
+
 /// "//other.example" is the page of another site.
 #[tokio::test]
 async fn an_address_never_becomes_a_link_to_elsewhere() {

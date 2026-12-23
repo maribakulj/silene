@@ -268,7 +268,7 @@ async fn suggest(
         .map(|s| match s {
             Suggestion::Value { facet, value } => json!({
                 "label": value.label,
-                "url": settings.url(&address("/", &[(facet.name().to_owned(), value.value.clone())])),
+                "url": settings.narrowed(facet.name(), &value.value),
                 "facet": facet.name(),
                 "value": value.value,
                 "count": value.count,
@@ -303,7 +303,7 @@ async fn collections(
                 "id": c.slug,
                 "label": c.label,
                 "count": c.count,
-                "url": settings.url(&address("/", &[("collection".to_owned(), c.slug.clone())])),
+                "url": settings.narrowed("collection", &c.slug),
                 "manifest": viewed.then(|| settings.url(&format!("/v1/collections/{}/manifest", c.slug))),
             }))
             .collect::<Vec<_>>(),

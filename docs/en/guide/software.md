@@ -177,19 +177,67 @@ Silene reads it from an exported file, or through an access the vendor opens for
 
 In eMuseum, the administrator can enable the JSON output of the published objects. Otherwise, ask for a LIDO export from TMS.
 
+### EMu (Axiell)
+
+Silene reads it from an exported file, or through an access the vendor opens for you.
+
+EMu opens an OAI-PMH server with its IMu web services: ask Axiell or your IT service to install it, then give Silene its address.
+
 ### Micromusée
 
 Silene reads it from an exported file, or through an access the vendor opens for you.
 
-Ask for a LIDO export of the published records, dropped regularly into a folder Silene watches, or for OAI-PMH access in LIDO.
+In your software, make a full export to Joconde, then give Silene the resulting folder, pictures included. To be kept up to date without doing anything, ask the vendor for OAI-PMH access, in LIDO if possible.
 
 ### Webmuseo
 
 Silene reads it from an exported file, or through an access the vendor opens for you.
 
-Ask for a LIDO export of the published records, dropped regularly into a folder Silene watches, or for OAI-PMH access in LIDO.
+In your software, make a full export to Joconde, then give Silene the resulting folder, pictures included. To be kept up to date without doing anything, ask the vendor for OAI-PMH access, in LIDO if possible.
+
+### Flora musées
+
+Silene reads it from an exported file, or through an access the vendor opens for you.
+
+Flora can open an OAI-PMH server: ask the vendor to enable it. Meanwhile, make a full export to Joconde and give Silene the resulting folder, pictures included.
+
+### S-Museum (SKINsoft)
+
+Silene reads it from an exported file, or through an access the vendor opens for you.
+
+In your software, make a full export to Joconde, then give Silene the resulting folder, pictures included. To be kept up to date without doing anything, ask the vendor for OAI-PMH access, in LIDO if possible.
+
+### Actimuseo
+
+Silene reads it from an exported file, or through an access the vendor opens for you.
+
+In your software, make a full export to Joconde, then give Silene the resulting folder, pictures included. To be kept up to date without doing anything, ask the vendor for OAI-PMH access, in LIDO if possible.
+
+### Supremia (AIDEL)
+
+Silene reads it from an exported file, or through an access the vendor opens for you.
+
+In your software, make a full export to Joconde, then give Silene the resulting folder, pictures included. To be kept up to date without doing anything, ask the vendor for OAI-PMH access, in LIDO if possible.
+
+### Modus Museum (AVENVEO)
+
+Silene reads it from an exported file, or through an access the vendor opens for you.
+
+In your software, make a full export to Joconde, then give Silene the resulting folder, pictures included. To be kept up to date without doing anything, ask the vendor for OAI-PMH access, in LIDO if possible.
 
 ### Navigart
+
+Silene reads it from an exported file, or through an access the vendor opens for you.
+
+Ask for a LIDO export of the published records, dropped regularly into a folder Silene watches, or for OAI-PMH access in LIDO.
+
+### GColl (Videomuseum)
+
+Silene reads it from an exported file, or through an access the vendor opens for you.
+
+Ask for a LIDO export of the published records, dropped regularly into a folder Silene watches, or for OAI-PMH access in LIDO.
+
+### Armadillo muse
 
 Silene reads it from an exported file, or through an access the vendor opens for you.
 

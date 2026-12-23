@@ -423,6 +423,14 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("done.formats", "Formats proposés", "Formats offered"),
     ("done.portals_reach", "Ils ne pourront la lire qu’une fois le catalogue ouvert à Internet.", "They can only read it once the catalogue is open to the Internet."),
 
+    ("done.search_page", "Vous n’avez pas de site où montrer vos collections ? Silene peut aussi offrir une page de recherche à vos visiteurs.", "No website to show your collections on? Silene can also give your visitors a search page."),
+
+    ("search_page.title", "Page de recherche pour les visiteurs", "Search page for visitors"),
+    ("search_page.offer", "Silene publie vos notices pour les sites, les portails et les programmes. Si vous n’avez pas de site où les montrer, il peut aussi offrir à vos visiteurs une page pour y chercher et les lire.", "Silene publishes your records for websites, portals and programs. If you have no website to show them on, it can also give your visitors a page to search and read them."),
+    ("search_page.is_on", "Vos visiteurs peuvent chercher dans le catalogue et le lire à cette adresse :", "Your visitors can search the catalogue and read it at this address:"),
+    ("search_page.on", "Ouvrir la page de recherche", "Open the search page"),
+    ("search_page.off", "Fermer la page de recherche", "Close the search page"),
+
     ("open.computer", "Votre catalogue est visible sur cet ordinateur", "Your catalogue can be seen on this computer"),
     ("open.network", "Votre catalogue est visible dans l’établissement", "Your catalogue can be seen in your institution"),
     ("open.internet", "Votre catalogue est en ligne", "Your catalogue is online"),
@@ -500,7 +508,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("hidden.title", "Cacher une notice", "Hide a record"),
     ("hidden.lead", "Une famille, un ayant droit ou un juge vous le demande ? La notice quitte tout de suite votre catalogue public, avec ses images. Les prochaines lectures ne la ramèneront pas.", "A family, a rights holder or a judge asks you to? The record leaves your public catalogue at once, with its pictures. Later readings will not bring it back."),
     ("hidden.which", "Adresse publique de la notice, ou son identifiant", "Public address of the record, or its identifier"),
-    ("hidden.which_help", "Ouvrez la notice dans votre catalogue public, et copiez l’adresse que montre le navigateur.", "Open the record in your public catalogue, and copy the address the browser shows."),
+    ("hidden.which_help", "L’identifiant est celui qu’elle porte dans votre logiciel. L’adresse est celle que montre le navigateur quand la notice est ouverte.", "The identifier is the one it has in your software. The address is the one the browser shows when the record is open."),
     ("hidden.find", "Chercher cette notice", "Find this record"),
     ("hidden.not_found", "Silene ne trouve pas cette notice dans vos catalogues. Copiez son adresse entière depuis le catalogue public, ou donnez l’identifiant qu’elle porte dans votre logiciel.", "Silene does not find this record in your catalogues. Copy its whole address from the public catalogue, or give the identifier it has in your software."),
     ("hidden.beyond", "Ce que Silene ne peut pas faire", "What Silene cannot do"),
@@ -1010,6 +1018,7 @@ pub const WORDS: &[(&str, &str, &str)] = &[
     ("history.trade", "autre métier", "another trade"),
     ("history.site", "Nom de l’établissement", "Name of the institution"),
     ("history.contact", "Adresse de contact", "Contact address"),
+    ("history.search_page", "Page de recherche pour les visiteurs", "Search page for visitors"),
     ("history.access", "Accès des programmes", "Access for programs"),
     ("history.forms", "Formes proposées pour les notices", "Forms offered for the records"),
     ("former.title", "Revenir à ces réglages ?", "Go back to these settings?"),

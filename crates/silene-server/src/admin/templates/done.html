@@ -7,6 +7,7 @@
 <p class="address" data-copy="{{ t('copy') }}" data-copied="{{ t('copied') }}"><a href="{{ url }}/">{{ url }}/</a></p>
 <div class="actions"><a class="button large" href="{{ url }}/">{{ t("done.see") }}</a><a class="button second" href="/admin">{{ t("done.home") }}</a></div>
 {% if desktop and not at_login %}{% include "at_login.html" %}{% endif %}
+{% if not search_page %}<p>{{ t("done.search_page") }} <a href="/admin/maintenance#search-page">{{ t("search_page.on") }}</a></p>{% endif %}
 <details><summary>{{ t("done.portals") }}</summary>
 <p>{{ t("done.portals_text") }}</p>
 <dl>

@@ -27,6 +27,7 @@ pub fn router() -> Router<AdminState> {
         .route("/admin/backup", post(backup))
         .route("/admin/restore", restoring)
         .route("/admin/reach", post(reach))
+        .route("/admin/search-page", post(search_page))
         .route("/admin/login", post(at_login))
         .route("/admin/update/check", post(check))
         .route("/admin/update/install", post(install))
@@ -65,6 +66,7 @@ async fn show(page: Page, headers: HeaderMap) -> Response {
                 at_login => about.at_login,
                 network => about.reach == Reach::Network,
                 url => about.public_url,
+                search_page => page.admin.prefs().site.search_page,
                 browsers,
                 update => context! {
                     state => name_of(news.state),
@@ -134,6 +136,15 @@ async fn reach(Posted { page, fields }: Posted) -> Response {
         told.map_err(Trouble::Told)?;
         page.admin.change(|p| p.reach_chosen = true)?;
         go(HERE)
+    })
+    .await
+}
+
+async fn search_page(Posted { page, fields }: Posted) -> Response {
+    page.run(move |page| {
+        page.admin
+            .change(|p| p.site.search_page = fields.has("on"))?;
+        go("/admin/maintenance#search-page")
     })
     .await
 }

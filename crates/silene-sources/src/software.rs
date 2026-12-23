@@ -104,6 +104,15 @@ const LIDO_RIGHTS: [&str; 2] = [
     "un accès OAI-PMH en LIDO aux seules fiches publiées, ou à défaut un export LIDO régulier de ces fiches",
     "OAI-PMH access in LIDO to the published records only, or failing that a regular LIDO export of them",
 ];
+/// Its export to Joconde is validated by the French ministry of culture.
+const JOCONDE: [&str; 2] = [
+    "Dans votre logiciel, faites un export complet vers Joconde, puis donnez à Silene le dossier obtenu, images comprises. Pour une mise à jour sans rien faire, demandez à l'éditeur un accès OAI-PMH, en LIDO si possible.",
+    "In your software, make a full export to Joconde, then give Silene the resulting folder, pictures included. To be kept up to date without doing anything, ask the vendor for OAI-PMH access, in LIDO if possible.",
+];
+const JOCONDE_RIGHTS: [&str; 2] = [
+    "un accès OAI-PMH aux seules fiches publiées, en LIDO si possible, ou à défaut un export régulier vers Joconde de ces fiches, déposé dans un dossier",
+    "OAI-PMH access to the published records only, in LIDO if possible, or failing that a regular export of them in the Joconde format, dropped into a folder",
+];
 const MARC: [&str; 2] = [
     "Demandez l'ouverture du serveur OAI-PMH ou SRU du catalogue public, ou un export MARC régulier sans les données des lecteurs.",
     "Ask for the public catalogue's OAI-PMH or SRU server to be opened, or for a regular MARC export without patron data.",
@@ -410,6 +419,19 @@ pub static ALL: &[Software] = &[
         ],
     },
     Software {
+        id: "emu",
+        name: "EMu (Axiell)",
+        domain: MUSEUM,
+        way: Way::Closed,
+        marks: &["emuweb"],
+        inside: &[],
+        advice: [
+            "EMu ouvre un serveur OAI-PMH avec ses services web IMu : demandez son installation à Axiell ou à votre service informatique, puis donnez son adresse à Silene.",
+            "EMu opens an OAI-PMH server with its IMu web services: ask Axiell or your IT service to install it, then give Silene its address.",
+        ],
+        rights: OAI_RIGHTS,
+    },
+    Software {
         id: "axiell",
         name: "Axiell Collections / Adlib",
         domain: None,
@@ -439,8 +461,8 @@ pub static ALL: &[Software] = &[
         way: Way::Closed,
         marks: &["micromusee", "micromusée", "mobydoc"],
         inside: &[],
-        advice: LIDO,
-        rights: LIDO_RIGHTS,
+        advice: JOCONDE,
+        rights: JOCONDE_RIGHTS,
     },
     Software {
         id: "webmuseo",
@@ -449,8 +471,61 @@ pub static ALL: &[Software] = &[
         way: Way::Closed,
         marks: &["aw-thirds.js", "webmuseo", "opacweb"],
         inside: &["/fr/", "/en/"],
-        advice: LIDO,
-        rights: LIDO_RIGHTS,
+        advice: JOCONDE,
+        rights: JOCONDE_RIGHTS,
+    },
+    Software {
+        id: "flora",
+        name: "Flora musées",
+        domain: MUSEUM,
+        way: Way::Closed,
+        marks: &["/flora/ark:"],
+        inside: &[],
+        advice: [
+            "Flora sait ouvrir un serveur OAI-PMH : demandez à l'éditeur de l'activer. En attendant, faites un export complet vers Joconde et donnez à Silene le dossier obtenu, images comprises.",
+            "Flora can open an OAI-PMH server: ask the vendor to enable it. Meanwhile, make a full export to Joconde and give Silene the resulting folder, pictures included.",
+        ],
+        rights: JOCONDE_RIGHTS,
+    },
+    Software {
+        id: "skinsoft",
+        name: "S-Museum (SKINsoft)",
+        domain: MUSEUM,
+        way: Way::Closed,
+        marks: &["skin-web.org", "skinsoft", "skin_web-stimulus"],
+        inside: &["/fr", "/en"],
+        advice: JOCONDE,
+        rights: JOCONDE_RIGHTS,
+    },
+    Software {
+        id: "actimuseo",
+        name: "Actimuseo",
+        domain: MUSEUM,
+        way: Way::Closed,
+        marks: &["actimuseo"],
+        inside: &[],
+        advice: JOCONDE,
+        rights: JOCONDE_RIGHTS,
+    },
+    Software {
+        id: "supremia",
+        name: "Supremia (AIDEL)",
+        domain: MUSEUM,
+        way: Way::Closed,
+        marks: &["supremia", "plugins-aidel", "autocomplete.aidel"],
+        inside: &[],
+        advice: JOCONDE,
+        rights: JOCONDE_RIGHTS,
+    },
+    Software {
+        id: "modus_museum",
+        name: "Modus Museum (AVENVEO)",
+        domain: MUSEUM,
+        way: Way::Closed,
+        marks: &["modus museum", "avenveo"],
+        inside: &[],
+        advice: JOCONDE,
+        rights: JOCONDE_RIGHTS,
     },
     Software {
         id: "navigart",
@@ -458,6 +533,26 @@ pub static ALL: &[Software] = &[
         domain: MUSEUM,
         way: Way::Closed,
         marks: &["navigart"],
+        inside: &[],
+        advice: LIDO,
+        rights: LIDO_RIGHTS,
+    },
+    Software {
+        id: "gcoll",
+        name: "GColl (Videomuseum)",
+        domain: MUSEUM,
+        way: Way::Closed,
+        marks: &["videomuseum.fr"],
+        inside: &[],
+        advice: LIDO,
+        rights: LIDO_RIGHTS,
+    },
+    Software {
+        id: "armadillo",
+        name: "Armadillo muse",
+        domain: MUSEUM,
+        way: Way::Closed,
+        marks: &[],
         inside: &[],
         advice: LIDO,
         rights: LIDO_RIGHTS,
@@ -747,6 +842,13 @@ mod tests {
             Some("museumplus")
         );
         assert_eq!(id("https://x.emuseum.com/collections"), Some("emuseum"));
-        assert_eq!(id("<html>a site about nothing"), None);
+        // As the public catalogues of three museums of France show them.
+        let flora = "<img src=\"https://x.example/flora/ark:/56776/004119364/doc/276970\"";
+        assert_eq!(id(flora), Some("flora"));
+        let skinsoft = "<img src=\"/bundles/skinsoftskinweb/sw-icons/lock.svg\"";
+        assert_eq!(id(skinsoft), Some("skinsoft"));
+        let aidel = "<script src=\"/browse.php?frameworks/jquery/plugins-aidel/select2.min.js\"";
+        assert_eq!(id(aidel), Some("supremia"));
+        assert_eq!(id("<html>a site about nothing, and its flora"), None);
     }
 }

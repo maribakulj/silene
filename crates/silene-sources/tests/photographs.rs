@@ -273,3 +273,36 @@ fn a_table_names_photographs() {
             .all(|r| r.title().is_none_or(|t| t.value != "Le quai"))
     );
 }
+
+/// As museum software makes it: the text and its pictures, then a later export
+/// of what changed, in a folder of its own.
+#[test]
+fn exports_to_joconde_complete_one_another() {
+    let folder = Folder::new("joconde");
+    let picture = photograph("Le quai", 200);
+    for (place, file) in [
+        (
+            "J_M0162-0001_2026-05-19",
+            "REF\n12\nINV\n1\nDOMN\nsculpture\nSTAT\npropriété de la commune\nMUSEO\nM0162\nTITR\nLe quai\nAUTR\nPETIT Victor (sculpteur)\nTECH\nbois\nREFIM\nquai.jpg\n//\nREF\n13\nINV\n2\nDOMN\nsculpture\nTITR\nLe pont\n//\n",
+        ),
+        (
+            "J_M0162-0002_2026-06-20",
+            "REF\n12\nREFMIS\n12\nINV\n1\nDOMN\nsculpture\nSTAT\npropriété de la commune\nMUSEO\nM0162\nTECH\nmarbre\n//\n",
+        ),
+    ] {
+        std::fs::create_dir_all(folder.photos().join(place).join("media")).unwrap();
+        folder.put(&format!("{place}/media/{place}.TXT"), file.as_bytes());
+    }
+    folder.put("J_M0162-0001_2026-05-19/media/quai.jpg", &picture);
+    folder.put("rapport.txt", "Rapport d'export : 2 notices\n".as_bytes());
+    let store = Store::open(folder.0.join("catalogue/silene.db")).unwrap();
+    store.set_serving(true).unwrap();
+    let report = run(&store, &source(&folder));
+    assert_eq!((report.records, report.pictures_failed), (2, 0));
+    let public = records(&store);
+    let quay = public.iter().find(|r| r.id == "12").unwrap();
+    assert_eq!(quay.title().unwrap().value, "Le quai");
+    assert_eq!(quay.materials[0].labels[0].value, "marbre");
+    assert_eq!(quay.materials.len(), 1);
+    assert!(!quay.media.is_empty());
+}

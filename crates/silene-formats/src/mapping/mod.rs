@@ -9,6 +9,7 @@ mod values;
 pub use apply::apply;
 pub use suggest::suggest;
 pub use target::Target;
+pub(crate) use values::{qualified, reserve};
 
 use crate::text::fold;
 use serde::{Deserialize, Serialize};

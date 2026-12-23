@@ -548,6 +548,7 @@ async fn done(page: Page, Path(key): Path<String>) -> Response {
                 at_login => about.at_login,
                 formats,
                 open => page.admin.0.public.published(),
+                search_page => page.admin.prefs().site.search_page,
             },
         )
     })

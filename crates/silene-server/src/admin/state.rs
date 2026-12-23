@@ -64,6 +64,8 @@ pub struct SiteInfo {
     pub keys_only: bool,
     /// Requests a minute without a key; 0 for no limit.
     pub per_minute: u32,
+    /// Visitors may search the catalogue in a page.
+    pub search_page: bool,
     /// Forms of the records that are not offered, by name.
     pub without: BTreeSet<String>,
 }
@@ -76,6 +78,7 @@ impl Default for SiteInfo {
             keys: Vec::new(),
             keys_only: false,
             per_minute: 300,
+            search_page: false,
             without: BTreeSet::new(),
         }
     }
@@ -293,6 +296,7 @@ impl AdminState {
                 .as_deref()
                 .and_then(Language::from_code)
                 .unwrap_or_default(),
+            search_page: site.search_page,
             contact: site.contact.clone(),
             sources: sources
                 .into_iter()

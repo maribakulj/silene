@@ -177,19 +177,67 @@ Silene le lit par un fichier exporté, ou par un accès que l'éditeur ouvre pou
 
 Dans eMuseum, l'administrateur peut activer la sortie JSON des œuvres publiées. Sinon, demandez un export LIDO depuis TMS.
 
+### EMu (Axiell)
+
+Silene le lit par un fichier exporté, ou par un accès que l'éditeur ouvre pour vous.
+
+EMu ouvre un serveur OAI-PMH avec ses services web IMu : demandez son installation à Axiell ou à votre service informatique, puis donnez son adresse à Silene.
+
 ### Micromusée
 
 Silene le lit par un fichier exporté, ou par un accès que l'éditeur ouvre pour vous.
 
-Demandez un export LIDO des fiches publiées, déposé régulièrement dans un dossier que Silene surveille, ou un accès OAI-PMH en LIDO.
+Dans votre logiciel, faites un export complet vers Joconde, puis donnez à Silene le dossier obtenu, images comprises. Pour une mise à jour sans rien faire, demandez à l'éditeur un accès OAI-PMH, en LIDO si possible.
 
 ### Webmuseo
 
 Silene le lit par un fichier exporté, ou par un accès que l'éditeur ouvre pour vous.
 
-Demandez un export LIDO des fiches publiées, déposé régulièrement dans un dossier que Silene surveille, ou un accès OAI-PMH en LIDO.
+Dans votre logiciel, faites un export complet vers Joconde, puis donnez à Silene le dossier obtenu, images comprises. Pour une mise à jour sans rien faire, demandez à l'éditeur un accès OAI-PMH, en LIDO si possible.
+
+### Flora musées
+
+Silene le lit par un fichier exporté, ou par un accès que l'éditeur ouvre pour vous.
+
+Flora sait ouvrir un serveur OAI-PMH : demandez à l'éditeur de l'activer. En attendant, faites un export complet vers Joconde et donnez à Silene le dossier obtenu, images comprises.
+
+### S-Museum (SKINsoft)
+
+Silene le lit par un fichier exporté, ou par un accès que l'éditeur ouvre pour vous.
+
+Dans votre logiciel, faites un export complet vers Joconde, puis donnez à Silene le dossier obtenu, images comprises. Pour une mise à jour sans rien faire, demandez à l'éditeur un accès OAI-PMH, en LIDO si possible.
+
+### Actimuseo
+
+Silene le lit par un fichier exporté, ou par un accès que l'éditeur ouvre pour vous.
+
+Dans votre logiciel, faites un export complet vers Joconde, puis donnez à Silene le dossier obtenu, images comprises. Pour une mise à jour sans rien faire, demandez à l'éditeur un accès OAI-PMH, en LIDO si possible.
+
+### Supremia (AIDEL)
+
+Silene le lit par un fichier exporté, ou par un accès que l'éditeur ouvre pour vous.
+
+Dans votre logiciel, faites un export complet vers Joconde, puis donnez à Silene le dossier obtenu, images comprises. Pour une mise à jour sans rien faire, demandez à l'éditeur un accès OAI-PMH, en LIDO si possible.
+
+### Modus Museum (AVENVEO)
+
+Silene le lit par un fichier exporté, ou par un accès que l'éditeur ouvre pour vous.
+
+Dans votre logiciel, faites un export complet vers Joconde, puis donnez à Silene le dossier obtenu, images comprises. Pour une mise à jour sans rien faire, demandez à l'éditeur un accès OAI-PMH, en LIDO si possible.
 
 ### Navigart
+
+Silene le lit par un fichier exporté, ou par un accès que l'éditeur ouvre pour vous.
+
+Demandez un export LIDO des fiches publiées, déposé régulièrement dans un dossier que Silene surveille, ou un accès OAI-PMH en LIDO.
+
+### GColl (Videomuseum)
+
+Silene le lit par un fichier exporté, ou par un accès que l'éditeur ouvre pour vous.
+
+Demandez un export LIDO des fiches publiées, déposé régulièrement dans un dossier que Silene surveille, ou un accès OAI-PMH en LIDO.
+
+### Armadillo muse
 
 Silene le lit par un fichier exporté, ou par un accès que l'éditeur ouvre pour vous.
 
