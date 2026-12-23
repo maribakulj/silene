@@ -30,7 +30,6 @@ Une seule page pour ce qu'il faut savoir avant de s'y fier. Les mesures sont dan
 - Aucun établissement ne s'en est encore servi, et aucune personne extérieure n'a essayé de l'installer seule.
 - Aucun audit de sécurité indépendant.
 - Aucun lecteur d'écran essayé ; les contrôles automatiques d'accessibilité passent.
-- macOS 26 sur puce Apple.
 - Les logiciels qui ne sont pas dans la [liste des essais](certification.md), et ceux de la liste avec les réglages particuliers d'un établissement.
 - Au-delà de 250 000 notices.
 - Les correspondances LIDO et les libellés français n'ont pas été relus par un documentaliste.

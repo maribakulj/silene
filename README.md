@@ -137,7 +137,7 @@ curl "http://127.0.0.1:7453/oai?verb=ListRecords&metadataPrefix=lido"
 - **It does not get around protections against robots.** The institution has to let it in.
 - **It has no reader accounts, loans or reservations**, and corrects nothing: a mistake is corrected in your software.
 - **The columns of a spreadsheet it has never seen are matched correctly 83 % of the time.** That is why each one is shown with its values before publishing.
-- **Not proven yet:** no use by a real institution, no independent security audit, no test with a screen reader, nothing beyond 250,000 records, no certificate from the real Let's Encrypt, no trial on macOS 26 with an Apple chip.
+- **Not proven yet:** no use by a real institution, no independent security audit, no test with a screen reader, nothing beyond 250,000 records, no certificate from the real Let's Encrypt.
 
 The full list is in [limites.md](docs/limites.md), and the measurements are in the [test reports](docs/essais/) (both in French).
 
@@ -306,7 +306,7 @@ curl "http://127.0.0.1:7453/oai?verb=ListRecords&metadataPrefix=lido"
 - **Il ne contourne aucune protection contre les robots.** L'établissement doit le laisser entrer.
 - **Il n'a ni comptes de lecteurs, ni prêts, ni réservations**, et ne corrige rien : une erreur se corrige dans votre logiciel.
 - **Les colonnes d'un tableau qu'il n'a jamais vu sont bien reconnues dans 83 % des cas.** C'est pourquoi chacune est montrée avec ses valeurs avant la publication.
-- **Pas encore prouvé :** aucun usage par un vrai établissement, aucun audit de sécurité indépendant, aucun essai avec un lecteur d'écran, rien au-delà de 250 000 notices, aucun certificat du vrai Let's Encrypt, aucun essai sur macOS 26 avec une puce Apple.
+- **Pas encore prouvé :** aucun usage par un vrai établissement, aucun audit de sécurité indépendant, aucun essai avec un lecteur d'écran, rien au-delà de 250 000 notices, aucun certificat du vrai Let's Encrypt.
 
 La liste complète est dans [limites.md](docs/limites.md), et les mesures dans les [rapports d'essai](docs/essais/).
 
