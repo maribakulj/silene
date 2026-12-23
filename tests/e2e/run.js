@@ -169,6 +169,7 @@ async function checkPublic(page, scenario, folder) {
   const main = await page.locator("main").innerText();
   assert(main.replace(/\s/g, " ").includes(`${scenario.records} `), `${scenario.records} records expected: ${main.slice(0, 200)}`);
   assert((await page.locator(".site").innerText()).includes(scenario.institution));
+  await openSearchPage(page, folder);
   await page.locator("input[name=q]").first().fill(scenario.search);
   await page.locator("input[name=q]").first().press("Enter");
   await page.waitForLoadState("load");
@@ -177,6 +178,18 @@ async function checkPublic(page, scenario, folder) {
   await page.screenshot({ path: path.join(folder, "public-record.png"), fullPage: true });
   assert(!/\b(None|undefined|null)\b/.test(await page.locator("main").innerText()), "an empty value shows");
   assert((await page.locator("h1").innerText()).toLowerCase().includes(scenario.search.toLowerCase()));
+}
+
+/** Closed at first: the institution opens it if it wants one. */
+async function openSearchPage(page, folder) {
+  assert.equal(await page.locator("input[name=q]").count(), 0, "the search page is open without being asked for");
+  assert((await page.locator("main code").first().innerText()).endsWith("/v1/search"));
+  const front = page.url();
+  await page.goto(new URL("/admin/maintenance", front).href);
+  await page.locator("form[action='/admin/search-page'] button").click();
+  await page.waitForLoadState("load");
+  await page.goto(front);
+  await page.screenshot({ path: path.join(folder, "public-search.png"), fullPage: true });
 }
 
 async function saveBackup(page, file, withFiles = false) {

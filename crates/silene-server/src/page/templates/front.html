@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block content %}
+<div class="welcome">
+<h1>{{ site }}</h1>
+{% if items %}<p>{{ count_line }}</p>{% endif %}
+<p class="prose">{{ t("front.text") }}</p>
+</div>
+<section>
+<h2>{{ t("front.take") }}</h2>
+<dl>
+<div><dt>{{ t("front.api") }}</dt><dd><code>{{ api }}</code></dd><dd><a href="{{ docs }}">{{ t("front.docs") }}</a></dd></div>
+<div><dt>{{ t("front.harvest") }}</dt><dd><code>{{ harvest }}</code></dd></div>
+</dl>
+</section>
+{% if items %}<section>
+<h2>{{ t("front.examples") }}</h2>
+<ul class="items">{% for i in items %}{{ m.item(i) }}{% endfor %}</ul>
+</section>{% endif %}
+{% endblock %}

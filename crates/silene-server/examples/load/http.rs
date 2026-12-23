@@ -69,6 +69,7 @@ pub fn measure(store: Store, seconds: u32) -> Outcome<()> {
         .collect();
     let settings = Settings {
         per_minute: 0,
+        search_page: true,
         ..Settings::default()
     };
     let router = public_router(AppState::new(store, settings)?);

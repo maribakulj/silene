@@ -77,6 +77,7 @@ Ce que chaque lot de [plan.md](plan.md) a prouvé, ce qui reste, et les arbitrag
 | 2026-12-22 | Une session ordinaire n'est pas listée : elle dure douze heures au plus et se ferme avec toutes les autres | Elle n'a pas de nom qu'une personne reconnaîtrait |
 | 2026-12-22 | La preuve d'origine des paquets est celle que GitHub fait en publiant une version figée, pas une étape à nous | Elle couvre les fichiers mêmes que l'on télécharge, et n'écrit rien dans un registre public avant qu'une personne publie |
 | 2026-12-22 | Le but de 95 % de colonnes bien proposées (MAP-03) n'est pas atteint et ne retient pas la V1 : 83 % sur des tableaux jamais lus, et 15 erreurs dites sûres sur 729 | Les noms et les valeurs seuls ne suffisent pas sur un tableau quelconque. La personne voit chaque colonne avec ses exemples, une colonne sensible n'est jamais proposée comme publique, et rien ne sort avant l'aperçu |
+| 2026-12-23 | La page de recherche pour les visiteurs est fermée au départ et s'ouvre dans **Entretien**. L'adresse du catalogue dit où prendre les données, avec trois exemples. Chaque notice garde sa page | Le produit est l'API sous les sites et les portails, pas une interface de découverte de plus. Les portails renvoient vers la page des notices, qui est aussi leur identifiant |
 
 ## Ce qui dépend d'une personne
 

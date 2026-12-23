@@ -20,8 +20,8 @@ const SCREENS = {
 };
 
 /** Starts the demonstration on a free port; gives its address. */
-function start() {
-  const program = spawn(DEMO, ["0"], { stdio: ["ignore", "pipe", "inherit"] });
+function start(more = {}) {
+  const program = spawn(DEMO, ["0"], { stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, ...more } });
   const address = new Promise((resolve, reject) => {
     program.once("error", reject);
     program.once("exit", (code) => reject(new Error(`the demonstration stopped: ${code}`)));
@@ -147,22 +147,27 @@ async function main() {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT);
   const demo = start();
+  // As an installation at first, without a search page.
+  const plain = start({ SILENE_FRONT: "1" });
   let browser;
   try {
     const base = await demo.address;
     browser = await chromium.launch();
     const list = await pages(base);
+    const closed = { front: "/", "front-english": "/?lang=en", "front-record": list.painting };
     const found = [];
     for (const [screen, options] of Object.entries(SCREENS)) {
       found.push(...(await look(browser, base, screen, options, list)));
+      found.push(...(await look(browser, await plain.address, screen, options, closed)));
     }
     await keyboard(browser, base);
     found.forEach((f) => console.error(f));
-    console.log(`${Object.keys(list).length} pages on ${Object.keys(SCREENS).length} screens, ${found.length} faults`);
+    console.log(`${Object.keys({ ...list, ...closed }).length} pages on ${Object.keys(SCREENS).length} screens, ${found.length} faults`);
     if (found.length > 0) process.exitCode = 1;
   } finally {
     await browser?.close();
     demo.program.kill();
+    plain.program.kill();
   }
 }
 

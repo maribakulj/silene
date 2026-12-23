@@ -1,4 +1,5 @@
-//! The consultation page: plain HTML, made here, that works without a script.
+//! What a browser shows of the catalogue: plain HTML, made here, that works
+//! without a script. The search page is there if the institution wants it.
 
 pub(crate) mod record;
 mod words;
@@ -37,6 +38,7 @@ static TEMPLATES: LazyLock<Environment<'static>> = LazyLock::new(|| {
         ("macros.html", include_str!("templates/macros.html")),
         ("values.html", include_str!("templates/values.html")),
         ("home.html", include_str!("templates/home.html")),
+        ("front.html", include_str!("templates/front.html")),
         ("results.html", include_str!("templates/results.html")),
         ("record.html", include_str!("templates/record.html")),
         ("article.html", include_str!("templates/article.html")),
@@ -306,6 +308,7 @@ impl Visit {
             lang => language.code(),
             site => self.settings.site.name.as_str(),
             version => VERSION.as_str(),
+            search_page => self.settings.search_page,
             home => self.link("/", &[]),
             docs => self.link("/v1/docs", &[]),
             languages => [
@@ -412,7 +415,9 @@ const MANY: u32 = 100;
 
 async fn search(State(state): State<AppState>, uri: Uri, asked: HeaderMap) -> Response {
     paged(state, uri, asked, async |state, visit| {
-        if visit.params.0.is_empty() {
+        if !visit.settings.search_page {
+            front(state, visit).await
+        } else if visit.params.0.is_empty() {
             home(state, visit).await
         } else {
             results(state, visit).await
@@ -456,6 +461,30 @@ fn form(visit: &Visit, sorted: bool, direct: Option<&Direct>) -> Value {
     .collect();
     let years = direct.is_none_or(Direct::has_years);
     context!(q => get("q"), from => get("from"), to => get("to"), years, hidden, sorts)
+}
+
+/// The address of the catalogue when it has no search page: what is published
+/// here, and where programs and portals take it.
+async fn front(state: &AppState, visit: Visit) -> Result<(String, Option<String>), Problem> {
+    let page = ask(state, |s| {
+        let query = Query {
+            sort: Sort::RecentlyUpdated,
+            limit: 3,
+            ..Query::default()
+        };
+        Ok(s.search(&query)?)
+    })
+    .await?;
+    let text = visit.render(
+        "front.html",
+        context! {
+            count_line => visit.counted(page.total, "front.one", "front.many"),
+            api => visit.settings.url("/v1/search"),
+            harvest => visit.settings.url("/oai"),
+            items => visit.items(&page),
+        },
+    )?;
+    Ok((text, None))
 }
 
 async fn home(state: &AppState, visit: Visit) -> Result<(String, Option<String>), Problem> {
@@ -774,7 +803,7 @@ mod tests {
                 assert!(words::find(Language::French, key).is_some(), "{key}");
             }
         }
-        assert_eq!(TEMPLATES.templates().count(), 10);
+        assert_eq!(TEMPLATES.templates().count(), 11);
     }
 
     /// The same for the keys made from the model's names.

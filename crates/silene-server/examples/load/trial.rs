@@ -32,6 +32,7 @@ const PER_MINUTE: u32 = 300;
 pub fn serve_alone(folder: &Path, port: u16, per_minute: u32) -> Outcome<()> {
     let settings = Settings {
         per_minute,
+        search_page: true,
         ..Settings::default()
     };
     let store = Store::open(folder.join("silene.db"))?;

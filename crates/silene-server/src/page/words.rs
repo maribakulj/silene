@@ -46,6 +46,15 @@ pub(crate) const WORDS: &[(&str, &str, &str)] = &[
     ("home.direct", "Chercher aussi dans", "Also search in"),
     ("home.recent", "Mises à jour récentes", "Recent updates"),
 
+    ("front.one", "notice publiée", "record published"),
+    ("front.many", "notices publiées", "records published"),
+    ("front.text", "Ce catalogue est publié sous forme de données, pour les sites, les portails et les programmes qui veulent le lire.", "This catalogue is published as data, for the websites, portals and programs that want to read it."),
+    ("front.take", "Lire ce catalogue", "Read this catalogue"),
+    ("front.api", "Pour un site ou un programme (API)", "For a website or a program (API)"),
+    ("front.docs", "Mode d’emploi de l’API", "How to use the API"),
+    ("front.harvest", "Pour un portail (OAI-PMH)", "For a portal (OAI-PMH)"),
+    ("front.examples", "Exemples de notices", "Examples of records"),
+
     ("results.zero", "Aucun résultat", "No results"),
     ("results.one", "résultat", "result"),
     ("results.many", "résultats", "results"),

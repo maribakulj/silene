@@ -64,6 +64,7 @@ impl Reply {
 fn settings() -> Settings {
     let mut settings = Settings {
         per_minute: 0,
+        search_page: true,
         ..Settings::default()
     };
     settings.site.base_url = BASE.to_owned();

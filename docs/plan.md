@@ -96,7 +96,8 @@ museum-digital est un service et non un logiciel à installer : sa certification
 | Sortie | Pour qui | Contenu |
 |---|---|---|
 | API JSON `/v1` | développeurs, site web | recherche, notice, facettes, suggestions, collections, documentation OpenAPI |
-| Page de consultation | tout le monde | recherche et notices lisibles dans le navigateur, sur la même API |
+| Page d'une notice | portails, liens | la notice lisible dans le navigateur, à son adresse permanente |
+| Page de recherche, **en option** | visiteurs d'un établissement sans site | recherche dans le navigateur, sur la même API ; fermée tant que l'établissement ne l'ouvre pas |
 | OAI-PMH | portails | `oai_dc` pour tous, `lido` pour les objets, `ead` pour les archives |
 | Linked Art 1.0 | musées, chercheurs | points d'accès par entité, liens HAL, recherches nommées |
 | CIDOC CRM 7.1.3 | chercheurs | Turtle et N-Triples par notice et en lot |
